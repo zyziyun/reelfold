@@ -1022,3 +1022,26 @@ def test_original_speech_track_is_bound_to_native_render(th):
     cues = srt_read(speech[0]['file'])
     assert cues[-1].end == 1.5
     subprocess.run(['ffmpeg', '-v', 'error', '-i', result['file'], '-f', 'null', '-'], check=True)
+
+
+def test_tighter_without_a_model_uses_the_pause_and_filler_tools(tmp_path, synth, monkeypatch):
+    """Dogfood 2026-12-08: the "Tighter" button under every clip answered "No AI model connected". With no model,
+    "tighter" / "remove the pauses" / 紧凑 are the transcript's Pauses (each pause over 0.6 s -> 0.25 s) and the plain
+    hesitations (um / 嗯) - the same cuts as its offline tools."""
+    w, oid = _work(tmp_path, synth)
+    f = os.path.join(w, "final", "clip.mp4")
+    words = [dict(x) for x in synth["truth"]]
+    for x in words[5:]:                              # a 1.2 s pause after word 4 (the audio is not asked: by gap)
+        x["t"], x["te"] = round(x["t"] + 1.2, 3), round(x["te"] + 1.2, 3)
+    _TRUTH[f] = words
+    monkeypatch.setattr(llm, "route", lambda *a, **k: llm.Route("none", None, {}, "test"))
+    assert O.wants_tighter("Make it tighter") and O.wants_tighter("再紧凑一点") and O.wants_tighter("cut the long pauses")
+    assert not O.wants_tighter("make the captions bigger")
+    for said in ("Make it tighter", "再紧凑一点"):
+        r = O.ai(w, oid, said)
+        assert r["provider"] == "rules"
+        gaps = [p["normalized"] for p in r["proposed"] if p["normalized"]["op"] == "cut"]
+        assert gaps and all(g["why"] == "pause" for g in gaps), r
+        assert any(abs(g["start"] - (words[4]["te"] + 0.125)) < 0.01 for g in gaps), gaps
+    O.ai(w, oid, "Make it tighter", apply=True)
+    assert not [p for p in O.ai(w, oid, "Make it tighter")["proposed"] if p["normalized"]["op"] == "cut"]

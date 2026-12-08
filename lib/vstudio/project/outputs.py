@@ -2869,6 +2869,42 @@ def wants_morph_cuts(text):
                 (re.search(MORPH_CUT_RE, t, re.I) and re.search(MORPH_HOW_RE, t, re.I)))
 
 
+# "tighter" / "remove the pauses" / 紧凑 / 去掉停顿 / 气口: with no model, the transcript's own Pauses + Fillers tools
+TIGHTER_RE = (r"tight(?:er|en)|snappier|(?:remove|cut|shorten|trim|drop)\s+(?:all\s+)?(?:the\s+)?(?:long\s+)?"
+              r"(?:pauses|silences?|gaps)|紧凑|紧一点|停顿|气口|拖沓")
+
+
+def wants_tighter(text):
+    return bool(re.search(TIGHTER_RE, text or "", re.I))
+
+
+def _tighten_ops(doc, st):
+    """Offline "tighter": every pause the transcript marks (over 0.6 s) shortened to 0.25 s and every plain
+    hesitation (um / uh / 嗯) cut - the same cuts as Transcript > Pauses > Tighten all and Fillers > Remove."""
+    from vstudio import cleanup as C
+    try:
+        W = words(doc, required=False)
+    except OutputError:
+        return []
+    if not W:
+        return []
+    done = [(float(c[0]), float(c[1])) if isinstance(c, (list, tuple)) else (float(c["start"]), float(c["end"]))
+            for c in st.get("cuts") or [] if (isinstance(c, (list, tuple)) and len(c) >= 2) or
+            (isinstance(c, dict) and c.get("start") is not None and c.get("end") is not None)]
+    cut = lambda a, b: any(x < b and a < y for x, y in done)  # noqa: E731
+    ops = []
+    for m in marks(W):
+        i0, i1 = m["i0"], m["i1"]
+        if m["kind"] == "pause":
+            a, b = float(W[i0]["te"]), float(W[i1]["t"])
+            if not cut(a + 0.1, b - 0.1):
+                ops.append(dict(op="cut", gap=i0, keep=0.25, why="pause"))
+        elif m["kind"] == "filler" and C.norm(m.get("group") or m.get("text")) in C.HESITATION:
+            if not cut(float(W[i0]["t"]), float(W[i1]["te"])):
+                ops.append(dict(op="cut", words=[i0, i1], why="filler"))
+    return ops
+
+
 def _rule_ops(text, dur, ctx=None):
     """Offline fallback (no model configured): a few literal phrases -> ops (``ctx``: the selection they refer to)."""
     ops = []
@@ -3049,6 +3085,8 @@ def ai(d, output, instruction, apply=False, provider=None, model=None, use_asr=T
     warns, raw_ops, summary, cost, used = [], [], None, 0.0, dict(provider=route.provider, model=route.model)
     if route.provider == "none":
         raw_ops = _rule_ops(instruction, rec["info"]["duration"], focus)
+        if wants_tighter(instruction) and not any(o.get("op") in ("cut", "speed") for o in raw_ops):
+            raw_ops += _tighten_ops(doc, st)
         used = dict(provider="rules", model=None)
         warns.append(msg("no-model", "no model is configured for task output_edit: only literal phrases were "
                          "understood (persona llm.tasks.output_edit or llm.default)",
