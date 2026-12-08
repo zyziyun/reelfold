@@ -126,7 +126,8 @@ export function FirstRun({ settings, onDone }: { settings: SettingsMsg; onDone: 
           />
         )}
         {step === 'platforms' && (
-          <div className="col">
+          <div className="col" data-testid="fr-platforms">
+            <b style={{ fontSize: 16, fontWeight: 600 }}>{t('fr.platformsTitle')}</b>
             <p className="small" style={{ margin: 0 }}>
               {t('fr.platformsWhy')}
             </p>

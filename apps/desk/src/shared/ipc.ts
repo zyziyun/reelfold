@@ -68,7 +68,7 @@ export const ipcSchemas = {
     lang: z.enum(['en', 'zh-CN', 'fr']).optional(),
     theme: z.enum(['studio-dark', 'notebook-light']).optional(),
     accent: z.enum(['teal', 'red']).optional(),
-    defaultPlatforms: z.array(platformId).min(1).max(8).optional(),
+    defaultPlatforms: z.array(platformId).min(1).max(16).optional(),
     cleanupDays: z.number().int().min(0).max(365).optional(),
     agencyMode: z.boolean().optional(),
     askAiEdits: z.boolean().optional(),
@@ -100,7 +100,7 @@ export const ipcSchemas = {
   'usage:resetId': z.undefined(),
   'usage:delete': z.undefined(),
   // ---------------- v0.2: first run, keys (OS keychain via safeStorage), persona, exports
-  'firstRun:complete': z.strictObject({ defaultPlatforms: z.array(platformId).min(1).max(8), skipped: z.boolean().optional() }),
+  'firstRun:complete': z.strictObject({ defaultPlatforms: z.array(platformId).min(1).max(16), skipped: z.boolean().optional() }),
   'secrets:status': z.undefined(),
   'secrets:set': z.strictObject({ name: z.enum(SECRET_NAMES), value: z.string() }).superRefine((v, ctx) => {
     // OAuth access tokens (Kling MCP) are longer than API keys

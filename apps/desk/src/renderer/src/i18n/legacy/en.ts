@@ -51,6 +51,9 @@ export const legacyEn = {
   'platform.youtube-shorts': 'YouTube Shorts',
   'platform.youtube': 'YouTube (landscape)',
   'platform.bilibili': 'Bilibili',
+  'platform.instagram': 'Instagram Reels',
+  'platform.x': 'X',
+  'platform.wechat-channels': 'WeChat Channels',
 
   'batches.title': 'Batches',
   'batches.new': 'New batch',

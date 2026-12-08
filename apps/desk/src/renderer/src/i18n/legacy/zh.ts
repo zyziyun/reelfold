@@ -50,6 +50,9 @@ export const legacyZh = {
   'platform.youtube-shorts': 'YouTube Shorts',
   'platform.youtube': 'YouTube 横屏',
   'platform.bilibili': 'B站',
+  'platform.instagram': 'Instagram Reels',
+  'platform.x': 'X',
+  'platform.wechat-channels': '视频号',
 
   'batches.title': '批次',
   'batches.new': '新建批次',

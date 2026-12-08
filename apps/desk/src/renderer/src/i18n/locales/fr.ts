@@ -112,6 +112,9 @@ const legacyFr: Record<keyof typeof legacyEn, string> = {
   'platform.youtube-shorts': 'YouTube Shorts',
   'platform.youtube': 'YouTube (paysage)',
   'platform.bilibili': 'Bilibili',
+  'platform.instagram': 'Instagram Reels',
+  'platform.x': 'X',
+  'platform.wechat-channels': 'WeChat Channels',
 
   'batches.title': 'Lots',
   'batches.new': 'Nouveau lot',

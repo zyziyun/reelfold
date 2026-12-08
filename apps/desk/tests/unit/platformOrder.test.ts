@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { basePlatform, orderPlatforms, PLATFORMS, platformRank, sortPlatforms } from '../../src/shared/platforms';
+import { accountPlatform, basePlatform, orderPlatforms, PLATFORMS, platformRank, sortPlatforms } from '../../src/shared/platforms';
 
 const CHINESE_FIRST = ['douyin', 'xiaohongshu:full', 'bilibili', 'tiktok', 'youtube-shorts', 'wechat-channels', 'instagram'];
 
@@ -37,6 +37,16 @@ describe('chips and lists built from Chinese-first input render international fi
     const all = [...OB_INTL, ...OB_ZH];
     expect(all).toEqual(orderPlatforms(all));
     expect(OB_INTL.every((p) => platformRank(p)[0] === 0)).toBe(true);
+  });
+  it('first run and Publish onboarding ask about the same platforms', async () => {
+    const { OB_INTL, OB_ZH } = await import('../../src/renderer/src/publish/Onboarding');
+    const { PLATFORM_CHOICES } = await import('../../src/renderer/src/screens/NewBatch');
+    const { STARTER_PLATFORMS } = await import('../../src/shared/platforms');
+    const { has } = await import('../../src/renderer/src/i18n');
+    expect([...OB_INTL, ...OB_ZH].sort()).toEqual([...STARTER_PLATFORMS].sort());
+    const bases = [...new Set(PLATFORM_CHOICES.map((c) => accountPlatform(c.id.split(':')[0])))];
+    expect(bases.sort()).toEqual([...STARTER_PLATFORMS].sort());
+    for (const c of PLATFORM_CHOICES) expect(has(c.label), c.label).toBe(true);
   });
   it('plan card facts', async () => {
     const { planFacts } = await import('../../src/renderer/src/v4/PlanCard');

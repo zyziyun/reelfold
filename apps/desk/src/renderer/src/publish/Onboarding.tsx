@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Check } from 'lucide-react';
 import { nextAccountLabel } from '../../../shared/channels';
-import { orderPlatforms } from '../../../shared/platforms';
+import { orderPlatforms, platformInfo, STARTER_PLATFORMS } from '../../../shared/platforms';
 import type { Adapter } from '../../../shared/publish/adapterSchema';
 import { t } from '../i18n';
 import { sortIds } from './model';
@@ -13,9 +13,10 @@ import { PlatformIcon } from '../v4/PlatformIcon';
 import { errText } from '../v4/msg';
 import { useUi } from '../v4/ui';
 
-// international first, then Chinese, each in the registry order (orderPlatforms, like every other platform list)
-export const OB_INTL = orderPlatforms(['youtube', 'tiktok', 'instagram', 'x']);
-export const OB_ZH = orderPlatforms(['xiaohongshu', 'douyin', 'wechat-channels', 'bilibili']);
+// the shared starter list (first run asks about the same platforms): international first, then Chinese, each in the
+// registry order (orderPlatforms, like every other platform list)
+export const OB_INTL = orderPlatforms(STARTER_PLATFORMS.filter((p) => platformInfo(p)?.group === 'global'));
+export const OB_ZH = orderPlatforms(STARTER_PLATFORMS.filter((p) => platformInfo(p)?.group === 'zh'));
 
 export function PublishOnboarding({ adapters, onDone }: { adapters: Adapter[]; onDone: () => void }) {
   const ui = useUi();

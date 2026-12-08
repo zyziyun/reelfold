@@ -1,6 +1,7 @@
 // New batch: from a raw recording (AI segment planning -> segment review, NewFromRecording) or the classic
 // wizard: material + recipe + platforms + budget -> plan -> estimate (budget gate) -> pilot.
 import { useEffect, useState, type ReactNode } from 'react';
+import { STARTER_TARGETS } from '../../../shared/platforms';
 import type { Estimate } from '../../../shared/types';
 import { ErrorBox, Field } from '../components/ui';
 import { t, tk } from '../i18n';
@@ -10,15 +11,8 @@ import { agencyMode, useAgencyMode } from '../lib/prefs';
 import { go } from '../lib/router';
 import { NewFromRecording } from './NewFromRecording';
 
-export const PLATFORM_CHOICES = [
-  { id: 'youtube', label: 'platform.youtube' },
-  { id: 'youtube-shorts', label: 'platform.youtube-shorts' },
-  { id: 'tiktok', label: 'platform.tiktok' },
-  { id: 'xiaohongshu:full', label: 'platform.xiaohongshu-full' },
-  { id: 'xiaohongshu:vertical', label: 'platform.xiaohongshu-vertical' },
-  { id: 'douyin', label: 'platform.douyin' },
-  { id: 'bilibili', label: 'platform.bilibili' },
-];
+/** What a project can export for, from the shared starter list (first run, Settings, clients, new batch). */
+export const PLATFORM_CHOICES = STARTER_TARGETS.map((id) => ({ id, label: `platform.${id.replace(':', '-')}` }));
 
 type Step = 'source' | 'estimate' | 'pilot';
 

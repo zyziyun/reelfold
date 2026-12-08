@@ -154,6 +154,17 @@ export const FIRST_PLATFORMS = ['tiktok', 'youtube-shorts'];
 /** What profiles made before 0.2.5 were seeded with whatever she posted to (not her choice). */
 export const OLD_FACTORY_PLATFORMS = ['xiaohongshu:full'];
 
+/** The platforms a new creator is asked about first, one list for first run (Where you post) and Publish onboarding:
+ * international first, then Chinese. Account-level ids. */
+export const STARTER_PLATFORMS = ['youtube', 'tiktok', 'instagram', 'x', 'xiaohongshu', 'douyin', 'wechat-channels', 'bilibili'];
+
+/** The versions a starter platform can export when it has more than one (YouTube: landscape and Shorts; Xiaohongshu:
+ * 9:16 and 3:4); the others export under their own id. */
+const STARTER_VERSIONS: Record<string, string[]> = { youtube: ['youtube', 'youtube-shorts'], xiaohongshu: ['xiaohongshu:full', 'xiaohongshu:vertical'] };
+
+/** The export targets of the starter platforms, in the same order: what "platforms for new projects" offers. */
+export const STARTER_TARGETS: string[] = STARTER_PLATFORMS.flatMap((p) => STARTER_VERSIONS[p] ?? [p]);
+
 /** The platforms a new request from Home goes to: her own choice (Settings › New projects, or the chip), else the
  * platforms of her publishing accounts, else the international pair - always in the registry's order (international
  * first). ``accounts``: the adapter ids she has an account for. */
