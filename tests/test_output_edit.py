@@ -714,6 +714,19 @@ def test_cover_aspect_changes_cover_only(tmp_path):
     assert file.exists()
 
 
+
+def test_cover_of_a_render_has_the_render_shape():
+    """Dogfood 2026-12-08: a 16:9 YouTube render shipped a 1080x1920 cover. Her cover shape is for the clip's own
+    video; an export target keeps its own shape, and a profile of the other orientation never decides the size."""
+    from vstudio import platform as P
+    yt = P.profile("youtube", "horizontal", use_persona=False)
+    tt = P.profile("tiktok", "vertical", use_persona=False)
+    assert R._cover_size(dict(target="youtube:horizontal", w=1920, h=1080, profile=yt)) == list(P.cover_size(yt))
+    assert R._cover_size(dict(target="primary", w=1920, h=1080, profile=tt)) == [1920, 1080]
+    assert R._cover_size(dict(target="primary", w=3840, h=2160, profile=None)) == [1920, 1080]
+    assert R._cover_size(dict(target="primary", w=1080, h=1920, profile=tt)) == list(P.cover_size(tt))
+
+
 @media
 def test_ai_remote_sticker_is_local_before_apply_and_render(tmp_path, synth, monkeypatch):
     from vstudio.project import outassets

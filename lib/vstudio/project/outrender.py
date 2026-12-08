@@ -287,7 +287,10 @@ def plan(rec, doc, st, tg, quality, watermark=None):
     cover = None
     if st.get("cover"):
         cv = st["cover"]
-        size = {"3:4": [1080, 1440], "9:16": [1080, 1920], "16:9": [1920, 1080]}.get(cv.get("aspect")) or _cover_size(tg)
+        # her cover shape is for the clip's own video; an export re-laid out to another shape takes that shape's
+        # cover (dogfood 2026-12-08: a 16:9 YouTube render shipped a 1080x1920 cover)
+        asked = COVER_SIZES.get(cv.get("aspect")) if tg["target"] == "primary" else None
+        size = asked or _cover_size(tg)
         cover = dict(cv, edit_t=tl.to_edit(cv["t"], "start"), size=size)
         cover["key"] = sha1_json(["cover", timeline["key"], cover, rec["mode"]], 16)
     return dict(target=tg["target"], quality=quality, canvas=canvas, timeline=timeline, audio=audio, final=final,
@@ -505,12 +508,23 @@ def picture_untouched(rec, st, tg, full):
     return bool(c["enabled"]) == bool(rec.get("captions_on"))
 
 
+COVER_SIZES = {"3:4": [1080, 1440], "9:16": [1080, 1920], "16:9": [1920, 1080]}
+
+
 def _cover_size(tg):
+    """The platform's cover size when it has the render's orientation, else the render's own shape (a 16:9 file
+    whose platform profile is a vertical one never gets a portrait cover)."""
     from vstudio import platform as P
+    w, h = tg["w"], tg["h"]
     p = tg.get("profile")
     if p is not None:
-        return list(P.cover_size(p))
-    return [tg["w"], tg["h"]]
+        cw, ch = P.cover_size(p)
+        if not (w and h) or (cw > ch) == (w > h) or cw == ch or w == h:
+            return [int(cw), int(ch)]
+    if w and h and max(w, h) > 1920:
+        k = 1920 / max(w, h)
+        return [int(round(w * k / 2)) * 2, int(round(h * k / 2)) * 2]
+    return [w, h]
 
 
 def _recipe_of(rec):
