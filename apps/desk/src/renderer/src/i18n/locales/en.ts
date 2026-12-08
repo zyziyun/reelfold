@@ -98,7 +98,7 @@ export const v04En = {
   'c.or': 'or',
 
   'home.title': 'What are we making today?',
-  'home.placeholder': 'Describe it, e.g. “Cut this side-hustle recap into 4 Xiaohongshu clips, about a minute each”',
+  'home.placeholder': "Describe it, e.g. “Cut this side-hustle recap into 4 YouTube Shorts, about a minute each”",
   'home.drop': 'Drop videos, recordings, photos, scripts, slides or a whole folder here',
   'home.dropHere': 'Drop to start a new request',
   'home.addFiles': 'Add files',
@@ -111,7 +111,7 @@ export const v04En = {
   'home.idea4': 'Make an explainer',
   'home.idea5': 'Next AI short episode',
   'home.idea6': 'Make a launch video for my app',
-  'home.idea1Prompt': 'Cut this finished video into 4 Xiaohongshu clips, about a minute each',
+  'home.idea1Prompt': "Cut this finished video into 4 TikTok clips, about a minute each",
   'home.idea2Prompt': 'Edit this talking-head video: remove fillers and pauses, add captions',
   'home.idea3Prompt': 'Cut this lesson into a series of vertical clips',
   'home.idea4Prompt': 'Make a short explainer video from this document',

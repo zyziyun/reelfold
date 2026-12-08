@@ -787,7 +787,7 @@ const v04Fr: Record<keyof typeof v04En, string> = {
   'c.or': 'ou',
 
   'home.title': 'On crée quoi aujourd’hui ?',
-  'home.placeholder': 'Décrivez-le, p. ex. « Découpe ce récap de side project en 4 clips Xiaohongshu d’environ une minute »',
+  'home.placeholder': "Décrivez-le, p. ex. « Découpe ce récap de side project en 4 YouTube Shorts d’environ une minute »",
   'home.drop': 'Déposez ici vidéos, enregistrements, photos, scripts, slides ou un dossier entier',
   'home.dropHere': 'Déposez pour lancer une nouvelle demande',
   'home.addFiles': 'Ajouter des fichiers',
@@ -800,7 +800,7 @@ const v04Fr: Record<keyof typeof v04En, string> = {
   'home.idea4': 'Créer une vidéo explicative',
   'home.idea5': 'Prochain épisode de court IA',
   'home.idea6': 'Faire une vidéo de lancement de mon app',
-  'home.idea1Prompt': 'Découpe cette vidéo finie en 4 clips Xiaohongshu d’environ une minute chacun',
+  'home.idea1Prompt': "Découpe cette vidéo finie en 4 clips TikTok d’environ une minute chacun",
   'home.idea2Prompt': 'Monte cette vidéo face caméra : enlève les hésitations et les pauses, ajoute des sous-titres',
   'home.idea3Prompt': 'Découpe ce cours en une série de clips verticaux',
   'home.idea4Prompt': 'Crée une courte vidéo explicative à partir de ce document',
