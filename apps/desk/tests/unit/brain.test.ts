@@ -41,12 +41,15 @@ describe('brain card', () => {
   });
 
   it('prices and reasons', () => {
-    expect(money(5)).toBe('≈ ¥5.0');
-    expect(money(42.4)).toBe('≈ ¥42');
+    expect(money(7.1)).toBe('≈ $1'); // an English UI shows dollars at the engine's rate (CNY_PER_USD)
+    expect(money(42.4)).toBe('≈ $5.97');
     expect(money(null)).toBe('price unknown');
     const r = { en: 'the light changes', zh: '光线变了' };
     expect(said(r)).toBe('the light changes');
     setLang('zh-CN');
+    expect(money(5)).toBe('≈ ¥5'); // a Chinese UI keeps yuan, written as everywhere else (shared yuan())
+    expect(money(3.41)).toBe('≈ ¥3.4');
+    expect(money(42.4)).toBe('≈ ¥42');
     expect(said(r)).toBe('光线变了');
     setLang('fr');
     expect(said(r)).toBe('the light changes');

@@ -9,6 +9,7 @@ import { ChevronRight, Loader2, RefreshCw, Sparkles, TriangleAlert } from 'lucid
 import type { BrainDoc, BrainProposal, BrainShot, BrainState } from '../../../shared/v04';
 import { getLang, t, type MessageKey } from '../i18n';
 import { useEngine, useLoad } from '../lib/engine';
+import { money as shownMoney } from '../lib/money';
 import { BrainGate, gateText } from './BrainGate';
 import { said } from './brainText';
 import { Thumb } from './kit';
@@ -47,7 +48,7 @@ export function alternative(s: Pick<BrainShot, 'transition' | 'speed' | 'choices
 }
 
 export function money(cny: number | null | undefined): string {
-  return cny == null ? t('brain.gen.priceUnknown') : `≈ ¥${cny.toFixed(cny < 10 ? 1 : 0)}`;
+  return cny == null ? t('brain.gen.priceUnknown') : `≈ ${shownMoney(cny)}`;
 }
 
 export type GenView = 'idea' | 'generating' | 'placed' | 'kept' | 'failed' | 'unknown' | 'skipped';

@@ -105,7 +105,7 @@ async function screensOfThePanel(tag: string) {
   await noMissingWords();
   await shot(`B2-shot-strip-why-${tag}`);
   await brain.locator('[data-testid=brain-strip]').screenshot({ path: path.join(SHOTS, `B2b-shot-strip-${tag}.png`) });
-  // the ideas: one in the edit already (Take it out), one still an idea (Generate ≈ ¥X)
+  // the ideas: one in the edit already (Take it out), one still an idea (Generate ≈ $X)
   const gen = page.getByTestId('brain-gen');
   await gen.scrollIntoViewIfNeeded();
   await expect(gen.locator('[data-state=placed]')).toHaveCount(1);
@@ -125,7 +125,7 @@ test('the spend gate prices one idea; without the service connected it says so a
   await gen.locator('[data-state=idea] [data-testid=brain-approve]').first().click();
   const gate = page.getByTestId('brain-gate');
   await expect(gate).toBeVisible();
-  await expect(page.getByTestId('brain-gate-total')).toContainText('¥', { timeout: 60000 });
+  await expect(page.getByTestId('brain-gate-total')).toContainText('$', { timeout: 60000 }); // English: dollars
   await expect(page.getByTestId('brain-gate-blocked')).toContainText(/Kling.*not connected/);
   await expect(page.getByTestId('brain-gate-confirm')).toBeDisabled();
   await noMissingWords();

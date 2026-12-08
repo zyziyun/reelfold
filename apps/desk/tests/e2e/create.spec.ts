@@ -94,7 +94,8 @@ test.describe('Create on', () => {
 
   test('one sentence -> plan -> bible -> write 2 scripts', async () => {
     await page.getByTestId('create-prompt').fill('3-episode comedy sketch about a robot barista who takes orders literally, Chinese + English');
-    await page.getByTestId('create-budget').locator('select').selectOption('300');
+    await page.getByTestId('create-budget').locator('select').selectOption({ label: '$50' }); // English: dollars (¥355 stored)
+    await expect(page.getByTestId('create-budget')).toContainText('$50');
     await page.getByTestId('create-plan').click();
     await expect(page.getByTestId('create-series')).toBeVisible({ timeout: 60000 });
     await expect(page.getByTestId('create-cast-member').first()).toBeVisible();

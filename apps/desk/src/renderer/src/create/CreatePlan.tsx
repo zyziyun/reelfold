@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from 'react';
 import { CAPS as EDITION_CAPS } from '../../../shared/edition';
 import { ChevronDown, Cloud, CircleDollarSign, Layers, Paperclip, Sparkles } from 'lucide-react';
 import type { Format, FormatId, Msg, SeriesDraft, SeriesSummary } from '../../../shared/create';
-import { yuan } from '../../../shared/create';
+import { budgetChoices, money } from '../lib/money';
 import { orderPlatforms } from '../../../shared/platforms';
 import { t } from '../i18n';
 import { JobError, lastStep, useAction, useCreate, useCreateLoad, waitJob } from './api';
@@ -15,7 +15,8 @@ import { Crumbs, FormatArt, l10n, uiLang3 } from './bits';
 import { createHref, goCreate } from './routes';
 import { keyHint } from '../lib/keys';
 
-const BUDGETS = [0, 30, 60, 100, 300, 1000];
+const BUDGETS_CNY = [0, 30, 60, 100, 300, 1000];
+const BUDGETS_USD = [0, 5, 10, 15, 50, 150];
 /** the engine gives up after 200 s and the sidecar stops it at 260 s; the page stops waiting a little later */
 const PLAN_WAIT_MS = 280_000;
 // international first, Chinese after (the shared platform registry's order), everywhere they are listed
@@ -37,7 +38,9 @@ export function CreatePlan({ format }: { format?: FormatId }) {
   const spend = useCreateLoad((x) => x.spend(), []);
   const [prompt, setPrompt] = useState('');
   const [fmt, setFmt] = useState<FormatId | null>(format ?? null);
-  const [budget, setBudget] = useState(60);
+  // the series budget in yuan; the choices are round in the money the UI shows (yuan in Chinese, else dollars)
+  const budgets = budgetChoices(BUDGETS_CNY, BUDGETS_USD);
+  const [budget, setBudget] = useState(budgets[2]);
   const [plats, setPlats] = useState<string[]>(['youtube-shorts', 'tiktok', 'xiaohongshu', 'douyin']);
   const shown = useMemo(() => orderPlatforms(plats), [plats]);
   const [platOpen, setPlatOpen] = useState(false);
@@ -115,12 +118,12 @@ export function CreatePlan({ format }: { format?: FormatId }) {
           </label>
           <label className="cr-opt" data-testid="create-budget">
             <CircleDollarSign className="ico" />
-            {budget ? t('create.home.budget', { n: yuan(budget) }) : t('create.home.budgetNone')}
+            {budget ? t('create.home.budget', { n: money(budget) }) : t('create.home.budgetNone')}
             <ChevronDown className="ico" />
             <select value={budget} onChange={(e) => setBudget(Number(e.target.value))} aria-label={t('create.home.budgetNone')}>
-              {BUDGETS.map((b) => (
+              {budgets.map((b) => (
                 <option key={b} value={b}>
-                  {b ? yuan(b) : t('create.home.budgetNone')}
+                  {b ? money(b) : t('create.home.budgetNone')}
                 </option>
               ))}
             </select>
@@ -180,9 +183,9 @@ export function CreatePlan({ format }: { format?: FormatId }) {
           <div className="cr-costbar" data-testid="create-costbar">
             <CircleDollarSign className="ico muted" />
             <span className="muted">{t('create.cost.thisMonth')}</span>
-            <b style={{ fontWeight: 500 }}>{t('create.cost.spent', { n: yuan(used) })}</b>
+            <b style={{ fontWeight: 500 }}>{t('create.cost.spent', { n: money(used) })}</b>
             <span className="sp" />
-            <span className="muted">{spend.data?.cap ? t('create.cost.cap', { n: yuan(spend.data.cap) }) : t('create.cost.noCap')}</span>
+            <span className="muted">{spend.data?.cap ? t('create.cost.cap', { n: money(spend.data.cap) }) : t('create.cost.noCap')}</span>
             <a className="link" href={createHref({ screen: 'settings' })} style={{ fontSize: 16 }}>
               {t('create.cost.manage')}
             </a>

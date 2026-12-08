@@ -2,7 +2,8 @@
 import { useState, type ReactNode } from 'react';
 import { Camera, ChevronRight, Clapperboard, Megaphone, MessagesSquare, ShoppingBag, Smile, Sparkles } from 'lucide-react';
 import type { FormatId, L10n, Route, SourceOption } from '../../../shared/create';
-import { swatch, yuan } from '../../../shared/create';
+import { swatch } from '../../../shared/create';
+import { money } from '../lib/money';
 import { getLang, t, tk, type MessageKey } from '../i18n';
 import { media } from '../v4/kit';
 import { createHref, type CreateRoute } from './routes';
@@ -131,7 +132,7 @@ export function SrcChip({ r, onClick, testId }: { r: Route; onClick?: () => void
 export function priceText(cny: number | null | undefined, kind: string): string {
   if (kind === 'manual') return t('create.option.credits');
   if (cny === null || cny === undefined || cny === 0) return t('create.plan.free');
-  return yuan(cny);
+  return money(cny);
 }
 
 export function Crumbs({ items }: { items: { label: string; to?: CreateRoute | string }[] }) {

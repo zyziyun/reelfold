@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { MoreHorizontal, Settings as Gear } from 'lucide-react';
 import type { SeriesView } from '../../../../shared/create';
-import { yuan } from '../../../../shared/create';
+import { money } from '../../lib/money';
 import { t } from '../../i18n';
 import { media } from '../../v4/kit';
 import { useAction, useCreate, useCreateLoad, useCreateRefresh } from '../api';
@@ -73,7 +73,7 @@ function BudgetBox({ s, onSaved }: { s: SeriesView; onSaved: () => void }) {
   return (
     <span className="row" style={{ gap: 12, position: 'relative' }}>
       <span className="muted num" style={{ fontSize: 15 }} data-testid="create-series-budget">
-        {budget ? t('create.series.budgetLine', { spent: yuan(spent), budget: yuan(budget) }) : t('create.series.budgetNone', { spent: yuan(spent) })}
+        {budget ? t('create.series.budgetLine', { spent: money(spent), budget: money(budget) }) : t('create.series.budgetNone', { spent: money(spent) })}
       </span>
       <button className="btn" onClick={() => setOpen(!open)} data-testid="create-series-settings">
         <Gear className="ico" />

@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Check, ChevronRight, FileText, Plus, RefreshCw, X } from 'lucide-react';
 import type { CastMember, SeriesView } from '../../../../shared/create';
-import { yuan } from '../../../../shared/create';
+import { money } from '../../lib/money';
 import { t } from '../../i18n';
 import { useAction, useCreate, waitJob } from '../api';
 import { AskBar, CastAvatar } from '../bits';
@@ -180,7 +180,7 @@ export function BibleView({ s, reload }: { s: SeriesView; reload: () => void }) 
               <span style={{ minWidth: 0 }}>
                 <div className="t1">{i.title}</div>
                 {i.logline && <div className="t2">{i.logline}</div>}
-                <div className="t3">{i.est_cny ? t('create.bible.finals', { n: yuan(i.est_cny) }) : t('create.bible.recorded')}</div>
+                <div className="t3">{i.est_cny ? t('create.bible.finals', { n: money(i.est_cny) }) : t('create.bible.recorded')}</div>
               </span>
             </label>
           ))}

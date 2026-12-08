@@ -2,7 +2,7 @@
 // series budget, and the one primary action = the next step.
 import { Check, Sparkles } from 'lucide-react';
 import type { EpisodeView } from '../../../../shared/create';
-import { yuan } from '../../../../shared/create';
+import { money } from '../../lib/money';
 import { fmtList, t } from '../../i18n';
 import { svc } from '../series/MakingView';
 
@@ -35,7 +35,7 @@ export function PlanCostPanel({ ep, busy, onPrimary }: { ep: EpisodeView; busy: 
         ? t('create.plan.doAnimatic')
         : next.step === 'finals'
           ? next.cny
-            ? t('create.plan.doFinals', { n: next.n ?? 0, cny: yuan(next.cny) })
+            ? t('create.plan.doFinals', { n: next.n ?? 0, cny: money(next.cny) })
             : t('create.plan.doFinalsFree', { n: next.n ?? 0 })
           : next.step === 'making'
             ? t('create.plan.doMaking')
@@ -48,7 +48,7 @@ export function PlanCostPanel({ ep, busy, onPrimary }: { ep: EpisodeView; busy: 
     { k: 'stills', title: t('create.plan.stills'), sub: t('create.plan.stillsSub', { n: ep.shots.length }), price: null },
     { k: 'animatic', title: t('create.plan.animatic'), sub: t('create.plan.animaticSub', { s: Math.round(ep.runtime) }), price: null },
     { k: 'drafts', title: t('create.plan.drafts'), sub: lad.drafts === 'done' ? t('create.plan.draftsSub') : t('create.plan.draftsOff'), price: null },
-    { k: 'finals', title: t('create.plan.finals'), sub: t('create.plan.finalsSub', { parts: fmtList(parts) }), price: est.subtotal_cny ? yuan(est.subtotal_cny) : null },
+    { k: 'finals', title: t('create.plan.finals'), sub: t('create.plan.finalsSub', { parts: fmtList(parts) }), price: est.subtotal_cny ? money(est.subtotal_cny) : null },
     { k: 'assemble', title: t('create.plan.assemble'), sub: t('create.plan.assembleSub'), price: null },
   ];
   return (
@@ -71,9 +71,9 @@ export function PlanCostPanel({ ep, busy, onPrimary }: { ep: EpisodeView; busy: 
         );
       })}
       <div className="cr-total">
-        <span className="big">{yuan(est.subtotal_cny)}</span>
+        <span className="big">{money(est.subtotal_cny)}</span>
         <span className="muted">
-          {t('create.plan.thisStep')} · {budget ? t('create.plan.seriesSpent', { spent: yuan(spent), budget: yuan(budget) }) : t('create.plan.seriesSpentNone', { spent: yuan(spent) })}
+          {t('create.plan.thisStep')} · {budget ? t('create.plan.seriesSpent', { spent: money(spent), budget: money(budget) }) : t('create.plan.seriesSpentNone', { spent: money(spent) })}
         </span>
       </div>
       <div className="cr-meter">

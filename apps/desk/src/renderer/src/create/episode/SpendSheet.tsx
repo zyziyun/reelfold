@@ -3,7 +3,7 @@
 // id + confirm code + max go with the run; the engine re-checks everything and refuses on any change.
 import { useEffect, useState } from 'react';
 import type { Estimate } from '../../../../shared/create';
-import { yuan } from '../../../../shared/create';
+import { money } from '../../lib/money';
 import { t } from '../../i18n';
 import { errText, msgText, useAction, useCreate } from '../api';
 import { createHref } from '../routes';
@@ -46,9 +46,9 @@ export function SpendSheet({
   const over: string[] = [];
   if (est) {
     if (est.budget.budget !== null && est.budget.left_after !== null && est.budget.left_after < 0)
-      over.push(msgText({ code: 'create.over-budget', params: { spent: yuan(est.budget.spent), budget: yuan(est.budget.budget), need: yuan(est.max_cny) } }));
+      over.push(msgText({ code: 'create.over-budget', params: { spent: money(est.budget.spent), budget: money(est.budget.budget), need: money(est.max_cny) } }));
     if (est.month.cap !== null && est.month.left_after !== null && est.month.left_after < 0)
-      over.push(msgText({ code: 'create.over-cap', params: { used: yuan(est.month.used), cap: yuan(est.month.cap), need: yuan(est.max_cny) } }));
+      over.push(msgText({ code: 'create.over-cap', params: { used: money(est.month.used), cap: money(est.month.cap), need: money(est.max_cny) } }));
     if (est.unknown.length && !allowUnknown) over.push(msgText({ code: 'create.unknown-rate', params: { shots: est.unknown.join(', ') } }));
   }
   const blocked = over.length > 0;
@@ -71,7 +71,7 @@ export function SpendSheet({
                     {l.kind === 'mcp' && l.native_units ? t('create.sheet.credits', { n: l.native_units }) : t('create.sheet.viaKey')}
                   </div>
                 </div>
-                <span className="amt">{yuan(l.cny)}</span>
+                <span className="amt">{money(l.cny)}</span>
               </div>
             ))}
             {manual.map((l) => (
@@ -89,7 +89,7 @@ export function SpendSheet({
                   <div className="l1">{t('create.sheet.retry', { p: Math.round(est.retry_pct * 100) })}</div>
                   <div className="l2">{t('create.sheet.retrySub')}</div>
                 </div>
-                <span className="amt">{yuan(est.retry_cny)}</span>
+                <span className="amt">{money(est.retry_cny)}</span>
               </div>
             )}
             {freeN > 0 && (
@@ -104,11 +104,11 @@ export function SpendSheet({
               </div>
             )}
             <div className="cr-sum" data-testid="create-sheet-total">
-              <span className="big">≈ {yuan(est.subtotal_cny)}</span>
+              <span className="big">≈ {money(est.subtotal_cny)}</span>
               <span className="muted">
-                {t('create.sheet.total', { max: yuan(est.max_cny) })}
-                {est.budget.left_after !== null && <> · {t('create.sheet.left', { n: yuan(est.budget.left_after) })}</>}
-                {est.budget.left_after === null && est.month.left_after !== null && <> · {t('create.sheet.monthLeft', { n: yuan(est.month.left_after) })}</>}
+                {t('create.sheet.total', { max: money(est.max_cny) })}
+                {est.budget.left_after !== null && <> · {t('create.sheet.left', { n: money(est.budget.left_after) })}</>}
+                {est.budget.left_after === null && est.month.left_after !== null && <> · {t('create.sheet.monthLeft', { n: money(est.month.left_after) })}</>}
               </span>
             </div>
             {est.hard_first.length > 0 && (
@@ -120,7 +120,7 @@ export function SpendSheet({
             {est.unknown.length > 0 && (
               <label className="cr-hard" style={{ marginTop: 10 }}>
                 <input type="checkbox" checked={allowUnknown} onChange={(e) => setAllowUnknown(e.target.checked)} />
-                <span>{t('create.sheet.unknownOk', { max: yuan(est.max_cny) })}</span>
+                <span>{t('create.sheet.unknownOk', { max: money(est.max_cny) })}</span>
               </label>
             )}
             {(blocked || act.error) && (
@@ -168,7 +168,7 @@ export function SpendSheet({
             }
             data-testid="create-spend-confirm"
           >
-            {est && est.subtotal_cny > 0 ? t('create.sheet.spend', { n: yuan(est.subtotal_cny) }) : t('create.sheet.start')}
+            {est && est.subtotal_cny > 0 ? t('create.sheet.spend', { n: money(est.subtotal_cny) }) : t('create.sheet.start')}
           </button>
         </div>
       </div>

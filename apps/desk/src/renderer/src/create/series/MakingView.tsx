@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Check, CircleDollarSign, Clock, Pause, TriangleAlert } from 'lucide-react';
 import type { MakingView as MV, SeriesView } from '../../../../shared/create';
-import { yuan } from '../../../../shared/create';
+import { money } from '../../lib/money';
 import { has, t, tk } from '../../i18n';
 import { media } from '../../v4/kit';
 import { useAction, useCreate, useCreateLoad, useCreateRefresh } from '../api';
@@ -40,8 +40,8 @@ export function MakingView({ s }: { s: SeriesView }) {
             {t('create.making.spent')}
           </div>
           <div className="v">
-            <b>{yuan(v.spent)}</b>
-            {t('create.making.ofApproved', { n: yuan(v.approved) })}
+            <b>{money(v.spent)}</b>
+            {t('create.making.ofApproved', { n: money(v.approved) })}
           </div>
           <div className="cr-meter">
             <i className="st" style={{ width: `${v.approved ? Math.min(100, (v.spent / v.approved) * 100) : 0}%` }} />
@@ -99,7 +99,7 @@ export function MakingView({ s }: { s: SeriesView }) {
                   </button>
                 )}
                 <button className="btn" onClick={() => setRetry({ eid: a.episode, shots: p.shots ?? [] })} data-testid="create-retry-shot">
-                  {t('create.making.tryAgain', { n: yuan(p.cny ?? 0) })}
+                  {t('create.making.tryAgain', { n: money(p.cny ?? 0) })}
                 </button>
               </span>
             </div>
@@ -115,7 +115,7 @@ export function MakingView({ s }: { s: SeriesView }) {
               {Object.keys(v.running).length > 0 && r.state === 'running' ? ` · ${Object.entries(v.running).map(([p, n]) => t('create.making.onService', { n, service: svc(p) })).join(' · ')}` : ''}
             </span>
             <span className="right">
-              <span className="num">{yuan(r.spent)}</span>
+              <span className="num">{money(r.spent)}</span>
               {r.paused ? (
                 <span className="cr-pill you">{t('create.making.paused')}</span>
               ) : r.pick ? (

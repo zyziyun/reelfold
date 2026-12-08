@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Film, Mic, Pencil, Plus, Send } from 'lucide-react';
 import type { EpisodeRow, Handoff, SeriesView } from '../../../../shared/create';
 import { sortPlatforms } from '../../../../shared/platforms';
-import { yuan } from '../../../../shared/create';
+import { money } from '../../lib/money';
 import { fmtDate, fmtTime, t } from '../../i18n';
 import { useEngine } from '../../lib/engine';
 import { useHistory } from '../../lib/history';
@@ -62,7 +62,7 @@ function ReadyEpisode({ s, ep, reload }: { s: SeriesView; ep: EpisodeRow; reload
             <h2>{h ? t('create.ready.assembled', { n: ep.no }) : t('create.ready.notYet', { n: ep.no, title: ep.title })}</h2>
             {h && (
               <span className="cr-pill ok" style={{ marginLeft: 'auto' }}>
-                {h.under && h.under > 0 ? t('create.ready.spentPill', { spent: yuan(h.spent), under: yuan(h.under) }) : t('create.ready.spentOnly', { spent: yuan(h.spent) })}
+                {h.under && h.under > 0 ? t('create.ready.spentPill', { spent: money(h.spent), under: money(h.under) }) : t('create.ready.spentOnly', { spent: money(h.spent) })}
               </span>
             )}
           </div>

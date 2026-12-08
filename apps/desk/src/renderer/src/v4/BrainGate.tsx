@@ -5,7 +5,7 @@
 // all of it again and submits once (never retried). The autopilot never opens this.
 import { useEffect, useState } from 'react';
 import type { BrainEstimate, BrainProposal } from '../../../shared/v04';
-import { yuan } from '../../../shared/create';
+import { money } from '../lib/money';
 import { msgText } from '../create/api';
 import { createHref } from '../create/routes';
 import { t } from '../i18n';
@@ -100,18 +100,18 @@ export function BrainGate({ item, p, onClose, onStarted }: { item: string; p: Br
                     .join(' · ')}
                 </div>
               </div>
-              <span className="amt">{yuan(ln.cny)}</span>
+              <span className="amt">{money(ln.cny)}</span>
             </div>
             <div className="gsum" data-testid="brain-gate-total">
-              <span className="big">≈ {yuan(est.subtotal_cny)}</span>
+              <span className="big">≈ {money(est.subtotal_cny)}</span>
               <span className="muted">
-                {t('brain.gate.max', { max: yuan(est.max_cny) })}
+                {t('brain.gate.max', { max: money(est.max_cny) })}
                 {est.month.left_after !== null && (
                   <>
                     {' '}
                     ·{' '}
                     {t('create.sheet.monthLeft', {
-                      n: yuan(est.month.left_after),
+                      n: money(est.month.left_after),
                     })}
                   </>
                 )}
@@ -139,7 +139,7 @@ export function BrainGate({ item, p, onClose, onStarted }: { item: string; p: Br
             {t('create.sheet.cancel')}
           </button>
           <button className="btn primary" disabled={!est || blocked.length > 0 || busy} onClick={() => void go()} data-testid="brain-gate-confirm">
-            {est ? t('brain.gate.go', { n: yuan(est.subtotal_cny) }) : t('brain.gate.goPlain')}
+            {est ? t('brain.gate.go', { n: money(est.subtotal_cny) }) : t('brain.gate.goPlain')}
           </button>
         </div>
       </div>
