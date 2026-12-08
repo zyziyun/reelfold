@@ -479,7 +479,7 @@ export function Studio({ id, clip }: { id?: string; clip?: string }) {
         </div>
         <div className="st-rows" data-testid="studio-rows" ref={rowsEl}>
           {!inArchive && !allRows.length && !shownGoals.length && (!hist || !ready) && <ListSkeleton />}
-          {!inArchive && !allRows.length && !shownGoals.length && hist && ready && <p className="st-empty muted">{t('st.emptyAll')}</p>}
+          {!inArchive && !allRows.length && !shownGoals.length && hist && ready && <p className="st-empty muted">{t('st.emptyAll', { key: keyHint('⌘N') })}</p>}
           {!inArchive && allRows.length > 0 && !list.length && !shownGoals.length && (finding(dfind) ? (
             <div className="st-empty muted" data-testid="studio-find-none">
               <p>{t('hd.f.none')}</p>
@@ -584,7 +584,7 @@ export function Studio({ id, clip }: { id?: string; clip?: string }) {
         ) : !ready || waiting ? (
           <PageSkeleton />
         ) : (
-          <Empty title={allRows.length ? t('st.pick') : t('st.emptyAll')} />
+          <Empty title={allRows.length ? t('st.pick') : t('st.emptyAll', { key: keyHint('⌘N') })} />
         )}
       </section>
       {ra.modal}

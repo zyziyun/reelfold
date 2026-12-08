@@ -63,7 +63,7 @@ export const settingsV2En = {
   's2.st.signedOut': '{name} is signed out, so it can’t publish yet. Everything else is fine.',
   's2.st.signIn': 'Sign in to {name}',
 
-  's2.ai.lead': 'The AI that plans and edits with you: your default. Pick another for one request in the composer, or switch a project’s AI on its page.',
+  's2.ai.lead': 'The AI that plans and edits with you: your default. To use another for one project, switch it on that project’s page.',
   's2.ai.working': 'Working',
   's2.ai.checked': 'checked {when}',
   's2.ai.switch': 'Switch AI…',
@@ -251,7 +251,7 @@ export const settingsV2Zh: Record<S2Key, string> = {
   's2.st.signedOut': '{name} 已退出登录，暂时发不了。其他都正常。',
   's2.st.signIn': '登录{name}',
 
-  's2.ai.lead': '和你一起规划、修改视频的 AI：这是默认。某次请求想换，在输入框里选；某个项目想换，在它的页面上切换。',
+  's2.ai.lead': '和你一起规划、修改视频的 AI：这是默认。某个项目想换，在它的页面上切换。',
   's2.ai.working': '正常',
   's2.ai.checked': '{when}检查过',
   's2.ai.switch': '换一个 AI…',
@@ -437,7 +437,7 @@ export const settingsV2Fr: Record<S2Key, string> = {
   's2.st.signedOut': '{name} est déconnecté : impossible de publier pour l’instant. Tout le reste va bien.',
   's2.st.signIn': 'Se connecter à {name}',
 
-  's2.ai.lead': 'L’IA qui planifie et monte avec vous : celle par défaut. Choisissez-en une autre pour une demande dans la zone de saisie, ou changez l’IA d’un projet sur sa page.',
+  's2.ai.lead': 'L’IA qui planifie et monte avec vous : celle par défaut. Pour en utiliser une autre sur un projet, changez-la sur la page de ce projet.',
   's2.ai.working': 'Fonctionne',
   's2.ai.checked': 'vérifié {when}',
   's2.ai.switch': 'Changer d’IA…',

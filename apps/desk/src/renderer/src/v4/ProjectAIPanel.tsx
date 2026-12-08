@@ -324,7 +324,7 @@ export function ProjectAIPanel({
         ['ai.chip.douyin', t('ai.chip.douyinPrompt')],
       ]
     : [
-        ['pc.chip.pause', t('pc.chip.pausePrompt')],
+        // (no Pause chip: the run page has its one Pause, on the pieces being made)
         ['pc.chip.music', t('pc.chip.musicPrompt')],
         ['pc.chip.recut', t('pc.chip.recutPrompt')],
       ];

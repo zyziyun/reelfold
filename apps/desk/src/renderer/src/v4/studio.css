@@ -211,3 +211,7 @@ body.resizing .cs-ai-pane { transition: none; }
 .st-series { margin: 10px 0; min-width: 0; }
 .st-series-head { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 14px 18px; border: 0; border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
 .st-series-head span { min-width: 0; display: grid; gap: 7px; }
+/* the page's ⋯ sits at the top right, over the project chat's header when that is open: the header keeps that corner
+   free (its Working pill sat under the ⋯), and the folded chat's rail starts below it */
+.st-withmore .pchat-side .agent > .hd { padding-right: 52px; }
+.st-withmore .pchat.folded .pchat-rail { padding-top: 56px; }
