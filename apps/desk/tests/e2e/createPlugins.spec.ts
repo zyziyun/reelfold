@@ -72,6 +72,7 @@ test.describe('Create plugins', () => {
         DESK_HF_HUB: '',
         DESK_SKIP_FIRST_RUN: '1',
         DESK_CREATE: '1',
+        DESK_EXPERIMENTAL: '1',
         DESK_E2E_FAKE_MEDIA: '1',
         VITE_DEV_SERVER_URL: '',
       },

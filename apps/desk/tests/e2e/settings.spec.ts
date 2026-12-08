@@ -56,28 +56,32 @@ test('its own sub-nav with status dots and the version; Back returns where she w
   await expect(page.getByTestId('inbox')).toBeVisible();
 });
 
-test('General applies at once and persists: theme, accent, tidy-up, agency mode', async () => {
+test('General applies at once and persists: theme, accent, tidy-up, experimental', async () => {
   await hash('#/settings/general');
   await page.getByTestId('theme-dark').click();
   await expect.poll(async () => (await settings()).theme).toBe('studio-dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'studio-dark');
   await page.getByTestId('accent-red').click();
   await expect.poll(async () => (await settings()).accent).toBe('red');
-  // tidy-up and agency mode live in Advanced › Workflow
+  // tidy-up and the experimental switch live in Advanced; the old 「我在帮别人做视频」 switch is gone
   await expect(page.getByTestId('tidy')).toHaveCount(0);
   await expect(page.getByTestId('agency-toggle')).toHaveCount(0);
   await hash('#/settings/advanced');
   await page.getByTestId('tidy').selectOption('30');
   await expect.poll(async () => (await settings()).cleanupDays).toBe(30);
-  await page.getByTestId('agency-toggle').check();
-  await expect.poll(async () => (await settings()).agencyMode).toBe(true);
-  await expect(page.getByTestId('open-clients')).toBeVisible();
+  await expect(page.getByTestId('agency-toggle')).toHaveCount(0);
+  await expect(page.getByTestId('experimental-toggle')).not.toBeChecked();
+  await expect(page.getByTestId('snav-video')).toHaveCount(0); // Video generation is experimental
+  await page.getByTestId('experimental-toggle').check();
+  await expect.poll(async () => (await settings()).experimental).toBe(true);
+  await expect(page.getByTestId('snav-video')).toBeVisible();
   // a fresh window reads the same
   await page.reload();
   await page.waitForURL(/^app:\/\/desk\//);
-  await expect(page.getByTestId('agency-toggle')).toBeChecked({ timeout: 30000 });
+  await expect(page.getByTestId('experimental-toggle')).toBeChecked({ timeout: 30000 });
   await expect(page.getByTestId('tidy')).toHaveValue('30');
-  await page.getByTestId('agency-toggle').uncheck();
+  await page.getByTestId('experimental-toggle').uncheck();
+  await expect.poll(async () => (await settings()).experimental).toBe(false);
   await hash('#/settings/general');
   await expect(page.getByTestId('theme-dark')).toHaveAttribute('aria-checked', 'true');
   await page.getByTestId('theme-light').click();

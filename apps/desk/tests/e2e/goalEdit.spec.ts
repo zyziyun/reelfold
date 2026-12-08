@@ -74,7 +74,7 @@ test('a made group says it is short of her number, and has its composer', async 
   await expect(page.getByTestId('goal-chat')).toBeVisible();
   await expect(page.getByTestId('goal-chat-input')).toHaveAttribute('placeholder', 'Tell this collection what to change…');
   await expect(page.getByTestId('goal-chat-chip')).toHaveText(['Make 3 more', 'Fill up to 4', 'Add a voice-over to all', 'Swap in other shots']);
-  await expect(page.getByTestId('goal-chat-ai')).toBeVisible();
+  await expect(page.getByTestId('goal-chat-ai')).toHaveCount(0); // the AI is chosen in Settings only
   await expect(page.getByTestId('goal-versions')).toHaveCount(0);
   await shot('E1-composer');
 });

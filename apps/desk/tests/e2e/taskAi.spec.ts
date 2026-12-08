@@ -5,10 +5,8 @@
 // a test key in MOONSHOT_API_KEY). Her default stays Claude Code throughout.
 //   1. the composer's AI chip: Kimi for THIS request -> the plan is made by Kimi (Claude is never asked), the request
 //      shows Kimi on its row and its run page, and the chip is back to her default for the next request
-//   2. a project's AI switched on its page -> the next AI step (a clip chat request) runs on it; switched back from
-//      the run page header -> the next one runs on Claude again
-//   3. `/model kimi` in the project's clip chat -> this project only (project.yaml), her default untouched, said so;
-//      "Make this my default" -> her default
+//   2. no per-project AI chip (the clip chat, the project page): a clip chat request runs on her default (Claude)
+//   3. a request keeps the default it was sent with even when the intake task has an older route
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -182,7 +180,7 @@ test('the AI is chosen in Settings only: no AI chip in the composer or on the ru
   await shot('T2-request-default');
 });
 
-test('a project’s AI switched on its page: the next AI step runs on it; switched back, Claude again', async () => {
+test('no per-project AI chip: the clip chat and the project page name no model; a clip request runs on her default', async () => {
   test.setTimeout(300000);
   await hash(`#/p/${id}/clip/talk`);
   await expect(page.getByTestId('editor')).toBeVisible({ timeout: 60000 });
@@ -190,53 +188,18 @@ test('a project’s AI switched on its page: the next AI step runs on it; switch
   await page.getByTestId('studio-ai-input').fill('/help');
   await page.getByTestId('studio-ai-input').press('Enter');
   await expect(page.getByTestId('chat-help-turn').last()).toBeVisible({ timeout: 30000 });
-  const chip = page.getByTestId('ce-provider-chip');
-  await expect(chip).toHaveAttribute('data-provider', 'claude-code', { timeout: 30000 });
-  await chip.click();
-  await page.getByTestId('ce-provider-chip-pick-kimi').click();
-  await expect(chip).toHaveAttribute('data-provider', 'kimi');
-  await expect.poll(projAi).toEqual({ provider: 'kimi' });
-  expect(routes().default.provider).toBe('claude-code');
+  await expect(page.getByTestId('ce-provider-chip')).toHaveCount(0);
   const before = { kimi: KIMI_LOG.length, claude: claudeCalls().length };
   await page.getByTestId('chat-input').fill('does this need any change?');
   await page.getByTestId('chat-input').press('Enter');
-  await expect(page.getByTestId('chat-ai').last().getByTestId('chat-say')).toHaveText('Kimi says it already reads well.', { timeout: 120000 });
-  expect(KIMI_LOG.length).toBe(before.kimi + 1);
-  expect(claudeCalls().length).toBe(before.claude);
-  // the switch is in the project's decisions log
-  expect(fs.readFileSync(path.join(projDir, 'state', 'autopilot.jsonl'), 'utf8')).toContain('"event": "ai"');
-  await shot('T3-project-kimi');
-  // back to her default from the project's own page: the next AI step is Claude's
-  await hash(`#/p/${id}/clips`);
-  const pchip = page.getByTestId('project-ai');
-  await expect(pchip).toHaveAttribute('data-provider', 'kimi', { timeout: 30000 });
-  await pchip.click();
-  await page.getByTestId('project-ai-default').click();
-  await expect(pchip).toHaveAttribute('data-own', '0');
-  await expect.poll(projAi).toBeNull();
-  await hash(`#/p/${id}/clip/talk`);
-  await expect(page.getByTestId('editor')).toBeVisible({ timeout: 60000 });
-  await page.getByTestId('studio-ai-input').fill('and now?');
-  await page.getByTestId('studio-ai-input').press('Enter');
   await expect(page.getByTestId('chat-ai').last().getByTestId('chat-say')).toHaveText('Claude says it already reads well.', { timeout: 120000 });
-  expect(KIMI_LOG.length).toBe(before.kimi + 1);
-  await noMissing();
-});
-
-test('/model kimi in the project’s chat switches this project only, says so; “Make this my default”', async () => {
-  test.setTimeout(240000);
-  const n = KIMI_LOG.length;
-  await page.getByTestId('chat-input').fill('/model kimi');
-  await page.getByTestId('chat-input').press('Enter');
-  const turn = page.getByTestId('chat-model-turn').last();
-  await expect(turn.getByTestId('model-reply')).toHaveText(/^This project now uses Kimi · .+, from its next AI step\. Your default stays Claude Code · CLI default\.$/, { timeout: 30000 });
-  await expect(page.getByTestId('ce-provider-chip')).toHaveAttribute('data-provider', 'kimi');
-  expect(projAi()?.provider).toBe('kimi');
-  expect(routes().default.provider).toBe('claude-code'); // her default untouched
-  expect(KIMI_LOG.length).toBe(n); // a command never reaches the model
-  await shot('T4-model-kimi');
-  await turn.getByTestId('model-make-default').click();
-  await expect.poll(() => routes().default.provider).toBe('kimi');
+  expect(KIMI_LOG.length).toBe(before.kimi);
+  expect(claudeCalls().length).toBe(before.claude + 1);
+  expect(projAi()).toBeNull();
+  await shot('T3-project-default');
+  await hash(`#/p/${id}/clips`);
+  await expect(page.getByTestId('project-title')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId('project-ai')).toHaveCount(0);
   await noMissing();
 });
 

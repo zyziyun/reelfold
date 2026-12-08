@@ -184,7 +184,7 @@ test('switching the default provider is explicit and shows up where AI runs', as
   await expect(page.getByTestId('ai-answered-by').first()).toBeVisible({ timeout: 15000 });
 });
 
-test('the model: the per-job page, and /model in Home’s composer (every job; never sent as a request)', async () => {
+test('the model: the per-job page; Home’s composer has no /model (the model is chosen in Settings only)', async () => {
   await hash('#/settings/ai/jobs');
   await expect(page.getByTestId('ai-routes')).toBeVisible();
   // the edit job has its own choice (Claude Code, from the chip): its own model
@@ -193,14 +193,10 @@ test('the model: the per-job page, and /model in Home’s composer (every job; n
   await page.getByTestId('route-edit-model').selectOption('');
   await hash('#/');
   await expect(page.getByTestId('composer')).toBeVisible();
+  // Home's composer has no slash commands: "/mo" is plain text
   await page.getByTestId('composer-input').fill('/mo');
-  await expect(page.getByTestId('composer-slash-model')).toBeVisible();
-  await page.getByTestId('composer-input').fill('/model opus');
-  await page.getByTestId('composer-input').press('Enter');
-  // Codex has no "opus": Claude Code does, so every job switches to Claude Code · Opus 5.5
-  await expect.poll(() => JSON.parse(fs.readFileSync(path.join(tmp, 'profile', 'llm-routes.json'), 'utf8')).default).toMatchObject({ provider: 'claude-code', model: 'claude-opus-5-5' });
-  await expect(page.getByTestId('composer-input')).toHaveValue('');
-  await expect(page.getByText('Switched to Claude Code · Opus 5.5')).toBeVisible();
+  await expect(page.getByTestId('composer-slash')).toHaveCount(0);
+  await page.getByTestId('composer-input').fill('');
 });
 
 for (const lang of ['zh-CN', 'en'] as const) {

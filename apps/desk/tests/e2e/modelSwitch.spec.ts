@@ -1,13 +1,10 @@
-// Switching the AI model (her report 2026-10-12: "/model" and "/model 5.5" in the clip chat got "Nothing to change
-// for that", the chip only said "AI: Claude Code"). REAL engine sidecar, isolated temp profile, window hidden, a
-// talking-head project made on autopilot by the real engine (fixture/real_project.py); the only stand-ins are the two
-// CLIs: ROOT/bin/claude answers like `claude -p` with the model it was given (--model, else "its default"
-// claude-opus-4-7[1m]) and logs its arguments; ROOT/bin/codex lists a ChatGPT login's models (`codex debug models`).
-// In the clip chat: "/" lists the commands; "/model" says what runs and offers a picker; a request is answered by the
-// CLI default; "/model 5.5" switches THIS PROJECT to Opus 5.5 (said in the thread, the chip shows it, project.yaml
-// keeps it, her default in the routes file stays) and the NEXT reply says claude-opus-5-5 (the CLI really got --model
-// claude-opus-5-5); "/model sonnet" -> Sonnet 5.5; "/foo" is not a command - and none of the commands ever reached
-// the model.
+// Choosing the AI model (her report 2026-10-12 asked for a clear switch; since the creator-workbench pass it lives in
+// Settings › AI only). REAL engine sidecar, isolated temp profile, window hidden, a talking-head project made on
+// autopilot by the real engine (fixture/real_project.py); the only stand-ins are the two CLIs: ROOT/bin/claude
+// answers like `claude -p` with the model it was given (--model, else "its default" claude-opus-4-7[1m]) and logs its
+// arguments; ROOT/bin/codex lists a ChatGPT login's models (`codex debug models`). The clip chat has no model chip and
+// no /model command (typing it opens Settings › AI); a request runs on the Settings model; Settings › AI shows the
+// model in use and Codex's config model her login cannot use.
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -83,13 +80,6 @@ if _bin:
 const calls = () => (fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as string[]) : []);
 const modelArg = (c: string[]) => (c.includes('--model') ? c[c.indexOf('--model') + 1] : null);
 const routes = () => JSON.parse(fs.readFileSync(path.join(tmp, 'profile', 'llm-routes.json'), 'utf8'));
-let projDir = '';
-// the project's own AI (project.yaml `ai`), as the engine reads it on each AI step
-const projAi = () => {
-  const yaml = fs.readFileSync(path.join(projDir, 'project.yaml'), 'utf8').replace(/\r\n/g, '\n');
-  const m = /\nai:\n((?: {2}.*\n)+)/.exec(yaml);
-  return m ? Object.fromEntries(m[1].trim().split('\n').map((l) => l.trim().split(': ').map((x) => x.replace(/^'|'$/g, '')))) : null;
-};
 
 test.describe.configure({ mode: 'serial' });
 
@@ -129,7 +119,6 @@ test.beforeAll(async () => {
   const find = async () => (await api<{ items: { id: string; dir: string }[] }>('/api/history')).items.find((i) => fs.realpathSync(i.dir) === fs.realpathSync(fx.dir))?.id ?? '';
   await expect.poll(find, { timeout: 60000 }).not.toBe('');
   id = await find();
-  projDir = fx.dir;
 });
 
 test.afterAll(async () => {
@@ -150,85 +139,35 @@ async function say(text: string) {
   await input().press('Enter');
 }
 
-test('/model in the clip chat: what runs, a picker; a request uses the CLI default', async () => {
+test('the model is chosen in Settings only: no chip in the clip chat, /model opens Settings › AI', async () => {
   test.setTimeout(240000);
   await hash(`#/p/${id}/clip/talk`);
   await expect(page.getByTestId('editor')).toBeVisible({ timeout: 60000 });
-  await page.getByTestId('studio-ai-input').fill('/model');
-  await page.getByTestId('studio-ai-input').press('Enter');
-  const turn = page.getByTestId('chat-model-turn').last();
-  await expect(turn).toBeVisible({ timeout: 30000 });
-  await expect(turn.getByTestId('model-current')).toHaveText('Using Claude Code · CLI default.');
-  await expect(turn.getByTestId('model-picker')).toBeVisible();
-  await expect(turn.getByTestId('model-pick-claude-opus-5-5')).toBeVisible();
-  await expect(page.getByTestId('ce-provider-chip')).toContainText('Claude Code · CLI default');
-  expect(calls()).toEqual([]); // a command is never sent to the model
-  // "/" lists the commands, /model first, /help last
+  await page.getByTestId('studio-ai-toggle').click();
+  await expect(input()).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId('ce-provider-chip')).toHaveCount(0);
+  // "/" lists the tools and /help: no /model
   await input().fill('/');
-  await expect(page.getByTestId('slash-menu').getByRole('option')).toHaveText([/\/model/, /\/trim/, /\/captions/, /\/effect/, /\/cover/, /\/export/, /\/help/]);
+  await expect(page.getByTestId('slash-menu').getByRole('option')).toHaveText([/\/trim/, /\/captions/, /\/effect/, /\/cover/, /\/export/, /\/help/]);
   await input().fill('');
-  // a request: answered by Claude Code on its own default (no --model), and the reply says which model that was
+  // a request: answered by Claude Code on its own default (no --model), with no cost / model line under the reply
   await say('does this need any change?');
-  await expect(page.getByTestId('chat-ai').last().getByTestId('chat-cost')).toContainText('Claude Code · claude-opus-4-7[1m]', { timeout: 120000 });
-  await expect(page.getByTestId('chat-ai').last().getByTestId('chat-say')).toHaveText('It already reads well.'); // the model's own words
+  await expect(page.getByTestId('chat-ai').last().getByTestId('chat-say')).toHaveText('It already reads well.', { timeout: 120000 });
+  await expect(page.getByTestId('chat-cost')).toHaveCount(0);
   expect(calls().length).toBe(1);
   expect(modelArg(calls()[0])).toBeNull();
-  await shot('M1-model-current');
-});
-
-test('/model 5.5 switches to Opus 5.5: said in the thread, on the chip, and the next reply runs on it', async () => {
-  test.setTimeout(240000);
+  // typing /model takes her to where the model is chosen; nothing reaches the model
   await say('/model 5.5');
-  const reply = page.getByTestId('chat-model-turn').last().getByTestId('model-reply');
-  await expect(reply).toHaveText('This project now uses Claude Code · Opus 5.5, from its next AI step. Your default stays Claude Code · CLI default.', { timeout: 30000 });
-  await expect(page.getByTestId('ce-provider-chip')).toHaveAttribute('data-model', 'claude-opus-5-5');
-  await expect(page.getByTestId('ce-provider-chip')).toContainText('Claude Code · Opus 5.5');
-  expect(projAi()).toEqual({ provider: 'claude-code', model: 'claude-opus-5-5' });
-  expect(routes().default.model ?? null).toBeNull(); // her default is untouched: only this project switched
+  await expect(page.getByTestId('ai-accounts')).toBeVisible({ timeout: 30000 });
   expect(calls().length).toBe(1);
-  await say('and now?');
-  await expect(page.getByTestId('chat-ai').last().getByTestId('chat-cost')).toContainText('Claude Code · claude-opus-5-5', { timeout: 120000 });
-  expect(modelArg(calls()[calls().length - 1])).toBe('claude-opus-5-5');
-  await shot('M2-model-switched');
-});
-
-test('/model sonnet -> the newest Sonnet; the picker; unknown commands never reach the model', async () => {
-  test.setTimeout(120000);
-  const n = calls().length;
-  await say('/model sonnet');
-  await expect(page.getByTestId('chat-model-turn').last().getByTestId('model-reply')).toHaveText(/Sonnet 5\.5/, { timeout: 30000 });
-  await expect(page.getByTestId('ce-provider-chip')).toHaveAttribute('data-model', 'claude-sonnet-5-5');
-  // nothing matches: said so, nothing changes
-  await say('/model 4.7');
-  await expect(page.getByTestId('chat-model-turn').last().getByTestId('model-reply')).toHaveText(/No model matches “4\.7”\. Try one of: Opus 5\.5, Sonnet 5\.5/, { timeout: 30000 });
-  await expect(page.getByTestId('ce-provider-chip')).toHaveAttribute('data-model', 'claude-sonnet-5-5');
-  // the picker of a fresh /model: Haiku
-  await say('/model');
-  await page.getByTestId('chat-model-turn').last().getByTestId('model-pick-claude-haiku-5-5').click();
-  await expect(page.getByTestId('chat-model-turn').last().getByTestId('model-reply')).toHaveText(/Haiku 5\.5/, { timeout: 30000 });
-  // an earlier /model keeps what ran then (not what runs now), and only the newest one has the picker
-  await expect(page.getByTestId('chat-model-turn').first().getByTestId('model-current')).toHaveText('Using Claude Code · CLI default.');
-  await expect(page.getByTestId('model-picker')).toHaveCount(0);
-  expect(projAi()).toEqual({ provider: 'claude-code', model: 'claude-haiku-5-5' });
-  expect(routes().default.model ?? null).toBeNull();
-  // the chip's menu offers the same models
-  await page.getByTestId('ce-provider-chip').click();
-  await page.getByTestId('ce-provider-chip-model-claude-opus-5-5').click();
-  await expect(page.getByTestId('ce-provider-chip')).toHaveAttribute('data-model', 'claude-opus-5-5');
-  await say('/foo');
-  await expect(page.getByTestId('chat-help-turn').last()).toContainText('“/foo” isn’t a command.', { timeout: 30000 });
-  await expect(page.getByTestId('chat-help-turn').last().getByTestId('slash-help')).toContainText('/model');
-  expect(calls().length).toBe(n); // none of these went to the model
-  const missing = await page.evaluate(() => document.body.innerText.match(/⟦[^⟧]+⟧|\b(?:mdl|ce|aiacc)\.[a-z][\w.-]+/g));
-  expect(missing).toBeNull();
-  await shot('M3-commands');
+  await shot('M1-no-model-chip');
 });
 
 test('Settings › AI: the model of the AI in use, and Codex’s config model her login cannot use', async () => {
   test.setTimeout(120000);
   await hash('#/settings/ai');
   await expect(page.getByTestId('ai-accounts')).toBeVisible({ timeout: 30000 });
-  // the clip chat's /model switched only that project: her default is still the CLI's own model
+  // nothing switched the model so far: her default is still the CLI's own model
   await expect(page.getByTestId('model-select-claude-code')).toHaveValue('', { timeout: 30000 });
   await page.getByTestId('model-select-claude-code').selectOption('claude-opus-5-5');
   await expect.poll(() => routes().default.model ?? routes().models?.['claude-code'] ?? null).toBe('claude-opus-5-5');

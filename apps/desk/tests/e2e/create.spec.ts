@@ -55,7 +55,7 @@ test.describe('Create on', () => {
 
   test.beforeAll(async () => {
     // the fake microphone only beeps: fixture/rec_words.py transcribes it (a stopped take opens in the editor)
-    ({ app, page } = await launch({ DESK_CREATE: '1', DESK_E2E_FAKE_MEDIA: '1', VSTUDIO_OUTPUT_TRANSCRIBER: `${path.join(import.meta.dirname, 'fixture', 'rec_words.py')}:words` }, 'on'));
+    ({ app, page } = await launch({ DESK_CREATE: '1', DESK_EXPERIMENTAL: '1', DESK_E2E_FAKE_MEDIA: '1', VSTUDIO_OUTPUT_TRANSCRIBER: `${path.join(import.meta.dirname, 'fixture', 'rec_words.py')}:words` }, 'on'));
     // the mockups are light: screenshots in notebook-light
     await page.evaluate(() => window.desk.setSettings({ theme: 'notebook-light' }));
     await page.reload();
@@ -392,14 +392,16 @@ test.describe('Create off', () => {
     const { app, page } = await launch({ DESK_CREATE: '0' }, 'off');
     try {
       await expect(page.getByTestId('home')).toBeVisible({ timeout: 30000 });
-      await expect(page.getByTestId('home-start-from')).toHaveCount(0);
+      // the four starts fill in the request (no Create call); no formats, no Record yourself
+      await expect(page.getByTestId('home-start')).toHaveCount(4);
+      await expect(page.locator('a[data-testid^="create-fmt-"]')).toHaveCount(0);
       await expect(page.getByTestId('composer-record')).toHaveCount(0);
       await page.evaluate(() => (location.hash = '#/create/s/x/bible'));
       await expect(page.getByTestId('home')).toBeVisible();
       await page.evaluate(() => (location.hash = '#/create/new'));
       await expect(page.getByTestId('home')).toBeVisible();
       await expect(page.getByTestId('create-new')).toHaveCount(0);
-      await expect(page.getByTestId('home-start-from')).toHaveCount(0);
+      await expect(page.locator('a[data-testid^="create-fmt-"]')).toHaveCount(0);
       await page.evaluate(() => (location.hash = '#/settings'));
       await expect(page.getByTestId('settings-general')).toBeVisible();
       await expect(page.getByTestId('settings-create')).toHaveCount(0);
@@ -410,6 +412,38 @@ test.describe('Create off', () => {
         return (await r.json()) as string[];
       });
       expect(roots.some((r) => r.includes('create-mock'))).toBe(false);
+    } finally {
+      await closeApp(app);
+    }
+  });
+});
+
+test.describe('Create on, experimental off (the default)', () => {
+  test('Home starts from four kinds of video plus Record yourself; the AI series stay behind Settings › Advanced', async () => {
+    const { app, page } = await launch({ DESK_CREATE: '1' }, 'exp-off');
+    try {
+      await expect(page.getByTestId('home')).toBeVisible({ timeout: 30000 });
+      const starts = page.getByTestId('home-start');
+      await expect(starts).toHaveCount(4);
+      expect(await starts.evaluateAll((xs) => xs.map((x) => x.getAttribute('data-start')))).toEqual(['talking', 'long', 'vlog', 'promo']);
+      await expect(page.locator('a[data-testid^="create-fmt-"]')).toHaveCount(0);
+      await expect(page.getByTestId('home-start-script')).toHaveCount(0);
+      await expect(page.getByTestId('home-create-learning')).toHaveCount(0);
+      await expect(page.getByTestId('composer-record')).toHaveAttribute('href', '#/create/record');
+      // a start fills in the request; nothing is sent until Make it
+      await starts.filter({ hasText: 'Make a vlog' }).click();
+      await expect(page.getByTestId('composer-input')).toHaveValue('Make a vlog from these clips and photos, with music');
+      // planning a new AI series is not reachable by link
+      await page.evaluate(() => (location.hash = '#/create/new/sketch'));
+      await expect(page.getByTestId('home')).toBeVisible();
+      await expect(page.getByTestId('create-new')).toHaveCount(0);
+      // Settings › Advanced › Experimental turns them on
+      await page.evaluate(() => (location.hash = '#/settings/advanced'));
+      await expect(page.getByTestId('snav-video')).toHaveCount(0);
+      await page.getByTestId('experimental-toggle').check();
+      await expect(page.getByTestId('snav-video')).toBeVisible();
+      await page.evaluate(() => (location.hash = '#/'));
+      await expect(page.locator('a[data-testid^="create-fmt-"]')).toHaveCount(5, { timeout: 30000 });
     } finally {
       await closeApp(app);
     }

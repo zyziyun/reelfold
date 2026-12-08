@@ -53,8 +53,8 @@ test('the app is Reelfold: name, About panel, menu', async () => {
 test('engine starts (mock); the app lands on Home; All projects (the Inbox its filter) is the Studio list; Publish; Settings', async () => {
   await expect(page.getByTestId('engine-status')).toHaveAttribute('data-mode', 'mock', { timeout: 30000 });
   await expect(page.getByTestId('home')).toBeVisible();
-  await expect(page.locator('.side a.nav')).toHaveCount(4);
-  for (const n of ['nav-home', 'nav-projects', 'nav-publish', 'nav-settings']) await expect(page.getByTestId(n)).toBeVisible();
+  await expect(page.locator('.side a.nav')).toHaveCount(5);
+  for (const n of ['nav-home', 'nav-projects', 'nav-publish', 'nav-numbers', 'nav-settings']) await expect(page.getByTestId(n)).toBeVisible();
   // the Inbox and All projects open the Studio list (its Needs you filter / all of it)
   for (const h of ['#/inbox', '#/projects']) {
     await page.evaluate((x) => (location.hash = x), h);
@@ -76,7 +76,7 @@ test('engine refuses requests without the token', async () => {
   expect(r).toBe(401);
 });
 
-test('board, review and job detail render (per-batch tools behind the project page)', async () => {
+test('a project page opens from the Studio; the retired batch board link no longer opens a board', async () => {
   const id = await page.evaluate(async () => {
     const info = await window.desk.engineInfo();
     const b = await (await fetch(info.baseUrl + '/api/batches', { headers: { Authorization: `Bearer ${info.token}` } })).json();
@@ -86,13 +86,11 @@ test('board, review and job detail render (per-batch tools behind the project pa
   await page.getByTestId('studio-row').filter({ hasText: 'demo-course' }).first().click();
   await page.getByTestId('hub-open').click();
   await expect(page.getByTestId('project-title')).toHaveText('demo-course');
+  // the retired per-batch board / review links open the project instead
   await page.evaluate((x) => (location.hash = `#/b/${x}/board`), id);
-  await expect(page.locator('.lane').first()).toBeVisible();
-  await expect(page.locator('.jcard').first()).toBeVisible();
-  await page.evaluate((x) => (location.hash = `#/b/${x}/review`), id);
-  await expect(page.locator('.rcard').first()).toBeVisible();
-  await page.locator('.rcard').first().dblclick();
-  await expect(page.locator('.transcript').first()).toBeVisible();
+  await expect(page.getByTestId('engine-status')).toBeVisible();
+  await expect(page.locator('.lane')).toHaveCount(0);
+  await expect(page.locator('.jcard')).toHaveCount(0);
 });
 
 test('publish: fill is refused until the package list is confirmed', async () => {

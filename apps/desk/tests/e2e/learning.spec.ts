@@ -10,7 +10,7 @@ let app: ElectronApplication;
 let page: Page;
 let workspaceId = '';
 const source = path.join(tmp, 'source.mp4');
-const env = { ...process.env, DESK_USER_DATA: path.join(tmp, 'profile'), VSTUDIO_HOME: path.join(tmp, 'vhome'), VSTUDIO_CACHE: path.join(tmp, 'cache'), VSTUDIO_DEFAULT_PERSONA: '1', VSTUDIO_BATCH_BENCH: path.join(tmp, 'bench.json'), DESK_HISTORY_WATCH: '', DESK_ENGINE_MOCK: '', DESK_CREATE: '1', DESK_STUDIO: '1', DESK_HIDE_WINDOW: '1', DESK_E2E_FAKE_MEDIA: '1', DESK_SKIP_FIRST_RUN: '1', VITE_DEV_SERVER_URL: '', ...Object.fromEntries(['', '_INTAKE', '_SEGMENT_PLAN', '_PLANNER', '_COPY'].map((k) => [`VSTUDIO_LLM${k}_PROVIDER`, 'none'])) };
+const env = { ...process.env, DESK_USER_DATA: path.join(tmp, 'profile'), VSTUDIO_HOME: path.join(tmp, 'vhome'), VSTUDIO_CACHE: path.join(tmp, 'cache'), VSTUDIO_DEFAULT_PERSONA: '1', VSTUDIO_BATCH_BENCH: path.join(tmp, 'bench.json'), DESK_HISTORY_WATCH: '', DESK_ENGINE_MOCK: '', DESK_CREATE: '1', DESK_EXPERIMENTAL: '1', DESK_STUDIO: '1', DESK_HIDE_WINDOW: '1', DESK_E2E_FAKE_MEDIA: '1', DESK_SKIP_FIRST_RUN: '1', VITE_DEV_SERVER_URL: '', ...Object.fromEntries(['', '_INTAKE', '_SEGMENT_PLAN', '_PLANNER', '_COPY'].map((k) => [`VSTUDIO_LLM${k}_PROVIDER`, 'none'])) };
 test.beforeAll(async () => {
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=red:s=640x360:r=30:d=6', '-f', 'lavfi', '-i', 'sine=frequency=500:duration=6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', source]);
   app = await electron.launch({ args: [path.resolve(import.meta.dirname, '../..')], env });

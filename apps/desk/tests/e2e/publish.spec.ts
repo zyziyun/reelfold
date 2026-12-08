@@ -50,7 +50,7 @@ test.afterAll(async () => {
 
 const hash = (h: string) => page.evaluate((x) => (location.hash = x), h);
 
-test('the top-left is the app, not a workspace; clients only in agency mode', async () => {
+test('the top-left is the app, not a workspace; no client screens', async () => {
   await expect(page.getByTestId('home')).toBeVisible({ timeout: 30000 });
   await expect(page.getByTestId('app-brand')).toContainText('Reelfold');
   await expect(page.getByTestId('workspace')).toHaveCount(0);
@@ -61,19 +61,12 @@ test('the top-left is the app, not a workspace; clients only in agency mode', as
   await hash('#/settings/advanced');
   await expect(page.getByTestId('settings-nav')).toBeVisible();
   await expect(page.locator('nav.side')).not.toContainText(/All projects|全部项目/); // Settings has its own sub-nav
-  const toggle = page.getByTestId('agency-toggle');
-  await expect(toggle).not.toBeChecked();
+  await expect(page.getByTestId('agency-toggle')).toHaveCount(0);
   await expect(page.getByTestId('open-clients')).toHaveCount(0);
-  await toggle.check();
-  await expect(page.getByTestId('open-clients')).toBeVisible();
   await page.getByTestId('settings-back').click();
   await expect(page.getByTestId('projects')).toBeVisible(); // back to where she was
-  await expect(page.getByTestId('projects-client')).toBeVisible();
-  await hash('#/settings/advanced');
-  await page.getByTestId('agency-toggle').uncheck();
-  await expect(page.getByTestId('open-clients')).toHaveCount(0);
-  await hash('#/clients'); // without agency mode the clients screen is not reachable
-  await expect(page.getByTestId('settings-general')).toBeVisible();
+  await hash('#/clients'); // the retired client screens land on Home
+  await expect(page.getByTestId('home')).toBeVisible();
   await hash('#/settings/accounts');
   await expect(page.getByTestId('settings-channels')).toBeVisible();
 });
