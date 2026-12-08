@@ -952,6 +952,18 @@ def detect(words, audio=None, ranges=None, profile=None, overrides=None, dropped
                 if why:
                     r["t0"], r["t1"] = round(max(lo, a), 3), round(min(hi, b), 3)
                     r["reason"] += f"; {why}"
+            if r["kind"] == "filler" and r["conf"] >= 0.9 and r.get("cut_to") is None and \
+                    norm(r["text"]) in HESITATION:
+                # a plain um / uh / 嗯 goes whole: at least its own whisper span, never into the kept neighbours
+                # (Kokoro / fast speech run "this, uh, really" together: no quiet run, the energy edges sat
+                # inside the "uh" and left half of it audible)
+                wi, wj = W[r["i"]], W[r["j"]]
+                P = W[r["i"] - 1] if r["i"] > 0 else None
+                N = W[r["j"] + 1] if r["j"] + 1 < len(W) else None
+                if r["t0"] > wi["t"]:
+                    r["t0"] = round(min(r["t0"], max(lo, P["te"] if P else lo, wi["t"])), 3)
+                if r["t1"] < wj["te"]:
+                    r["t1"] = round(max(r["t1"], min(hi, N["t"] if N else hi, wj["te"])), 3)
             if en is None:
                 r["conf"] = max(0.0, r["conf"] - 0.1)
                 r["reason"] += " (no audio: edges from whisper times)"
@@ -1648,6 +1660,15 @@ def syllable_edges(words, en, a, b, removed, max_shift=None):
                 v = min(cands, key=lambda v: abs(v - b))
                 return a, v, (f"end {b:.2f} -> {v:.2f}s: {n} syllable(s) removed, {c} were inside the cut "
                               "(syllable count)")
+            # no valley between the removed word's last nucleus and the kept word (a drawn "Um," running into
+            # "the": one bump): the cut goes to the quietest point after that nucleus, before the kept word starts
+            after = [t for t in pk if t > b]
+            p = after[n - c - 1] if len(after) >= n - c else None
+            if p is not None and p <= removed[-1]["te"] + 0.05 and p + 0.06 <= nxt["t"]:
+                v = round(min(en.quietest(p + 0.03, nxt["t"]), nxt["t"]), 3)
+                if b < v <= b + ms + 0.15:
+                    return a, v, (f"end {b:.2f} -> {v:.2f}s: the removed word's last syllable at {p:.2f}s was "
+                                  "outside the cut (syllable count)")
     elif sb and not sa and prv is not None:
         c = cnt(a, b)
         if c < n:
@@ -1658,6 +1679,13 @@ def syllable_edges(words, en, a, b, removed, max_shift=None):
                 v = min(cands, key=lambda v: abs(v - a))
                 return v, b, (f"start {a:.2f} -> {v:.2f}s: {n} syllable(s) removed, {c} were inside the cut "
                               "(syllable count)")
+            before = [t for t in pk if t < a]
+            p = before[-(n - c)] if len(before) >= n - c else None
+            if p is not None and p >= removed[0]["t"] - 0.05 and p - 0.06 >= prv["te"]:
+                v = round(max(en.quietest(prv["te"], p - 0.03), prv["te"]), 3)
+                if a - ms - 0.15 <= v < a:
+                    return v, b, (f"start {a:.2f} -> {v:.2f}s: the removed word's first syllable at {p:.2f}s was "
+                                  "outside the cut (syllable count)")
     return a, b, ""
 
 
