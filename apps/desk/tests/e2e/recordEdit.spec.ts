@@ -777,8 +777,9 @@ test.describe('record -> edit -> pickup', () => {
     // the "um" was cut automatically: a marker in the transcript + the card that brings it back
     await expect(page.getByTestId('auto-clean-card')).toBeVisible();
     await expect(page.getByTestId('cut-marker').first()).toContainText('um');
-    // Raw camera footage has no burned captions. Lack of a style-editable track is not evidence of them.
-    await expect(page.getByTestId('ci-caps-burned')).toHaveText('There is no caption track whose style can be edited here.');
+    // Raw camera footage has no burned captions: the take offers captions from what was said, in plain words
+    await expect(page.getByTestId('ci-caps-none')).toContainText('No captions yet.');
+    await expect(page.getByTestId('ci-caps-add')).toBeVisible();
     await shot(page, 'R2-lands-in-editor');
   });
 

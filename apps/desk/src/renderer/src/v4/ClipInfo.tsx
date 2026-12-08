@@ -100,8 +100,22 @@ const POS = ['bottom', 'middle', 'top'] as const;
 
 export function CaptionLooks({ doc, edit }: { doc: OutputDoc; edit: EditFn }) {
   const can = doc.caps.caption_style !== false && (!!doc.caps.captions_ours || doc.captions.some((c) => c.added));
-  // Capability absence does not establish that source pixels contain burned captions.
-  if (!can) return <p className="ci-note" data-testid="ci-caps-burned">{t('ci.capsBurned')}</p>;
+  // Capability absence does not establish that source pixels contain burned captions. A clip with a transcript and
+  // no captions yet (a recorded take) offers them, over the clean picture when nothing is burned in.
+  if (!can) {
+    const add = doc.caps.caption_add !== false && doc.caps.burned_captions !== true && doc.words.length > 0 && !doc.captions.length;
+    if (!add) return <p className="ci-note" data-testid="ci-caps-burned">{t('ci.capsBurned')}</p>;
+    const ops: EditOp[] = [{ op: 'caption_add', from_transcript: true }];
+    if (doc.caps.burned_captions === false) ops.push({ op: 'caption_placement', mode: 'none' });
+    return (
+      <div className="ci-chips" data-testid="ci-caps-none">
+        <span className="ci-note">{t('ci.capsNone')}</span>
+        <button className="ci-chip" onClick={() => void edit(ops)} data-testid="ci-caps-add">
+          {t('ci.capsAdd')}
+        </button>
+      </div>
+    );
+  }
   const s = (doc.caption_style ?? {}) as Record<string, unknown>;
   const look = lookOf(s);
   const pos = (s.position as string) ?? 'bottom';
