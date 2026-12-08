@@ -186,6 +186,16 @@ export function keptSeconds(keep: [number, number][]): number {
   return keep.reduce((s, [a, b]) => s + (b - a), 0);
 }
 
+/** A time on the original file -> the same moment in the edit (kept ranges played back to back, at ``speed``). */
+export function keptTime(keep: [number, number][], t: number, speed = 1): number {
+  let out = 0;
+  for (const [a, b] of keep) {
+    if (t <= a) break;
+    out += Math.min(t, b) - a;
+  }
+  return out / (speed || 1);
+}
+
 /** Words inside an applied cut collapse to one "✂ cut 2.7 s" marker: index of the first word -> the cut. */
 type AppliedCut = { start: number; end: number; index: number; why?: string };
 

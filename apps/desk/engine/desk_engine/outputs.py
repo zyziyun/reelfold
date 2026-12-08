@@ -972,6 +972,8 @@ class Outputs:
                 else:
                     files[k] = dict(files[k], **row)
             c["files"] = files
+            if p.get("duration"):                   # the edited length (cuts, speed), not the original file's
+                c["duration"] = p["duration"]
             cov = (p if p.get("cover") else next((r for r in fin.values() if r.get("cover")), None)) or {}
             c["cover"] = cov.get("cover") or c.get("cover")
             if cov.get("cover"):                    # replaced in place by every render too: its URL keys on the render

@@ -33,6 +33,10 @@ export interface PlayerProps {
   effects?: EffectInstance[];
   /** ranges skipped while playing (inner cuts) and the kept window (trim) */
   cuts?: { start: number; end: number }[];
+  /** the edited length while the original plays with its edits applied (cuts, speed): the time shown is the edit's,
+   * ``outTime`` maps the file's time to it */
+  length?: number;
+  outTime?: (t: number) => number;
   trim?: { start: number; end: number } | null;
   marks?: number[];
   /** chapter / edit ticks on the scrub bar (amber draft, teal applied) */
@@ -509,7 +513,7 @@ export const Player = forwardRef<PlayerApi, PlayerProps>(function Player(p, ref)
           <StepForward className="ico" />
         </button>
         <span className="tc num" data-testid="timecode">
-          <TC v={timecode(cur, fps)} /> <span className="of">/ {fmtLen(dur)}</span>
+          <TC v={timecode(p.outTime ? p.outTime(cur) : cur, fps)} /> <span className="of">/ {fmtLen(p.length ?? dur)}</span>
         </span>
         {rate !== 0 && rate !== 1 && <span className="muted num">{rate > 0 ? `${rate}×` : `◀ ${-rate}×`}</span>}
         <span className="sp" />

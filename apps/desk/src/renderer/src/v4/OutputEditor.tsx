@@ -25,7 +25,7 @@ import { projectHref, selHref, triageStep, useTriageState } from '../lib/nav';
 import { useRouteQuery } from '../lib/router';
 import { markers, type Primary } from '../lib/chatEdit';
 import { AutoCommit, COMMIT_DELAY_MS, draftKey, draftsKey, loadDrafts, storeCommitted, subtractDrafts, useTextCuts } from '../lib/textCuts';
-import { defaultTab, draftOps, draftSpans, fixInCue, hasDrafts, joinWords, keepToCuts, keptSeconds, segments, wordRuns, type Drafts } from '../lib/transcript';
+import { defaultTab, draftOps, draftSpans, fixInCue, hasDrafts, joinWords, keepToCuts, keptSeconds, keptTime, segments, wordRuns, type Drafts } from '../lib/transcript';
 import { CHAT_MAX, CHAT_MIN, MIN_LOWER, MIN_STAGE, PRESETS, useSplit, type LowerTab } from '../lib/useSplit';
 import { useBox, usePane } from '../lib/panes';
 import { Splitter } from './Splitter';
@@ -840,6 +840,8 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   const finishing = !!doc.recording && !doc.recording.finished;
   const postPfs = sched.g ? sched.g.posts.filter((x) => x.enabled !== false).map((x) => x.platform.split(':')[0]) : sched.pfs;
   const openExport = () => (setAi((a) => ({ ...a, open: true, all: false })), window.setTimeout(() => chat.current?.openCard('export'), 30));
+  // the original plays with the edit applied (not its fresh render): the player says the edit's length, not the file's
+  const edLength = !useFresh && !other && Math.abs(durNow - doc.duration) > 0.05 ? durNow : null;
   const playerCuts = useFresh
     ? []
     : [...view.cuts, ...(pending ? keepToCuts(keep, doc.duration).filter((c) => !view.cuts.some((v) => Math.abs(v.start - c.start) < 0.01 && Math.abs(v.end - c.end) < 0.01)) : []), ...pinCuts.map(([a, b]) => ({ start: a, end: b }))];
@@ -890,6 +892,8 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
         effects={view.effects}
         cuts={playerCuts}
         trim={useFresh ? null : view.trim}
+        length={edLength ?? undefined}
+        outTime={edLength != null ? (x) => keptTime(appliedKeep, x, speed) : undefined}
         onTime={onTime}
         onPlaying={setPlaying}
         onSkip={onSkip}
