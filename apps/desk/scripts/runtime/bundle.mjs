@@ -259,7 +259,7 @@ async function verify() {
     `import shutil; ff = m.ffmpeg_bin(); assert ff.startswith(${JSON.stringify(path.join(OUT, 'ffmpeg'))}), ff; print('ok', ff, '${asr}')`], { env });
   if (target === 'darwin-arm64') {
     // This older audited wheel is tested against our current NumPy ABI, not just imported.
-    run(pyExe(), ['-c', 'import mediapipe as mp, numpy as np; assert mp.__version__ == "0.10.14"; ' +
+    run(pyExe(), ['-c', 'import mediapipe as mp, numpy as np; assert mp.__version__ == "0.10.15"; ' +
       'a = np.zeros((2, 3, 3), dtype=np.uint8); im = mp.Image(image_format=mp.ImageFormat.SRGB, data=a); ' +
       'assert np.array_equal(im.numpy_view(), a); print("telemetry-free vision SDK / NumPy buffer ok")'], { env });
   }
