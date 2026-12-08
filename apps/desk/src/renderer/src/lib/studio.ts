@@ -67,7 +67,9 @@ export function clipOf(x: InboxItem): string | null {
 
 function clipGroup(c: Clip, mine: CalendarPost[], ask: boolean, projectRunning: boolean, halted: 'stopped' | 'failed' | null = null): { group: StudioGroup; tone: StudioRow['tone']; post: CalendarPost | null; posted: boolean } {
   const st = clipStatus(c);
-  const made = c.files.length > 0 && c.state !== 'running' && c.state !== 'queued' && c.state !== 'planned';
+  // planned with its files while the project is not running: made (her review answer set the job back to planned
+  // for its last steps - dogfood 2026-12-08 showed a reviewed clip as "In progress · Not started")
+  const made = c.files.length > 0 && c.state !== 'running' && c.state !== 'queued' && (c.state !== 'planned' || !projectRunning);
   const on = mine.filter((p) => p.enabled !== false);
   const next = on.filter((p) => p.state !== 'posted').sort((a, b) => a.at.localeCompare(b.at))[0] ?? null;
   const last = on.filter((p) => p.state === 'posted').sort((a, b) => b.at.localeCompare(a.at))[0] ?? null;

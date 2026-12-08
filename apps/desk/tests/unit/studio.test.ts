@@ -45,6 +45,13 @@ describe('studio rows', () => {
     expect(studioRows([take], [], files, [post('take', 'recording', 'planned')], [], NOW)[0].group).toBe('scheduled');
   });
 
+  it('a reviewed clip whose job went back to planned is made, not "In progress · Not started", while nothing runs', () => {
+    const reviewed = clip('s001', { state: 'planned', review: 'approved' } as Partial<Clip>);
+    expect(studioRows([item('cccccccccccc')], [], { cccccccccccc: [reviewed] }, [], [], NOW)[0].group).toBe('ready');
+    const running = item('cccccccccccc', { status: 'in-progress', live: { state: 'running', status: 'running', stage: 'export', progress: 0.5, eta: 240, needs_you: false, heartbeat: NOW } });
+    expect(studioRows([running], [], { cccccccccccc: [reviewed] }, [], [], NOW).find((r) => r.kind === 'clip')!.group).toBe('run');
+  });
+
   it('a finished take is one row, ready to post (the engine stops calling it a source once Finish made it)', () => {
     const done = item('take', { kind: 'work', recording_source: false });
     const rows2 = studioRows([done], [], { take: [clip('recording')] }, [], [], NOW);

@@ -247,6 +247,19 @@ export function Studio({ id, clip }: { id?: string; clip?: string }) {
   const cur =
     (selKey ? (allRows.find((r) => r.key === selKey) ?? (id && !clip ? allRows.find((r) => r.item === id && r.kind === 'clip') : undefined)) : null) ??
     (!id && q.sel && lastReq.current?.r?.id === q.sel ? lastReq.current : null);
+  // the video says Needs you but its question is not in the inbox yet (the run marks the clip before it writes the
+  // ask; dogfood 2026-12-08 showed the page with no question until something else reloaded it): look again a few
+  // times so the question shows on the page by itself
+  const waitAsk = cur?.kind === 'clip' && cur.tone === 'you' && !cur.ask ? cur.key : null;
+  useEffect(() => {
+    if (!waitAsk) return;
+    let n = 0;
+    const iv = window.setInterval(() => {
+      inbox.reload();
+      if (++n >= 10) window.clearInterval(iv);
+    }, 1500);
+    return () => window.clearInterval(iv);
+  }, [waitAsk]); // eslint-disable-line react-hooks/exhaustive-deps
   // the request became its project: the address follows (Back, a reload and the list's highlight all agree)
   useEffect(() => {
     if (madeRow && !id) history.replaceState(null, '', rowHref(madeRow));
