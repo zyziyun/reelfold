@@ -12,6 +12,7 @@
 //   Going out today - a thin strip of today's posts
 //   quiet     - "All clear" + Continue tiles; first run - the sample
 // Every project / clip / post on the page is the same link as everywhere else (lib/nav).
+import { ArtBand } from '../components/ArtBand';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, CalendarDays, Check, ChevronDown, Circle, Clapperboard, File as FileIcon, FileText, Film, Folder, FolderOpen, Image as ImageIcon, Music, Paperclip, Play, Plus, Sparkles, Video, X } from 'lucide-react';
 import type { HistoryItem } from '../../../shared/v02';
@@ -271,6 +272,7 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
   const planning = false;
   return (
     <div className="scroll ux-home" data-testid="home">
+      <ArtBand className="home" testId="home-art" />
       <div className="pg">
         {!planning && (
           <div className={`ux-hello ${firstRun ? 'first' : ''}`}>

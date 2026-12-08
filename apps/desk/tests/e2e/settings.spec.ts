@@ -45,14 +45,15 @@ test('its own sub-nav with status dots and the version; Back returns where she w
   await expect(page.getByTestId('inbox')).toBeVisible({ timeout: 30000 });
   await page.getByTestId('nav-settings').click();
   await expect(page.getByTestId('settings-nav')).toBeVisible();
-  await expect(page.getByTestId('nav-home')).toHaveCount(0); // the app sidebar is replaced
+  await expect(page.getByTestId('nav-home')).toBeVisible(); // Settings opens inside the app shell, the sidebar stays
+  await expect(page.getByTestId('nav-settings')).toHaveClass(/\bon\b/);
   for (const s of ['general', 'ai', 'accounts', 'advanced']) await expect(page.getByTestId(`snav-${s}`)).toBeVisible();
   await expect(page.getByTestId('settings-version')).toContainText(`Reelfold ${VERSION}`);
   await expect(page.getByTestId('snav-advanced')).toHaveAttribute('data-dot', 'warn'); // demo mode
   await expect(page.getByTestId('settings-status')).toContainText('Demo mode');
   await expect(page.getByTestId('settings-privacy')).toContainText('Your video files stay on this computer. The AI you choose gets text and a few still frames; audio leaves only if transcription runs in the cloud.');
   await expect(page.locator('.s2-page')).not.toContainText(/\/Users\/|\/private\/|\/var\/|\/tmp\//); // no raw paths
-  await page.getByTestId('settings-back').click();
+  await page.getByTestId('nav-home').click();
   await expect(page.getByTestId('inbox')).toBeVisible();
 });
 
@@ -87,6 +88,47 @@ test('General applies at once and persists: theme, accent, tidy-up, experimental
   await page.getByTestId('theme-light').click();
   await page.getByTestId('accent-teal').click();
   await expect.poll(async () => (await settings()).theme).toBe('notebook-light');
+});
+
+test('Theme: light by default, Match system follows the macOS appearance', async () => {
+  await hash('#/settings/general');
+  await expect(page.getByTestId('theme-light')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('theme-system').click();
+  await expect.poll(async () => (await settings()).theme).toBe('system');
+  await expect(page.locator('html')).toHaveAttribute('data-theme-pref', 'system');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'studio-dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'notebook-light');
+  await page.getByTestId('theme-light').click();
+  await expect.poll(async () => (await settings()).theme).toBe('notebook-light');
+});
+
+test('Background: rotate by default, off hides it, a picked image persists, never behind lists', async () => {
+  await hash('#/settings/general');
+  // the art set ships with the brand assets; without it the row is not shown at all
+  test.skip((await page.getByTestId('settings-bg').count()) === 0, 'no background images in this build');
+  await expect(page.getByTestId('bg-rotate')).toHaveAttribute('aria-checked', 'true');
+  await hash('#/');
+  await expect(page.getByTestId('home-art')).toHaveAttribute('data-art', /^art-/);
+  await hash('#/projects');
+  await expect(page.locator('[data-testid="art-band"], [data-testid="home-art"]')).toHaveCount(0); // not behind the list
+  await hash('#/settings/general');
+  await page.getByTestId('bg-off').click();
+  await expect.poll(async () => (await settings()).background).toBe('off');
+  await hash('#/');
+  await expect(page.getByTestId('home-art')).toHaveCount(0);
+  await hash('#/settings/general');
+  await page.getByTestId('bg-pick').click();
+  const first = page.getByTestId('settings-bg').locator('[data-testid^="bg-art-"]').nth(1);
+  const id = ((await first.getAttribute('data-testid')) ?? '').replace(/^bg-/, '');
+  await first.click();
+  await expect.poll(async () => (await settings()).background).toBe(id);
+  await page.reload();
+  await page.waitForURL(/^app:\/\/desk\//);
+  await hash('#/');
+  await expect(page.getByTestId('home-art')).toHaveAttribute('data-art', id, { timeout: 30000 });
+  await page.evaluate(() => window.desk.setSettings({ background: 'rotate' }));
 });
 
 test('Publishing lists the accounts with their state; Sign in goes to the built-in browser page', async () => {
@@ -186,7 +228,7 @@ for (const lang of ['zh-CN', 'fr', 'en'] as const) {
     if (lang === 'zh-CN') {
       await hash('#/settings/general');
       await expect(page.getByTestId('settings-privacy')).toContainText('视频文件留在本机。你选的 AI 会收到文字和少量静帧');
-      await expect(page.getByTestId('settings-back')).toContainText('返回千剪');
+      await expect(page.getByTestId('settings-nav')).toContainText('通用');
     }
     if (lang === 'fr') {
       await hash('#/settings/general');

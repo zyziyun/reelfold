@@ -1,5 +1,6 @@
 // Small building blocks for the v0.4 screens: status pill, thumbnails (hover to scrub), mosaic, skeletons, empty
 // states, segmented control. Icons: Lucide only, one size / stroke (CSS .ico).
+import { ArtBand } from '../components/ArtBand';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight, ExternalLink, Film, Play } from 'lucide-react';
 import { fmtClock, t } from '../i18n';
@@ -194,6 +195,7 @@ export function SkGrid({ n = 8, ratio = '3/4' }: { n?: number; ratio?: string })
 export function Empty({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
   return (
     <div className="empty" data-testid="empty">
+      <ArtBand className="fill" testId="empty-art" />
       <b>{title}</b>
       {hint && <span className="muted">{hint}</span>}
       {action}

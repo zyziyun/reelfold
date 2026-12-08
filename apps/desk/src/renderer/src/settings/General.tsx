@@ -1,6 +1,7 @@
 // Settings › General: one status line with one action, Appearance (language, theme, accent), How you work
 // (new projects, platforms, watched folders, AI edits in the editor), Updates, and the privacy line. Tidy-up lives in
 // Settings › Advanced (WorkflowGroup below).
+import { ARTS } from '../lib/art';
 import { useState } from 'react';
 import { AlertTriangle, Check, Lock, XCircle } from 'lucide-react';
 import { LANGS, LOCALES, fmtList, t, tk } from '../i18n';
@@ -61,6 +62,7 @@ export function GeneralSection({ settings: s, save }: SettingsCtx) {
             options={[
               { v: 'notebook-light' as const, label: t('s2.theme.light'), testId: 'theme-light' },
               { v: 'studio-dark' as const, label: t('s2.theme.dark'), testId: 'theme-dark' },
+              { v: 'system' as const, label: t('s2.theme.system'), testId: 'theme-system' },
             ]}
           />
         </Row>
@@ -69,10 +71,20 @@ export function GeneralSection({ settings: s, save }: SettingsCtx) {
             value={s.accent ?? 'teal'}
             onChange={(a) => void save({ accent: a })}
             options={[
-              { v: 'teal' as const, color: s.theme === 'studio-dark' ? '#4FBFAE' : '#0F7A6C', label: t('set.accent.teal') },
-              { v: 'red' as const, color: s.theme === 'studio-dark' ? '#F0435B' : '#D81E3A', label: t('set.accent.red') },
+              { v: 'teal' as const, color: 'var(--hue-teal)', label: t('set.accent.teal') },
+              { v: 'red' as const, color: 'var(--hue-red)', label: t('set.accent.red') },
             ]}
           />
+        </Row>
+        {ARTS.length > 0 && (
+          <Row label={t('s2.bg')} hint={t('s2.bgHint')}>
+            <BackgroundPicker value={s.background ?? 'rotate'} onChange={(v) => void save({ background: v })} />
+          </Row>
+        )}
+        <Row label={t('s2.tour')} hint={t('s2.tourHint')}>
+          <button className="s2-link" onClick={() => (location.hash = '#/welcome')} data-testid="settings-tour">
+            {t('s2.tour.open')}
+          </button>
         </Row>
       </Group>
       <Group title={t('s2.work')} testId="settings-work">
@@ -182,5 +194,32 @@ export function WorkflowGroup({ settings: s, save }: Pick<SettingsCtx, 'settings
         </select>
       </Row>
     </Group>
+  );
+}
+
+/** Off, a new image each launch, or one image (thumbnails of the bundled art). */
+function BackgroundPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const mode = value === 'off' || value === 'rotate' ? value : 'pick';
+  return (
+    <div className="s2-bg" data-testid="settings-bg">
+      <Segmented
+        value={mode}
+        onChange={(m) => onChange(m === 'pick' ? ARTS[0].id : m)}
+        options={[
+          { v: 'off' as const, label: t('s2.bg.off'), testId: 'bg-off' },
+          { v: 'rotate' as const, label: t('s2.bg.rotate'), testId: 'bg-rotate' },
+          { v: 'pick' as const, label: t('s2.bg.pick', { n: '' }).trim(), testId: 'bg-pick' },
+        ]}
+      />
+      {mode === 'pick' && (
+        <div className="s2-bg-grid" role="radiogroup" aria-label={t('s2.bg')}>
+          {ARTS.map((a, i) => (
+            <button key={a.id} role="radio" aria-checked={value === a.id} aria-label={t('s2.bg.pick', { n: i + 1 })} className={value === a.id ? 'on' : ''} onClick={() => onChange(a.id)} data-testid={`bg-${a.id}`}>
+              <img src={a.url} alt="" loading="lazy" decoding="async" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
