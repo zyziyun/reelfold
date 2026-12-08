@@ -18,6 +18,9 @@ import { redactClip } from '../../../shared/redact';
 /** failures a Try again would only repeat (no speech in the recording): the fix is outside the run */
 export const NO_RETRY = new Set(['stage-no-speech']);
 
+/** failures that are a bug in the app, not her files or accounts: Report first, Try again second */
+export const APP_BUG = new Set(['app-bug']);
+
 const AI = new Set(['ai-login', 'ai-quota', 'ai-timeout', 'ai-missing', 'ai-region', 'ai-needs-model']);
 
 const TOOL_NAMES: Record<string, string> = { node: 'Node.js', ffmpeg: 'ffmpeg', ffprobe: 'ffprobe', npx: 'Node.js (npx)' };
@@ -137,6 +140,19 @@ export function FailureActions({ item, failure, primary = true, onDone, only = f
       {t('fail.recordAgain')}
     </button>
   );
+  // a bug in Reelfold itself: Report is what helps (the support form, with the failure filled in); Try again second
+  const reportIt = () => openReport({ kind: 'job', code: failure.code, message: failure.error || failure.code });
+  if (APP_BUG.has(failure.code))
+    return (
+      <>
+        <button className={p} onClick={reportIt} data-testid="fail-report">
+          {t('sup.rp.report')}
+        </button>
+        <button className="btn" disabled={busy} onClick={() => void retry(failure.provider ?? undefined)} data-testid="fail-retry">
+          {t('fail.retry')}
+        </button>
+      </>
+    );
   // one button: the step that fixes it (a model to connect, a key to add), else Sign in / Try again
   if (only && (failure.code === 'ai-needs-model' || failure.code === 'ai-region')) return settings;
   if (only && failure.code === 'ai-key-missing') return addKey;
@@ -175,7 +191,7 @@ export function FailureActions({ item, failure, primary = true, onDone, only = f
         </button>
       )}
       {!only && (
-        <button className="btn ghost" onClick={() => openReport({ kind: 'job', code: failure.code, message: failure.error || failure.code })} data-testid="fail-report">
+        <button className="btn ghost" onClick={reportIt} data-testid="fail-report">
           {t('sup.rp.report')}
         </button>
       )}

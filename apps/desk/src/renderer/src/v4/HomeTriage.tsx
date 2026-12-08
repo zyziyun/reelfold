@@ -29,7 +29,7 @@ import { runningJobs } from '../lib/live';
 import type { StudioRow } from '../lib/studio';
 import { rowHref } from '../lib/studioData';
 import { studioEnabled } from '../lib/studioFlag';
-import { FailureActions, NO_RETRY } from './Failure';
+import { APP_BUG, FailureActions, NO_RETRY } from './Failure';
 import { InboxThumb, ItemPane } from './Inbox';
 import { Sk, StatusPill, Thumb } from './kit';
 import { itemStatus, type Status4 } from '../lib/status';
@@ -175,6 +175,7 @@ export { homeSignals };
 // ---------------------------------------------------------------- Inbox
 /** The one action that settles an item, in its own words. */
 function actOf(x: InboxItem): { key: MessageKey; how: 'fail' | 'focus' | 'link' | 'sheet' } {
+  if (x.failure && x.project.id && APP_BUG.has(x.failure.code)) return { key: 'sup.rp.report', how: 'fail' };
   if (x.failure && x.project.id) return { key: x.failure.code === 'ai-login' || x.failure.code === 'ai-missing' ? 'fail.login' : NO_RETRY.has(x.failure.code) ? 'fail.recordAgain' : 'fail.retry', how: 'fail' };
   if (x.href) return { key: 'home.act.open', how: 'link' };
   if (x.kind === 'needs') return { key: 'hd.act.addFiles', how: 'link' };

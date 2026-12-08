@@ -126,7 +126,7 @@ describe('a failed step names the tool and the fix', () => {
   });
   it('an ffmpeg error the app caused is a bug to report, never "a file couldn\'t be read"', () => {
     expect(failureReason(f({ code: 'app-bug', stage: 'render' }))).toBe(
-      'Reelfold couldn’t render this — this is a bug in the app, not a problem with your files. Report this problem so it gets fixed.',
+      'Reelfold couldn’t render this. This is a bug in the app, not a problem with your files. Report this problem so it gets fixed.',
     );
     expect(failureReason(f({ code: 'app-bug' }))).not.toMatch(/couldn’t be read/);
   });
