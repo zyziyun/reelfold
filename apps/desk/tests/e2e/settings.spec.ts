@@ -181,7 +181,7 @@ for (const lang of ['zh-CN', 'fr', 'en'] as const) {
     }
     if (lang === 'zh-CN') {
       await hash('#/settings/general');
-      await expect(page.getByTestId('settings-privacy')).toContainText('视频文件留在本机；只有文字会发给你选的 AI。');
+      await expect(page.getByTestId('settings-privacy')).toContainText('视频文件留在本机。你选的 AI 会收到文字和少量静帧');
       await expect(page.getByTestId('settings-back')).toContainText('返回千剪');
     }
     if (lang === 'fr') {
