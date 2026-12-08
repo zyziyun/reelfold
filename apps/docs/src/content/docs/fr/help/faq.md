@@ -9,7 +9,7 @@ Oui. Reelfold est open source sous licence MIT : le moteur, le skill Claude Cod
 
 ## Existe-t-il une version à télécharger pour Mac ? Et pour Windows ?
 
-Oui. L’app Mac (Apple Silicon) est sur [GitHub Releases](https://github.com/zyziyun/reelfold/releases/latest), signée et notarisée : voir [Installer l’app Mac](/docs/fr/start/install-mac/). Une édition Mac App Store (Reelfold Lite) utilise des clés d’API ou des modèles locaux pour l’IA. Windows 10 / 11 (x64) est en préversion : chaque version inclut aussi un installateur Windows non signé (SmartScreen affiche un avertissement), ou compilez depuis les sources ; voir [Install on Windows](/docs/start/install-windows/). Les différences : [Éditions](/docs/fr/help/editions/). Le moteur y utilise faster-whisper et l’encodeur `h264_mf` ; l’essentiel des tests se fait encore sur Mac.
+Oui. L’app Mac (Apple Silicon) est sur [GitHub Releases](https://github.com/zyziyun/reelfold/releases/latest), signée et notarisée : voir [Installer l’app Mac](/docs/fr/start/install-mac/). Une édition Mac App Store (Reelfold Lite) arrive bientôt ; pour l’IA, elle utilise une clé d’API Anthropic ou OpenAI ou un modèle local. Windows 10 / 11 (x64) est en préversion : chaque version inclut aussi un installateur Windows non signé (SmartScreen affiche un avertissement), ou compilez depuis les sources ; voir [Install on Windows](/docs/start/install-windows/). Les différences : [Éditions](/docs/fr/help/editions/). Le moteur y utilise faster-whisper et l’encodeur `h264_mf` ; l’essentiel des tests se fait encore sur Mac.
 
 ## Est-ce qu’il publie à ma place ?
 

@@ -9,7 +9,7 @@ description: 关于千剪的价格和开源协议、Windows 支持、哪些数�
 
 ## 有 Mac 安装包吗？Windows 呢？
 
-有。Mac 应用（Apple Silicon）在 [GitHub Releases](https://github.com/zyziyun/reelfold/releases/latest) 上，已签名并公证，见[安装 Mac 应用](/docs/zh/start/install-mac/)。Mac App Store 版（千剪 Lite）的 AI 用 API 密钥或本地模型。Windows 10 / 11（x64）目前是预览版：每个版本都附带未签名的 Windows 安装包（SmartScreen 会提示），也可以从源码构建，见[在 Windows 上安装](/docs/zh/start/install-windows/)。各版本的区别见[版本区别](/docs/zh/help/editions/)。那里引擎用 faster-whisper 和 `h264_mf` 编码器；大部分测试仍在 Mac 上做。
+有。Mac 应用（Apple Silicon）在 [GitHub Releases](https://github.com/zyziyun/reelfold/releases/latest) 上，已签名并公证，见[安装 Mac 应用](/docs/zh/start/install-mac/)。Mac App Store 版（千剪 Lite）即将上架，AI 用 Anthropic 或 OpenAI 的 API 密钥，或本地模型。Windows 10 / 11（x64）目前是预览版：每个版本都附带未签名的 Windows 安装包（SmartScreen 会提示），也可以从源码构建，见[在 Windows 上安装](/docs/zh/start/install-windows/)。各版本的区别见[版本区别](/docs/zh/help/editions/)。那里引擎用 faster-whisper 和 `h264_mf` 编码器；大部分测试仍在 Mac 上做。
 
 ## 它会替我发帖吗？
 

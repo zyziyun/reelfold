@@ -9,7 +9,7 @@ Yes. Reelfold is open source under the MIT licence: the engine, the Claude Code 
 
 ## Is there a download for Mac? What about Windows?
 
-Yes. The Mac app (Apple Silicon) is on [GitHub Releases](https://github.com/zyziyun/reelfold/releases/latest), signed and notarized; see [Install the Mac app](/docs/start/install-mac/). A Mac App Store edition (Reelfold Lite) uses API keys or local models for AI. Windows 10 / 11 (x64) is in preview: each release also carries an unsigned Windows installer (SmartScreen warns), or build it from source; see [Install on Windows](/docs/start/install-windows/). What differs: [Editions](/docs/help/editions/). The engine uses faster-whisper and the `h264_mf` encoder there; most testing still happens on Macs.
+Yes. The Mac app (Apple Silicon) is on [GitHub Releases](https://github.com/zyziyun/reelfold/releases/latest), signed and notarized; see [Install the Mac app](/docs/start/install-mac/). A Mac App Store edition (Reelfold Lite) is coming; it uses an Anthropic or OpenAI API key or a local model for AI. Windows 10 / 11 (x64) is in preview: each release also carries an unsigned Windows installer (SmartScreen warns), or build it from source; see [Install on Windows](/docs/start/install-windows/). What differs: [Editions](/docs/help/editions/). The engine uses faster-whisper and the `h264_mf` encoder there; most testing still happens on Macs.
 
 ## Does it post for me?
 

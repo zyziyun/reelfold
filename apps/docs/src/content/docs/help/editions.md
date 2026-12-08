@@ -10,7 +10,8 @@ Reelfold is one app built three ways. Projects, transcription, cleanup, captions
 | | Mac (GitHub Releases) | Mac App Store (Reelfold Lite) | Windows (preview) |
 |---|---|---|---|
 | Hardware | Apple silicon | Apple silicon | Windows 10 / 11, x64 |
-| AI | Claude Code or Codex sign-in, API keys, local models | API keys, local models (Ollama, LM Studio, vLLM) | Claude Code or Codex sign-in, API keys, local models |
+| AI | Claude Code or Codex sign-in, API keys, local models | Anthropic or OpenAI API key, local models (Ollama, LM Studio) | Claude Code or Codex sign-in, API keys, local models |
+| AI video | Veo, Kling, MiniMax, Seedance, Hedra with your keys | Veo with a Google Gemini key | Veo, Kling, MiniMax, Seedance, Hedra with your keys |
 | Files and folders | Any path; watched folders | Only the files and folders you pick (it asks once for a dropped file's folder) | Any path; watched folders |
 | Updates | Built in, from GitHub Releases | The Mac App Store | Built in, from GitHub Releases |
 | Free offline voice (Kokoro) | Yes | Yes | No: narration needs an OpenAI key or a voice you set |
@@ -22,9 +23,10 @@ Reelfold is one app built three ways. Projects, transcription, cleanup, captions
 
 ## Mac App Store edition
 
-The App Store edition is listed as **Reelfold** (it calls itself Reelfold Lite inside the app) and runs in Apple's sandbox. It is waiting for Apple's review, so it isn't on the store yet. In practice:
+The App Store edition is listed as **Reelfold** (it calls itself Reelfold Lite inside the app) and runs in Apple's sandbox. It is coming to the Mac App Store and isn't there yet. In practice:
 
-- **AI**: add an API key (Anthropic, OpenAI, DeepSeek, Qwen and more) or run a model on this Mac with Ollama or LM Studio. A sandboxed app can't run the Claude Code or Codex command-line tools you installed, so those sign-ins aren't offered. Explainer scenes and other AI steps work the same with a key or a local model.
+- **AI**: add an Anthropic or OpenAI API key, or run a model on this Mac with Ollama or LM Studio. Those are the only AI accounts this edition takes: keys for DeepSeek, Qwen, Kimi, GLM, OpenRouter and other providers are in the GitHub edition only. A sandboxed app can't run the Claude Code or Codex command-line tools you installed, so those sign-ins aren't offered either. Explainer scenes and other AI steps work the same with a key or a local model.
+- **AI video**: generated shots use Google Veo with a Google Gemini API key. Kling, MiniMax, Seedance and Hedra are in the GitHub edition only.
 - **Folders**: Reelfold can read the files and folders you choose in an Open panel or drop on the window, and keeps that permission. Folders to look in are limited to ones you picked.
 - **Updates** come from the App Store.
 
