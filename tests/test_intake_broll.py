@@ -105,6 +105,16 @@ def test_apply_on_autopilot_marks_the_projects_and_their_run(tmp_path):
     assert "--autopilot" in res["projects"][0]["run"] and "--pilot" not in res["projects"][0]["run"]
 
 
+def test_apply_on_autopilot_quotes_her_words_not_the_platform_hint(tmp_path):
+    """The desk adds the composer's platforms to the planner's prompt; the project keeps her own words (``request``),
+    so the run page never echoes "（发布到：YouTube、TikTok）" back at her."""
+    plan, a = _plan(tmp_path, dict(recipe="promo-recut", name="评测", inputs=dict(talk=["f1"], broll=["f2"])))
+    plan["request"] = "Cut the pauses and add captions."
+    plan["prompt"] = plan["request"] + "\n（发布到：YouTube、TikTok）"
+    res = AP.apply_plan(plan, str(tmp_path / "out"), autopilot=True)
+    assert Project(res["projects"][0]["dir"]).data["prompt"] == "Cut the pauses and add captions."
+
+
 def test_talkinghead_keeps_named_supporting_images(tmp_path):
     plan, a = _plan(tmp_path, dict(recipe='talkinghead', name='Demo',
         materials=['f1', 'f5', 'f6'], inputs=dict(video=['f1']), params=dict(pipeline='fast')))

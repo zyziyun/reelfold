@@ -272,7 +272,7 @@ class Intake:
             plan = read_json(self._path(pid), None)
             if not plan:
                 raise KeyError(f"no plan {pid}")
-            j = dict(id=pid, state="done", plan=plan, prompt=plan.get("prompt"), inputs=plan.get("analysis", {}).get("inputs"))
+            j = dict(id=pid, state="done", plan=plan, prompt=plan.get("request") or plan.get("prompt"), inputs=plan.get("analysis", {}).get("inputs"))
         elif j.get("plan") is None and j.get("state") != "running":
             plan = read_json(self._path(pid), None)       # a request read back after a restart: its plan file
             if plan:
@@ -537,6 +537,8 @@ class Intake:
         plan = self._run(pid, args, timeout=1800)
         plan["id"] = plan.get("id") or pid
         plan["desk_id"] = pid
+        # her own words: the projects echo these, never the platform hint the planner read (``_platform_hint``)
+        plan["request"] = prompt
         write_json(out, plan)
         return plan
 

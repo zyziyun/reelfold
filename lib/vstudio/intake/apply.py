@@ -162,8 +162,11 @@ def apply_plan(plan, out_dir=None, run=False, dry_run=False, echo=None, on_event
         if autopilot:
             from vstudio.project import autopilot as APL
             APL.configure(pr, on=True, lang=plan.get("ui_lang"))
-            if plan.get("prompt") and not pr.data.get("prompt"):
-                pr.data["prompt"] = plan["prompt"][:2000]          # what the AI judge decides for
+            # what the AI judge decides for, and what the run page quotes: her own words when the desk kept them
+            # (``request``), without the platform hint added for the planner
+            own = plan.get("request") or plan.get("prompt")
+            if own and not pr.data.get("prompt"):
+                pr.data["prompt"] = own[:2000]
                 pr.save()
         how = ["--autopilot"] if autopilot else ["--pilot", str((plan.get("run") or {}).get("pilot") or 1)]
         entry = dict(id=p["id"], recipe=p["recipe"], name=pr.data.get("name"), dir=pr.dir,
