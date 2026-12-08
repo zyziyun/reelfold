@@ -943,7 +943,8 @@ class DeskOutputs(Outputs):
                     proposed=r.get("proposals") or [], dropped=r.get("dropped") or [],
                     warnings=r.get("warnings") or [], provider=r.get("provider"),
                     model=r.get("model"), cost_usd=r.get("cost_usd"), seconds=r.get("seconds"),
-                    status="draft" if r.get("proposals") else "note")
+                    status="draft" if r.get("proposals") else "note",
+                    **({"fallback": r["fallback"]} if isinstance(r.get("fallback"), dict) else {}))
         with self._lock:
             st = self._desk(e, clip_id)
             t = _desk_turn_add(st, turn)
