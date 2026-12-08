@@ -104,6 +104,11 @@ for (const [url, { f, html }] of pages) {
       if (!file) err(f, `video source missing: ${src}`);
       else if (statSync(file).size > 25 * 1024 * 1024) err(f, `video exceeds Cloudflare static asset limit: ${src}`);
     }
+    for (const src of [...m[1].matchAll(/<track[^>]*src="([^"]+)"/g)].map(x => x[1])) {
+      const file = resolve(src);
+      if (!file) err(f, `caption track missing: ${src}`);
+      else if (!readFileSync(file, 'utf8').startsWith('WEBVTT')) err(f, `caption track is not WebVTT: ${src}`);
+    }
   }
   for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
     let data; try { data = JSON.parse(m[1]); } catch { continue; }

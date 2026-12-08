@@ -8,7 +8,7 @@ const film = promo(lang);
 {film.available && (
   <section class="wrap film" aria-label={film.title}>
     <figure>
-      <div class="print"><video controls playsinline preload="none" poster={film.poster} width="1920" height="1080" aria-label={film.title} aria-describedby="demo-note"><source src={film.src} type="video/mp4" /><a href={film.src}>{film.link}</a></video></div>
+      <div class="print"><video controls playsinline preload="none" poster={film.poster} width="1920" height="1080" aria-label={film.title} aria-describedby="demo-note"><source src={film.src} type="video/mp4" />{film.captions && <track kind="captions" src={film.captions} srclang={film.mediaLang === 'zh' ? 'zh-Hans' : 'en'} label={film.mediaLang === 'zh' ? '中文' : 'English'} />}<a href={film.src}>{film.link}</a></video></div>
       <figcaption id="demo-note">{film.language}. {film.note} {!watchPage && <a href={pathFor(lang, 'demo')}>{film.link} →</a>}</figcaption>
     </figure>
   </section>

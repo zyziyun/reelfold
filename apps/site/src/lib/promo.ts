@@ -12,6 +12,9 @@ export function promo(lang: Lang) {
   const mediaLang = lang === 'zh' ? 'zh' : 'en';
   const src = `/media/reelfold-demo-${mediaLang}.mp4`;
   const poster = `/media/reelfold-demo-${mediaLang}.jpg`;
+  // WebVTT of the on-screen titles (the demo has music, no narration); the player shows it as a captions track
+  const captions = `/media/reelfold-demo-${mediaLang}.vtt`;
+  const hasCaptions = existsSync(join(process.cwd(), 'public', captions));
   const available = [src, poster].every(p => existsSync(join(process.cwd(), 'public', p)));
-  return { src, poster, available, mediaLang, duration: 'PT43.834S', uploadDate: '2026-10-15', ...demoCopy[lang] };
+  return { src, poster, captions: hasCaptions ? captions : null, available, mediaLang, duration: 'PT43.834S', uploadDate: '2026-10-15', ...demoCopy[lang] };
 }
