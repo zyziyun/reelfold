@@ -923,6 +923,37 @@ test.describe('record -> edit -> pickup', () => {
     await expect(page.getByTestId('create-rec-take')).toHaveCount(1, { timeout: 10000 });
     await expect(page.getByTestId('rec-take-edit')).toBeVisible();
   });
+
+  test('the recorder\'s Finish with nothing typed finishes the take in place: the editor, no new project, one row', async () => {
+    test.setTimeout(300000);
+    const before = await api<{ items: { id: string }[] }>(page, '/api/history');
+    const intake: string[] = [];
+    const capture = (request: import('@playwright/test').Request) => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/intake') intake.push(request.url());
+    };
+    page.on('request', capture);
+    try {
+      await expect(page.getByTestId('rec-ask')).toHaveValue('');
+      await expect(page.getByTestId('rec-finish-note')).toContainText('version for each of your platforms');
+      const response = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith('/finish'), { timeout: 240000 });
+      await page.getByTestId('rec-finish').click();
+      const result = await response;
+      expect(result.ok()).toBe(true);
+      await expect(page.getByTestId('editor')).toBeVisible({ timeout: 60000 });
+      await expect(page.getByTestId('editor-finish')).toHaveCount(0); // made: nothing left to finish
+      const match = /#\/p\/([^/]+)\/clip\/([^/?]+)/.exec(await page.evaluate(() => location.hash))!;
+      const doc = await api<{ recording: { finished: string | null }; captions: unknown[] }>(page, `/api/outputs/${match[1]}/${match[2]}`);
+      expect(doc.recording.finished).toBeTruthy();
+      expect(doc.captions.length).toBeGreaterThan(0);
+      expect(intake).toHaveLength(0); // no second project
+      const hist = await api<{ items: { id: string; recording_source?: boolean }[] }>(page, '/api/history');
+      expect(hist.items.length).toBe(before.items.length);
+      expect(hist.items.find((x) => x.id === match[1])?.recording_source).toBe(false);
+      await shot(page, 'R6-recorder-finish-in-place');
+    } finally {
+      page.off('request', capture);
+    }
+  });
 });
 
 // Current Studio routing: the OS can end display capture independently of camera and mic.

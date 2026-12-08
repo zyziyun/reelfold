@@ -391,6 +391,24 @@ export function RecordStudio({ sid, eid, shot }: { sid?: string; eid?: string; s
           setShotDone(await waitJob<Ingested>(client.create, job, () => signal?.throwIfAborted()));
           return;
         }
+        if (!learning && !ask.trim()) {
+          // no request typed: the take is cleaned and transcribed once, then finished in place (captions, a version
+          // in each of her platforms' shapes, one render), one row. Her own words go to a new project below.
+          const { job } = await client.create.ingest(tk.dir, 'edit', series);
+          const ed = await waitJob<Edited>(client.create, job, () => signal?.throwIfAborted());
+          if (signal?.aborted) return;
+          if (!ed.item || !ed.clip) throw new Error(t('rec.editFailed'));
+          const st = await window.desk.getSettings();
+          if (signal?.aborted) return;
+          const plats = homePlatforms(st.defaultPlatforms, Object.keys(st.accounts ?? {}).filter((k) => (st.accounts[k] ?? []).length));
+          const r = await client.finishRecording(ed.item, ed.clip, plats);
+          if (!r.targets.length) throw new Error(t('pk.finishFailed'));
+          history.reload();
+          if (signal?.aborted) return;
+          ui.toast(t('pk.finished'));
+          location.hash = href({ name: 'clip', id: ed.item, clip: ed.clip });
+          return;
+        }
         const { job } = await client.create.ingest(tk.dir, 'assembled', series);
         const res = await waitJob<Ingested>(client.create, job, () => signal?.throwIfAborted());
         if (signal?.aborted) return;
@@ -754,7 +772,7 @@ export function RecordStudio({ sid, eid, shot }: { sid?: string; eid?: string; s
                 {learning ? t('learning.useRecording') : eid && shot ? t('rec.finishShot', { no: shot }) : t('rec.finish')}
               </button>
               <div className="rs-note" data-testid="rec-finish-note">
-                {stage === 'editing' ? t('rec.preparing') : stage === 'working' ? t('rec.working', { n: using?.n ?? 1 }) : stage === 'models' ? t('rec.waitModels') : rec.state === 'save-error' ? t('rec.saveFailed') : rec.state === 'stopping' ? t('rec.saving') : live ? t('rec.saveTake') : !using ? t('rec.finishNeedTake') : <FinishNote />}
+                {stage === 'editing' ? t('rec.preparing') : stage === 'working' ? t('rec.working', { n: using?.n ?? 1 }) : stage === 'models' ? t('rec.waitModels') : rec.state === 'save-error' ? t('rec.saveFailed') : rec.state === 'stopping' ? t('rec.saving') : live ? t('rec.saveTake') : !using ? t('rec.finishNeedTake') : <FinishNote typed={!!ask.trim()} />}
               </div>
             </>
           )}
@@ -775,10 +793,11 @@ export function RecordStudio({ sid, eid, shot }: { sid?: string; eid?: string; s
   );
 }
 
-function FinishNote() {
+function FinishNote({ typed }: { typed: boolean }) {
   const [auto, setAuto] = useState(true);
   useEffect(() => {
     void window.desk.getSettings().then((s) => setAuto(s.autopilot !== false));
   }, []);
-  return <>{t(auto ? 'rec.finishAuto' : 'rec.finishAsk')}</>;
+  // nothing typed: finished in place (the editor's Finish); a request of her own is planned as a project
+  return <>{t(!typed ? 'rec.finishInPlace' : auto ? 'rec.finishAuto' : 'rec.finishAsk')}</>;
 }
