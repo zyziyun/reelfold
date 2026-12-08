@@ -11,6 +11,7 @@ export function isEngineName(s: string | null | undefined): boolean {
   const x = (s ?? '').trim();
   if (!x) return true;
   if (BARE.has(x)) return true;
+  if (/^\d{1,4}$/.test(x)) return true; // a numbered piece: 001
   if (/^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*[-_]\d{1,3}$/.test(x)) return true; // recipe-N, clip_3
   return /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)+$/.test(x) && !/\.(?:mp4|mov|m4v|webm|mkv)$/.test(x); // primary.final
 }
@@ -27,9 +28,11 @@ export function plainProject(i: { name?: string | null; type?: string | null }):
   return isEngineName(i.name) ? kindWords(i.type) : (i.name as string);
 }
 
-/** A piece's (clip's) title: its own when it has one, else its project's, numbered when the project has several. */
-export function plainClip(title: string | null | undefined, project: { name?: string | null; type?: string | null }, pos?: [number, number] | null): string {
-  if (!isEngineName(title)) return title as string;
+/** A piece's (clip's) title: its own when it has one, else its project's, numbered when the project has several.
+ * `id`: the clip's job id - a title that is just that id ("talk", "lesson_part1": the engine's fallback when no title
+ * was written) is not a title either. */
+export function plainClip(title: string | null | undefined, project: { name?: string | null; type?: string | null }, pos?: [number, number] | null, id?: string | null): string {
+  if (!isEngineName(title) && !(id && title?.trim() === id)) return title as string;
   const p = plainProject(project);
   return pos && pos[1] > 1 ? t('plain.videoN', { title: p, n: pos[0] }) : p;
 }

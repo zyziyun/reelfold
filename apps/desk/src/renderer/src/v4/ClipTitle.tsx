@@ -11,8 +11,8 @@ import { plainClip } from '../lib/plainTitle';
 
 /** The heading: an engine name ("main", "primary.final") reads as the kind of video ("Talking head", "Video 2");
  * a name she (or the AI) gave is kept. */
-export function titleLabel(title: string, project?: { name?: string | null; type?: string | null } | null, pos?: [number, number] | null): string {
-  return plainClip(title, project ?? {}, pos);
+export function titleLabel(title: string, project?: { name?: string | null; type?: string | null } | null, pos?: [number, number] | null, id?: string | null): string {
+  return plainClip(title, project ?? {}, pos, id);
 }
 
 /** Saving the field renames only when she typed something new: the plain heading left as it was is not a name. */
@@ -29,7 +29,7 @@ export function ClipTitle({ item, clip, title, custom, onSaved, project, pos }: 
   const inp = useRef<HTMLInputElement>(null);
   const done = useRef(false);
   useEffect(() => setShown(title), [title]);
-  const label = titleLabel(shown, project, pos);
+  const label = titleLabel(shown, project, pos, clip);
   useEffect(() => {
     if (edit) inp.current?.select();
   }, [edit]);

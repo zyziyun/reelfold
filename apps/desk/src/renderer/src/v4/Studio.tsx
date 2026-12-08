@@ -11,7 +11,7 @@ import { fmtDate, fmtLen, fmtMinutes, t, tk } from '../i18n';
 import { useHistory } from '../lib/history';
 import { useInbox } from '../lib/inbox';
 import { inboxTitle } from '../lib/inboxView';
-import { plainProject } from '../lib/plainTitle';
+import { kindWords, plainProject } from '../lib/plainTitle';
 import { keyHint } from '../lib/keys';
 import { reviewInRow } from '../lib/nav';
 import { href, routeQuery } from '../lib/router';
@@ -690,7 +690,8 @@ function ProjectHead({ x, kids, on, n, picked, onPick, onMenu }: { x: Extract<Li
 function StudioListRow({ r, on, n, picked, onPick, onMenu, nested = false }: { r: StudioRow; on: boolean; n: number; picked: boolean; onPick: PickFn; onMenu: MenuFn; nested?: boolean }) {
   const pct = r.p.progress == null ? null : Math.round(r.p.progress * 100);
   // under its project's header the project's name is said once, above
-  const where = [nested ? null : r.project, r.pos ? `${r.pos[0]}/${r.pos[1]}` : null].filter(Boolean).join(' · ');
+  // (a video titled after its project - it had no title of its own - does not say the project twice)
+  const where = [nested || r.project === r.title ? null : r.project, r.pos ? `${r.pos[0]}/${r.pos[1]}` : null].filter(Boolean).join(' · ');
   const x = targetOf(r);
   return (
     <div className={`st-rowwrap ${picked ? 'picked' : ''} ${nested ? 'nested' : ''}`} onContextMenu={(e) => onMenu(e, x)} data-picked={picked ? 'true' : undefined}>
@@ -879,7 +880,7 @@ function Page({ r, posts, more, ra }: { r: StudioRow; posts: CalendarPost[]; mor
       <AskPage
         x={r.ask}
         kind={r.kind}
-        where={r.kind === 'clip' ? [r.project, r.pos ? `${r.pos[0]}/${r.pos[1]}` : null].filter(Boolean).join(' · ') : t('st.projectAsk')}
+        where={r.kind === 'clip' ? [r.project === r.title ? null : r.project, r.pos ? `${r.pos[0]}/${r.pos[1]}` : null].filter(Boolean).join(' · ') || (r.i ? kindWords(r.i.type) : '') : t('st.projectAsk')}
         title={r.title}
         more={<MoreButton onMenu={more} testId="studio-page-more" />}
       />

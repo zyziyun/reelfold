@@ -210,7 +210,7 @@ export function studioRows(
         item: i.id,
         clip: c.id,
         // "main" / "primary.final" read as the project's title (numbered when it has several videos)
-        title: plainClip(c.title, i, cl.length > 1 ? [k + 1, cl.length] : null),
+        title: plainClip(c.title, i, cl.length > 1 ? [k + 1, cl.length] : null, c.id),
         project: plainProject(i),
         pos: cl.length > 1 ? [k + 1, cl.length] : null,
         thumb: c.cover,

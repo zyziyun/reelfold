@@ -38,6 +38,15 @@ describe('plain titles', () => {
     const two = studioRows([item('bbbbbbbbbbbb', { name: 'Kyoto' })], [], { bbbbbbbbbbbb: [clip('primary.final'), clip('cut-2')] }, [], [], NOW);
     expect(two.map((r) => r.title).sort()).toEqual(['Kyoto 1', 'Kyoto 2']);
   });
+  it('a clip titled with its job id ("talk", "001") reads as its project (UX judge r2: rows said "001" / "talk")', () => {
+    expect(isEngineName('001')).toBe(true);
+    expect(plainClip('talk', { name: 'Short talk', type: 'talkinghead' }, null, 'talk')).toBe('Short talk');
+    expect(plainClip('001', { name: 'Failed script', type: 'explainer' })).toBe('Failed script');
+    expect(plainClip('talk', { name: 'Q&A cut', type: 'talkinghead' }, [1, 2], 'talk')).toBe('Q&A cut 1');
+    expect(plainClip('Why I quit', { name: 'Short talk' }, null, 'talk')).toBe('Why I quit');
+    const one = studioRows([item('cccccccccccc', { name: 'Short talk' })], [], { cccccccccccc: [clip('talk')] }, [], [], NOW);
+    expect(one.map((r) => [r.title, r.project])).toEqual([['Short talk', 'Short talk']]);
+  });
 });
 
 describe('time left', () => {
