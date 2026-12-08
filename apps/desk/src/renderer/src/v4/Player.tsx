@@ -401,7 +401,7 @@ export const Player = forwardRef<PlayerApi, PlayerProps>(function Player(p, ref)
     <div ref={box} className={`pl ${full ? 'full' : ''}`} tabIndex={-1} data-testid={p.testId ?? 'player'} data-full={full ? '1' : '0'} data-native-full={fs.native ? '1' : '0'}>
       {(p.title || p.onClose) && (
         <div className="row">
-          {p.title && <b className="clamp1" style={{ fontWeight: 500, fontSize: 15 }}>{p.title}</b>}
+          {p.title && <b className="clamp1" style={{ fontWeight: 500, fontSize: 16 }}>{p.title}</b>}
           <span className="sp" />
           {p.onEdit && (
             <button className="btn sm" onClick={p.onEdit} data-testid="player-edit">

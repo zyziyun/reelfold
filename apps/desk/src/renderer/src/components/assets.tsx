@@ -21,8 +21,8 @@ const mb = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n <= 0 ? '0
 function Bar({ received, total }: { received: number; total: number }) {
   const pct = total ? Math.min(100, (received / total) * 100) : 0;
   return (
-    <div className="progress" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} style={{ height: 6, background: 'var(--line, #333)', borderRadius: 3 }}>
-      <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent, #5ad)', borderRadius: 3, transition: 'width .2s' }} />
+    <div className="progress" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} style={{ height: 6, background: 'var(--surface-3)', borderRadius: 3 }}>
+      <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent-line)', borderRadius: 3, transition: 'width .2s' }} />
     </div>
   );
 }

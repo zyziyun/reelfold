@@ -107,7 +107,7 @@ function Episode({ ep, tab, reload, setEp }: { ep: EpisodeView; tab: EpisodeTab;
         <BoardDrop onPath={(p) => void imp.run(p)}>
           <div className="row" style={{ gap: 10, alignItems: 'center', margin: '0 0 12px' }}>
             <ImportBoardButton imp={imp} testId="create-storyboard-import" small />
-            {ep.imported?.importer && <span className="muted" style={{ fontSize: 13 }}>{t('create.import.done', { n: ep.shots.length, importer: ep.imported.importer })}</span>}
+            {ep.imported?.importer && <span className="muted" style={{ fontSize: 14 }}>{t('create.import.done', { n: ep.shots.length, importer: ep.imported.importer })}</span>}
             {ep.make && <MakeStatus ep={ep} />}
           </div>
           <ImportNote imp={imp} errorsOnly />
@@ -167,7 +167,7 @@ function Episode({ ep, tab, reload, setEp }: { ep: EpisodeView; tab: EpisodeTab;
       {animatic && ep.animatic && (
         <div className="cr-scrim" onMouseDown={(e) => e.target === e.currentTarget && setAnimatic(false)}>
           <div style={{ position: 'relative', height: '86vh', aspectRatio: '9 / 16' }}>
-            <video src={media(ep.animatic)} autoPlay controls playsInline style={{ width: '100%', height: '100%', borderRadius: 16, background: '#0e0d0c' }} />
+            <video src={media(ep.animatic)} autoPlay controls playsInline style={{ width: '100%', height: '100%', borderRadius: 16, background: 'var(--media)' }} />
             <button className="btn icon" style={{ position: 'absolute', top: 12, right: -52, background: 'var(--surface)' }} onClick={() => setAnimatic(false)} aria-label={t('create.ep.close')}>
               <X className="ico" />
             </button>
@@ -187,7 +187,7 @@ function MakeStatus({ ep }: { ep: EpisodeView }) {
   const lanes = Object.values(m.lanes ?? {}).reduce((a, b) => a + b, 0);
   const odd = units.filter(([, u]) => u.state === 'failed' || u.state === 'manual-waiting');
   return (
-    <span className="muted" style={{ fontSize: 13 }} data-testid="create-make-status" data-state={m.state}>
+    <span className="muted" style={{ fontSize: 14 }} data-testid="create-make-status" data-state={m.state}>
       {m.state === 'running' ? t('create.make.running', { done, total: units.length, lanes }) : t('create.make.done', { done, total: units.length })}
       {odd.slice(0, 2).map(([no, u]) => (
         <span key={no} className={u.state === 'failed' ? 'cr-err' : ''} style={{ marginLeft: 10 }} data-testid="create-make-issue">

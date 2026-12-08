@@ -9,6 +9,7 @@ import { providerName, type ProviderId } from '../../../shared/aiRoutes';
 import { AlertTriangle, Check, ChevronDown, ChevronRight, Sparkles, TerminalSquare } from 'lucide-react';
 import { t } from '../i18n';
 import { refreshStatus } from '../lib/ai';
+import { dark } from '../theme/radix';
 
 export interface LoginReq {
   provider: ProviderId;
@@ -29,7 +30,7 @@ export function LoginTerminal({ req, onClose }: { req: LoginReq; onClose: () => 
 
   useEffect(() => {
     if (!box.current) return;
-    const term = new Terminal({ fontSize: 12, cursorBlink: true, convertEol: false, rows: 18, cols: 88, theme: { background: '#0E1113' }, allowProposedApi: false });
+    const term = new Terminal({ fontSize: 12, cursorBlink: true, convertEol: false, rows: 18, cols: 88, theme: { background: dark.sand[0], foreground: dark.sand[11] }, allowProposedApi: false });
     term.open(box.current);
     let sid: string | null = null;
     let alive = true;
@@ -138,7 +139,7 @@ export function LoginTerminal({ req, onClose }: { req: LoginReq; onClose: () => 
         <div className={`s2-term ${details ? 'open' : ''}`} aria-hidden={!details}>
           {cmd && <span className="mono small faint">{t('aiacc.term.running', { cmd })}</span>}
           {backend === 'pipe' && <span className="muted small">{t('aiacc.term.basic')}</span>}
-          <div ref={box} className="term" style={{ background: '#0E1113', borderRadius: 8, padding: 6, minHeight: 260 }} data-testid="term-box" />
+          <div ref={box} className="term" style={{ background: 'var(--stage)', borderRadius: 8, padding: 6, minHeight: 260 }} data-testid="term-box" />
         </div>
         {err && <div className="notice">{err}</div>}
         <div className="row">

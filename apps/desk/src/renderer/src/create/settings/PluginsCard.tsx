@@ -130,7 +130,7 @@ export function PluginsCard() {
             </div>
           );
         })}
-        {list.data && <div className="meta muted" style={{ fontSize: 13 }}>{t('create.plugins.addHint', { dir: list.data.dirs[0] ?? '' })}</div>}
+        {list.data && <div className="meta muted" style={{ fontSize: 14 }}>{t('create.plugins.addHint', { dir: list.data.dirs[0] ?? '' })}</div>}
         {(act.error || list.error) && <div className="cr-err">{act.error ?? list.error}</div>}
       </div>
     </>

@@ -58,7 +58,7 @@ export function EpisodeScript({ eid }: { eid: string }) {
 export function ScriptBody({ shots }: { shots: { no: string; beat: string; action: string; lines: { who: string; text: string }[]; card?: string | null }[] }) {
   let last = '';
   return (
-    <div className="col" style={{ gap: 6, fontSize: 15 }}>
+    <div className="col" style={{ gap: 6, fontSize: 16 }}>
       {shots.map((sh) => {
         const head = sh.beat !== last ? sh.beat : null;
         last = sh.beat;

@@ -166,7 +166,7 @@ export function CreatePlan({ format }: { format?: FormatId }) {
       </BoardDrop>
       <div className="row" style={{ gap: 10, marginTop: 10, alignItems: 'center' }}>
         <ImportBoardButton imp={imp} testId="create-import-board" small />
-        <span className="muted" style={{ fontSize: 13 }}>
+        <span className="muted" style={{ fontSize: 14 }}>
           {t('create.import.hint')}
         </span>
       </div>

@@ -559,7 +559,7 @@ function Wave({ strip, pps, scroll, width, h, time }: { strip: StripInfo | null;
     if (!ctx) return;
     ctx.clearRect(0, 0, c.width, c.height);
     if (!peaks?.length) return;
-    ctx.fillStyle = getComputedStyle(c).getPropertyValue('--text').trim() || '#d8d4cf';
+    ctx.fillStyle = getComputedStyle(c).getPropertyValue('--text').trim();
     // zoomed in: one bar per 3 px; fitted: a smooth mirrored envelope (calmer than a comb of bars)
     const bars = pps >= 120;
     const step = bars ? 3 : 1;

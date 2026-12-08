@@ -36,7 +36,7 @@ export function TakesView({ ep, onChanged }: { ep: EpisodeView; onChanged: () =>
           <div key={s.no} className="card" data-testid="create-take-shot" data-shot={s.no}>
             <div className="cr-cardh">
               <h3>{t('create.takes.shot', { no: s.no })}</h3>
-              <span className="muted clamp1" style={{ fontSize: 15 }}>
+              <span className="muted clamp1" style={{ fontSize: 16 }}>
                 {s.action}
               </span>
             </div>
@@ -45,7 +45,7 @@ export function TakesView({ ep, onChanged }: { ep: EpisodeView; onChanged: () =>
                 const on = s.pick === tk.file;
                 return (
                   <div key={tk.file} className="col" style={{ gap: 8, width: 170 }}>
-                    <video src={media(tk.file)} muted playsInline controls preload="metadata" style={{ width: 170, aspectRatio: '9 / 16', borderRadius: 10, background: '#0e0d0c', objectFit: 'cover', outline: on ? '3px solid var(--accent)' : 'none' }} />
+                    <video src={media(tk.file)} muted playsInline controls preload="metadata" style={{ width: 170, aspectRatio: '9 / 16', borderRadius: 10, background: 'var(--media)', objectFit: 'cover', outline: on ? '3px solid var(--accent)' : 'none' }} />
                     <button
                       className={`btn ${on ? '' : 'primary'}`}
                       disabled={on || act.busy}
@@ -86,7 +86,7 @@ function ManualPrompts({ eid, n, onImported }: { eid: string; n: number; onImpor
   return (
     <div className="card" data-testid="create-manual">
       <h3>{t('create.takes.manualTitle', { n })}</h3>
-      <div className="muted" style={{ fontSize: 15, margin: '6px 0 12px' }}>
+      <div className="muted" style={{ fontSize: 16, margin: '6px 0 12px' }}>
         {t('create.takes.manualBody')}
       </div>
       {(data?.prompts ?? []).map((p) => (
@@ -94,7 +94,7 @@ function ManualPrompts({ eid, n, onImported }: { eid: string; n: number; onImpor
           <b className="num" style={{ width: 48 }}>
             {p.unit}
           </b>
-          <span className="muted" style={{ flex: 1, fontSize: 14, userSelect: 'text' }}>
+          <span className="muted" style={{ flex: 1, fontSize: 16, userSelect: 'text' }}>
             {p.prompt}
           </span>
           <button

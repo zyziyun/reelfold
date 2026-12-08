@@ -58,7 +58,7 @@ export function BibleView({ s, reload }: { s: SeriesView; reload: () => void }) 
                 </span>
               ))}
             </div>
-            <div className="muted" style={{ fontSize: 15 }}>
+            <div className="muted" style={{ fontSize: 16 }}>
               {t('create.bible.facts', { len: b.length_s, aspect: b.aspect, langs })}
             </div>
           </div>
@@ -70,7 +70,7 @@ export function BibleView({ s, reload }: { s: SeriesView; reload: () => void }) 
                 <Plus className="ico" style={{ verticalAlign: -3 }} /> {t('create.bible.add')}
               </button>
             </div>
-            <div className="muted" style={{ fontSize: 15 }}>
+            <div className="muted" style={{ fontSize: 16 }}>
               {t('create.bible.castSub')}
             </div>
             <div className="cr-cast">
@@ -162,7 +162,7 @@ export function BibleView({ s, reload }: { s: SeriesView; reload: () => void }) 
               <RefreshCw className="ico" style={{ verticalAlign: -3 }} /> {t('create.bible.more')}
             </button>
           </div>
-          <div className="muted" style={{ fontSize: 15, marginBottom: 6 }}>
+          <div className="muted" style={{ fontSize: 16, marginBottom: 6 }}>
             {t('create.bible.nextSub')}
           </div>
           {fresh.map((i) => (

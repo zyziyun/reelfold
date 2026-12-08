@@ -66,7 +66,7 @@ function ReadyEpisode({ s, ep, reload }: { s: SeriesView; ep: EpisodeRow; reload
               </span>
             )}
           </div>
-          <div className="muted" style={{ fontSize: 15, marginBottom: 16 }}>
+          <div className="muted" style={{ fontSize: 16, marginBottom: 16 }}>
             {t('create.ready.sub')}
           </div>
           {h ? (
@@ -144,7 +144,7 @@ function ReadyEpisode({ s, ep, reload }: { s: SeriesView; ep: EpisodeRow; reload
           <div className="card cr-when" data-testid="create-when">
             <div className="cr-cardh">
               <h3>{t('create.ready.when')}</h3>
-              <span className="muted" style={{ marginLeft: 'auto', fontSize: 15 }}>
+              <span className="muted" style={{ marginLeft: 'auto', fontSize: 16 }}>
                 {t('create.ready.slot')}
               </span>
             </div>

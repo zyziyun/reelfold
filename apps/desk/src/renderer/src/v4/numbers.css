@@ -3,7 +3,7 @@
 .num-pg .num-lead { margin: 4px 0 20px; }
 .num-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 .num-tile { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
-.num-tile b { font-size: 28px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.num-tile b.none { font-size: 18px; font-weight: 500; color: var(--text-2, var(--muted)); }
-.num-tile .muted { font-size: 13.5px; }
-.num-pg .num-foot { margin-top: 18px; font-size: 13px; }
+.num-tile b { font-size: var(--fs-32); font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.num-tile b.none { font-size: var(--fs-18); font-weight: 500; color: var(--text-2, var(--muted)); }
+.num-tile .muted { font-size: var(--fs-14); }
+.num-pg .num-foot { margin-top: 18px; font-size: var(--fs-14); }

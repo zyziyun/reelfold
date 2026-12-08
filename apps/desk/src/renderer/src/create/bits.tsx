@@ -22,12 +22,12 @@ export function uiLang3(): 'en' | 'zh' | 'fr' {
 }
 
 const ART: Record<FormatId, { a: string; b: string; c: string; icon: ReactNode }> = {
-  'series-ad': { a: '#2f5d62', b: '#5e8c88', c: '#d9c9a8', icon: <Megaphone className="ico" /> },
-  'product-spot': { a: '#e9e2d6', b: '#c9b79c', c: '#8a6e4b', icon: <ShoppingBag className="ico" /> },
-  interview: { a: '#6d7a83', b: '#a5afb5', c: '#e6d8c3', icon: <MessagesSquare className="ico" /> },
-  'talk-show': { a: '#b9a487', b: '#e7dccb', c: '#6b5a44', icon: <Smile className="ico" /> },
-  sketch: { a: '#24465a', b: '#4f7d94', c: '#e8eef0', icon: <Clapperboard className="ico" /> },
-  record: { a: '#5b6168', b: '#9aa1a6', c: '#d8cfc2', icon: <Camera className="ico" /> },
+  'series-ad': { a: 'var(--hue-teal)', b: 'var(--hue-jade-soft)', c: 'var(--hue-gold-soft)', icon: <Megaphone className="ico" /> },
+  'product-spot': { a: 'var(--hue-sand-soft)', b: 'var(--hue-gold-soft)', c: 'var(--hue-brown)', icon: <ShoppingBag className="ico" /> },
+  interview: { a: 'var(--hue-sky)', b: 'var(--hue-sky-soft)', c: 'var(--hue-bronze-soft)', icon: <MessagesSquare className="ico" /> },
+  'talk-show': { a: 'var(--hue-gold)', b: 'var(--hue-gold-soft)', c: 'var(--hue-brown)', icon: <Smile className="ico" /> },
+  sketch: { a: 'var(--hue-blue)', b: 'var(--hue-cyan)', c: 'var(--hue-sky-soft)', icon: <Clapperboard className="ico" /> },
+  record: { a: 'var(--hue-sand)', b: 'var(--hue-sand-soft)', c: 'var(--hue-bronze-soft)', icon: <Camera className="ico" /> },
 };
 
 /** A calm abstract illustration per format (shapes only; never a person or anyone's photo). */
@@ -47,28 +47,28 @@ export function FormatArt({ id, badge = true }: { id: FormatId; badge?: boolean 
         {id === 'series-ad' && (
           <>
             <path d="M0 120 C40 100 70 130 110 112 S170 96 200 110 L200 160 L0 160Z" fill={a.c} opacity="0.35" />
-            <rect x="120" y="26" width="34" height="60" rx="6" fill="#fff" opacity="0.85" />
+            <rect x="120" y="26" width="34" height="60" rx="6" fill="var(--on-media)" opacity="0.85" />
             <rect x="126" y="34" width="22" height="34" rx="2" fill={a.a} opacity="0.5" />
           </>
         )}
         {id === 'product-spot' && (
           <>
-            <circle cx="140" cy="60" r="34" fill="#fff" opacity="0.55" />
+            <circle cx="140" cy="60" r="34" fill="var(--on-media)" opacity="0.55" />
             <rect x="122" y="56" width="36" height="52" rx="10" fill={a.c} />
             <rect x="128" y="48" width="24" height="10" rx="3" fill={a.c} opacity="0.7" />
           </>
         )}
         {id === 'interview' && (
           <>
-            <rect x="96" y="30" width="70" height="40" rx="12" fill="#fff" opacity="0.8" />
+            <rect x="96" y="30" width="70" height="40" rx="12" fill="var(--on-media)" opacity="0.8" />
             <rect x="60" y="78" width="70" height="36" rx="12" fill={a.c} opacity="0.9" />
-            <rect x="152" y="96" width="6" height="40" rx="3" fill="#2a2622" opacity="0.7" />
-            <circle cx="155" cy="92" r="9" fill="#2a2622" opacity="0.8" />
+            <rect x="152" y="96" width="6" height="40" rx="3" fill="var(--stage)" opacity="0.7" />
+            <circle cx="155" cy="92" r="9" fill="var(--stage)" opacity="0.8" />
           </>
         )}
         {id === 'talk-show' && (
           <>
-            <circle cx="140" cy="44" r="40" fill="#fff" opacity="0.5" />
+            <circle cx="140" cy="44" r="40" fill="var(--on-media)" opacity="0.5" />
             <rect x="134" y="70" width="12" height="70" rx="6" fill={a.c} />
             <rect x="126" y="56" width="28" height="22" rx="11" fill={a.c} />
           </>
@@ -76,19 +76,19 @@ export function FormatArt({ id, badge = true }: { id: FormatId; badge?: boolean 
         {id === 'sketch' && (
           <>
             <path d="M0 110 L200 80 L200 160 L0 160Z" fill={a.c} opacity="0.25" />
-            <rect x="110" y="30" width="60" height="44" rx="4" fill="#fff" opacity="0.85" />
-            <path d="M110 30 L170 30 L162 20 L118 20Z" fill="#fff" opacity="0.6" />
-            <circle cx="126" cy="96" r="6" fill="#fff" opacity="0.8" />
-            <circle cx="146" cy="104" r="6" fill="#fff" opacity="0.8" />
-            <circle cx="166" cy="96" r="6" fill="#fff" opacity="0.8" />
+            <rect x="110" y="30" width="60" height="44" rx="4" fill="var(--on-media)" opacity="0.85" />
+            <path d="M110 30 L170 30 L162 20 L118 20Z" fill="var(--on-media)" opacity="0.6" />
+            <circle cx="126" cy="96" r="6" fill="var(--on-media)" opacity="0.8" />
+            <circle cx="146" cy="104" r="6" fill="var(--on-media)" opacity="0.8" />
+            <circle cx="166" cy="96" r="6" fill="var(--on-media)" opacity="0.8" />
           </>
         )}
         {id === 'record' && (
           <>
-            <rect x="104" y="28" width="62" height="96" rx="10" fill="#1f1d1a" opacity="0.85" />
+            <rect x="104" y="28" width="62" height="96" rx="10" fill="var(--stage-2)" opacity="0.85" />
             <circle cx="135" cy="68" r="14" fill={a.c} opacity="0.9" />
             <rect x="118" y="88" width="34" height="26" rx="13" fill={a.c} opacity="0.9" />
-            <circle cx="155" cy="38" r="4" fill="#e5484d" />
+            <circle cx="155" cy="38" r="4" fill="var(--hue-red)" />
           </>
         )}
       </svg>
@@ -97,7 +97,7 @@ export function FormatArt({ id, badge = true }: { id: FormatId; badge?: boolean 
   );
 }
 
-const CAST_COLORS = ['#0f7a6c', '#c2603a', '#2f6aa6', '#7c6bb0', '#b08a2e', '#8c8379'];
+const CAST_COLORS = ['var(--hue-teal)', 'var(--hue-orange)', 'var(--hue-blue)', 'var(--hue-iris)', 'var(--hue-gold)', 'var(--hue-sand)'];
 
 export function CastAvatar({ id, i }: { id: string; i: number }) {
   return (

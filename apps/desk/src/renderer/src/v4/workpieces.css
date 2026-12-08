@@ -2,18 +2,18 @@
    run dot. No cards inside cards. */
 .wp { display: block; min-width: 0; padding: 0; margin: 0; border: 0; }
 .wp > * + * { margin-top: 10px; }
-.wp-hd { display: flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; list-style: none; font-size: 14px; }
+.wp-hd { display: flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; list-style: none; font-size: var(--fs-16); }
 .wp-hd::-webkit-details-marker { display: none; }
 .wp-hd b { font-weight: 500; }
 .wp-hd .btn { height: 28px; }
 .wp-job { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.wp-job h4 { margin: 4px 0 0; font-size: 12.5px; font-weight: 500; color: var(--text-muted); }
+.wp-job h4 { margin: 4px 0 0; font-size: var(--fs-14); font-weight: 500; color: var(--text-muted); }
 .wp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
 .wp-tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .wp-tile .th { border-radius: 8px; overflow: hidden; }
-.wp-tile:hover .th, .wp-tile:focus-visible .th { outline: 2px solid var(--accent); outline-offset: 1px; }
+.wp-tile:hover .th, .wp-tile:focus-visible .th { outline: 2px solid var(--accent-line); outline-offset: 1px; }
 .wp-tile.running .th { outline: 1px dashed color-mix(in srgb, var(--run) 70%, transparent); outline-offset: 1px; }
-.wp-l { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--text-muted); min-width: 0; }
+.wp-l { display: flex; align-items: center; gap: 5px; font-size: var(--fs-14); color: var(--text-muted); min-width: 0; }
 .wp-tile.waiting .wp-l { color: var(--text); }
 /* the project chat beside a project page (running, ready, details): resizable, folds to a slim rail */
 .pchat { flex: 1; min-height: 0; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 1px var(--pchat, 380px); }
@@ -22,9 +22,9 @@
 .pchat-main > .st-detail, .pchat-main > .runv, .pchat-main > .scroll { flex: 1; min-height: 0; }
 .pchat-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .pchat-side .agent { border-left: 0; }
-.pchat-rail { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 0; border: 0; border-left: 1px solid var(--border); background: var(--surface); color: var(--text-muted); font: inherit; font-size: 12.5px; cursor: pointer; writing-mode: vertical-rl; }
+.pchat-rail { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 0; border: 0; border-left: 1px solid var(--border); background: var(--surface); color: var(--text-muted); font: inherit; font-size: var(--fs-14); cursor: pointer; writing-mode: vertical-rl; }
 .pchat-rail:hover { color: var(--text); }
-.pchat-rail .ico { writing-mode: horizontal-tb; width: 16px; height: 16px; color: var(--accent); }
+.pchat-rail .ico { writing-mode: horizontal-tb; width: 16px; height: 16px; color: var(--accent-ink); }
 .pa-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .pchat-main > .scroll { overflow: auto; }
 .proj-pieces { margin: 8px 0 16px; }
@@ -35,11 +35,11 @@
 /* A piece big (WorkPieces.tsx PieceView): over the whole window, dimmed behind; the box never taller than the window.
    The media gets what is left after the box's title, controls and action bar, scaled to fit with its shape kept, so
    the action bar always shows whole - 16:9, 9:16, 1:1, a tall contact sheet, a small window. */
-.pl-overlay.wp-view { --wp-py: clamp(12px, 4vh, 32px); --wp-px: clamp(12px, 3vw, 40px); z-index: 85; padding: var(--wp-py) var(--wp-px); background: rgba(10, 9, 8, 0.74); }
+.pl-overlay.wp-view { --wp-py: clamp(12px, 4vh, 32px); --wp-px: clamp(12px, 3vw, 40px); z-index: 85; padding: var(--wp-py) var(--wp-px); background: var(--scrim); }
 .wp-bar { flex: none; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 2px; min-width: 0; color: var(--text); white-space: nowrap; }
-.wp-bar > b { flex: 0 1 auto; min-width: 0; font-weight: 500; font-size: 14px; }
+.wp-bar > b { flex: 0 1 auto; min-width: 0; font-weight: 500; font-size: var(--fs-16); }
 .wp-bar .btn { flex: none; }
-.wp-step { flex: none; display: inline-flex; align-items: center; gap: 2px; font-size: 12.5px; }
+.wp-step { flex: none; display: inline-flex; align-items: center; gap: 2px; font-size: var(--fs-14); }
 /* an image: the box sizes to it; the image at most the window less the padding, the box's own and the bar */
 .wp-imgview .wp-imgbox { position: relative; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; min-width: min(460px, 100%); max-width: 100%; max-height: 100%; padding: 12px; border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
 .wp-imgview .wp-imgbox[data-ready='0'] { visibility: hidden; }

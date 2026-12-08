@@ -523,7 +523,7 @@ const ACT_ICON = { 'copy-prompt': Clipboard, 'open-file': FileText, regenerate: 
 function RerenderCard({ nr, seconds, onAct }: { nr: NonNullable<ProjectAskResult['needs_rerender']>; seconds?: number | null; onAct: (a: RerenderAction) => void }) {
   const files = nr.paths.flatMap((p) => p.files ?? []).slice(0, 4);
   return (
-    <div className="change" data-testid="pai-needs-rerender" data-code={nr.code} style={{ borderColor: 'var(--warn, #c9a227)' }}>
+    <div className="change" data-testid="pai-needs-rerender" data-code={nr.code} style={{ borderColor: 'var(--warn)' }}>
       <b>{t('pai.rerenderTitle')}</b>
       <span>{emsg(nr.reason)}</span>
       <span className="muted small clamp2">{t('pai.rerenderClips', { n: nr.titles.length, list: nr.titles.join('、') })}</span>

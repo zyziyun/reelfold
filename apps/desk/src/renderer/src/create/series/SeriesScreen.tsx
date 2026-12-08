@@ -72,7 +72,7 @@ function BudgetBox({ s, onSaved }: { s: SeriesView; onSaved: () => void }) {
   const budget = s.spend.series?.budget;
   return (
     <span className="row" style={{ gap: 12, position: 'relative' }}>
-      <span className="muted num" style={{ fontSize: 15 }} data-testid="create-series-budget">
+      <span className="muted num" style={{ fontSize: 16 }} data-testid="create-series-budget">
         {budget ? t('create.series.budgetLine', { spent: money(spent), budget: money(budget) }) : t('create.series.budgetNone', { spent: money(spent) })}
       </span>
       <button className="btn" onClick={() => setOpen(!open)} data-testid="create-series-settings">

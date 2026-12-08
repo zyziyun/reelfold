@@ -148,7 +148,7 @@ export function EffectCard({ env, op, onSubmit, onCancel, onRemove, okLabel }: {
         <div className="pv">
           <FrameAt file={doc.files[0]?.path ?? null} t={rng[0] + 0.05} w={132} h={176} />
           {typeof params.text === 'string' && params.text && (
-            <span style={{ color: String(params.color ?? '#FFD60A'), fontSize: 22 * Math.max(0.6, Math.min(1.8, Number(params.size ?? 0.11) / 0.11)) }}>{params.text}</span>
+            <span style={{ color: String(params.color ?? '#FFD60A'), fontSize: 24 * Math.max(0.6, Math.min(1.8, Number(params.size ?? 0.11) / 0.11)) }}>{params.text}</span>
           )}
         </div>
         <div className="col" style={{ gap: 10, minWidth: 0 }}>
@@ -423,7 +423,7 @@ export function TrimCard({ env, ops, onSubmit, onCancel, onCompare, comparing, o
     const H = (c.height = c.clientHeight * 2);
     const ctx = c.getContext('2d');
     if (!ctx) return;
-    ctx.fillStyle = getComputedStyle(c).getPropertyValue('--text-faint') || '#888';
+    ctx.fillStyle = getComputedStyle(c).getPropertyValue('--icon-faint').trim();
     const n = doc.waveform.length || 1;
     doc.waveform.forEach((v, i) => {
       const h = Math.max(2, v * H * 0.85);
@@ -486,10 +486,10 @@ export function TrimCard({ env, ops, onSubmit, onCancel, onCompare, comparing, o
     >
       <div className="row" style={{ justifyContent: 'space-between', fontSize: 12 }}>
         <span className="muted">
-          {t('ce.trim.starts')} <span className="mono" style={{ color: 'var(--accent)' }} data-testid="trim-a">{fmtClock(a, true)}</span>
+          {t('ce.trim.starts')} <span className="mono" style={{ color: 'var(--accent-ink)' }} data-testid="trim-a">{fmtClock(a, true)}</span>
         </span>
         <span className="muted">
-          {t('ce.trim.ends')} <span className="mono" style={{ color: 'var(--accent)' }} data-testid="trim-b">{fmtClock(b, true)}</span>
+          {t('ce.trim.ends')} <span className="mono" style={{ color: 'var(--accent-ink)' }} data-testid="trim-b">{fmtClock(b, true)}</span>
         </span>
       </div>
       <div className="trw" ref={box}>
@@ -700,13 +700,13 @@ export function ExportCard({ env, run, onStart, onStop, onCancel }: { env: CardE
       </div>}
       {!run && anyH && vertical && <span className="muted" style={{ fontSize: 12 }}>{t('ce.exp.band')}</span>}
       {!run && doc.engine === 'real' && (
-        <button className="link" style={{ alignSelf: 'flex-start', fontSize: 12.5 }} onClick={() => setNle(true)} data-testid="export-nle">
+        <button className="link" style={{ alignSelf: 'flex-start', fontSize: 14 }} onClick={() => setNle(true)} data-testid="export-nle">
           {t('nle.open')}
         </button>
       )}
       {nle && <NleDialog item={doc.item} clip={doc.id} onClose={() => setNle(false)} />}
       {!run && wm && (wm.configured ? (
-        <label className="row" style={{ gap: 8, fontSize: 12.5, cursor: 'pointer' }} data-testid="export-wm" data-on={wmOn ? '1' : '0'}>
+        <label className="row" style={{ gap: 8, fontSize: 14, cursor: 'pointer' }} data-testid="export-wm" data-on={wmOn ? '1' : '0'}>
           <input type="checkbox" checked={wmOn} onChange={(e) => setWmPick(e.target.checked)} data-testid="export-wm-toggle" />
           <b style={{ fontWeight: 500 }}>{t('wm.exportRow')}</b>
           <span className="muted">{wmOn ? t('wm.exportOn') : t('wm.exportOff')}</span>
@@ -724,7 +724,7 @@ export function ExportCard({ env, run, onStart, onStop, onCancel }: { env: CardE
               <span className="th">{doc.cover && <img src={media(doc.cover, doc.cover_v)} alt="" />}</span>
               <div style={{ minWidth: 0 }}>
                 <b className="clamp1" style={{ fontWeight: 500, display: 'block' }}>{name(tg)}</b>
-                {r?.done && <span className="s" style={{ color: 'var(--accent)' }}>{t('ce.exp.done')}</span>}
+                {r?.done && <span className="s" style={{ color: 'var(--accent-ink)' }}>{t('ce.exp.done')}</span>}
                 {!r?.done && (
                   <>
                     <span className="s">{r ? `${t(`ce.exp.stage.${r.stage}` as MessageKey)} · ${Math.round(r.progress * 100)}%` : t('ce.exp.stage.waiting')}</span>

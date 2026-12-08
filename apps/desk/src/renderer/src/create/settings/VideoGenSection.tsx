@@ -37,10 +37,10 @@ interface Svc {
 const SERVICES: Svc[] = [
   // international services first, then those made in China (the platform order rule)
   { id: 'veo', key: 'gemini', glyph: 'G', color: 'var(--src-veo)', name: 'create.set.veo', sub: 'create.set.veoSub' },
-  { id: 'hedra', key: 'hedra', glyph: 'P', color: '#7a5c8a', name: 'create.set.hedra', sub: 'create.set.hedraSub' },
+  { id: 'hedra', key: 'hedra', glyph: 'P', color: 'var(--hue-plum)', name: 'create.set.hedra', sub: 'create.set.hedraSub' },
   { id: 'kling-mcp', key: 'kling', glyph: 'K', color: 'var(--src-kling)', name: 'create.set.kling', sub: 'create.set.klingSub' },
   { id: 'minimax', key: 'minimax', glyph: 'H', color: 'var(--src-hailuo)', name: 'create.set.minimax', sub: 'create.set.minimaxSub' },
-  { id: 'seedance-ark', key: 'ark', glyph: 'S', color: '#5c6b8a', name: 'create.set.ark', sub: 'create.set.arkSub' },
+  { id: 'seedance-ark', key: 'ark', glyph: 'S', color: 'var(--hue-iris)', name: 'create.set.ark', sub: 'create.set.arkSub' },
   { id: 'jimeng', key: null, glyph: 'J', color: 'var(--src-seed)', name: 'create.set.jimeng', sub: 'create.set.jimengSub' },
 ];
 
@@ -91,7 +91,7 @@ export function VideoGenSection({ onSettings }: { onSettings?: (s: SettingsMsg) 
 
   return (
     <div className="cr cr-set" data-testid="create-settings">
-      <a className="back" href={href({ name: 'settings' })} style={{ fontSize: 15 }}>
+      <a className="back" href={href({ name: 'settings' })} style={{ fontSize: 16 }}>
         <ArrowLeft className="ico" /> {t('create.set.back')}
       </a>
       <h1 style={{ marginTop: 12 }}>{t('create.set.title')}</h1>
@@ -101,7 +101,7 @@ export function VideoGenSection({ onSettings }: { onSettings?: (s: SettingsMsg) 
         <div className="ft">
           <div style={{ flex: 1 }}>
             <h3>{t('create.set.limit')}</h3>
-            <div className="muted" style={{ fontSize: 15, marginTop: 4 }}>
+            <div className="muted" style={{ fontSize: 16, marginTop: 4 }}>
               {t('create.set.limitSub', { used: m.fmt(used) })}
             </div>
           </div>
@@ -139,7 +139,7 @@ export function VideoGenSection({ onSettings }: { onSettings?: (s: SettingsMsg) 
         )}
       </div>
       {which && (
-        <div className="muted" style={{ fontSize: 15, marginBottom: 10 }}>
+        <div className="muted" style={{ fontSize: 16, marginBottom: 10 }}>
           {t('create.set.whichBody')}
         </div>
       )}
@@ -240,7 +240,7 @@ export function VideoGenSection({ onSettings }: { onSettings?: (s: SettingsMsg) 
           <div style={{ minWidth: 0 }}>
             <div className="t1">{t('create.set.drafts')}</div>
             <div className="t2">{t('create.set.draftsSub')}</div>
-            <label className="cr-labs" style={{ marginTop: 8, fontSize: 15 }}>
+            <label className="cr-labs" style={{ marginTop: 8, fontSize: 16 }}>
               <input type="checkbox" checked={license} onChange={(e) => setLicense(e.target.checked)} />
               {t('create.set.draftsLicense')}
             </label>

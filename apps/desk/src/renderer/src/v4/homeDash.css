@@ -7,7 +7,7 @@
 
 /* chips: label + its reason on one line, never wrapping into two heights */
 .ux-ideas[role=list] .ux-idea { max-width: 360px; }
-.ux-ideas[role=list] .ux-idea .faint { font-size: 13px; }
+.ux-ideas[role=list] .ux-idea .faint { font-size: var(--fs-14); }
 
 /* the Inbox rows keep one height whatever the button */
 .ux-hrow { min-height: 72px; }
@@ -20,12 +20,12 @@
 /* ---------------------------------------------------------------- All projects: search + filters */
 .st-find { display: flex; gap: 6px; align-items: center; padding: 0 12px 8px; }
 .st-find .inp { flex: 1; min-width: 0; height: 32px; }
-.st-find .btn.on { color: var(--accent); }
+.st-find .btn.on { color: var(--accent-ink); }
 .st-fchips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 8px; }
-.st-fchip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 6px 0 10px; border-radius: 13px; border: 1px solid var(--border-strong); background: transparent; color: var(--text); font-size: 12.5px; }
+.st-fchip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 6px 0 10px; border-radius: 13px; border: 1px solid var(--border-strong); background: transparent; color: var(--text); font-size: var(--fs-14); }
 .st-fchip .ico { width: 14px; height: 14px; color: var(--text-muted); }
 .st-fpop { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; min-width: 280px; }
-.st-fpop label { color: var(--text-muted); font-size: 13px; }
+.st-fpop label { color: var(--text-muted); font-size: var(--fs-14); }
 .st-fpop select { height: 30px; }
 
 /* hundreds of rows: rows off screen cost nothing to lay out or paint */
@@ -36,7 +36,7 @@
 .st-bulk .btn.busy { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 30%, transparent) var(--p, 0%), transparent var(--p, 0%)); opacity: 1; cursor: progress; }
 
 /* a link-looking button (Review in a row, Watch all) */
-button.ux-link { background: none; border: 0; padding: 0; font: inherit; font-weight: 500; font-size: 14px; color: var(--accent); cursor: pointer; }
+button.ux-link { background: none; border: 0; padding: 0; font: inherit; font-weight: 500; font-size: var(--fs-16); color: var(--accent-ink); cursor: pointer; }
 .ux-sech .ux-link + .ux-link { margin-left: 14px; }
 
 /* a running card: the step on one line, the time left never wraps */
@@ -48,8 +48,8 @@ button.ux-link { background: none; border: 0; padding: 0; font: inherit; font-we
 
 /* Create's starts under the composer: one quiet row of small chips (a format, write a script, record) */
 .ux-startfrom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
-.ux-startfrom .lbl { color: var(--text-muted); font-size: 14px; margin-right: 4px; }
-.ux-sf { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 6px; border-radius: 17px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 14px; text-decoration: none; white-space: nowrap; }
+.ux-startfrom .lbl { color: var(--text-muted); font-size: var(--fs-16); margin-right: 4px; }
+.ux-sf { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 6px; border-radius: 17px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: var(--fs-16); text-decoration: none; white-space: nowrap; }
 button.ux-sf { cursor: pointer; font-family: inherit; }
 .ux-sf:hover { border-color: var(--border-strong); background: var(--surface-2); }
 .ux-sf > .ico { margin-left: 4px; }
@@ -61,6 +61,6 @@ button.ux-sf { cursor: pointer; font-family: inherit; }
 .ux-sfcv .cr-art { height: 100%; aspect-ratio: auto; }
 
 /* Home's running cards say they open; the ready tiles carry their one next step */
-.ux-run .ux-runopen { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font-size: 13px; flex: none; }
+.ux-run .ux-runopen { display: inline-flex; align-items: center; gap: 2px; color: var(--accent-ink); font-size: var(--fs-14); flex: none; }
 .ux-run .ux-runopen .ico { width: 13px; height: 13px; }
 .ux-run .ux-readygo { align-self: flex-start; margin-top: 4px; pointer-events: none; }

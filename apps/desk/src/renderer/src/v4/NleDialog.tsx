@@ -50,7 +50,7 @@ export function NleDialog({ item, clip, count, onClose }: { item: string; clip?:
       <div className="col" style={{ gap: 10 }} data-testid="nle-dialog">
         {!res && (
           <>
-            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+            <p className="muted" style={{ margin: 0, fontSize: 14 }}>
               {t('nle.lead')}
             </p>
             <div className="col" style={{ gap: 6 }} role="radiogroup">
@@ -66,12 +66,12 @@ export function NleDialog({ item, clip, count, onClose }: { item: string; clip?:
                 </label>
               ))}
             </div>
-            <label className="row" style={{ gap: 8, fontSize: 12.5, cursor: 'pointer' }}>
+            <label className="row" style={{ gap: 8, fontSize: 14, cursor: 'pointer' }}>
               <input type="checkbox" checked={copy} onChange={(e) => setCopy(e.target.checked)} disabled={busy} data-testid="nle-copy" />
               <span>{t('nle.copy')}</span>
             </label>
             {err && (
-              <span className="err" style={{ fontSize: 12.5 }} data-testid="nle-error">
+              <span className="err" style={{ fontSize: 14 }} data-testid="nle-error">
                 {err}
               </span>
             )}
@@ -90,15 +90,15 @@ export function NleDialog({ item, clip, count, onClose }: { item: string; clip?:
             <b style={{ fontWeight: 500 }} data-testid="nle-done">
               {t('nle.done', { app })}
             </b>
-            {IN_APP.includes(fmt) && <span className="muted" style={{ fontSize: 12.5 }}>{inApp ? t('nle.inApp', { app }) : t('nle.notInApp', { app })}</span>}
+            {IN_APP.includes(fmt) && <span className="muted" style={{ fontSize: 14 }}>{inApp ? t('nle.inApp', { app }) : t('nle.notInApp', { app })}</span>}
             {where && (
               <span className="faint" style={{ fontSize: 12, wordBreak: 'break-all' }} data-content>
                 {where}
               </span>
             )}
-            {notes > 0 && <span className="muted" style={{ fontSize: 12.5 }}>{t('nle.notes', { n: notes })}</span>}
+            {notes > 0 && <span className="muted" style={{ fontSize: 14 }}>{t('nle.notes', { n: notes })}</span>}
             {!!res.failed?.length && (
-              <span className="err" style={{ fontSize: 12.5 }}>
+              <span className="err" style={{ fontSize: 14 }}>
                 {t('nle.failed', { n: res.failed.length, why: res.failed[0].error })}
               </span>
             )}
