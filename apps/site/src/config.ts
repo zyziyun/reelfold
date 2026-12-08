@@ -45,6 +45,16 @@ export const SITE = {
 
   /** Version of the latest published release (JSON-LD softwareVersion), or null when the build could not tell. */
   version: RELEASE.version,
+
+  /** The latest release's DMG (direct URL, size in bytes), Windows installer size and publish date, for /download/.
+   * null when the build could not reach the GitHub API: the page then links the release page and states no size. */
+  dmgUrl: RELEASE.dmgUrl ?? null,
+  dmgBytes: RELEASE.dmgBytes ?? null,
+  windowsBytes: RELEASE.windowsBytes ?? null,
+  published: RELEASE.published ?? null,
+
+  /** Mac App Store edition (Reelfold Lite): null until it is live on the store, then its App Store URL. */
+  appStoreUrl: null as string | null,
 } as const;
 
 export const site = SITE.url.replace(/\/$/, '');

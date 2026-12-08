@@ -1,0 +1,43 @@
+---
+// Proof row under the hero: only numbers read from the repo at build time (lib/facts.ts), each source linked.
+import { t, type Lang } from '../../i18n';
+import { FACTS } from '../../lib/facts';
+import { SITE, licenseUrl } from '../../config';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const p = t(lang).proof;
+const fill = (s: string) => s.replace('{platforms}', String(FACTS.platforms)).replace('{music}', String(FACTS.musicTracks ?? ''));
+// a fact whose source could not be read at build time is left out rather than shown empty
+const items = p.items.filter((x) => fill(x.v).trim() !== '');
+const blob = (path: string) => `${SITE.githubUrl}/blob/main/${path}`;
+const sources: [string, string][] = [
+  ['platforms.json', blob('apps/site/src/data/platforms.json')],
+  ['music_library.json', blob('lib/vstudio/music_library.json')],
+  ['LICENSE', licenseUrl],
+];
+---
+<section class="proof" aria-label={p.label}>
+  <dl>
+    {items.map((x) => <div><dt>{x.l}</dt><dd>{fill(x.v)}</dd></div>)}
+  </dl>
+  <p class="proofsrc">{p.src} {sources.map(([label, href], i) => <>{i > 0 && ', '}<a href={href}><code>{label}</code></a></>)}</p>
+</section>
+<style>
+  .proof { margin: clamp(44px, 5vw, 64px) auto 0; max-width: 1080px; text-align: left; }
+  dl { display: grid; grid-template-columns: repeat(5, 1fr); margin: 0; padding: 0; border-top: 1px solid var(--ink); }
+  dl > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 18px 18px 0 0; border-right: 1px solid var(--rule); }
+  dl > div + div { padding-left: 18px; }
+  dl > div:last-child { border-right: 0; }
+  dd { margin: 0; font: 400 clamp(30px, 3.2vw, 44px)/1 var(--serif); letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: lining-nums; }
+  dt { margin: 10px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--ink2); }
+  .proofsrc { margin: 18px 0 0; font-size: 12.5px; color: var(--ink3); }
+  .proofsrc a { color: var(--ink3); text-decoration: underline; text-underline-offset: 3px; }
+  .proofsrc code { font: 400 12px/1 var(--mono); }
+  @media (max-width: 900px) {
+    dl { grid-template-columns: 1fr 1fr; }
+    dl > div, dl > div + div { padding: 16px 0; border-right: 0; border-bottom: 1px solid var(--rule); }
+    dl > div:nth-child(odd) { padding-right: 14px; }
+    dl > div:nth-child(even) { padding-left: 14px; border-left: 1px solid var(--rule); }
+    dl > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  }
+</style>

@@ -1,4 +1,5 @@
-// Open Graph / Twitter images, 1200x630 per language, rendered from the site design (paper, serif, app print).
+// Open Graph / Twitter images, 1200x630 per language, rendered from the site design (paper, serif, the proof row).
+// No app screenshot: the app UI is being redesigned, and the old one showed the AI chip, engine log and chat panel.
 //   node scripts/og.mjs        -> public/og/{en,zh,fr,es}.png   (committed; re-run when the hero copy changes)
 // Uses the installed Google Chrome through Playwright (no browser download) and the self-hosted fonts in public/fonts.
 // Needs Node 23.6+ (imports the TypeScript dictionaries directly) and ImageMagick (`magick`) to shrink the PNGs.
@@ -23,11 +24,15 @@ const F = (f) => `file://${join(ROOT, 'public/fonts', f)}`;
 const zhFont = JSON.parse(readFileSync(join(ROOT, 'src/data/zh-font.json'), 'utf8'));
 const symbol = readFileSync(join(ROOT, 'assets/brand/symbol-on-light.svg'), 'utf8');
 const OUT = join(ROOT, 'public/og');
+// the same repo counts as the site's proof row (src/lib/facts.ts)
+const PLATFORMS = JSON.parse(readFileSync(join(ROOT, 'src/data/platforms.json'), 'utf8')).platforms.length;
+const MUSIC = JSON.parse(readFileSync(join(ROOT, '../../lib/vstudio/music_library.json'), 'utf8')).tracks.length;
+const fill = (s) => s.replace('{platforms}', String(PLATFORMS)).replace('{music}', String(MUSIC));
 mkdirSync(OUT, { recursive: true });
 
 const page = (lang, c) => {
   const zhl = lang === 'zh';
-  const shot = `file://${join(ROOT, 'src/assets/app', zhl ? 'making-zh.webp' : 'making-en.webp')}`;
+  const facts = c.proof.items.slice(0, 4).map((x) => ({ v: fill(x.v), l: x.l }));
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><style>
 @font-face{font-family:IS;src:url(${F('newsreader-latin-opsz-normal.woff2')})}
 @font-face{font-family:IS;font-style:italic;src:url(${F('newsreader-latin-opsz-italic.woff2')})}
@@ -40,19 +45,23 @@ body{width:1200px;height:630px;overflow:hidden;background:#F4F0E8;color:#1C1A17;
 .eyebrow{position:absolute;left:72px;top:150px;width:540px;font:500 13px/1.4 Inter,'PingFang SC';letter-spacing:.1em;text-transform:uppercase;color:#6B6359}
 h1{position:absolute;left:68px;top:188px;margin:0;width:540px;font:400 ${lang === 'en' ? 76 : 64}px/1 IS,serif;letter-spacing:-.025em}
 h1 em{font-style:italic}
-.zh h1{font:600 ${[...c.hero.h1a].length > 8 ? 64 : 84}px/1.18 NS,'Songti SC',serif;letter-spacing:.02em}
+.zh h1{width:600px;font:600 ${[...c.hero.h1a].length > 6 ? 62 : 84}px/1.18 NS,'Songti SC',serif;letter-spacing:.02em}
 .zh h1 .ph{display:inline-block}
 .zh h1 em{font-style:normal;color:#0A7266}
 .fine{position:absolute;left:72px;bottom:58px;font:400 18px/1.4 Inter,'PingFang SC';color:#4F4943}
 .fine b{color:#0A7266;font-weight:600}
-.print{position:absolute;left:640px;top:120px;width:760px;background:#FBF9F5;padding:16px;box-shadow:0 30px 60px -30px rgba(60,40,10,.3),0 0 0 1px rgba(28,26,23,.07)}
-.print img{display:block;width:100%;border:1px solid rgba(28,26,23,.13)}
+.facts{position:absolute;left:690px;top:96px;width:440px;margin:0;padding:0;list-style:none;border-top:1.5px solid #1C1A17}
+.facts li{display:flex;flex-direction:column;gap:8px;padding:16px 0;border-bottom:1px solid rgba(28,26,23,.13)}
+.facts b{font:400 42px/1 IS,'Noto Serif SC',serif;letter-spacing:-.02em;color:#1C1A17;white-space:nowrap}
+.facts li:first-child b{color:#0A7266}
+.facts span{font:400 16px/1.35 Inter,'PingFang SC';color:#4F4943}
+.zh .facts b{font:600 38px/1 NS,'Songti SC',serif}
 </style></head><body class="${zhl ? 'zh' : ''}">
 <div class="logo">${symbol.replace(/<svg /, '<svg aria-hidden="true" ')}${zhl ? '千剪' : 'Reelfold'}</div>
 <div class="eyebrow">${c.hero.eyebrow}</div>
 <h1>${zhl ? c.hero.h1a.split(/(?<=、)/).map((p) => `<span class="ph">${p}</span>`).join('') : c.hero.h1a}<br><em>${c.hero.h1b}</em></h1>
 <div class="fine"><b>MIT</b> · github.com/zyziyun/reelfold</div>
-<div class="print"><img src="${shot}"></div>
+<ul class="facts">${facts.map((f) => `<li><b>${f.v}</b><span>${f.l}</span></li>`).join('')}</ul>
 </body></html>`;
 };
 

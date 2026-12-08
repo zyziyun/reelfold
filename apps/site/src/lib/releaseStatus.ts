@@ -19,9 +19,16 @@ export type ReleaseStatus = {
   windowsUrl: string | null;
   /** that release's version ("0.2.7" from tag v0.2.7), or null when unknown (JSON-LD softwareVersion) */
   version: string | null;
+  /** direct download URL and size in bytes of the macOS DMG, or null (the /download/ page states the size) */
+  dmgUrl?: string | null;
+  dmgBytes?: number | null;
+  /** size in bytes of the Windows installer, or null */
+  windowsBytes?: number | null;
+  /** when the release was published (YYYY-MM-DD), or null */
+  published?: string | null;
 };
 
-type Asset = { name: string; browser_download_url?: string };
+type Asset = { name: string; browser_download_url?: string; size?: number };
 type Cache = { reelfoldReleaseStatus?: Promise<ReleaseStatus> };
 
 const WIN_EXE = /-win-x64(-setup)?\.exe$/;
@@ -44,12 +51,21 @@ async function check(repo: string, fallback: boolean): Promise<ReleaseStatus> {
     });
     if (res.status === 404) return log(false, null, `no published release on ${repo}`, null);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const rel = (await res.json()) as { tag_name?: string; assets?: Asset[] };
+    const rel = (await res.json()) as { tag_name?: string; published_at?: string; assets?: Asset[] };
     const assets = rel.assets ?? [];
-    const dmg = assets.some((a) => a.name.endsWith('.dmg'));
-    const win = dmg ? assets.find((a) => WIN_EXE.test(a.name))?.browser_download_url ?? null : null;
+    const dmgAsset = assets.find((a) => a.name.endsWith('.dmg'));
+    const dmg = !!dmgAsset;
+    const winAsset = dmg ? assets.find((a) => WIN_EXE.test(a.name)) : undefined;
+    const win = winAsset?.browser_download_url ?? null;
     const version = rel.tag_name?.replace(/^v/, '') || null;
-    return log(dmg, win, dmg ? `release ${rel.tag_name} has a DMG` : `release ${rel.tag_name} has no DMG yet`, version);
+    const st = log(dmg, win, dmg ? `release ${rel.tag_name} has a DMG` : `release ${rel.tag_name} has no DMG yet`, version);
+    return {
+      ...st,
+      dmgUrl: dmgAsset?.browser_download_url ?? null,
+      dmgBytes: dmgAsset?.size ?? null,
+      windowsBytes: winAsset?.size ?? null,
+      published: rel.published_at?.slice(0, 10) ?? null,
+    };
   } catch (e) {
     return log(fallback, null, `GitHub API unreachable (${(e as Error).message}); config fallback`, null);
   }

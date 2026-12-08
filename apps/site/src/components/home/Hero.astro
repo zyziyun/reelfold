@@ -1,21 +1,23 @@
 ---
+// Hero: the positioning in one line, the two buttons, then a row of facts anyone can check in the repo (lib/facts.ts).
+// No app screenshot here on purpose: the app UI is being redesigned, and the old shot showed the AI chip, the engine
+// log and the chat panel. The finished-video gallery (Gallery.astro) goes right under this once its clips are approved.
 import { t, type Lang } from '../../i18n';
 import Ctas from '../Ctas.astro';
-import Print from '../Print.astro';
-import { img } from '../../lib/images';
+import Proof from './Proof.astro';
+import { FACTS } from '../../lib/facts';
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const c = t(lang);
 const zh = lang === 'zh';
 // 中文 headline phrases stay whole; a line may break only after 、 (so a long first line wraps cleanly on phones)
 const phrases = (s: string) => s.match(/[^、]+、?/g) ?? [s];
+const sub = c.hero.sub.replace('{platforms}', String(FACTS.platforms));
 ---
 <div class="wrap hero">
   <p class="eyebrow">{c.hero.eyebrow}</p>
   <h1>{zh ? <>{phrases(c.hero.h1a).map((p) => <span class="ph">{p}</span>)}<br /><em class="ph">{c.hero.h1b}</em></> : <>{c.hero.h1a}<br /><em>{c.hero.h1b}</em></>}</h1>
-  <p class="sub">{c.hero.sub}</p>
+  <p class="sub">{sub}</p>
   <Ctas {lang} />
-  <Print class="herofig" src={img('making', lang)} alt={c.hero.figAlt}
-    widths={[800, 1200, 1800, 2400]} sizes="(max-width: 1300px) calc(100vw - 2 * var(--pad)), 1240px"
-    fig={`${c.fig} 1`} caption={c.hero.fig} priority reveal={false} />
+  <Proof {lang} />
 </div>

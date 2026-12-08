@@ -3,8 +3,6 @@
 // runs (Claude Code as the AI) on CC0 / public-domain footage (credits: README "Image credits"), never a creator's own
 // footage. Sources are 2x (2880x1800) WebP; astro:assets makes the AVIF / WebP sizes.
 import type { ImageMetadata } from 'astro';
-import makingEn from '../assets/app/making-en.webp';
-import makingZh from '../assets/app/making-zh.webp';
 import editorEn from '../assets/app/editor-en.webp';
 import editorZh from '../assets/app/editor-zh.webp';
 import publishEn from '../assets/app/publish-en.webp';
@@ -25,7 +23,6 @@ import longform from '../assets/demos/longform.jpg';
 import type { Lang } from '../i18n';
 
 const SETS = {
-  making: { en: makingEn, zh: makingZh },
   editor: { en: editorEn, zh: editorZh },
   review: { en: reviewEn, zh: reviewZh },
   publish: { en: publishEn, zh: publishZh },
@@ -38,7 +35,10 @@ const SETS = {
 } satisfies Record<string, { en: ImageMetadata; zh: ImageMetadata }>;
 
 // The Home dashboard (Inbox / Running / Going out today), shown in the "New: Home" section of the home page.
-export const HOME_DASH: { en: ImageMetadata; zh: ImageMetadata } | null = { en: homeDashEn, zh: homeDashZh };
+// null for now: the shot is the October Home (Inbox heading and sidebar item), not the current one with Running and
+// Ready to post. Put { en: homeDashEn, zh: homeDashZh } back after re-shooting it from the redesigned app.
+export const HOME_DASH: { en: ImageMetadata; zh: ImageMetadata } | null = null;
+void homeDashEn; void homeDashZh;
 export const homeDash = (lang: Lang): ImageMetadata | null => (HOME_DASH ? (lang === 'zh' ? HOME_DASH.zh : HOME_DASH.en) : null);
 
 export type ImgKey = keyof typeof SETS;
