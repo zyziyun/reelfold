@@ -415,7 +415,7 @@ def _sent_weight(s, c, idf):
 def pick_title(sents, per, idf, idx, limit, platform, lang="zh"):
     """The most title-like clause of the window: dense in recurring terms (technical latin terms count more), a
     statement or a question, not a conditional / connective opening, no first / second person chatter, about
-    6-18 characters; prefixed with the window's top term when it is missing and fits."""
+    6-18 characters. A plain clause: never "<keyword>：<clause>" (it read as a broken title, "record：這些…")."""
     conn = CONNECT_ZH if lang == "zh" else CONNECT_EN
     cands = []
     top = {}
@@ -444,15 +444,7 @@ def pick_title(sents, per, idf, idx, limit, platform, lang="zh"):
     if not cands:
         return ""
     _, _, best = max(cands, key=lambda x: (x[0], -x[1]))
-    t = shorten(best, limit, platform)
-    tops = [g for g, _ in sorted(top.items(), key=lambda x: -x[1])[:2]]
-    text = " ".join(sents[k]["text"] for k in idx)
-    for g in tops:
-        d = _display(g, text)
-        if d.lower() not in t.lower() and title_len(f"{d}：{t}", platform) <= limit:
-            t = f"{d}：{t}"
-            break
-    return t
+    return shorten(best, limit, platform)
 
 
 def extract_copy(W, sents, per, idf, a, b, limit, platform, chapter, prefer_tags=(), lang="zh"):

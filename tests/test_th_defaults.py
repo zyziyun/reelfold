@@ -272,8 +272,11 @@ def test_pick_keywords_tops_up_to_three_and_caps_at_eight():
     kw, more = CC.pick_keywords(sents, [], ["亚麻"])
     assert kw[0] == "亚麻" and len(kw) == 3 and "onboarding" in kw
     assert not any("加注重" in k for k in kw + more)           # a piece of 更加注重 is not a term
-    kw, _ = CC.pick_keywords(sents, ["a", "b", "c", "d", "e", "f", "g", "h", "i"])
-    assert kw == list("abcdefgh")
+    names = ["Kafka", "Redis", "Postgres", "Kubernetes", "Terraform", "Grafana", "Prometheus", "Envoy", "Nginx"]
+    kw, _ = CC.pick_keywords(sents, names)
+    assert kw == names[:8]
+    kw, _ = CC.pick_keywords(sents, ["you", "is", "record", "的", "了", "Kafka"])     # never a stop word
+    assert kw[0] == "Kafka" and not {"you", "is", "record", "的", "了"} & set(kw)
     kw, more = CC.pick_keywords(sents, ["亚麻", "大厂", "风格", "onboarding"])
     assert kw == ["亚麻", "大厂", "风格", "onboarding"] and not set(more) & set(kw)
 
@@ -314,3 +317,18 @@ def test_keywords_review_sits_between_notes_and_compose_on_vtrack_only():
     fast = {s.name: s for s in BU.build(m, "talkinghead-clips").stages}
     assert gate not in fast and "notes" not in fast
     assert RC.get("talkinghead-folder")
+
+
+def test_spoken_titles_and_terms_skip_stop_words():
+    """Dogfood 2026-12-08 F8: rule titles read "record：這些…" / "Server：Host是…" and the highlighted keywords were
+    "you, is, record, it, to, points, that, short"."""
+    sents = [dict(t=i * 3, te=i * 3 + 2.5, text=x) for i, x in enumerate([
+        "You record the takes and it is short.", "The MCP server connects Claude to your tools.",
+        "You record it again and it is short.", "Each MCP server exposes tools to Claude."])]
+    title = CC._spoken_title(sents, 60, "youtube", "en")
+    assert title and "：" not in title and not title.lower().startswith(("record", "server"))
+    said = CC._said_terms(sents, [])
+    assert "MCP" in said and "Claude" in said
+    assert not {"You", "you", "is", "it", "record", "short", "to", "that"} & set(said)
+    kw, more = CC.pick_keywords(sents)
+    assert not [k for k in kw + more if CC.stopword(k)]

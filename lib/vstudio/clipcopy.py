@@ -186,13 +186,34 @@ def _spoken_title(sents, limit, pl, lang):
     return t or shorten(max(ss[:6], key=lambda s: len(s["text"]))["text"], limit, pl)
 
 
+def stopword(term):
+    """A word that is never worth highlighting: an English function or everyday word ("you", "is", "record",
+    "short"; acronyms such as "AI" are not), a French one, or Chinese particles only ("的", "了", "就是")."""
+    from vstudio import en_common as EN
+    from vstudio.batch import segplan as SP
+    t = (term or "").strip()
+    if not t:
+        return True
+    if re.fullmatch(r"[A-Za-z' -]+", t):
+        words = t.split()
+        return all((len(w) < 3 and not w.isupper()) or w.lower() in SP.STOP_LAT or w.lower() in FR_STOP or EN.is_function(w)
+                   or (EN.is_common(w) and not w.isupper()) for w in words)
+    if re.fullmatch(r"[\u3400-\u9fff]+", t):
+        return all(ch in SP.STOP_CH for ch in t) or t in _DISCOURSE
+    return False
+
+
+FR_STOP = {"le", "la", "les", "un", "une", "des", "du", "de", "et", "est", "pas", "que", "qui", "pour", "dans", "avec",
+           "sur", "vous", "nous", "mais", "ou", "donc", "ce", "cette", "ces", "il", "elle", "on", "je", "tu"}
+
+
 def _said_terms(sents, glossary_terms):
     text = " ".join(s["text"] for s in sents)
     out = [t for t in glossary_terms or [] if len(t) >= 2 and t.upper() != "OK" and _norm(t) in _norm(text)]
     lat = {}
     for m in re.finditer(r"\b[A-Za-z][A-Za-z0-9+#.-]{1,}\b", text):
         w = m.group(0).strip(".")
-        if len(w) >= 2 and w.lower() not in ("ok", "the", "and", "a", "i"):
+        if len(w) >= 2 and w.lower() not in ("ok", "the", "and", "a", "i") and not stopword(w):
             lat[w] = lat.get(w, 0) + 1
     out += [w for w, c in sorted(lat.items(), key=lambda x: -x[1]) if c >= 2 or w.isupper()]
     seen, res = set(), []
@@ -244,12 +265,15 @@ def pick_keywords(sents, keywords=(), glossary_terms=(), n_min=KEYWORDS_MIN, n_m
     then the clip's weighted terms; at most ``n_max``. -> (keywords, extras): extras = up to 4 more candidates
     the creator can tick in review."""
     out, seen = [], set()
+    glossary = {_norm(g) for g in glossary_terms or []}
     for k in keywords or []:
+        if stopword(k) and _norm(k) not in glossary:
+            continue
         if _norm(k) not in seen and len(out) < n_max:
             seen.add(_norm(k))
             out.append(k)
     pool = [t for t in _said_terms(sents, glossary_terms) + weighted_terms(sents)
-            if not any(_norm(t) in x or x in _norm(t) for x in seen)]
+            if not any(_norm(t) in x or x in _norm(t) for x in seen) and (_norm(t) in glossary or not stopword(t))]
     extras = []
     for t in pool:
         if any(_norm(t) in _norm(x) or _norm(x) in _norm(t) for x in out + extras):
