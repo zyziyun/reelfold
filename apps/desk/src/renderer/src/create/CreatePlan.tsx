@@ -5,7 +5,8 @@ import { useMemo, useRef, useState } from 'react';
 import { CAPS as EDITION_CAPS } from '../../../shared/edition';
 import { ChevronDown, Cloud, CircleDollarSign, Layers, Paperclip, Sparkles } from 'lucide-react';
 import type { Format, FormatId, Msg, SeriesDraft, SeriesSummary } from '../../../shared/create';
-import { budgetChoices, money } from '../lib/money';
+import { budgetChoices, inYuan, money } from '../lib/money';
+import { snapCap, USD_CAPS_CNY } from '../../../shared/create';
 import { orderPlatforms } from '../../../shared/platforms';
 import { t } from '../i18n';
 import { JobError, lastStep, useAction, useCreate, useCreateLoad, waitJob } from './api';
@@ -185,7 +186,7 @@ export function CreatePlan({ format }: { format?: FormatId }) {
             <span className="muted">{t('create.cost.thisMonth')}</span>
             <b style={{ fontWeight: 500 }}>{t('create.cost.spent', { n: money(used) })}</b>
             <span className="sp" />
-            <span className="muted">{spend.data?.cap ? t('create.cost.cap', { n: money(spend.data.cap) }) : t('create.cost.noCap')}</span>
+            <span className="muted">{spend.data?.cap ? t('create.cost.cap', { n: money(inYuan() ? spend.data.cap : snapCap(spend.data.cap, USD_CAPS_CNY)) }) : t('create.cost.noCap')}</span>
             <a className="link" href={createHref({ screen: 'settings' })} style={{ fontSize: 16 }}>
               {t('create.cost.manage')}
             </a>

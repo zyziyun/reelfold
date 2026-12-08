@@ -544,6 +544,22 @@ export const CNY_PER_USD = 7.1;
 /** The monthly-limit choices in dollars (stored in yuan: dollars x CNY_PER_USD). */
 export const USD_CAPS = [15, 50, 100, 150];
 
+/** The monthly-limit choices in yuan (a Chinese UI). */
+export const CNY_CAPS = [100, 300, 500, 1000];
+
+/** A stored cap at or above this is "no limit". */
+export const NO_CAP = 100000;
+
+/** The dollar choices as the yuan the engine stores. */
+export const USD_CAPS_CNY = USD_CAPS.map((d) => Math.round(d * CNY_PER_USD * 100) / 100);
+
+/** A saved cap (yuan) snapped to the nearest of `choices` (yuan): the ¥300 default shown in dollars is "$50", never
+ * "$42". Unset and "no limit" stay as they are; a tie goes to the lower choice. */
+export function snapCap(cny: number | null | undefined, choices: number[]): number | null {
+  if (cny === null || cny === undefined || !Number.isFinite(cny) || cny <= 0 || cny >= NO_CAP || !choices.length) return cny ?? null;
+  return choices.reduce((best, c) => (Math.abs(c - cny) < Math.abs(best - cny) ? c : best), choices[0]);
+}
+
 /** A yuan amount in dollars at CNY_PER_USD: "$42", "$3.20". */
 export function usdOf(cny: number | null | undefined): string {
   if (cny === null || cny === undefined || !Number.isFinite(cny)) return '$–';

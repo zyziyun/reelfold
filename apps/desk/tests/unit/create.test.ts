@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CNY_PER_USD, CreateClient, swatch, usdOf, yuan } from '../../src/shared/create';
+import { CNY_CAPS, CNY_PER_USD, CreateClient, NO_CAP, snapCap, swatch, USD_CAPS_CNY, usdOf, yuan } from '../../src/shared/create';
 import { EngineClient } from '../../src/shared/engineClient';
 import { validateIpc } from '../../src/shared/ipc';
 import { allowMedia, createFlagFrom, MAX_CHUNK } from '../../src/shared/recIpc';
@@ -78,6 +78,19 @@ describe('CreateClient', () => {
     expect(usdOf(300)).toBe('$42');
     expect(usdOf(10)).toBe('$1.41');
     expect(usdOf(null)).toBe('$–');
+  });
+
+  it('snaps a saved yuan cap to the nearest dollar choice (never "$42")', () => {
+    expect(snapCap(300, USD_CAPS_CNY)).toBe(355);
+    expect(usdOf(snapCap(300, USD_CAPS_CNY))).toBe('$50');
+    expect(usdOf(snapCap(100, USD_CAPS_CNY))).toBe('$15');
+    expect(usdOf(snapCap(500, USD_CAPS_CNY))).toBe('$50');
+    expect(usdOf(snapCap(1000, USD_CAPS_CNY))).toBe('$150');
+    expect(snapCap(710, USD_CAPS_CNY)).toBe(710);
+    expect(snapCap(355, CNY_CAPS)).toBe(300);
+    expect(snapCap(NO_CAP, USD_CAPS_CNY)).toBe(NO_CAP);
+    expect(snapCap(null, USD_CAPS_CNY)).toBeNull();
+    expect(snapCap(0, USD_CAPS_CNY)).toBe(0);
   });
 });
 
