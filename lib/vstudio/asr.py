@@ -83,6 +83,15 @@ def _persona_fixes():
         return {}
 
 
+# This app's own names: always in the glossary (captions, proofreading), whatever her persona says
+BUILTIN_TERMS = ("Reelfold", "千剪")
+
+
+def glossary_terms():
+    """Her glossary (persona ``subtitles.terms``) plus this app's own names (``BUILTIN_TERMS``), each once."""
+    return list(dict.fromkeys(persona_terms() + list(BUILTIN_TERMS)))
+
+
 def persona_terms():
     """Her glossary: the words she says that a speech model gets wrong (her brand, product and people names) -
     persona ``subtitles.terms`` [str]. Whisper is primed with them and a near-miss spelling is put right."""
@@ -112,7 +121,7 @@ def apply_terms(text, terms=None):
     "Reelfold"): latin terms of 5+ letters, same first letter, at most 1 edit (2 from 9 letters on), whole words only;
     a common English word is never respelt."""
     from .en_common import is_common
-    terms = persona_terms() if terms is None else terms
+    terms = glossary_terms() if terms is None else terms
     for term in terms:
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9.+-]{4,}", term):
             continue

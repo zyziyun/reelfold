@@ -239,10 +239,16 @@ def load_words(transcript, sentence_gap=0.7):
             confidence = [v["p"] for v in (p, w) if "p" in v]
             if confidence:
                 p["p"] = min(confidence)
+            p["_joined"] = True
             continue
         w.pop("_cont", None)
         merged.append(w)
     out = merged
+    for w in out:                                   # "Re"+"alf"+"old" -> "Realfold": the term fixes see the whole
+        if w.pop("_joined", False):                 # word only now ("Reelfold"; per-piece fixes never matched)
+            fixed = asr.apply_term_fixes(w["w"], clean=False)
+            if fixed != w["w"] and fixed.strip() and not re.search(r"\s", fixed.strip()):
+                w["w"], w["n"] = fixed.strip(), norm(fixed)
     for k, w in enumerate(out):
         nxt = out[k + 1] if k + 1 < len(out) else None
         w["i"] = k

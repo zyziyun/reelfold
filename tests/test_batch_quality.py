@@ -323,7 +323,7 @@ def test_course_terms_follow_asr_override_into_caption_stages(tmp_path, monkeypa
     for params in (ST._glossary_params, ST._proofread_params):
         assert params(job, spec)["asr"] == ST._asr_opts(job, spec)["prompt"]
         assert params(default, spec)["asr"] == "default_topic"
-    assert ST.proofread_context(spec, job["params"])["glossary"] == ["count_code_lines", "handler"]
+    assert ST.proofread_context(spec, job["params"])["glossary"] == ["count_code_lines", "handler", "Reelfold", "千剪"]
     captured = []
     def glossary(text, *, context, **kwargs):
         captured.append(context["glossary"])
@@ -333,4 +333,4 @@ def test_course_terms_follow_asr_override_into_caption_stages(tmp_path, monkeypa
     tr.write_text(json.dumps({"segments": [{"text": "count count lines"}]}))
     for entry in (job, default):
         ST.run_glossary(Ctx(entry, spec, str(tmp_path), {"asr": {"transcript": str(tr)}}, str(tmp_path)))
-    assert captured == [["count_code_lines", "handler"], ["default_topic"]]
+    assert captured == [["count_code_lines", "handler", "Reelfold", "千剪"], ["default_topic", "Reelfold", "千剪"]]

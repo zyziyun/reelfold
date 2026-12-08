@@ -77,3 +77,16 @@ def test_like_as_a_real_word_stays_and_the_restart_goes(audio):
     first = next(i for i, w in enumerate(words) if cleanup.norm(w["w"]) == "first")
     restart = [x for x in edits if first in x["words"] and x["action"] == "auto"]
     assert restart and restart[0]["kind"] in ("repeat", "restart", "false-start")
+
+
+def test_the_app_name_is_spelt_right_when_whisper_splits_it():
+    """Chinese-mode whisper heard the sample's "Reelfold" as "Re" "alf" "old": the joined word went into the captions
+    as "Realfold". The joined word gets the term fixes, and the app's own names are always in the glossary."""
+    from vstudio import asr
+    words = [dict(word=" ships", start=2.08, end=2.34), dict(word=" with", start=2.34, end=2.5),
+             dict(word=" Re", start=2.5, end=2.6), dict(word="alf", start=2.6, end=2.75),
+             dict(word="old", start=2.75, end=2.94), dict(word=" So", start=2.94, end=3.1)]
+    W = cleanup.load_words([dict(start=2.0, end=3.2, text="ships with Realfold So", words=words)])
+    assert [w["w"] for w in W] == ["ships", "with", "Reelfold", "So"]
+    assert {"Reelfold", "千剪"} <= set(asr.glossary_terms())
+    assert asr.apply_terms("made with Reelfoldd") == "made with Reelfold"

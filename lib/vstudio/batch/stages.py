@@ -634,8 +634,8 @@ def _glossary_params(job, spec):
 def _gloss_context(spec, p):
     gl = [x.strip() for x in str(_asr_prompt(p, spec) or "").split(",") if x.strip()]
     gl += [str(f[1]) for f in (spec.get("subtitles") or {}).get("term_fixes") or [] if isinstance(f, (list, tuple))]
-    from vstudio.asr import persona_terms
-    gl += [t for t in persona_terms() if t not in gl]   # her glossary: the proofreader knows her own words
+    from vstudio.asr import glossary_terms
+    gl += [t for t in glossary_terms() if t not in gl]  # her glossary + the app's own names (Reelfold, 千剪)
     return gl
 
 
