@@ -3,7 +3,7 @@
 // macOS-style rows. Every control applies at once; nothing has a Save button.
 import { useCallback, useEffect, useState } from 'react';
 import { AudioLines, Clapperboard, ChevronLeft, Music, Send, Settings2, Sparkles, Stamp, Wrench } from 'lucide-react';
-import { useCreateEnabled } from '../create';
+import { useExperimental } from '../create';
 import { VideoGenSection } from '../create/settings/VideoGenSection';
 import type { SettingsMsg } from '../../../shared/deskApi';
 import { useUpdate } from '../components/update';
@@ -24,8 +24,8 @@ import { IS_LITE } from '../../../shared/edition';
 
 registerSettingsSection({ id: 'general', order: 10, label: () => t('s2.nav.general'), icon: Settings2, render: (c) => <GeneralSection {...c} />, testId: 'snav-general' });
 registerSettingsSection({ id: 'ai', order: 20, label: () => t('s2.nav.ai'), icon: Sparkles, render: (c) => <AiSection key={c.sub ?? ''} {...c} />, useDot: useAiDot, testId: 'snav-ai' });
-// Create page (Labs): Settings › Video generation, only while the Create page is on
-registerSettingsSection({ id: 'video', order: 25, label: () => t('create.set.title'), icon: Clapperboard, render: (c) => <VideoGenSection onSettings={c.onChange} />, useVisible: useCreateEnabled, testId: 'snav-video' });
+// Settings › Video generation (the AI-generated series): only with Settings › Advanced › Experimental on
+registerSettingsSection({ id: 'video', order: 25, label: () => t('create.set.title'), icon: Clapperboard, render: (c) => <VideoGenSection onSettings={c.onChange} />, useVisible: useExperimental, testId: 'snav-video' });
 // the free voices (Chinese: Qwen3-TTS speakers, English: Kokoro) - downloads + samples
 registerSettingsSection({ id: 'voice', order: 26, label: () => t('vo.nav'), icon: AudioLines, render: (c) => <VoiceSection {...c} />, testId: 'snav-voice' });
 // your handle / logo on every export (engine: vstudio.watermark)

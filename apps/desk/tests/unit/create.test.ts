@@ -97,7 +97,7 @@ describe('Create routes', () => {
       { screen: 'new' },
       { screen: 'new', format: 'sketch' },
     ];
-    setCreatePrefs({ createPage: true });
+    setCreatePrefs({ createPage: true, experimental: true }); // #/create/new is behind Settings › Advanced › Experimental
     for (const r of rs) {
       const h = createHref(r);
       const top = parseRoute(h);

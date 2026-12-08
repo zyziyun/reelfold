@@ -1,4 +1,4 @@
-// Settings › Advanced (ux/settings-redesign A5/A6): Workflow (tidy-up, clients), then collapsed by default: Engine (in words, never a raw path —
+// Settings › Advanced (ux/settings-redesign A5/A6): Workflow (tidy-up), Experimental (the AI-generated series), then collapsed by default: Engine (in words, never a raw path —
 // the full path is in the tooltip and the diagnostic report), Downloads (one Download / Cancel per row), Style
 // defaults (persona), first-run setup, Help and diagnostics. Only engine path / Python ask for "Restart now".
 import { useState } from 'react';
@@ -10,7 +10,7 @@ import { useAi } from '../lib/ai';
 import { useEngine } from '../lib/engine';
 import { useChannels } from '../v4/Channels';
 import { useUi } from '../v4/ui';
-import { Disclosure, Dot, Page, RestartBar, Sheet } from './kit';
+import { Disclosure, Dot, Group, Page, RestartBar, Row, Sheet, Toggle } from './kit';
 import { markRestart, useRestart } from './restart';
 import type { SettingsCtx } from './registry';
 import { engineWords, pythonWords } from './words';
@@ -70,7 +70,7 @@ export function AdvancedSection({ settings: s, save, onChange }: SettingsCtx) {
       `AI status: ${(ai.status?.providers ?? []).map((r) => `${r.provider}=${r.state}`).join(', ') || '-'}`,
       `Downloads: ${groups.map((g) => `${g.id}=${g.installed ? 'installed' : g.progress ? 'downloading' : g.queued ? 'queued' : g.error ? 'error' : 'missing'}`).join(', ') || '-'}`,
       `Publishing accounts: ${channels.map((c) => `${c.adapterId}/${c.account}=${c.login.state}`).join(', ') || '-'}`,
-      `Agency mode: ${s.agencyMode ? 'on' : 'off'} · default platforms: ${(s.defaultPlatforms ?? []).join(', ')} · tidy after: ${s.cleanupDays ?? 0} days`,
+      `Default platforms: ${(s.defaultPlatforms ?? []).join(', ')} · tidy after: ${s.cleanupDays ?? 0} days`,
     ];
     void window.desk.copyText(lines.join('\n')).then(() => ui.toast(t('s2.diag.copied')));
   };
@@ -80,6 +80,11 @@ export function AdvancedSection({ settings: s, save, onChange }: SettingsCtx) {
         <RestartBar text={t('s2.restart.bar', { what: t(restart.what === 'engine' ? 's2.restart.engine' : 's2.restart.python') })} onRestart={() => window.desk.restartEngine().then(() => markRestart(null))} />
       ) : null}
       <WorkflowGroup settings={s} save={save} />
+      <Group title={t('prune.exp.title')} testId="settings-experimental">
+        <Row label={t('prune.exp.series')} hint={t('prune.exp.seriesHint')}>
+          <Toggle checked={!!s.experimental} onChange={(v) => void save({ experimental: v })} label={t('prune.exp.series')} testId="experimental-toggle" />
+        </Row>
+      </Group>
       <div className="s2-card">
         <Disclosure icon={<Cpu className="ico" />} label={t('s2.engine')} hint={t('s2.engineHint')} value={demo || error ? <Dot tone={error ? 'error' : 'warn'} /> : undefined} open={open.includes('engine')} onToggle={() => toggle('engine')} testId="adv-engine">
           <div data-testid="settings-engine">

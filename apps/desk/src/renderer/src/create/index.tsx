@@ -11,7 +11,7 @@ import { parseCreate } from './routes';
 import { SeriesScreen } from './series/SeriesScreen';
 import { VideoGenSection } from './settings/VideoGenSection';
 
-export { setCreatePrefs, useCreateEnabled, createEnabled } from './flag';
+export { setCreatePrefs, useCreateEnabled, createEnabled, useExperimental, experimentalEnabled } from './flag';
 
 /** #/create (or a path it does not know): Create has no landing of its own - Home shows its starts. */
 export function isCreateLanding(path: string[]): boolean {
