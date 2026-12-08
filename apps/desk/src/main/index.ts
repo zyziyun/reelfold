@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Notification, protocol, safeStorage, session, shell, type IpcMainInvokeEvent, type OpenDialogOptions } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Notification, protocol, safeStorage, screen, session, shell, type IpcMainInvokeEvent, type OpenDialogOptions } from 'electron';
 import { ENGINE_BASE, EngineClient } from '../shared/engineClient';
 import { channelKey, listChannels } from '../shared/channels';
 import { partitionFor, validateIpc, type IpcChannel, type IpcPayload } from '../shared/ipc';
@@ -17,6 +17,7 @@ import { AssetManager, defaultHfHub, sharedEngineCache } from './assets';
 import { registerAiIpc, syncRoutesFile } from './aiAccounts';
 import { APP_MIME, resolveAppFile } from './appProtocol';
 import { installAppMenu } from './appMenu';
+import { autoZoom, MIN_HEIGHT, MIN_WIDTH, planWindow, readWindowState, remember, writeWindowState } from './windowState';
 import { defaultEnginePath, describeExit, EngineProcess, engineProcessEnv, findPython } from './engine';
 import { engineFetch, engineSocketPath, forwardToEngine } from './engineTransport';
 import { allowedMedia, mediaMime, parseRange, pathFromMediaUrl } from './media';
@@ -504,12 +505,43 @@ function hardenDefaultSession() {
   }
 }
 
+/** Keeps the window's bounds and her own zoom per display (src/main/windowState.ts), saved as she moves / resizes it
+ * and when it closes. Hidden test windows keep zoom 1 and save nothing their next run would read differently. */
+function trackWindowState(w: BrowserWindow, zoom: number, hidden: boolean) {
+  const dir = app.getPath('userData');
+  const wc = w.webContents;
+  // the page's zoom (Chromium keeps it per origin across reloads): applied once, after the first load
+  if (!hidden && zoom !== 1) wc.once('did-finish-load', () => !w.isDestroyed() && wc.setZoomFactor(zoom));
+  let timer: NodeJS.Timeout | null = null;
+  const save = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    if (w.isDestroyed() || w.isFullScreen()) return;
+    const bounds = w.getNormalBounds();
+    const d = screen.getDisplayMatching(bounds);
+    // a zoom other than this display's default is hers (View › Zoom In / Out / Actual Size): kept for next time
+    const z = hidden ? 1 : wc.getZoomFactor();
+    const hers = Math.abs(z - autoZoom(d.workArea.width)) > 0.005 ? Math.round(z * 1000) / 1000 : null;
+    writeWindowState(dir, remember(readWindowState(dir), d.id, { bounds, maximized: w.isMaximized(), zoom: hidden ? null : hers }));
+  };
+  const later = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(save, 600);
+  };
+  w.on('resize', later);
+  w.on('move', later);
+  w.on('maximize', later);
+  w.on('unmaximize', later);
+  w.on('close', save);
+}
+
 function createWindow(route?: string, show = true) {
+  const hidden = testSwitch('DESK_HIDE_WINDOW');
+  const plan = planWindow(readWindowState(app.getPath('userData')), screen.getAllDisplays(), screen.getPrimaryDisplay());
   win = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 1100,
-    minHeight: 700,
+    ...plan.bounds,
+    minWidth: MIN_WIDTH,
+    minHeight: MIN_HEIGHT,
     backgroundColor: '#0E1113',
     title: APP_NAME,
     ...(process.platform !== 'darwin' && brandIcon(ICON_256) ? { icon: ICON_256 } : {}), // macOS: the bundle icon
@@ -532,7 +564,8 @@ function createWindow(route?: string, show = true) {
     },
   });
   // DESK_HIDE_WINDOW=1: automated tests drive the app without putting windows on the user's screen
-  if (!testSwitch('DESK_HIDE_WINDOW') && show) win.once('ready-to-show', () => win?.show());
+  if (!testSwitch('DESK_HIDE_WINDOW') && show) win.once('ready-to-show', () => (plan.maximized ? win?.maximize() : win?.show()));
+  trackWindowState(win, plan.zoom, hidden);
   const wc = win.webContents;
   wc.setWindowOpenHandler(({ url }) => {
     if (isSafeExternal(url)) void shell.openExternal(url);
