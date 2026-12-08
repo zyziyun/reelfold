@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 from vstudio import export as EX, media, platform, subs
 from vstudio.project.adapters.common import collect_vstudio_exports
-from desk_engine.outputs import _file_row
+from vstudio.project.works import file_row
 
 
 def test_real_export_caption_package_and_stale_file_rejection(tmp_path):
@@ -23,7 +23,7 @@ def test_real_export_caption_package_and_stale_file_rejection(tmp_path):
     project = SimpleNamespace(manifest={'workflow': 'longform-course', 'outputs': {'files': []}})
     collected = collect_vstudio_exports(project, {'id': 'lesson', 'params': {'_item_dir': str(tmp_path)}}, [])
     native = next(e for e in collected if e.get('platform') == 'youtube')
-    row = _file_row(native['file'], native)
+    row = file_row(native['file'], native)
     assert not row['caption_issues']
     track = row['sidecars'][0]
     assert track['lang'] == 'fr' and track['role'] == 'speech'
@@ -32,14 +32,14 @@ def test_real_export_caption_package_and_stale_file_rejection(tmp_path):
 
     with open(track['file'], 'a') as f:
         f.write('changed')
-    row = _file_row(native['file'], native)
+    row = file_row(native['file'], native)
     assert row['sidecars'] == []
     assert row['caption_issues'][0]['reason'] == 'file-changed'
 
     # A different selected video must not inherit this export's subtitle track.
     other = tmp_path / 'other.mp4'
     other.write_bytes(b'another output')
-    row = _file_row(str(other), entry)
+    row = file_row(str(other), entry)
     assert row['sidecars'] == []
     assert row['caption_issues'][0]['reason'] == 'video-changed'
 
@@ -49,7 +49,7 @@ def test_legacy_caption_metadata_is_not_automatically_publishable(tmp_path):
     video.write_bytes(b'video')
     track = tmp_path / 'legacy.en.srt'
     track.write_text('1\n00:00:00,000 --> 00:00:01,000\nLegacy\n')
-    row = _file_row(str(video), {'sidecars': [{'file': track.name, 'lang': 'en'}]})
+    row = file_row(str(video), {'sidecars': [{'file': track.name, 'lang': 'en'}]})
     assert row['sidecars'] == []
     assert row['caption_issues'][0]['reason'] == 'video-changed'
 
