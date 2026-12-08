@@ -163,6 +163,10 @@ export interface DeskApi {
   /** 'board': a board file OR a project folder (HyperFrames) - Create's Import board */
   openFile(kind: 'video' | 'segments' | 'persona' | 'python' | 'board' | 'image'): Promise<string | null>;
   openFolder(): Promise<string | null>;
+  /** the export card's "Save to" folder (opens at ``defaultPath``, the last one) */
+  exportFolder(defaultPath?: string): Promise<string | null>;
+  /** copy an exported render into ``dir`` as ``name`` (+ its extension; a free name) -> the new file */
+  saveExport(file: string, dir: string, name: string): Promise<string>;
   openExternal(url: string): Promise<void>;
   /** feedback + problem reports (never sends by itself) */
   support: import('./supportIpc').SupportApi;

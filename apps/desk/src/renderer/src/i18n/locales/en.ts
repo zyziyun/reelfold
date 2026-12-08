@@ -36,6 +36,7 @@ import { layoutEn } from './layout';
 import { runEn } from './runview';
 import { settingsV2En } from './settingsV2';
 import { watermarkEn } from './watermark';
+import { exportEditorEn } from './exportEditor';
 import { musicEn } from './music';
 import { platformLengthsEn } from './platformLengths';
 import { voiceEn } from './voice';
@@ -751,5 +752,5 @@ const learningStrings = {
   "learning.takeAdded": "Commentary added. Draft the sequence when you are ready.",
 };
 
-export const en = { ...takeReviewEn, ...learningStrings, ...legacyEn, ...legacyEnV02, ...v04En, ...aiaccEn, ...publishPlatformsEn, ...chatEditEn, ...channelsEn, ...projectAiEn, ...aboutEn, ...releaseEn, ...publishBoardEn, ...publishLoopEn, ...ytApiEn, ...settingsV2En, ...createEn, ...pluginsEn, ...uxCoreEn, ...usageEn, ...weekPlanEn, ...shareEn, ...qaEn, ...firstRunEn, ...liteEn, ...sessionFixesEn, ...watermarkEn, ...musicEn, ...platformLengthsEn, ...voiceEn, ...archiveEn, ...autopilotEn, ...recordEn, ...fewerStepsEn, ...pickupsEn, ...studioEn, ...layoutEn, ...runEn, ...draftsEn, ...updateEn, ...composerFilesEn, ...rowActionsEn, ...purgeEn, ...projectPageEn, ...homeDashEn, ...checksEn, ...modelsEn, ...importsEn, ...goalEn, ...goalFlowEn, ...goalEditEn, ...brainEn, ...agentsEn, ...nleEn, ...taskAiEn, ...pruneEn, ...tourEn };
+export const en = { ...takeReviewEn, ...learningStrings, ...legacyEn, ...legacyEnV02, ...v04En, ...aiaccEn, ...publishPlatformsEn, ...chatEditEn, ...channelsEn, ...projectAiEn, ...aboutEn, ...releaseEn, ...publishBoardEn, ...publishLoopEn, ...ytApiEn, ...settingsV2En, ...createEn, ...pluginsEn, ...uxCoreEn, ...usageEn, ...weekPlanEn, ...shareEn, ...qaEn, ...firstRunEn, ...liteEn, ...sessionFixesEn, ...watermarkEn, ...musicEn, ...platformLengthsEn, ...voiceEn, ...archiveEn, ...autopilotEn, ...recordEn, ...fewerStepsEn, ...pickupsEn, ...studioEn, ...layoutEn, ...runEn, ...draftsEn, ...updateEn, ...composerFilesEn, ...rowActionsEn, ...purgeEn, ...projectPageEn, ...homeDashEn, ...checksEn, ...modelsEn, ...importsEn, ...goalEn, ...goalFlowEn, ...goalEditEn, ...brainEn, ...agentsEn, ...nleEn, ...taskAiEn, ...pruneEn, ...tourEn, ...exportEditorEn };
 export type MessageKey = keyof typeof en;

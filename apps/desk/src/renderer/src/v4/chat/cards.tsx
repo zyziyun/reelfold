@@ -9,6 +9,7 @@ import { useEngine } from '../../lib/engine';
 import type { EditOp, EffectDef, EffectInstance } from '../../../../shared/v04';
 import { fmtClock, getLang, has, t, tk, type MessageKey } from '../../i18n';
 import { pauses } from '../../lib/chatEdit';
+import { defaultExportTargets, primaryTarget } from '../../lib/exportTargets';
 import { snapEdge } from '../../lib/timeline';
 import { textLang, wordsText } from '../../lib/transcript';
 import { media } from '../kit';
@@ -597,18 +598,25 @@ export function CoverCard({ env, op, onSubmit, onCancel, okLabel }: { env: CardE
 export interface ExportRun {
   job: string | null;
   targets: string[];
-  rows: Record<string, { stage: string; progress: number; done: boolean; file?: string }>;
+  /** asMade: the clip's own file, current as it is (nothing rendered); saved: copied into ``dir`` (or tried) */
+  rows: Record<string, { stage: string; progress: number; done: boolean; file?: string; asMade?: boolean; saved?: boolean }>;
   state: 'running' | 'done' | 'stopped' | 'failed';
   error?: string;
   started: number;
+  /** "Save to": the folder each finished file is copied into (null: it stays in the project folder) */
+  dir?: string | null;
 }
 
+/** the export target of the clip's own canvas (its file's platform, else its shape, international first) */
 export function primaryPlatform(doc: ChatDoc): string {
-  const a = doc.files[0]?.aspect;
-  return a === '9:16' ? 'douyin:vertical' : a === '16:9' ? 'youtube:horizontal' : 'xiaohongshu:vertical';
+  return primaryTarget(doc);
 }
 
-export function ExportCard({ env, run, onStart, onStop, onCancel }: { env: CardEnv; run: ExportRun | null; onStart: (targets: string[], watermark?: boolean) => void; onStop: () => void; onCancel: () => void }) {
+/** the export card's last "Save to" folder (remembered on this Mac) */
+export const EXPORT_DIR_KEY = 'export.dir';
+const folderName = (d: string) => d.split(/[\\/]/).filter(Boolean).pop() ?? d;
+
+export function ExportCard({ env, prefer, run, onStart, onStop, onCancel }: { env: CardEnv; prefer?: string[] | null; run: ExportRun | null; onStart: (targets: string[], watermark?: boolean, dir?: string | null) => void; onStop: () => void; onCancel: () => void }) {
   const { doc } = env;
   const { client } = useEngine();
   // her watermark (Settings › Watermark): this export follows her default unless she flips the switch here
@@ -625,8 +633,16 @@ export function ExportCard({ env, run, onStart, onStop, onCancel }: { env: CardE
     };
   }, [client]);
   const prim = primaryPlatform(doc);
-  const norm = (x: string) => (x === '9:16' ? 'douyin:vertical' : x === '16:9' ? 'youtube:horizontal' : x === '3:4' ? 'xiaohongshu:vertical' : x.includes(':') ? x : `${x}:vertical`);
-  const [on, setOn] = useState<Set<string>>(() => new Set([prim, ...doc.exports.map((e) => norm(e.target))]));
+  // ticked: where she posts it (the version she exports from, else the clip's own platforms), never a default list
+  const [on, setOn] = useState<Set<string>>(() => new Set(defaultExportTargets(doc, prefer)));
+  const [dir, setDir] = useState<string | null>(() => localStorage.getItem(EXPORT_DIR_KEY));
+  const pickDir = async () => {
+    const d = await window.desk.exportFolder(dir ?? undefined);
+    if (!d) return;
+    localStorage.setItem(EXPORT_DIR_KEY, d);
+    setDir(d);
+  };
+  const projectDir = () => (localStorage.removeItem(EXPORT_DIR_KEY), setDir(null));
   const running = run?.state === 'running';
   const vertical = (doc.h ?? 4) > (doc.w ?? 3) || ['3:4', '9:16'].includes(doc.files[0]?.aspect ?? '');
   const anyH = [...on].some((x) => x.endsWith(':horizontal'));
@@ -666,7 +682,7 @@ export function ExportCard({ env, run, onStart, onStop, onCancel }: { env: CardE
           </>
         ) : (
           <>
-            <button className={`btn ${env.primary ? 'primary' : ''}`} disabled={!on.size} onClick={() => onStart(EXPORT_PLATFORMS.map((p) => p.target).filter((x) => on.has(x)), wmPick ?? undefined)} data-testid="export-go">
+            <button className={`btn ${env.primary ? 'primary' : ''}`} disabled={!on.size} onClick={() => onStart(EXPORT_PLATFORMS.map((p) => p.target).filter((x) => on.has(x)), wmPick ?? undefined, dir)} data-testid="export-go">
               {t('ce.exp.go', { n: on.size })}
             </button>
             <span className="faint" style={{ fontSize: 12 }}>{t('ce.exp.about', { min: Math.max(1, Math.round(on.size * 0.7)) })}</span>
@@ -699,6 +715,14 @@ export function ExportCard({ env, run, onStart, onStop, onCancel }: { env: CardE
         ))}
       </div>}
       {!run && anyH && vertical && <span className="muted" style={{ fontSize: 12 }}>{t('ce.exp.band')}</span>}
+      {!run && (
+        <div className="row" style={{ gap: 8, fontSize: 14, flexWrap: 'wrap' }} data-testid="export-dir" data-dir={dir ?? ''}>
+          <span className="muted">{t('xe.saveTo')}</span>
+          <b className="clamp1" style={{ fontWeight: 500, minWidth: 0 }} title={dir ?? undefined}>{dir ? folderName(dir) : t('xe.saveProject')}</b>
+          <button className="link" style={{ fontSize: 14 }} onClick={() => void pickDir()} data-testid="export-dir-change">{t('xe.change')}</button>
+          {dir && <button className="link" style={{ fontSize: 14 }} onClick={projectDir} data-testid="export-dir-reset">{t('xe.projectFolder')}</button>}
+        </div>
+      )}
       {!run && doc.engine === 'real' && (
         <button className="link" style={{ alignSelf: 'flex-start', fontSize: 14 }} onClick={() => setNle(true)} data-testid="export-nle">
           {t('nle.open')}
@@ -724,7 +748,7 @@ export function ExportCard({ env, run, onStart, onStop, onCancel }: { env: CardE
               <span className="th">{doc.cover && <img src={media(doc.cover, doc.cover_v)} alt="" />}</span>
               <div style={{ minWidth: 0 }}>
                 <b className="clamp1" style={{ fontWeight: 500, display: 'block' }}>{name(tg)}</b>
-                {r?.done && <span className="s" style={{ color: 'var(--accent-ink)' }}>{t('ce.exp.done')}</span>}
+                {r?.done && <span className="s" style={{ color: 'var(--accent-ink)' }} data-testid="export-row-state">{r.asMade ? t('xe.asMade') : t('ce.exp.done')}</span>}
                 {!r?.done && (
                   <>
                     <span className="s">{r ? `${t(`ce.exp.stage.${r.stage}` as MessageKey)} · ${Math.round(r.progress * 100)}%` : t('ce.exp.stage.waiting')}</span>
@@ -739,7 +763,7 @@ export function ExportCard({ env, run, onStart, onStop, onCancel }: { env: CardE
                   <button className="btn sm icon" onClick={() => window.open(media(r.file))} aria-label={t('ce.exp.play')} data-tip={t('ce.exp.play')}>
                     <Play className="ico" />
                   </button>
-                  <button className="btn sm icon" onClick={() => void window.desk.showItem(r.file!)} aria-label={t('ce.exp.show')} data-tip={t('ce.exp.show')}>
+                  <button className="btn sm icon" onClick={() => void window.desk.showItem(r.file!)} aria-label={t('ce.exp.show')} data-tip={t('ce.exp.show')} data-testid="export-show" data-file={r.file}>
                     <FolderOpen className="ico" />
                   </button>
                 </div>

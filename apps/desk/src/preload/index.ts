@@ -12,6 +12,8 @@ const api: DeskApi = {
   restartEngine: () => call('engine:restart'),
   openFile: (kind) => call('dialog:openFile', { kind }),
   openFolder: () => call('dialog:openFolder'),
+  exportFolder: (defaultPath) => call('export:pickFolder', defaultPath ? { defaultPath } : {}),
+  saveExport: (file, dir, name) => call('export:saveCopy', { file, dir, name }),
   openExternal: (url) => call('shell:openExternal', { url }),
   support: {
     env: () => call('support:env'),

@@ -54,6 +54,10 @@ export const ipcSchemas = {
   'dialog:openFile': z.strictObject({ kind: z.enum(['video', 'segments', 'persona', 'python', 'board', 'image']) }),
   'dialog:openFiles': z.strictObject({ kind: z.enum(['video', 'any']) }),
   'dialog:openFolder': z.undefined(),
+  /** the export card's save location: a folder picked once and remembered (opens at the last one) */
+  'export:pickFolder': z.strictObject({ defaultPath: absPath.optional() }),
+  /** an exported render copied into her folder, named after the clip and platform (a free name: "name (2).mp4") */
+  'export:saveCopy': z.strictObject({ file: absPath, dir: absPath, name: z.string().min(1).max(160) }),
   'shell:openExternal': z.strictObject({ url: httpsUrl }),
   'shell:showItem': z.strictObject({ path: absPath }),
   /** the composer's folder chip: how many files a dropped folder holds (its top level) */

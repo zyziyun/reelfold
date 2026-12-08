@@ -34,7 +34,7 @@ describe('watermarkOnFor', () => {
 describe('settings page', () => {
   it('lists the platform chips international first', () => {
     const ids = orderPlatforms(EXPORT_PLATFORMS.map((p) => p.id));
-    expect(ids.slice(0, 4)).toEqual(['youtube', 'tiktok', 'instagram', 'x']);
+    expect(ids.slice(0, 5)).toEqual(['youtube', 'youtube-shorts', 'tiktok', 'instagram', 'x']);
     expect(ids.indexOf('xiaohongshu')).toBeGreaterThan(ids.indexOf('x'));
     const src = fs.readFileSync(path.join(import.meta.dirname, '../../src/renderer/src/settings/Watermark.tsx'), 'utf8');
     expect(src).toContain('orderPlatforms(');

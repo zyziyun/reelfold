@@ -21,6 +21,7 @@ import { autoZoom, MIN_HEIGHT, MIN_WIDTH, planWindow, readWindowState, remember,
 import { defaultEnginePath, describeExit, EngineProcess, engineProcessEnv, findPython } from './engine';
 import { engineFetch, engineSocketPath, forwardToEngine } from './engineTransport';
 import { allowedMedia, mediaMime, parseRange, pathFromMediaUrl } from './media';
+import { saveExportCopy } from './exportCopy';
 import { loadAdapters } from './publish/adapters';
 import { PublishBrowser } from './publish/browser';
 import { assistedFill } from './publish/fill';
@@ -912,6 +913,12 @@ function registerIpc() {
     const r = await pick({ properties: ['openDirectory', 'createDirectory'] });
     return r.canceled ? null : r.filePaths[0];
   });
+  handle('export:pickFolder', async (p) => {
+    const at = p.defaultPath && fs.existsSync(p.defaultPath) ? p.defaultPath : app.getPath('videos');
+    const r = await pick({ defaultPath: at, properties: ['openDirectory', 'createDirectory'] });
+    return r.canceled ? null : r.filePaths[0];
+  });
+  handle('export:saveCopy', async (p) => saveExportCopy(p.file, p.dir, p.name));
   // Lite build: files dropped on the window are readable for this launch only. Ask once for their folder so they stay
   // readable after a relaunch (a re-render needs the source). -> granted: false when she cancels (still fine today).
   handle('access:grant', async (p) => {

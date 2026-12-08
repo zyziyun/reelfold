@@ -8,7 +8,7 @@ import { ArrowUp, Check, Cpu, Crop, HelpCircle, Image as ImageIcon, MessageSquar
 import type { AskContext, CardKind, ChatDoc, ChatTurn } from '../../../../shared/chatEdit';
 import { providerName } from '../../../../shared/aiRoutes';
 import { EngineError } from '../../../../shared/engineClient';
-import type { EditOp, EffectDef } from '../../../../shared/v04';
+import type { ClipFile, EditOp, EffectDef } from '../../../../shared/v04';
 import { fmtClock, getLang, intlLocale, t, type MessageKey } from '../../i18n';
 import { askFirstReason, needsRenderedCompare, cardFor, cardState, contextOf, failureOf, isCardSlash, lengthChange, offlineFrom, slashCommand, slashMatches, suggestions, undoPlan, undoToCount, SLASH, type Primary, type Slash, type SlashId, type Suggestion } from '../../lib/chatEdit';
 import { labelOf, useProjectAi } from '../../lib/projectAi';
@@ -25,7 +25,9 @@ import { effectLabel, emsg, errText } from '../msg';
 import { useUi } from '../ui';
 import { useResizeChoice } from '../ResizeChoice';
 import { targetAspect } from '../../lib/versions';
-import { CaptionsCard, CARD_ICON, CoverCard, EffectCard, ExportCard, FallbackCard, primaryPlatform, TrimCard, type CardEnv, type ExportRun } from './cards';
+import { currentOriginal, hasShape } from '../../lib/exportTargets';
+import { EXPORT_PLATFORMS } from '../../../../shared/chatEdit';
+import { CaptionsCard, CARD_ICON, CoverCard, EffectCard, ExportCard, FallbackCard, primaryPlatform, TrimCard, EXPORT_DIR_KEY, type CardEnv, type ExportRun } from './cards';
 import { CutCard } from './CutCard';
 import { EditProgress } from './EditProgress';
 import { editEstimate, rememberEditTime, timeKey } from '../../lib/editProgress';
@@ -75,6 +77,8 @@ interface Props {
   textSuggestions?: { id: string; icon: typeof Scissors; title: string; sub: string; run: () => void }[];
   /** the empty state's first line (the transcript is open: "select words and press Delete") */
   lead?: string | null;
+  /** the platforms the export card ticks (the version she exports from / where she posts the clip) */
+  exportPrefer?: string[] | null;
 }
 
 interface Local {
@@ -229,6 +233,29 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
     [subscribe, item, clip],
   );
 
+  // "Save to" a folder: each finished file is copied there once, the row then shows (and reveals) the copy
+  const saving = useRef(new Set<string>());
+  useEffect(() => {
+    for (const [id, r] of Object.entries(runs)) {
+      if (!r.dir) continue;
+      for (const [tg, row] of Object.entries(r.rows)) {
+        const k = `${id}|${tg}`;
+        if (!row.done || !row.file || row.saved || saving.current.has(k)) continue;
+        saving.current.add(k);
+        const pf = EXPORT_PLATFORMS.find((x) => x.target === tg || (tg === 'primary' && x.target === primaryPlatform(doc)));
+        const name = `${doc.title} - ${pf ? `${t(`ce.pf.${pf.id}` as MessageKey)} ${pf.aspect}` : tg}`;
+        void window.desk
+          .saveExport(row.file, r.dir, name)
+          .then((file) => setRuns((rs) => (rs[id] ? { ...rs, [id]: { ...rs[id], rows: { ...rs[id].rows, [tg]: { ...rs[id].rows[tg], file, saved: true } } } } : rs)))
+          .catch((e) => {
+            setRuns((rs) => (rs[id] ? { ...rs, [id]: { ...rs[id], rows: { ...rs[id].rows, [tg]: { ...rs[id].rows[tg], saved: true } } } } : rs));
+            localStorage.removeItem(EXPORT_DIR_KEY);
+            ui.toast(t('xe.copyFailed', { dir: r.dir ?? '', why: errText(e) }), { error: true });
+          });
+      }
+    }
+  }, [runs]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ------------------------------------------------------------ actions
   const send = async (prompt: string) => {
     const q = prompt.trim();
@@ -299,16 +326,32 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
       if (capOk(k)) void openCard(k);
     } else void send(`/${SLASH.find((s) => s.id === k)!.en}`);
   };
+  // a tool card opens once: a second click (Export file twice while it renders) goes to the card already open
+  const opening = useRef<{ kind: CardKind; at: number } | null>(null);
+  const focusOn = (id: string) => {
+    const el = log.current?.querySelector(`[data-turn="${id}"]`);
+    el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    setHot(id);
+    window.setTimeout(() => setHot((h) => (h === id ? null : h)), 1400);
+  };
   const openCard = async (kind: CardKind) => {
     if (!client) return;
     setText('');
+    const open = [...turns].reverse().find((x) => x.card === kind && (isOpenCard(x) || runs[x.id]?.state === 'running'));
+    if (open) return focusOn(open.id);
+    if (opening.current?.kind === kind && Date.now() - opening.current.at < 4000) return;
+    opening.current = { kind, at: Date.now() };
     try {
       await client.addChatTurn(item, clip, { role: 'user', text: `/${t(`ce.cmd.${kind}` as MessageKey)}`, card: kind, status: 'note', context: contextOf(p.sel, p.fxSel, doc) });
       p.reload();
     } catch (e) {
+      opening.current = null;
       ui.toast(errText(e), { error: true });
     }
   };
+  useEffect(() => {
+    if (opening.current && turns.some((x) => x.card === opening.current!.kind && isOpenCard(x))) opening.current = null;
+  }, [turns]); // eslint-disable-line react-hooks/exhaustive-deps
   const apply = async (x: ChatTurn, ops: EditOp[]) => {
     if (!client || !ops.length || resize.intercept(ops)) return;
     setBusy(x.id);
@@ -367,23 +410,37 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
       ui.toast(errText(e), { error: true });
     }
   };
-  const startExport = async (x: ChatTurn, targets: string[], watermark?: boolean) => {
-    if (!client) return;
-    const changed = targets.find((tg) => targetAspect(tg) && targetAspect(tg) !== doc.files[0]?.aspect && !doc.exports.some((x) => targetAspect(x.target) === targetAspect(tg)));
-    if (changed) { resize.choose(changed); return; }
+  const startExport = async (x: ChatTurn, targets: string[], watermark?: boolean, dir?: string | null) => {
+    if (!client || !targets.length) return;
+    // a shape the clip has not got at all: remake or keep the video (then the other platforms still export)
+    const changed = targets.find((tg) => !hasShape(doc, targetAspect(tg)));
+    if (changed) {
+      const rest = targets.filter((tg) => targetAspect(tg) !== targetAspect(changed));
+      resize.choose(changed, () => void startExport(x, rest.length ? rest : [primaryPlatform(doc)], watermark, dir));
+      return;
+    }
     const prim = primaryPlatform(doc);
-    const norm = (s: string) => (s === '9:16' ? 'douyin:vertical' : s === '16:9' ? 'youtube:horizontal' : s === '3:4' ? 'xiaohongshu:vertical' : s);
-    const add = targets.filter((tg) => tg !== prim && !doc.exports.some((e) => norm(e.target) === tg));
-    const rt = targets.map((tg) => (tg === prim ? 'primary' : tg));
-    setRuns((rs) => ({ ...rs, [x.id]: { job: null, targets: rt, rows: {}, state: 'running', started: Date.now() } }));
+    // never edited and already made for that platform: the file itself is the export (nothing to render)
+    const asMade = Object.fromEntries(targets.filter((tg) => tg !== prim).map((tg) => [tg, currentOriginal(doc, tg)]).filter(([, f]) => !!f)) as Record<string, ClipFile>;
+    const render = targets.filter((tg) => !asMade[tg]);
+    const add = render.filter((tg) => tg !== prim && !doc.exports.some((e) => e.target === tg));
+    const rt = render.map((tg) => (tg === prim ? 'primary' : tg));
+    const rows: ExportRun['rows'] = Object.fromEntries(Object.entries(asMade).map(([tg, f]) => [tg, { stage: 'final', progress: 1, done: true, file: f.path, asMade: true }]));
+    const all = [...rt, ...Object.keys(asMade)];
+    setRuns((rs) => ({ ...rs, [x.id]: { job: null, targets: all, rows, state: rt.length ? 'running' : 'done', started: Date.now(), dir: dir ?? null } }));
     window.setTimeout(() => log.current?.scrollTo({ top: 1e9, behavior: 'smooth' }), 60);
+    if (!rt.length) {
+      await client.updateChatTurn(item, clip, x.id, { status: 'applied' }).catch(() => undefined);
+      trackUsage('export_done', { count: all.length });
+      return;
+    }
     try {
       // the transcript's last deletes go into this export (saved now if the timer has not done it yet)
       if (p.flush && !(await p.flush())) throw new Error(t('fs.cut.notSaved'));
       if (add.length) await client.editOutput(item, clip, add.map((tg) => ({ op: 'export_add', target: tg, layout: 'auto' })), x.id);
       else await client.updateChatTurn(item, clip, x.id, { status: 'applied' });
       const j = await client.exportOutput(item, clip, rt, watermark);
-      trackUsage('export_done', { count: rt.length });
+      trackUsage('export_done', { count: all.length });
       void ledgerReady(client, item, clip, 'export');
       setRuns((rs) => ({ ...rs, [x.id]: { ...rs[x.id], job: j.job } }));
       p.reload();
@@ -424,12 +481,7 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
       if (x && states[x.id] === 'draft' && !adjust) void apply(x, checkedOps(x));
     },
     openCard: (k) => void openCard(k),
-    focusTurn(id: string) {
-      const el = log.current?.querySelector(`[data-turn="${id}"]`);
-      el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      setHot(id);
-      window.setTimeout(() => setHot((h) => (h === id ? null : h)), 1400);
-    },
+    focusTurn: (id: string) => focusOn(id),
     escape: () => escapeOne(),
   }));
   function escapeOne(): boolean {
@@ -687,7 +739,7 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
     if (kind === 'captions') return <CaptionsCard env={e} ops={ops} onSubmit={onSubmit} onCancel={onCancel} okLabel={ok} />;
     if (kind === 'trim') return <TrimCard env={e} ops={ops} onSubmit={onSubmit} onCancel={onCancel} okLabel={ok} comparing={cmp?.turn === x.id} onCompare={(o) => setCmp(o ? { turn: x.id, ops: o } : null)} />;
     if (kind === 'cover') return <CoverCard env={e} op={ops[0] ?? null} onSubmit={onSubmit} onCancel={onCancel} okLabel={ok} />;
-    return <ExportCard env={e} run={runs[x.id] ?? null} onStart={(tg, wmk) => void startExport(x, tg, wmk)} onStop={() => runs[x.id]?.job && void client?.stopExport(item, clip, runs[x.id].job!)} onCancel={onCancel} />;
+    return <ExportCard env={e} prefer={p.exportPrefer} run={runs[x.id] ?? null} onStart={(tg, wmk, dir) => void startExport(x, tg, wmk, dir)} onStop={() => runs[x.id]?.job && void client?.stopExport(item, clip, runs[x.id].job!)} onCancel={onCancel} />;
   };
 
   const meBubble = (txt: string | null | undefined, ctx?: AskContext | null) =>

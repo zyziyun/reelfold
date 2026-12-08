@@ -49,10 +49,11 @@ export interface ExportJob {
   targets: string[];
 }
 
-/** The 8 platforms of the export card (engine target = platform:orientation), in the shared order: English / global
+/** The 9 platforms of the export card (engine target = platform:orientation), in the shared order: English / global
  * first, then Chinese. */
 export const EXPORT_PLATFORMS = [
   { id: 'youtube', target: 'youtube:horizontal', aspect: '16:9' },
+  { id: 'youtube-shorts', target: 'youtube-shorts:vertical', aspect: '9:16' },
   { id: 'tiktok', target: 'tiktok:vertical', aspect: '9:16' },
   { id: 'instagram', target: 'instagram:vertical', aspect: '9:16' },
   { id: 'x', target: 'x:horizontal', aspect: '16:9' },

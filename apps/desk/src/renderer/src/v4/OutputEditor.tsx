@@ -95,6 +95,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   const ui = useUi();
   const q = useRouteQuery();
   const inbox = useInbox();
+  const [exportPrefer, setExportPrefer] = useState<string[] | null>(null);
   const hist = useHistory();
   const triage = useTriageState();
   const [doc, setDoc] = useState<ChatDoc | null>(null);
@@ -734,6 +735,8 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
     };
   }, [studio, hasDoc, id, clip]);
   const project = hist.data?.items.find((x) => x.id === id);
+  // nothing is said in it: silent footage, or a vlog / photo story with no words (music only)
+  const noSpeech = !!doc && !doc.words.length && (strip?.has_audio === false || ['vlog', 'photo-story'].includes(project?.recipe ?? ''));
   const pinItem = (q.item ? inbox.all.find((x) => x.key === q.item) : null) ?? (studio ? ask : null)
     ?? asksFor(inbox.all, id, clip)[0] ?? asksFor(inbox.all, id, null)[0];
   const triageItem = triage ? inbox.items.find((x) => x.key === triage.keys[triage.i]) ?? null : null;
@@ -836,7 +839,8 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   // a recorded take not finished yet: Finish is its one filled button (it becomes the video), Schedule after it
   const finishing = !!doc.recording && !doc.recording.finished;
   const postPfs = sched.g ? sched.g.posts.filter((x) => x.enabled !== false).map((x) => x.platform.split(':')[0]) : sched.pfs;
-  const openExport = () => (setAi((a) => ({ ...a, open: true, all: false })), window.setTimeout(() => chat.current?.openCard('export'), 30));
+  // the export card ticks the platforms of the version she exports from, else where she posts the clip
+  const openExport = (pfs?: string[]) => (setExportPrefer(pfs?.length ? pfs : postPfs.length ? postPfs : null), setAi((a) => ({ ...a, open: true, all: false })), window.setTimeout(() => chat.current?.openCard('export'), 30));
   // the original plays with the edit applied (not its fresh render): the player says the edit's length, not the file's
   const edLength = !useFresh && !other && Math.abs(durNow - doc.duration) > 0.05 ? durNow : null;
   const playerCuts = useFresh
@@ -1099,6 +1103,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
       onToggle={studio ? () => setAi((a) => ({ ...a, open: false })) : split.toggleChat}
       lead={lowerTab === 'transcript' && words.length ? t('te.chatLead') : null}
       textSuggestions={textSugs}
+      exportPrefer={exportPrefer}
       onShowInTranscript={(x) => {
         pickTab('transcript');
         pl.current?.seek(x);
@@ -1190,7 +1195,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
               <span className="lbl">{t('ce.precise')}</span>
             </button>
             {finishing && <FinishButton item={id} clip={clip} flush={flushCuts} primary={!pinItem} platforms={postPfs} onDone={reload} hold={auto.hold} />}
-            <button className="btn" onClick={() => (setAi((a) => ({ ...a, open: true, all: false })), window.setTimeout(() => chat.current?.openCard('export'), 30))} disabled={doc.caps.export === false} aria-label={t('st.exportFile')} data-tip={t('st.exportFile')} data-tip-below data-testid="editor-export">
+            <button className="btn" onClick={() => openExport()} disabled={doc.caps.export === false} aria-label={t('st.exportFile')} data-tip={t('st.exportFile')} data-tip-below data-testid="editor-export">
               <Upload className="ico" />
               <span className="lbl">{t('st.exportFile')}</span>
             </button>
@@ -1223,7 +1228,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
               </div>
               <div className="ci-sec">
                 <span className="ci-lbl">{t('ci.captions')}</span>
-                <CaptionLooks doc={odoc} edit={edit} />
+                <CaptionLooks doc={odoc} edit={edit} time={time} noSpeech={noSpeech} />
               </div>
               <div className="ci-sec">
                 <span className="ci-lbl">{t('ci.versions')}</span>
@@ -1367,7 +1372,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
             {t('ce.precise')}
           </button>
           {finishing && <FinishButton item={id} clip={clip} flush={flushCuts} primary={primary === 'export' && !pinItem} platforms={postPfs} onDone={reload} hold={auto.hold} />}
-          <button className={`btn ${primary === 'export' && !finishing && !pinItem ? 'primary' : ''}`} onClick={() => (split.openChat(), chat.current?.openCard('export'))} disabled={doc.caps.export === false} data-testid="editor-export">
+          <button className={`btn ${primary === 'export' && !finishing && !pinItem ? 'primary' : ''}`} onClick={() => (setExportPrefer(postPfs.length ? postPfs : null), split.openChat(), chat.current?.openCard('export'))} disabled={doc.caps.export === false} data-testid="editor-export">
             <Upload className="ico" />
             {t('ce.export')}
           </button>

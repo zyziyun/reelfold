@@ -45,7 +45,8 @@ export function VersionSwitcher({
   /** the platforms she posts this clip to (scheduled, else picked) */
   platforms: string[];
   onPlay: (aspect: string) => void;
-  onExport: () => void;
+  /** Export from the version playing: the platforms it posts to are ticked */
+  onExport: (platforms?: string[]) => void;
   edit: (ops: EditOp[], undoToast?: boolean) => Promise<boolean>;
   /** this clip's language and its siblings' (a goal video made in several languages) */
   lang?: string | null;
@@ -65,7 +66,10 @@ export function VersionSwitcher({
   // each platform posts one version (the publisher's pick); this one's platforms
   // nothing picked to post yet: the platforms the version was made for (a photo story's 3:4 is 小红书's)
   const picked = cur ? platforms.filter((pf) => versionFor(pf, files)?.aspect === cur.aspect) : [];
-  const posts = picked.length || !cur ? picked : filePlatforms(cur);
+  // she picked where it goes: those that post this version (none: it is not posted); else what it was made for, a
+  // vertical YouTube file being Shorts (dogfood 2026-12-08: "Posts to: YouTube" under a clip made for Shorts)
+  const vertical = !!cur && (cur.aspect === '9:16' || (cur.h ?? 0) > (cur.w ?? 0));
+  const posts = platforms.length || !cur ? picked : filePlatforms(cur).map((pf) => (pf === 'youtube' && vertical ? 'youtube-shorts' : pf));
   const remove = (v: string) => void edit([{ op: 'export_remove', target: v } as EditOp], true);
   const grouped = others.length > 0;
   return (
@@ -159,7 +163,7 @@ export function VersionSwitcher({
             <FolderOpen className="ico" />
             {t('ci.vReveal')}
           </button>
-          <button className="btn ghost sm" onClick={onExport} data-testid="ci-version-export">
+          <button className="btn ghost sm" onClick={() => onExport(posts)} data-testid="ci-version-export">
             <Upload className="ico" />
             {t('ci.vExport')}
           </button>

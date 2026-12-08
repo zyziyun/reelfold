@@ -36,6 +36,7 @@ import { layoutZh } from './layout';
 import { runZh } from './runview';
 import { settingsV2Zh } from './settingsV2';
 import { watermarkZh } from './watermark';
+import { exportEditorZh } from './exportEditor';
 import { musicZh } from './music';
 import { platformLengthsZh } from './platformLengths';
 import { voiceZh } from './voice';
@@ -752,4 +753,4 @@ const learningStrings = {
   "learning.takeAdded": "口播已添加，可以开始整理原片与讲解顺序。",
 };
 
-export const zhCN: Record<MessageKey, string> = { ...takeReviewZh, ...learningStrings, ...legacyZh, ...legacyZhV02, ...v04Zh, ...aiaccZh, ...publishPlatformsZh, ...chatEditZh, ...channelsZh, ...projectAiZh, ...aboutZh, ...releaseZh, ...publishBoardZh, ...publishLoopZh, ...ytApiZh, ...settingsV2Zh, ...createZh, ...pluginsZh, ...uxCoreZh, ...usageZh, ...weekPlanZh, ...shareZh, ...qaZh, ...firstRunZh, ...liteZh, ...sessionFixesZh, ...watermarkZh, ...musicZh, ...platformLengthsZh, ...voiceZh, ...archiveZh, ...autopilotZh, ...recordZh, ...fewerStepsZh, ...pickupsZh, ...studioZh, ...layoutZh, ...runZh, ...draftsZh, ...updateZh, ...composerFilesZh, ...rowActionsZh, ...purgeZh, ...projectPageZh, ...homeDashZh, ...checksZh, ...modelsZh, ...importsZh, ...goalZh, ...goalFlowZh, ...goalEditZh, ...brainZh, ...agentsZh, ...nleZh, ...taskAiZh, ...pruneZh, ...tourZh };
+export const zhCN: Record<MessageKey, string> = { ...takeReviewZh, ...learningStrings, ...legacyZh, ...legacyZhV02, ...v04Zh, ...aiaccZh, ...publishPlatformsZh, ...chatEditZh, ...channelsZh, ...projectAiZh, ...aboutZh, ...releaseZh, ...publishBoardZh, ...publishLoopZh, ...ytApiZh, ...settingsV2Zh, ...createZh, ...pluginsZh, ...uxCoreZh, ...usageZh, ...weekPlanZh, ...shareZh, ...qaZh, ...firstRunZh, ...liteZh, ...sessionFixesZh, ...watermarkZh, ...musicZh, ...platformLengthsZh, ...voiceZh, ...archiveZh, ...autopilotZh, ...recordZh, ...fewerStepsZh, ...pickupsZh, ...studioZh, ...layoutZh, ...runZh, ...draftsZh, ...updateZh, ...composerFilesZh, ...rowActionsZh, ...purgeZh, ...projectPageZh, ...homeDashZh, ...checksZh, ...modelsZh, ...importsZh, ...goalZh, ...goalFlowZh, ...goalEditZh, ...brainZh, ...agentsZh, ...nleZh, ...taskAiZh, ...pruneZh, ...tourZh, ...exportEditorZh };
