@@ -858,39 +858,51 @@ test.describe('record -> edit -> pickup', () => {
     await expect(page.getByTestId('pickup-tag')).toHaveText('Pickup 1', { timeout: 20000 });
   });
 
-  test('Finish sends the edited render once as a talking-head request', async () => {
-    test.setTimeout(240000);
+  test('Finish makes the video in place: captions, a 9:16 version for TikTok, no second project, one row', async () => {
+    test.setTimeout(300000);
     const editorHash = await page.evaluate(() => location.hash);
     const match = /#\/p\/([^/]+)\/clip\/([^/?]+)/.exec(editorHash)!;
-    const doc = await api<{ duration: number; cuts: { start: number; end: number }[]; pickups: unknown[] }>(page, `/api/outputs/${match[1]}/${match[2]}`);
+    const doc = await api<{ duration: number; cuts: { start: number; end: number }[]; pickups: unknown[]; captions: unknown[] }>(page, `/api/outputs/${match[1]}/${match[2]}`);
     expect(doc.pickups).toHaveLength(1);
     expect(doc.cuts.length).toBeGreaterThan(0);
-    await page.evaluate(() => window.desk.setSettings({ defaultPlatforms: ['youtube'], autopilot: false }));
-    const requests: { recipe: string; inputs: string[]; platforms: string[]; mode: string; lang: string }[] = [];
+    expect(doc.captions).toHaveLength(0);
+    const before = await api<{ items: { id: string; recording_source?: boolean }[] }>(page, '/api/history');
+    expect(before.items.find((x) => x.id === match[1])?.recording_source).toBe(true);
+    // a landscape take she posts to YouTube and TikTok (the editor reads her platforms when it opens)
+    await page.evaluate(() => window.desk.setSettings({ defaultPlatforms: ['youtube', 'tiktok'], autopilot: false }));
+    await page.reload();
+    await expect(page.getByTestId('editor')).toBeVisible({ timeout: 60000 });
+    await expect(page.getByTestId('editor-finish')).toHaveClass(/primary/);
+    const intake: string[] = [];
     const capture = (request: import('@playwright/test').Request) => {
-      if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/intake') requests.push(request.postDataJSON());
+      if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/intake') intake.push(request.url());
     };
     page.on('request', capture);
     try {
-      const response = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/intake');
+      const response = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith('/finish'), { timeout: 240000 });
       await page.getByTestId('editor-finish').click();
       await expect(page.getByTestId('editor-finish')).toBeDisabled();
       const result = await response;
       expect(result.ok()).toBe(true);
-      const body = await result.json();
-      await expect.poll(() => page.evaluate(() => location.hash)).toContain(body.id);
-      expect(requests).toHaveLength(1);
-      expect(requests[0].recipe).toBe('talkinghead');
-      expect(requests[0].platforms).toEqual(['youtube']);
-      expect(requests[0].mode).toBe('ask');
-      expect(requests[0].lang).toBe('en');
-      expect(requests[0].inputs).toHaveLength(1);
-      const kept = doc.duration - doc.cuts.reduce((sum, cut) => sum + cut.end - cut.start, 0);
-      expect(Math.abs(probe(requests[0].inputs[0]) - kept)).toBeLessThan(0.5);
+      const body = (await result.json()) as { targets: { target: string }[]; ops: { op: string; target?: string }[] };
+      expect(body.ops.map((o) => o.op)).toContain('caption_add');
+      expect(body.ops.filter((o) => o.op === 'export_add').map((o) => o.target)).toEqual(['tiktok:vertical']);
+      expect(body.targets.map((x) => x.target).sort()).toEqual(['primary', 'tiktok:vertical']);
+      expect(intake).toHaveLength(0); // no second project: nothing is transcribed again
+      // made: Finish leaves, Schedule is the filled button
+      await expect(page.getByTestId('editor-finish')).toHaveCount(0, { timeout: 20000 });
+      const after = await api<{ recording: { finished: string | null }; captions: unknown[] }>(page, `/api/outputs/${match[1]}/${match[2]}`);
+      expect(after.recording.finished).toBeTruthy();
+      expect(after.captions.length).toBeGreaterThan(0);
+      const clips = await api<{ clips: { files: { aspect: string }[] }[] }>(page, `/api/outputs/${match[1]}`);
+      expect(clips.clips[0].files.map((f) => f.aspect).sort()).toEqual(['16:9', '9:16']);
+      const hist = await api<{ items: { id: string; recording_source?: boolean }[] }>(page, '/api/history');
+      expect(hist.items.filter((x) => x.id === match[1])).toHaveLength(1);
+      expect(hist.items.find((x) => x.id === match[1])?.recording_source).toBe(false);
+      expect(hist.items.length).toBe(before.items.length); // one recording, one row
+      await shot(page, 'R4-finished-in-place');
     } finally {
       page.off('request', capture);
-      await page.evaluate((hash) => { location.hash = hash; }, editorHash);
-      await expect(page.getByTestId('editor')).toBeVisible();
     }
   });
 

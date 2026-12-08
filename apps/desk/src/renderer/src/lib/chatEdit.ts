@@ -67,7 +67,7 @@ export function opRange(op: EditOp, doc: Pick<OutputDoc, 'duration' | 'effects'>
       return e ? [op.start ?? e.start, op.end ?? e.end] : null;
     }
     case 'caption_add':
-      return [op.start, op.end];
+      return [op.start ?? 0, op.end ?? doc.duration];
     case 'cover':
       return op.t != null ? [op.t, op.t] : null;
     default:

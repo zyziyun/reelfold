@@ -1,17 +1,14 @@
 // A recording's header in the clip editor (ux/record/pickups A1): Takes (the other takes of this Record visit, one
-// click opens one; Record another take goes back to the recorder) and the one filled button, Finish — make my video:
-// the clip as edited here (pickups and cuts in) is rendered once and handed to an autopilot request, like Finish in
-// the recorder. Export stays next to it for a plain file.
+// click opens one; Record another take goes back to the recorder) and Finish, the filled button until the video is
+// made: the take is finished in place (captions, each platform's version, one render). Export stays next to it.
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Clapperboard, Plus, Sparkles } from 'lucide-react';
 import type { TakeInfo } from '../../../../shared/recIpc';
 import type { OutputDoc } from '../../../../shared/v04';
-import { homePlatforms } from '../../../../shared/platforms';
-import { fmtClock, getLang, t } from '../../i18n';
+import { fmtClock, t } from '../../i18n';
 import { useEngine } from '../../lib/engine';
 import { useHistory } from '../../lib/history';
 import { href } from '../../lib/router';
-import { selHref } from '../../lib/nav';
 import { waitJob } from '../../create/api';
 import { errText } from '../msg';
 import { useUi } from '../ui';
@@ -83,7 +80,10 @@ export function TakesMenu({ doc }: { doc: OutputDoc }) {
   );
 }
 
-export function FinishButton({ item, clip, flush, primary }: { item: string; clip: string; flush: () => Promise<boolean>; primary: boolean }) {
+/** Finish: the take is already transcribed and cleaned, so it is finished in place (engine ``/finish``): captions from
+ * its transcript, a version in each platform's shape (a landscape take gets its 9:16 for Shorts / TikTok / Reels), one
+ * final render. No second project, nothing transcribed again; the clip is then Ready to post. */
+export function FinishButton({ item, clip, flush, primary, platforms, onDone }: { item: string; clip: string; flush: () => Promise<boolean>; primary: boolean; platforms: string[]; onDone?: () => void }) {
   const { client } = useEngine();
   const ui = useUi();
   const hist = useHistory();
@@ -93,17 +93,11 @@ export function FinishButton({ item, clip, flush, primary }: { item: string; cli
     setBusy(true);
     try {
       if (!(await flush())) return; // the transcript's cuts belong in it
-      const r = await client.renderOutput(item, clip, { quality: 'final', targets: 'primary' });
-      const file = r.targets[0]?.file;
-      if (!file) throw new Error(t('pk.finishFailed'));
-      const settings = await window.desk.getSettings();
-      const auto = settings.autopilot !== false;
-      const platforms = homePlatforms(settings.defaultPlatforms, Object.keys(settings.accounts ?? {}).filter((key) => (settings.accounts[key] ?? []).length));
-      const req = await client.startIntake(t('rec.finishPrompt'), [file], platforms, getLang(), { mode: auto ? 'autopilot' : 'ask', recipe: 'talkinghead' });
+      const r = await client.finishRecording(item, clip, platforms);
+      if (!r.targets.length) throw new Error(t('pk.finishFailed'));
       hist.reload();
-      const to = selHref(req.id, true);
-      ui.toast(t(auto ? 'rec.sent' : 'rec.sentAsk'), { action: { label: t('rec.open'), href: to }, ms: 8000 });
-      location.hash = to;
+      onDone?.();
+      ui.toast(t('pk.finished'));
     } catch (e) {
       ui.toast(errText(e), { error: true });
     } finally {
@@ -111,9 +105,9 @@ export function FinishButton({ item, clip, flush, primary }: { item: string; cli
     }
   };
   return (
-    <button className={`btn ${primary ? 'primary' : ''}`} disabled={busy} onClick={() => void finish()} data-testid="editor-finish">
+    <button className={`btn ${primary ? 'primary' : ''}`} disabled={busy} onClick={() => void finish()} data-tip={t('pk.finishTip')} data-tip-below data-testid="editor-finish">
       <Sparkles className="ico" />
-      {busy ? t('pk.finishing') : t('rec.finish')}
+      {busy ? t('pk.finishing') : t('pk.finish')}
     </button>
   );
 }

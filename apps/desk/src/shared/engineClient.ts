@@ -568,6 +568,11 @@ export class EngineClient {
       opts,
     );
   }
+  /** a recording's Finish: captions from its transcript, a version in each platform's shape, one final render, marked
+   * finished (no new project, nothing transcribed again) */
+  finishRecording(item: string, clip: string, platforms: string[]) {
+    return this.req<{ ok: boolean; ops: EditOp[]; targets: { target: string; file: string }[]; finished: string }>('POST', `/api/outputs/${bid(item)}/${clipId(clip)}/finish`, { platforms });
+  }
   /** her title for the clip (null: back to the AI's); publish cards without a platform title of their own follow */
   setClipTitle(item: string, clip: string, title: string | null) {
     return this.req<{ ok: boolean; title: string; title_custom: boolean }>('POST', `/api/outputs/${bid(item)}/${clipId(clip)}/title`, { title });

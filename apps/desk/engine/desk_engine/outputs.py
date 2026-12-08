@@ -1246,7 +1246,9 @@ class Outputs:
                 sess = read_json(os.path.join(e["dir"], "session.json"), {}) or {}
                 doc["recording"] = dict(session=rec["session"], dir=e["dir"], script=bool(rec.get("script")),
                                         group=rec.get("group") or sess.get("group"), created=rec.get("created"),
-                                        studio=sess.get("studio", True) is not False)
+                                        studio=sess.get("studio", True) is not False,
+                                        screen=bool((sess.get("tracks") or {}).get("screen")),
+                                        finished=rec.get("finished") or None)
         doc.setdefault("pickups", [])
         doc["targets"] = _targets(e["dir"], clip_id) if e["kind"] == "project" else []
         paths = [f["path"] for f in doc.get("files") or []] + [doc.get("cover")] + \
@@ -1661,6 +1663,34 @@ class Outputs:
         self._publish(item_id, clip_id)
         return dict(ok=True, targets=files, simulated=True)
 
+    # ---------------------------------------------------------- a recording's Finish
+    def finish(self, item_id, clip_id, platforms=None):
+        """Finish a recorded take in place (the editor's 「Finish」): the take is already transcribed and cleaned, so
+        nothing is transcribed again and no second project is made. Captions from its transcript, a version in each
+        platform's own shape (a landscape take: 9:16 for Shorts / TikTok / Reels, 16:9 for YouTube), one final render
+        of every version, then the recording is marked finished: one row, Ready to post.
+        -> {ok, ops, targets, finished}"""
+        e, c = self._clip(item_id, clip_id)
+        need(e["kind"] == "work", "finish: only a recording can be finished here")
+        rp = WK.record_path(e["dir"])
+        rec = (read_json(rp, {}) or {}).get("recording")
+        need(isinstance(rec, dict) and rec.get("session"), "finish: only a recording can be finished here")
+        plats = platforms or []
+        need(isinstance(plats, list) and len(plats) <= 30 and all(isinstance(x, str) and re.match(r"^[a-z0-9:_-]{1,40}$", x)
+                                                                     for x in plats), "platforms: platform ids")
+        doc = self.show(item_id, clip_id)
+        ops = finish_ops(doc, plats)
+        if ops:
+            self.edit(item_id, clip_id, ops, by="you", note="finish")
+        r = self.render(item_id, clip_id, "final", "all")
+        wrec = read_json(rp, {}) or {}
+        when = time.strftime("%Y-%m-%dT%H:%M:%S")
+        if isinstance(wrec.get("recording"), dict):
+            wrec["recording"]["finished"] = when
+            write_json(rp, wrec)
+        self._publish(item_id, clip_id)
+        return dict(ok=True, ops=ops, targets=r.get("targets") or [], finished=when)
+
     # ---------------------------------------------------------- live skip preview of pending transcript cuts
     def preview_edl(self, item_id, clip_id, ops):
         """The kept ranges if ``ops`` (pending cuts) were applied - the same snapping and segment rules as the
@@ -1916,6 +1946,56 @@ class Outputs:
     def _publish(self, item_id, clip_id):
         if self.bus:
             self.bus.publish("output-edit", item=item_id, clip=clip_id)
+
+
+# the shape of each platform's default version (vstudio.platform profiles; mirrors the desk's lib/versions.ts)
+_PF_DEFAULT = {"youtube": ("youtube:horizontal", 16 / 9), "youtube-shorts": ("youtube-shorts:vertical", 9 / 16),
+               "tiktok": ("tiktok:vertical", 9 / 16), "instagram": ("instagram:reels", 9 / 16),
+               "facebook": ("facebook:reels", 9 / 16), "threads": ("threads:vertical", 9 / 16),
+               "x": ("x:horizontal", 16 / 9), "linkedin": ("linkedin:horizontal", 16 / 9),
+               "xiaohongshu": ("xiaohongshu:vertical", 3 / 4), "douyin": ("douyin:vertical", 9 / 16),
+               "wechat-channels": ("wechat-channels:vertical", 9 / 16), "bilibili": ("bilibili:horizontal", 16 / 9),
+               "kuaishou": ("kuaishou:vertical", 9 / 16)}
+
+
+def platform_shape(pf):
+    """A platform's default version (or a target's own, ``tiktok:vertical``) -> (export target, width / height), or
+    None (unknown)."""
+    name, _, ori = str(pf or "").partition(":")
+    try:
+        from vstudio import platform as P
+        p = P.profile(name, ori) if ori else P.profile(name)
+        return f"{p.name}:{p.orientation}", p.w / float(p.h)
+    except Exception:  # noqa: BLE001  (no engine here / not a profile: the desk's own table)
+        return _PF_DEFAULT.get(name)
+
+
+def finish_ops(doc, platforms):
+    """The edit a recording's Finish applies (pure): captions from its transcript when it has none, and an export in
+    each platform's own shape the take is not already in (one per shape: Shorts and TikTok share the 9:16). A screen
+    recording, or a wider shape than the take, keeps the whole frame (layout band); a camera take is reframed."""
+    ops = []
+    caps = doc.get("caps") or {}
+    if doc.get("words") and not doc.get("captions") and caps.get("caption_add") is not False \
+            and doc.get("mode") == "flattened":
+        ops.append(dict(op="caption_add", from_transcript=True))
+        if caps.get("burned_captions") is not True:       # a clean take: captions over the picture, no blur mask
+            ops.append(dict(op="caption_placement", mode="none"))
+    f0 = (doc.get("files") or [{}])[0]
+    src = (f0.get("w") / float(f0["h"])) if f0.get("w") and f0.get("h") else None
+    have = [src] if src else []
+    for x in doc.get("exports") or []:
+        sh = platform_shape(x.get("target"))
+        if sh:
+            have.append(sh[1])
+    screen = bool((doc.get("recording") or {}).get("screen"))
+    for pf in platforms or []:
+        sh = platform_shape(pf)
+        if not sh or not src or any(abs(sh[1] - r) < 0.04 for r in have):
+            continue
+        have.append(sh[1])
+        ops.append(dict(op="export_add", target=sh[0], layout="band" if screen or sh[1] > src + 0.04 else "auto"))
+    return ops
 
 
 TURN_RE = re.compile(r"^t\d{1,5}-[0-9a-f]{2,12}$")

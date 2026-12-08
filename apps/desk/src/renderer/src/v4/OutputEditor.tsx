@@ -836,6 +836,8 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
     : // another version: its own cover beside its file (that size's), else its frame
       posterLook({ pick: null, rendered: playingFile.path.replace(/\.mp4$/i, '.cover.jpg'), renderedV: playingFile.v, cover: null, file: playingFile.path, duration: playingFile.duration ?? doc.duration });
   // the platforms this clip goes to: scheduled, else the ones picked to schedule
+  // a recorded take not finished yet: Finish is its one filled button (it becomes the video), Schedule after it
+  const finishing = !!doc.recording && !doc.recording.finished;
   const postPfs = sched.g ? sched.g.posts.filter((x) => x.enabled !== false).map((x) => x.platform.split(':')[0]) : sched.pfs;
   const openExport = () => (setAi((a) => ({ ...a, open: true, all: false })), window.setTimeout(() => chat.current?.openCard('export'), 30));
   const playerCuts = useFresh
@@ -1187,7 +1189,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
               <SlidersHorizontal className="ico" />
               <span className="lbl">{t('ce.precise')}</span>
             </button>
-            {doc.recording && <FinishButton item={id} clip={clip} flush={flushCuts} primary={false} />}
+            {finishing && <FinishButton item={id} clip={clip} flush={flushCuts} primary={!pinItem} platforms={postPfs} onDone={reload} />}
             <button className="btn" onClick={() => (setAi((a) => ({ ...a, open: true, all: false })), window.setTimeout(() => chat.current?.openCard('export'), 30))} disabled={doc.caps.export === false} aria-label={t('st.exportFile')} data-tip={t('st.exportFile')} data-tip-below data-testid="editor-export">
               <Upload className="ico" />
               <span className="lbl">{t('st.exportFile')}</span>
@@ -1198,8 +1200,9 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
                 <span className="clamp1">{sched.scheduledWhen}</span>
               </button>
             ) : (
-              // one filled button: the question's answer while one waits, else Schedule
-              <button className={`btn ${pinItem ? '' : 'primary'}`} disabled={!sched.loaded || !sched.pfs.length} onClick={() => void sched.scheduleNow()} title={sched.when ? t('ci.schedule', { when: sched.when }) : t('ci.noPlatforms')} data-testid="studio-schedule">
+              // one filled button: the question's answer while one waits, else Finish while a recording is not made
+              // yet, else Schedule
+              <button className={`btn ${pinItem || finishing ? '' : 'primary'}`} disabled={!sched.loaded || !sched.pfs.length} onClick={() => void sched.scheduleNow()} title={sched.when ? t('ci.schedule', { when: sched.when }) : t('ci.noPlatforms')} data-testid="studio-schedule">
                 <CalendarClock className="ico" />
                 {t('st.schedule')}
               </button>
@@ -1358,8 +1361,8 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
             <SlidersHorizontal className="ico" />
             {t('ce.precise')}
           </button>
-          {doc.recording && <FinishButton item={id} clip={clip} flush={flushCuts} primary={primary === 'export' && !pinItem} />}
-          <button className={`btn ${primary === 'export' && !doc.recording && !pinItem ? 'primary' : ''}`} onClick={() => (split.openChat(), chat.current?.openCard('export'))} disabled={doc.caps.export === false} data-testid="editor-export">
+          {finishing && <FinishButton item={id} clip={clip} flush={flushCuts} primary={primary === 'export' && !pinItem} platforms={postPfs} onDone={reload} />}
+          <button className={`btn ${primary === 'export' && !finishing && !pinItem ? 'primary' : ''}`} onClick={() => (split.openChat(), chat.current?.openCard('export'))} disabled={doc.caps.export === false} data-testid="editor-export">
             <Upload className="ico" />
             {t('ce.export')}
           </button>

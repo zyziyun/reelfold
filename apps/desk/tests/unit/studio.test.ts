@@ -45,6 +45,12 @@ describe('studio rows', () => {
     expect(studioRows([take], [], files, [post('take', 'recording', 'planned')], [], NOW)[0].group).toBe('scheduled');
   });
 
+  it('a finished take is one row, ready to post (the engine stops calling it a source once Finish made it)', () => {
+    const done = item('take', { kind: 'work', recording_source: false });
+    const rows2 = studioRows([done], [], { take: [clip('recording')] }, [], [], NOW);
+    expect(rows2.map((r) => [r.key, r.group])).toEqual([['take/recording', 'ready']]);
+  });
+
   it('one row per clip; a project without clips yet (or a request) is one row', () => {
     expect(rows.map((r) => r.key).sort()).toEqual(['aaaaaaaaaaaa/a1', 'aaaaaaaaaaaa/a2', 'aaaaaaaaaaaa/a3', 'p:bbbbbbbbbbbb', 'r:rrrrrrrrrrrr']);
     expect(rows.find((r) => r.key === 'aaaaaaaaaaaa/a2')!.pos).toEqual([2, 3]);

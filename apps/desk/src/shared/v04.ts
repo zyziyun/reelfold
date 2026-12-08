@@ -171,6 +171,9 @@ export type EditOp =
   | { op: 'caption_text'; cue: string; text: string }
   | { op: 'caption_style'; style: { size?: number; color?: string; highlight?: string; keywords?: string[]; position?: 'bottom' | 'middle' | 'top' } }
   | { op: 'caption_add'; start: number; end: number; text: string }
+  /** every word of the transcript as captions (a recorded take's Finish) */
+  | { op: 'caption_add'; from_transcript: true; start?: number; end?: number }
+  | { op: 'caption_placement'; mode: 'band' | 'mask' | 'none' }
   | { op: 'caption_remove'; cue: string }
   | { op: 'title'; text: string; sub?: string }
   | { op: 'effect_add'; effect: string; start: number; end?: number; params?: Record<string, unknown> }
@@ -276,7 +279,7 @@ export interface OutputDoc {
   /** pickups spliced in (补录), on the current timeline: their words are the ones inside [start, end] */
   pickups?: Pickup[];
   /** the clip is a take from Record yourself: Finish / Takes / Record another take */
-  recording?: { session: string; dir: string; script: boolean; group?: string | null; created?: string | null; studio?: boolean } | null;
+  recording?: { session: string; dir: string; script: boolean; group?: string | null; created?: string | null; studio?: boolean; screen?: boolean; finished?: string | null } | null;
   speed: number;
   title_band: { text: string; sub?: string } | null;
   cover_edit: { t?: number; text?: string; style?: string; aspect?: string } | null;

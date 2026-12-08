@@ -100,7 +100,9 @@ v0.4 (outputs.py, intake.py, inbox.py; engine command when available, desk imple
                                            /export {targets, watermark?} -> {job} + output-render events
                                            (watermark true / false: this export, absent: her default);
                                            /export-stop {job};  /title {title|null} her title for the clip
-                                           (null: back to the AI's; publish cards without their own title follow)
+                                           (null: back to the AI's; publish cards without their own title follow);
+                                           /finish {platforms} a recording's Finish: captions, each platform's
+                                           shape, one final render, marked finished (no new project)
   POST /api/outputs/<item>/project-ask     {prompt, clips?, context?} project-level AI (every clip) -> {job};
                                            GET /api/project-ask/<job> {state, stages, notices, elapsed, result};
                                            POST /api/project-ask/<job>/stop (kills the engine + model CLI);
@@ -731,6 +733,8 @@ class Api:
                                                replace=b.get("replace"), sig=b.get("sig"))
                 if verb == "ask":
                     return self.outputs.ask(parts[1], clip, b.get("prompt"), context=b.get("context"), live=b.get("live"))
+                if verb == "finish":
+                    return self.outputs.finish(parts[1], clip, b.get("platforms"))
                 if verb == "render":
                     return self.outputs.render(parts[1], clip, b.get("quality") or "preview", b.get("targets") or "primary",
                                                with_ops=b.get("with_ops"))

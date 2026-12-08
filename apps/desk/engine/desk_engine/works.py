@@ -157,6 +157,13 @@ def _title(d):
     return os.path.basename(d.rstrip(os.sep))
 
 
+def _unfinished_take(rec):
+    """A recorded take the editor opened and she has not finished yet (``recording.finished`` is set by Finish): it
+    waits under Ready to make, and is never offered for posting."""
+    r = (rec or {}).get("recording")
+    return isinstance(r, dict) and not r.get("finished")
+
+
 def summarize(d):
     rec = read_json(record_path(d), None)
     rec = rec if isinstance(rec, dict) else None
@@ -180,7 +187,7 @@ def summarize(d):
                             failed=0),
                 status="done" if found["outputs"] else "in-progress",
                 missing_outputs=bool((rec or {}).get("outputs") and not found["outputs"]), thumb=thumb,
-                recording_source=isinstance((rec or {}).get("recording"), dict), deliveries=0, adopted=bool(rec))
+                recording_source=_unfinished_take(rec), deliveries=0, adopted=bool(rec))
 
 
 def detail(d, max_text=40000):

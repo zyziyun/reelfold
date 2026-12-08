@@ -312,8 +312,8 @@ class Calendar:
         seen = set()            # a project is listed twice (the project, and its state/ batch): one set of clips
         for e in (self.history.list()["items"] if queue else []):
             if (e.get("live") or {}).get("state") in ("running", "waiting") or e.get("status") not in (
-                    "done", "delivered", "packaged") or e["id"] in seen:
-                continue
+                    "done", "delivered", "packaged") or e["id"] in seen or e.get("recording_source"):
+                continue                    # a raw take not finished yet is not a video ready to go
             seen.add(e["id"])
             try:
                 cl = self.outputs.clips(e["id"])["clips"]
