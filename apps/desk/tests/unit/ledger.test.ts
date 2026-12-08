@@ -16,9 +16,9 @@ describe('ledger events', () => {
   it('keeps the four shapes and drops text, paths and unknown fields', () => {
     expect(cleanEvent({ ev: 'make', t: 1000, p: P, prompt: 'my secret idea' })).toEqual({ ev: 'make', t: 1000, p: P });
     expect(cleanEvent({ ev: 'edit', t: 1000, p: P, c: clipKey('A_换圈子') })).toEqual({ ev: 'edit', t: 1000, p: P, c: clipKey('A_换圈子') });
-    expect(cleanEvent({ ev: 'ready', t: 1000, p: P, c: clipKey('s001'), via: 'export', qc: 1, file: '/Users/x/a.mp4' })).toEqual({ ev: 'ready', t: 1000, p: P, c: clipKey('s001'), via: 'export', qc: 1 });
+    expect(cleanEvent({ ev: 'ready', t: 1000, p: P, c: clipKey('s001'), via: 'export', qc: 1, file: '/tmp/a.mp4' })).toEqual({ ev: 'ready', t: 1000, p: P, c: clipKey('s001'), via: 'export', qc: 1 });
     expect(cleanEvent({ ev: 'edit', t: 1000, p: P, c: 'A_换圈子' })).toBeNull(); // a raw clip id (can carry words)
-    expect(cleanEvent({ ev: 'make', t: 1000, p: '/Users/x' })).toBeNull();
+    expect(cleanEvent({ ev: 'make', t: 1000, p: '/tmp/x' })).toBeNull();
     expect(cleanEvent({ ev: 'ready', t: 1000, p: P, c: clipKey('s1'), via: 'upload' })).toBeNull();
     expect(cleanEvent({ ev: 'active', t: 1000, p: P, c: clipKey('s1'), s: 99999 })).toMatchObject({ s: 600 });
     expect(cleanEvent({ ev: 'active', t: 1000, p: P, c: clipKey('s1'), s: 0 })).toBeNull();
