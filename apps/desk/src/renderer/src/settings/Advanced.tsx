@@ -1,4 +1,4 @@
-// Settings › Advanced (ux/settings-redesign A5/A6), collapsed by default: Engine (in words, never a raw path —
+// Settings › Advanced (ux/settings-redesign A5/A6): Workflow (tidy-up, clients), then collapsed by default: Engine (in words, never a raw path —
 // the full path is in the tooltip and the diagnostic report), Downloads (one Download / Cancel per row), Style
 // defaults (persona), first-run setup, Help and diagnostics. Only engine path / Python ask for "Restart now".
 import { useState } from 'react';
@@ -15,6 +15,7 @@ import { markRestart, useRestart } from './restart';
 import type { SettingsCtx } from './registry';
 import { engineWords, pythonWords } from './words';
 import { SupportSettingsRows } from '../support/Support';
+import { WorkflowGroup } from './General';
 
 const mb = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n <= 0 ? '0 MB' : `${Math.max(1, Math.round(n / 1e6))} MB`);
 const base = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p;
@@ -78,6 +79,7 @@ export function AdvancedSection({ settings: s, save, onChange }: SettingsCtx) {
       {restart.what === 'engine' || restart.what === 'python' ? (
         <RestartBar text={t('s2.restart.bar', { what: t(restart.what === 'engine' ? 's2.restart.engine' : 's2.restart.python') })} onRestart={() => window.desk.restartEngine().then(() => markRestart(null))} />
       ) : null}
+      <WorkflowGroup settings={s} save={save} />
       <div className="s2-card">
         <Disclosure icon={<Cpu className="ico" />} label={t('s2.engine')} hint={t('s2.engineHint')} value={demo || error ? <Dot tone={error ? 'error' : 'warn'} /> : undefined} open={open.includes('engine')} onToggle={() => toggle('engine')} testId="adv-engine">
           <div data-testid="settings-engine">

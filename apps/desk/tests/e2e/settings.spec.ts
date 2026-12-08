@@ -63,6 +63,10 @@ test('General applies at once and persists: theme, accent, tidy-up, agency mode'
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'studio-dark');
   await page.getByTestId('accent-red').click();
   await expect.poll(async () => (await settings()).accent).toBe('red');
+  // tidy-up and agency mode live in Advanced › Workflow
+  await expect(page.getByTestId('tidy')).toHaveCount(0);
+  await expect(page.getByTestId('agency-toggle')).toHaveCount(0);
+  await hash('#/settings/advanced');
   await page.getByTestId('tidy').selectOption('30');
   await expect.poll(async () => (await settings()).cleanupDays).toBe(30);
   await page.getByTestId('agency-toggle').check();
@@ -73,8 +77,9 @@ test('General applies at once and persists: theme, accent, tidy-up, agency mode'
   await page.waitForURL(/^app:\/\/desk\//);
   await expect(page.getByTestId('agency-toggle')).toBeChecked({ timeout: 30000 });
   await expect(page.getByTestId('tidy')).toHaveValue('30');
-  await expect(page.getByTestId('theme-dark')).toHaveAttribute('aria-checked', 'true');
   await page.getByTestId('agency-toggle').uncheck();
+  await hash('#/settings/general');
+  await expect(page.getByTestId('theme-dark')).toHaveAttribute('aria-checked', 'true');
   await page.getByTestId('theme-light').click();
   await page.getByTestId('accent-teal').click();
   await expect.poll(async () => (await settings()).theme).toBe('notebook-light');

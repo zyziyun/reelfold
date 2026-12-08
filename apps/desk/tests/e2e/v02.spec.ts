@@ -85,8 +85,8 @@ test('first-run wizard: brand, AI (subscriptions first, keys folded), default pl
 });
 
 test('client workspace: create, edit client.yaml fields', async () => {
-  // clients are an agency feature: Settings -> 「我在帮别人做视频」 -> 客户管理 (a solo creator never sees them)
-  await page.evaluate(() => (location.hash = '#/settings'));
+  // clients are an agency feature: Settings › Advanced -> 「我在帮别人做视频」 -> 客户管理 (a solo creator never sees them)
+  await page.evaluate(() => (location.hash = '#/settings/advanced'));
   await page.getByTestId('agency-toggle').check();
   await page.getByTestId('open-clients').click();
   await page.getByTestId('new-client').click();

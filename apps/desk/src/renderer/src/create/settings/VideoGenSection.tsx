@@ -1,6 +1,6 @@
 // Settings › Video generation (C12): monthly limit, services (keys go to the OS keychain through the existing
 // secrets flow and reach the engine as environment variables - never typed into a chat, never written to a file),
-// and what runs on this Mac (optional, with licence notes). Plus the Labs card on the main Settings page.
+// and what runs on this Mac (optional, with licence notes).
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Cpu, Image as ImageIcon, Mic, Monitor, Plus } from 'lucide-react';
 import type { SecretName, SecretsStatusMsg, SettingsMsg } from '../../../../shared/deskApi';
@@ -11,8 +11,7 @@ import { CAPS as EDITION_CAPS, type EditionCaps } from '../../../../shared/editi
 import { getLang, t } from '../../i18n';
 import { href } from '../../lib/router';
 import { useAction, useCreate, useCreateLoad } from '../api';
-import { localGenEnabled, useCreateEnabled } from '../flag';
-import { createHref } from '../routes';
+import { localGenEnabled } from '../flag';
 import { PluginsCard } from './PluginsCard';
 
 const CNY_CAPS = [100, 300, 500, 1000];
@@ -304,36 +303,6 @@ export function VideoGenSection({ onSettings }: { onSettings?: (s: SettingsMsg) 
       <div className="cr-lic">{t('create.set.licenses')}</div>
       {/* the store build runs no third-party plugins or agent runners (App Review 2.5.2 / 3.1.1) */}
       {EDITION_CAPS.cloudKeys === 'all' && <PluginsCard />}
-    </div>
-  );
-}
-
-/** Main Settings page: the Labs switch for the Create page, and (on) the way to Video generation. */
-export function CreateSettingsCard({ onChange }: { onChange: (s: SettingsMsg) => void }) {
-  const on = useCreateEnabled();
-  return (
-    <div className="card col" data-testid="settings-create">
-      <label className="cr-labs">
-        <input
-          type="checkbox"
-          checked={on}
-          onChange={(e) => void window.desk.setSettings({ createPage: e.target.checked }).then(onChange)}
-          data-testid="settings-create-toggle"
-        />
-        <span>
-          <b style={{ fontWeight: 500 }}>{t('create.set.labs')}</b>
-          <div className="muted">{t('create.set.labsSub')}</div>
-        </span>
-      </label>
-      {on && (
-        <a className="row" href={createHref({ screen: 'settings' })} style={{ textDecoration: 'none', color: 'inherit', marginTop: 8 }} data-testid="settings-video-link">
-          <span style={{ flex: 1 }}>
-            <b style={{ fontWeight: 500 }}>{t('create.set.videoRow')}</b>
-            <div className="muted">{t('create.set.videoRowSub')}</div>
-          </span>
-          <span className="link">{t('create.set.open')}</span>
-        </a>
-      )}
     </div>
   );
 }

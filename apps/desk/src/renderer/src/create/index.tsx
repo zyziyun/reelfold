@@ -12,7 +12,6 @@ import { SeriesScreen } from './series/SeriesScreen';
 import { VideoGenSection } from './settings/VideoGenSection';
 
 export { setCreatePrefs, useCreateEnabled, createEnabled } from './flag';
-export { CreateSettingsCard } from './settings/VideoGenSection';
 
 /** #/create (or a path it does not know): Create has no landing of its own - Home shows its starts. */
 export function isCreateLanding(path: string[]): boolean {

@@ -1,14 +1,14 @@
 // Settings › General: one status line with one action, Appearance (language, theme, accent), How you work
-// (platforms for new projects, watched folders, tidy-up, 「我在帮别人做视频」), Updates, and the privacy line.
+// (new projects, platforms, watched folders, AI edits in the editor), Updates, and the privacy line. Tidy-up and
+// 「我在帮别人做视频」 live in Settings › Advanced (WorkflowGroup below).
 import { useState } from 'react';
 import { AlertTriangle, Check, Lock, XCircle } from 'lucide-react';
 import { LANGS, LOCALES, fmtList, t, tk } from '../i18n';
 import { platformName } from '../lib/platformName';
 import { useEngine } from '../lib/engine';
-import { useHistory } from '../lib/history';
 import { href } from '../lib/router';
+import { useHistory } from '../lib/history';
 import { WatchFoldersField } from '../components/WatchFolders';
-import { CreateSettingsCard } from '../create';
 import { UsageSettingsGroup } from '../components/UsageConsent';
 import { LiteCard } from '../components/Lite';
 import { UpdateSettingsGroup } from '../components/update';
@@ -19,8 +19,6 @@ import { Group, Page, Row, Segmented, Sheet, Swatches, Toggle } from './kit';
 import type { SettingsCtx } from './registry';
 import { useStatus } from './status';
 import { orderPlatforms } from '../../../shared/platforms';
-
-const TIDY = [0, 7, 30, 90];
 
 function Summary() {
   const st = useStatus();
@@ -43,13 +41,10 @@ function Summary() {
   );
 }
 
-export function GeneralSection({ settings: s, save, onChange }: SettingsCtx) {
+export function GeneralSection({ settings: s, save }: SettingsCtx) {
   const { data: hist } = useHistory();
   useEngine();
   const [sheet, setSheet] = useState<'platforms' | 'watch' | 'privacy' | null>(null);
-  const [custom, setCustom] = useState(false);
-  const days = s.cleanupDays ?? 0;
-  const tidyValue = custom || !TIDY.includes(days) ? 'custom' : String(days);
   const watch = hist?.watch ?? [];
   const folderName = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p;
   const pfNames = orderPlatforms(s.defaultPlatforms ?? []).map((id) => (() => { const l = PLATFORM_CHOICES.find((p) => p.id === id)?.label; return l ? tk(l) : platformName(id); })());
@@ -108,68 +103,11 @@ export function GeneralSection({ settings: s, save, onChange }: SettingsCtx) {
             {t('s2.change')}
           </button>
         </Row>
-        <Row label={t('s2.tidy')} hint={t('s2.tidyHint')}>
-          {tidyValue === 'custom' && (
-            <input
-              className="input s2-num"
-              type="number"
-              min={1}
-              max={365}
-              defaultValue={days || 14}
-              placeholder={t('s2.tidy.customPh')}
-              aria-label={t('s2.tidy.customPh')}
-              onBlur={(e) => {
-                const n = Math.max(0, Math.min(365, Math.round(Number(e.target.value) || 0)));
-                if (n !== days) void save({ cleanupDays: n });
-              }}
-              data-testid="tidy-days"
-            />
-          )}
-          <select
-            className="s2-select"
-            value={tidyValue}
-            onChange={(e) => {
-              if (e.target.value === 'custom') return setCustom(true);
-              setCustom(false);
-              void save({ cleanupDays: Number(e.target.value) });
-            }}
-            aria-label={t('s2.tidy')}
-            data-testid="tidy"
-          >
-            {TIDY.map((n) => (
-              <option key={n} value={String(n)}>
-                {n ? t('s2.tidy.days', { n }) : t('s2.tidy.never')}
-              </option>
-            ))}
-            <option value="custom">{t('s2.tidy.custom')}</option>
-          </select>
-        </Row>
-        <Row
-          label={t('s2.agency')}
-          hint={
-            <>
-              {t('s2.agencyHint')}
-              {s.agencyMode && (
-                <span className="s2-sublinks">
-                  <a href={href({ name: 'clients' })} data-testid="open-clients">
-                    {t('s2.clients')}
-                  </a>
-                  <a href={href({ name: 'metrics' })}>{t('s2.numbers')}</a>
-                </span>
-              )}
-            </>
-          }
-        >
-          <Toggle checked={!!s.agencyMode} onChange={(v) => void save({ agencyMode: v })} label={t('s2.agency')} testId="agency-toggle" />
-        </Row>
         <Row label={t('fs.set.askAi')} hint={t('fs.set.askAiHint')}>
           <Toggle checked={!!s.askAiEdits} onChange={(v) => void save({ askAiEdits: v })} label={t('fs.set.askAi')} testId="ask-ai-edits-toggle" />
         </Row>
       </Group>
       {!IS_LITE && <UpdateSettingsGroup version={__APP_VERSION__} />}
-      <div className="s2-group s2-labs">
-        <CreateSettingsCard onChange={onChange} />
-      </div>
       <UsageSettingsGroup settings={s} save={save} />
       <p className="s2-foot" data-testid="settings-privacy">
         <Lock className="ico" />
@@ -196,5 +134,72 @@ export function GeneralSection({ settings: s, save, onChange }: SettingsCtx) {
         </Sheet>
       )}
     </Page>
+  );
+}
+
+const TIDY = [0, 7, 30, 90];
+
+/** Settings › Advanced › Workflow: tidy up raw footage after delivery, and 「我在帮别人做视频」 (clients). */
+export function WorkflowGroup({ settings: s, save }: Pick<SettingsCtx, 'settings' | 'save'>) {
+  const [custom, setCustom] = useState(false);
+  const days = s.cleanupDays ?? 0;
+  const tidyValue = custom || !TIDY.includes(days) ? 'custom' : String(days);
+  return (
+    <Group title={t('s2.adv.workflow')} testId="settings-workflow">
+      <Row label={t('s2.tidy')} hint={t('s2.tidyHint')}>
+        {tidyValue === 'custom' && (
+          <input
+            className="input s2-num"
+            type="number"
+            min={1}
+            max={365}
+            defaultValue={days || 14}
+            placeholder={t('s2.tidy.customPh')}
+            aria-label={t('s2.tidy.customPh')}
+            onBlur={(e) => {
+              const n = Math.max(0, Math.min(365, Math.round(Number(e.target.value) || 0)));
+              if (n !== days) void save({ cleanupDays: n });
+            }}
+            data-testid="tidy-days"
+          />
+        )}
+        <select
+          className="s2-select"
+          value={tidyValue}
+          onChange={(e) => {
+            if (e.target.value === 'custom') return setCustom(true);
+            setCustom(false);
+            void save({ cleanupDays: Number(e.target.value) });
+          }}
+          aria-label={t('s2.tidy')}
+          data-testid="tidy"
+        >
+          {TIDY.map((n) => (
+            <option key={n} value={String(n)}>
+              {n ? t('s2.tidy.days', { n }) : t('s2.tidy.never')}
+            </option>
+          ))}
+          <option value="custom">{t('s2.tidy.custom')}</option>
+        </select>
+      </Row>
+      <Row
+        label={t('s2.agency')}
+        hint={
+          <>
+            {t('s2.agencyHint')}
+            {s.agencyMode && (
+              <span className="s2-sublinks">
+                <a href={href({ name: 'clients' })} data-testid="open-clients">
+                  {t('s2.clients')}
+                </a>
+                <a href={href({ name: 'metrics' })}>{t('s2.numbers')}</a>
+              </span>
+            )}
+          </>
+        }
+      >
+        <Toggle checked={!!s.agencyMode} onChange={(v) => void save({ agencyMode: v })} label={t('s2.agency')} testId="agency-toggle" />
+      </Row>
+    </Group>
   );
 }

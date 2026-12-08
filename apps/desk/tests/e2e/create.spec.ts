@@ -210,7 +210,8 @@ test.describe('Create on', () => {
     await expect(page.getByTestId('create-svc-kling-mcp')).toBeVisible();
     await shot(page, 'C12-settings-video');
     await hash('#/settings');
-    await expect(page.getByTestId('settings-create')).toBeVisible();
+    await expect(page.getByTestId('snav-video')).toBeVisible();
+    await expect(page.getByTestId('settings-create')).toHaveCount(0); // no Create page switch in General any more
   });
 
   test('recorder: every control clicks and works; a real take via the fake devices becomes a project', async () => {
@@ -399,8 +400,9 @@ test.describe('Create off', () => {
       await expect(page.getByTestId('create-new')).toHaveCount(0);
       await expect(page.getByTestId('home-start-from')).toHaveCount(0);
       await page.evaluate(() => (location.hash = '#/settings'));
-      await expect(page.getByTestId('settings-create')).toBeVisible();
-      await expect(page.getByTestId('settings-video-link')).toHaveCount(0);
+      await expect(page.getByTestId('settings-general')).toBeVisible();
+      await expect(page.getByTestId('settings-create')).toHaveCount(0);
+      await expect(page.getByTestId('snav-video')).toHaveCount(0);
       const roots = await page.evaluate(async () => {
         const i = await window.desk.engineInfo();
         const r = await fetch(`${i.baseUrl}/api/roots`, { headers: { Authorization: `Bearer ${i.token}` } });

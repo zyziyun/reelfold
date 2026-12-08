@@ -134,6 +134,7 @@ export const settingsV2En = {
   's2.pub.footLink': 'Publish → Accounts',
   's2.pub.manage': 'Name and posting times',
 
+  's2.adv.workflow': 'Workflow',
   's2.adv.lead': 'You rarely need these. Reelfold sets them up by itself.',
   's2.engine': 'Engine',
   's2.engineHint': 'What does the rendering behind the scenes',
@@ -321,6 +322,7 @@ export const settingsV2Zh: Record<S2Key, string> = {
   's2.pub.footLink': '发布 → 账号',
   's2.pub.manage': '名称和发布时间',
 
+  's2.adv.workflow': '工作方式',
   's2.adv.lead': '一般用不到。千剪会自己设置好。',
   's2.engine': '引擎',
   's2.engineHint': '在幕后负责渲染',
@@ -506,6 +508,7 @@ export const settingsV2Fr: Record<S2Key, string> = {
   's2.pub.footLink': 'Publier → Comptes',
   's2.pub.manage': 'Nom et heures de publication',
 
+  's2.adv.workflow': 'Façon de travailler',
   's2.adv.lead': 'Rarement utile. Reelfold s’en occupe tout seul.',
   's2.engine': 'Moteur',
   's2.engineHint': 'Il fait le rendu en coulisses',

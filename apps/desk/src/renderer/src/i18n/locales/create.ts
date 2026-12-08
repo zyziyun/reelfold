@@ -286,11 +286,6 @@ export const createEn = {
   'create.rec.meta': '{beats} · {s} s',
 
   // ---------------------------------------------------------------- settings (C12)
-  'create.set.labs': 'Create page',
-  'create.set.labsSub': 'Series ads, spots, interviews and sketches with AI shots or your own recording. Turn it off and Reelfold is exactly as before.',
-  'create.set.videoRow': 'Video generation',
-  'create.set.videoRowSub': 'Services, keys and your monthly limit',
-  'create.set.open': 'Open',
   'create.set.back': 'Back to Settings',
   'create.set.title': 'Video generation',
   'create.set.sub': 'Services Reelfold can use to make shots. Nothing is spent without your OK.',
@@ -684,11 +679,6 @@ export const createZh: Record<CreateKey, string> = {
 
   'create.rec.meta': '{beats} · {s} 秒',
 
-  'create.set.labs': '创作页',
-  'create.set.labsSub': '用 AI 镜头或自己录，做系列广告、产品短片、采访和段子。关掉后 千剪 和以前完全一样。',
-  'create.set.videoRow': '视频生成',
-  'create.set.videoRowSub': '服务、密钥和每月上限',
-  'create.set.open': '打开',
   'create.set.back': '返回设置',
   'create.set.title': '视频生成',
   'create.set.sub': '千剪 可以用来做镜头的服务。没有你同意，不会花一分钱。',
@@ -1079,11 +1069,6 @@ export const createFr: Record<CreateKey, string> = {
 
   'create.rec.meta': '{beats} · {s} s',
 
-  'create.set.labs': 'Page Créer',
-  'create.set.labsSub': 'Pubs en série, spots, interviews et sketchs avec des plans IA ou votre enregistrement. Désactivée, Reelfold est exactement comme avant.',
-  'create.set.videoRow': 'Génération vidéo',
-  'create.set.videoRowSub': 'Services, clés et plafond mensuel',
-  'create.set.open': 'Ouvrir',
   'create.set.back': 'Retour aux Réglages',
   'create.set.title': 'Génération vidéo',
   'create.set.sub': 'Les services que Reelfold peut utiliser pour faire des plans. Rien n’est dépensé sans votre accord.',

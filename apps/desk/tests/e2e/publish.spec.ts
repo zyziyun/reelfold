@@ -58,7 +58,7 @@ test('the top-left is the app, not a workspace; clients only in agency mode', as
   await hash('#/projects');
   await expect(page.getByTestId('projects')).toBeVisible();
   await expect(page.getByTestId('projects-client')).toHaveCount(0);
-  await hash('#/settings');
+  await hash('#/settings/advanced');
   await expect(page.getByTestId('settings-nav')).toBeVisible();
   await expect(page.locator('nav.side')).not.toContainText(/All projects|全部项目/); // Settings has its own sub-nav
   const toggle = page.getByTestId('agency-toggle');
@@ -69,7 +69,7 @@ test('the top-left is the app, not a workspace; clients only in agency mode', as
   await page.getByTestId('settings-back').click();
   await expect(page.getByTestId('projects')).toBeVisible(); // back to where she was
   await expect(page.getByTestId('projects-client')).toBeVisible();
-  await hash('#/settings');
+  await hash('#/settings/advanced');
   await page.getByTestId('agency-toggle').uncheck();
   await expect(page.getByTestId('open-clients')).toHaveCount(0);
   await hash('#/clients'); // without agency mode the clients screen is not reachable
