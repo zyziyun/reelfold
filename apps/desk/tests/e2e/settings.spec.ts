@@ -40,7 +40,7 @@ const hash = (h: string) => page.evaluate((x) => (location.hash = x), h);
 const settings = () => page.evaluate(() => window.desk.getSettings());
 const noMissing = async () => expect(await page.evaluate(() => document.body.innerText.match(/⟦[^⟧]+⟧|\b(?:s2|set|aiacc)\.[a-zA-Z][\w.-]+/g))).toBeNull();
 
-test('its own sub-nav with status dots and the version; Back returns where she was', async () => {
+test('a section column with status dots and the version; the sidebar stays', async () => {
   await hash('#/inbox');
   await expect(page.getByTestId('inbox')).toBeVisible({ timeout: 30000 });
   await page.getByTestId('nav-settings').click();
@@ -54,7 +54,7 @@ test('its own sub-nav with status dots and the version; Back returns where she w
   await expect(page.getByTestId('settings-privacy')).toContainText('Your video files stay on this computer. The AI you choose gets text and a few still frames; audio leaves only if transcription runs in the cloud.');
   await expect(page.locator('.s2-page')).not.toContainText(/\/Users\/|\/private\/|\/var\/|\/tmp\//); // no raw paths
   await page.getByTestId('nav-home').click();
-  await expect(page.getByTestId('inbox')).toBeVisible();
+  await expect(page.getByTestId('home')).toBeVisible();
 });
 
 test('General applies at once and persists: theme, accent, tidy-up, experimental', async () => {
