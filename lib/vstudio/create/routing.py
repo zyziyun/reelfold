@@ -6,6 +6,7 @@ plugin: / agent: shots are made by ``make`` (vstudio.plugins.lanes) in parallel 
 Policy (series spec.create.routing, defaults from the format): faces, no_faces, drafts, stills,
 one_model_per_character.
 """
+import os
 import re
 
 from . import costs
@@ -20,6 +21,22 @@ MANUAL_SITES = {"jimeng": "jimeng", "seedance": "jimeng", "即梦": "jimeng"}
 HARD_WORDS = re.compile(r"fall|falls|falling|hang|hangs|hanging|dangl|collaps|grab|holds?\b|in (his|her) hand|"
                         r"prop|drone|aerial|low angle|extreme|splash|dive|jump|crowd|坠|掉|悬|塌|抓|手持|手里|俯拍|"
                         r"仰拍|航拍|跳|摔|人群", re.I)
+# The key each paid service runs on. The Mac App Store build sets VSTUDIO_STORE_KEYS to the keys App Review accepts
+# (3.1.1: the provider sells access through In-App Purchase in its own app); a service on any other key, or a
+# membership used on the provider's website (manual:), is then never offered or routed to.
+PROVIDER_KEY = {"kling-mcp": "kling", "minimax": "minimax", "veo": "gemini", "seedance-ark": "ark", "hedra": "hedra",
+                "jimeng": None}
+
+
+def store_ok(provider):
+    """False when this build may not use ``provider`` (VSTUDIO_STORE_KEYS set and its key not listed)."""
+    keys = os.environ.get("VSTUDIO_STORE_KEYS")
+    if keys is None or provider not in PROVIDER_KEY:
+        return True
+    key = PROVIDER_KEY[provider]
+    return key is not None and key in {k.strip() for k in keys.split(",") if k.strip()}
+
+
 POLICY_KEYS = ("faces", "no_faces", "drafts", "stills", "one_model_per_character")
 
 
@@ -80,7 +97,7 @@ def cheapest(seconds, connected, kinds=("cloud", "mcp")):
     pool = []
     rates = costs.load_rates().get("providers") or {}
     for prov, models in rates.items():
-        if connected and prov not in connected:
+        if (connected and prov not in connected) or not store_ok(prov):
             continue
         for model, e in models.items():
             if e.get("manual") or e.get("unit") == "image" or e.get("use") == "presenter":
@@ -110,6 +127,8 @@ def resolve(ep, series_doc, fmt, connected=None):
             src, why = pol["faces"], "create.route.faces"
         else:
             src, why = pol["no_faces"], "create.route.no-faces"
+        if src not in ("cheapest", "placeholder", "card", "record") and not store_ok(parse(src)["provider"]):
+            src = "cheapest"                # a service this build cannot use: the cheapest one it can
         if src == "cheapest":
             src, _ = cheapest(shot.get("dur") or 2, connected)
             if src is None:
@@ -189,7 +208,7 @@ def options(shot, connected=None, local=False):
     out = []
     for src in OPTION_SOURCES:
         r = parse(src)
-        if r["kind"] == "local" and not local:
+        if (r["kind"] == "local" and not local) or not store_ok(r["provider"]):
             continue
         price = costs.price_job(r["provider"], r["model"], shot.get("dur") or 2) if r["kind"] in (
             "cloud", "mcp", "manual") else None
@@ -201,7 +220,7 @@ def options(shot, connected=None, local=False):
                         label=(price or {}).get("label"), cny=(price or {}).get("cny"),
                         credits=(price or {}).get("native_units"), note=note,
                         connected=(r["provider"] in (connected or [])) if r["kind"] in ("cloud", "mcp") else True))
-    return out + plugin_options(shot)
+    return out + [o for o in plugin_options(shot) if store_ok(o["provider"])]
 
 
 def plugin_label(r):
@@ -259,6 +278,8 @@ def rule_instruction(ep, routes, text, connected=None):
     else:
         scope = []
     target = next((src for pat, src in PROVIDER_WORDS if re.search(pat, t)), None)
+    if target and not store_ok(parse(target)["provider"]):
+        target = None                       # a service this build cannot use is never routed to
     cheaper = re.search(r"cheap|moins cher|便宜|省钱|less money|lower cost", t)
     changes = []
     for s in scope:

@@ -195,6 +195,22 @@ def test_episodes_add_writes_script_board_stills(home):
 
 
 # ------------------------------------------------------------------------------------------- routing
+def test_routing_store_build_uses_only_accepted_keys(home, monkeypatch):
+    """Mac App Store build (VSTUDIO_STORE_KEYS): no Kling / Hailuo / 即梦 option or route, Veo (Gemini key) stays."""
+    sid, eid = sample_episode()
+    ep, s, fmt, _ = jobs.context(eid)
+    monkeypatch.setenv("VSTUDIO_STORE_KEYS", "anthropic,openai,gemini")
+    routes, _ = routing.resolve(ep, s, fmt, connected=["kling-mcp", "minimax", "veo"])
+    assert {r["provider"] for r in routes if r["kind"] in ("cloud", "mcp", "manual")} <= {"veo"}
+    shot = ep["shots"][0]
+    provs = {o["provider"] for o in routing.options(shot, connected=["veo"]) if o["kind"] in ("cloud", "mcp", "manual")}
+    assert provs == {"veo"}
+    assert routing.rule_instruction(ep, routes, "all shots on Kling", connected=["veo"]) == []
+    monkeypatch.delenv("VSTUDIO_STORE_KEYS")
+    full = {o["provider"] for o in routing.options(shot, connected=["veo"]) if o["kind"] in ("cloud", "mcp", "manual")}
+    assert {"kling-mcp", "minimax", "jimeng", "veo"} <= full
+
+
 def test_routing_policy_override_and_cheapest(home):
     sid, eid = sample_episode()
     ep, s, fmt, _ = jobs.context(eid)
