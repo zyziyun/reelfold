@@ -2,7 +2,9 @@
 // language, the real version and the boot step the main process is on. It closes as soon as the main window is
 // ready to show. The page is packaging/splash/splash.html (static, no script): this module fills it in.
 import { BrowserWindow } from 'electron';
+import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 export type SplashLang = 'en' | 'zh-CN' | 'fr';
 /** The boot steps index.ts reports: assets scan, engine process start, first page load (or the engine failed, or
@@ -55,8 +57,45 @@ export function splashLang(saved: string | undefined, system: readonly string[])
   return pick(saved) ?? pick(system[0]) ?? 'en';
 }
 
-/** The script run in the splash page: sets the copy for a step. Values are JSON-encoded, never spliced as code. */
-export function splashScript(lang: SplashLang, version: string, step: BootStep, done = false): string {
+/** One background from packaging/art/manifest.json (shared with the in-app backgrounds). */
+export interface ArtItem {
+  id: string;
+  file: string;
+  tone: 'dark' | 'light';
+  focal: 'left' | 'right' | 'center';
+  splash: boolean;
+  objectPosition?: string;
+}
+
+export interface SplashArt {
+  url: string;
+  position: string;
+}
+
+/** The first launch always shows art-01 (the glass fan of the brand splash); later launches pick at random among the
+ * images that pass the splash's text-contrast check (`splash: true`). */
+export function pickArt(items: readonly ArtItem[], firstLaunch: boolean, rand: () => number = Math.random): ArtItem | null {
+  const ok = items.filter((i) => i.splash);
+  if (!ok.length) return null;
+  if (firstLaunch) return ok.find((i) => i.id === 'art-01') ?? ok[0];
+  return ok[Math.min(ok.length - 1, Math.floor(rand() * ok.length))];
+}
+
+/** Reads the manifest in `dir` and picks one; null when the folder or manifest is missing (the page stays plain). */
+export function splashArt(dir: string, firstLaunch: boolean, rand?: () => number): SplashArt | null {
+  try {
+    const items = (JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')) as { items: ArtItem[] }).items;
+    const a = pickArt(items, firstLaunch, rand);
+    if (!a || path.basename(a.file) !== a.file) return null;
+    return { url: pathToFileURL(path.join(dir, a.file)).href, position: a.objectPosition ?? '70% 50%' };
+  } catch {
+    return null;
+  }
+}
+
+/** The script run in the splash page: sets the art (waits until it is decoded) and the copy for a step. Values are
+ * JSON-encoded, never spliced as code. */
+export function splashScript(lang: SplashLang, version: string, step: BootStep, done = false, art: SplashArt | null = null): string {
   const c = splashCopy(lang);
   const s = {
     lang: lang === 'zh-CN' ? 'zh-CN' : lang,
@@ -64,19 +103,24 @@ export function splashScript(lang: SplashLang, version: string, step: BootStep, 
     meta: `v${version} · ${c.meta}`,
     step: c.steps[step],
     p: done ? 1 : BOOT_PROGRESS[step],
+    art,
   };
-  return `(() => { const s = ${JSON.stringify(s)}; const $ = (id) => document.getElementById(id);
+  return `(async () => { const s = ${JSON.stringify(s)}; const $ = (id) => document.getElementById(id);
 document.documentElement.lang = s.lang; $('tag').textContent = s.tagline; $('meta').textContent = s.meta;
-$('step').textContent = s.step; $('bar').style.transform = 'scaleX(' + s.p + ')'; document.body.dataset.step = ${JSON.stringify(step)}; })()`;
+$('step').textContent = s.step; $('bar').style.transform = 'scaleX(' + s.p + ')'; document.body.dataset.step = ${JSON.stringify(step)};
+const img = $('art'); if (s.art && img.dataset.src !== s.art.url) { img.dataset.src = s.art.url; img.style.objectPosition = s.art.position;
+img.src = s.art.url; await img.decode().catch(() => {}); } })()`;
 }
 
 export interface SplashOptions {
-  /** folder holding splash.html, art.webp and wordmark-latin.svg */
+  /** folder holding splash.html and wordmark-latin.svg */
   dir: string;
   lang: SplashLang;
   version: string;
   /** false: created but never shown (hidden test windows) */
   show: boolean;
+  /** background picked for this launch (splashArt) */
+  art: SplashArt | null;
   log: (msg: string) => void;
 }
 
@@ -146,7 +190,7 @@ export class Splash {
     const w = this.win;
     if (!w || w.isDestroyed() || !this.loaded) return;
     try {
-      await w.webContents.executeJavaScript(splashScript(this.o.lang, this.o.version, this.current, done));
+      await w.webContents.executeJavaScript(splashScript(this.o.lang, this.o.version, this.current, done, this.o.art));
     } catch {
       /* the window went away */
     }

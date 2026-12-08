@@ -33,7 +33,7 @@ import { fillScheduledPost } from './publish/postFill';
 import { FillRuns } from './publish/fillControl';
 import { PublishScheduler, apiFailure, type ApiUpload } from './publish/scheduler';
 import { AppTray, applyLoginItem, startedHidden } from './tray';
-import { settledStep, Splash, splashLang, type BootStep } from './splash';
+import { settledStep, Splash, splashArt, splashLang, type BootStep } from './splash';
 import { copyForPost, localDate, pickFile } from '../shared/publish/postNow';
 import { postAccount } from '../shared/publish/account';
 import { API_PLATFORMS, apiDeliveryState, postDelivered, apiOnly, BROWSER_UPLOAD_URL, type ApiStatusMsg, type PostPackageMsg } from '../shared/publish/apiPlatforms';
@@ -87,6 +87,8 @@ const brandIcon = (f: string) => (fs.existsSync(f) ? f : undefined);
 // Reelfold name + profile folder (an old Daycut / video-studio desk profile is copied over once) + the keychain key
 // its encrypted data needs; DESK_USER_DATA: tests, isolated profile
 const IDENTITY = applyIdentity(app, process.env.DESK_USER_DATA, (s) => mainLog(s));
+/** no settings saved yet: the start-up window shows the brand's own art (read before anything writes the profile) */
+const FIRST_LAUNCH = !fs.existsSync(path.join(app.getPath('userData'), 'settings.json'));
 // Chromium's own widgets (date / time inputs) follow the UI language: read it before 'ready' (a change applies on
 // the next launch); the app's copy itself switches live through the i18n adapter
 try {
@@ -1455,6 +1457,8 @@ if (!app.requestSingleInstanceLock()) {
         lang: splashLang(saved, app.getPreferredSystemLanguages()),
         version: app.getVersion(),
         show: !testSwitch('DESK_HIDE_WINDOW'),
+        // shared backgrounds (packaging/art): art-01 on the first launch, then one at random each launch
+        art: splashArt(path.join(RES, 'packaging/art'), FIRST_LAUNCH),
         log: mainLog,
       });
     }
