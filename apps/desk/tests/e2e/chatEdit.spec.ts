@@ -231,7 +231,8 @@ for (const [lang, clip] of [['en', 'A_换圈子'], ['zh-CN', 'B_底气']] as con
     await expect(ex.getByTestId('export-go')).toHaveClass(/primary/);
     // Two platforms for the same native 9:16 canvas: a new canvas asks for a remake.
     // the card ticks the clip's own platforms; make it exactly two 9:16 ones
-    for (const box of await ex.locator('.pf input:checked').all()) await box.uncheck();
+    const ticked = ex.locator('.pf input:checked');
+    while (await ticked.count()) await ticked.first().uncheck();
     await ex.getByTestId('pf-tiktok').locator('input').check();
     await ex.getByTestId('pf-douyin').locator('input').check();
     await ex.getByTestId('export-go').click();
@@ -239,7 +240,11 @@ for (const [lang, clip] of [['en', 'A_换圈子'], ['zh-CN', 'B_底气']] as con
     await expect(ex.getByTestId('export-stop')).toBeVisible();
     await expect(ex.locator('[data-testid=export-row][data-done="1"]')).toHaveCount(2, { timeout: 20000 });
     await expect(ex.getByTestId('export-state')).toContainText(/All versions are ready|所有版本都好了/);
-    expect((await api(clip)).exports.map((e: { target: string }) => e.target)).toContain('tiktok:vertical');
+    // the clip's own platform renders as the clip itself; another one its file already fits exports that file as it
+    // is (dogfood 2026-12-08: no needless remake), else it is added as an export and rendered
+    const d = await api(clip);
+    const asMade = await ex.getByTestId('export-row-state').filter({ hasText: /no change since|做好后没有改动/ }).count();
+    expect(asMade + d.exports.filter((e: { target: string }) => ['tiktok:vertical', 'douyin:vertical'].includes(e.target)).length).toBe(1);
   });
 
   test(`${lang}: no model -> the fallback card, tools still work`, async () => {

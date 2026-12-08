@@ -129,6 +129,7 @@ test('a vlog with no speech: shots on the timeline, text instead of captions, a 
   expect(mid!.width).toBeGreaterThanOrEqual(380);
   await shot('E0b-chat-open-layout');
   await page.getByTestId('card-export').last().getByTestId('card-cancel').click();
+  await expect(page.locator('[data-testid=card-export]:not(:has([data-testid=export-row]))')).toHaveCount(0, { timeout: 15000 });
   await page.getByTestId('tab-transcript').click();
 });
 
