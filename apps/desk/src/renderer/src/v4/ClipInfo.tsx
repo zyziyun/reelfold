@@ -19,6 +19,9 @@ import { useChannels, useChosenPlatforms } from './Channels';
 import { platformName } from './Home';
 import { media } from './kit';
 import { PlatformIcon } from './PlatformIcon';
+import { PlatformPicker } from './PlatformPicker';
+import { Modal } from '../components/ui';
+import { orderPlatforms } from '../../../shared/platforms';
 import { errText } from './msg';
 import { FailureActions, failureReason } from './Failure';
 import { useUi } from './ui';
@@ -521,7 +524,10 @@ export function useClipSchedule(item: string, clip: string, targets?: string[] |
   const { subscribe } = useEngine();
   const { data, actions, client, reload } = usePublishData();
   const { adapters, channels } = useChannels();
-  const chosen = useChosenPlatforms();
+  const saved = useChosenPlatforms();
+  // platforms she picked here (the editor's Schedule with none on): they join her platforms at once
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const chosen = picked ?? saved;
   const accounts = useAccounts(adapters, channels, chosen);
   useEffect(() => subscribe((e) => (e.type === 'calendar' || (e.type === 'output-edit' && e.item === item && e.clip === clip) ? reload() : undefined)), [subscribe, item, clip]); // eslint-disable-line react-hooks/exhaustive-deps
   const posts = useMemo(() => data?.posts ?? [], [data]);
@@ -543,6 +549,28 @@ export function useClipSchedule(item: string, clip: string, targets?: string[] |
   const fmtWhen = (d: string, hm: string) => fmtDate(`${d}T${hm}`, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
   const when = pfs[0] ? fmtWhen(day, accounts.timeOf(pfs[0])) : '';
   const scheduleNow = () => (pfs.length ? actions.add(pfs.map((pf) => ({ item, clip, platform: pf, at: `${day}T${accounts.timeOf(pf)}` }))) : Promise.resolve(undefined));
+  // Schedule from the platform picker: scheduled once the picked platforms are on (the next render)
+  const [queued, setQueued] = useState(false);
+  useEffect(() => {
+    if (!queued || !pfs.length) return;
+    setQueued(false);
+    void scheduleNow();
+  }, [queued, pfs]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** the platforms she picks for this clip: those she posts to are turned on, the rest off; a platform she did not post
+   * to yet joins her platforms (Settings › General › Platforms) */
+  const choose = async (want: string[], thenSchedule = false) => {
+    const all = orderPlatforms([...new Set([...accounts.connected, ...want])]);
+    if (all.some((pf) => !accounts.connected.includes(pf))) {
+      setPicked(all);
+      try {
+        await window.desk.setSettings({ defaultPlatforms: all });
+      } catch (e) {
+        ui.toast(errText(e), { error: true });
+      }
+    }
+    setOff(all.filter((pf) => !want.includes(pf)));
+    if (thenSchedule && want.length) setQueued(true);
+  };
   const shorten = async (text: string, platform: string) => {
     try {
       return await client?.shortenCaption({ text, platform });
@@ -553,7 +581,7 @@ export function useClipSchedule(item: string, clip: string, targets?: string[] |
       reload();
     }
   };
-  return { item, clip, loaded: !!data, g, rows, accounts, actions, off, setOff, pfs, when, scheduledWhen: g ? fmtWhen(g.day, g.time) : '', scheduleNow, tab: rows.some((r) => r.pf === tab) ? tab : firstTab(rows), setTab, shorten, reload };
+  return { item, clip, loaded: !!data, g, rows, accounts, actions, off, setOff, pfs, when, scheduledWhen: g ? fmtWhen(g.day, g.time) : '', scheduleNow, choose, tab: rows.some((r) => r.pf === tab) ? tab : firstTab(rows), setTab, shorten, reload };
 }
 export type ClipScheduleState = ReturnType<typeof useClipSchedule>;
 
@@ -579,7 +607,41 @@ function PfVersion({ pf, files, selected }: { pf: string; files?: ClipFile[]; se
   ) : null;
 }
 
-export function ClipScheduleView({ s, compact = false, files }: { s: ClipScheduleState; compact?: boolean; files?: ClipFile[] }) {
+/** The platform picker in place (the editor's Schedule while no platform is on): pick, then Schedule at the next
+ * free slot - never a dead, disabled button. */
+export function SchedulePicker({ s, onClose }: { s: ClipScheduleState; onClose: () => void }) {
+  const [want, setWant] = useState<string[]>(s.pfs);
+  const [busy, setBusy] = useState(false);
+  const done = async () => {
+    setBusy(true);
+    try {
+      await s.choose(want, true);
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal title={t('ci.pick.title')} onClose={onClose}>
+      <div data-testid="ci-pick">
+        <p className="muted" style={{ margin: '0 0 10px' }}>{t('ci.pick.hint')}</p>
+        <PlatformPicker multi value={want} onChange={setWant} connected={s.accounts.connected} testId="ci-pick-pf" />
+      </div>
+      <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
+        <button className="btn" onClick={onClose} data-testid="ci-pick-cancel">
+          {t('ci.pick.cancel')}
+        </button>
+        <button className="btn primary" disabled={busy || !want.length} onClick={() => void done()} data-testid="ci-pick-schedule">
+          <CalendarClock className="ico" />
+          {t('st.schedule')}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/** ``button``: its own Schedule (the editor's header has the page's one) - shown only when a platform is on. */
+export function ClipScheduleView({ s, compact = false, files, button = true }: { s: ClipScheduleState; compact?: boolean; files?: ClipFile[]; button?: boolean }) {
   const { g, accounts, actions, off, setOff, pfs, rows } = s;
   if (!s.loaded) return <div className="ci-sched" data-testid="ci-schedule" aria-busy="true" />;
   if (!g) {
@@ -605,10 +667,12 @@ export function ClipScheduleView({ s, compact = false, files }: { s: ClipSchedul
             );
           })}
         </div>
-        <button className="btn ci-schedule-btn" disabled={!pfs.length} onClick={() => void s.scheduleNow()} data-testid="ci-schedule-btn">
-          <CalendarClock className="ico" />
-          {t('ci.schedule', { when: s.when })}
-        </button>
+        {button && pfs.length > 0 && (
+          <button className="btn ci-schedule-btn" onClick={() => void s.scheduleNow()} data-testid="ci-schedule-btn">
+            <CalendarClock className="ico" />
+            {t('ci.schedule', { when: s.when })}
+          </button>
+        )}
         {!compact && <p className="ci-note">{t('ci.assist')}</p>}
       </div>
     );

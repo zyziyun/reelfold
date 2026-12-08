@@ -319,3 +319,26 @@ test('a saved recording stays selected when its generation request is slow to ap
   await expect(page.getByTestId('recording-handoff')).toContainText('Refresh its status', { timeout: 30000 });
   expect(await page.evaluate(() => location.hash)).toBe(target);
 });
+
+test('Schedule with no platform on opens the platform picker in place; picking one schedules it (never a dead button)', async () => {
+  // a platform this clip is not made for: nothing is on, so Schedule asks where it goes
+  await page.evaluate(async () => window.desk.setSettings({ defaultPlatforms: ['bilibili'] }));
+  await page.reload();
+  await hash(`#/studio/${fuyeId}/${encodeURIComponent('B_自媒体')}`);
+  await expect(page.getByTestId('editor')).toHaveAttribute('data-layout', 'studio', { timeout: 30000 });
+  const btn = page.getByTestId('studio-schedule');
+  await expect(btn).toBeEnabled({ timeout: 15000 });
+  // the post section under the words has no second, disabled "Schedule ·"
+  await expect(page.getByTestId('ci-schedule-btn')).toHaveCount(0);
+  await btn.click();
+  const pick = page.getByTestId('ci-pick');
+  await expect(pick).toBeVisible();
+  await expect(page.getByTestId('ci-pick-schedule')).toBeDisabled();
+  await pick.locator('[data-testid=ci-pick-pf][data-pf=tiktok]').click();
+  await shot('S9-schedule-picker');
+  await page.getByTestId('ci-pick-schedule').click();
+  await expect(pick).toBeHidden();
+  await expect(page.getByTestId('studio-scheduled')).toBeVisible({ timeout: 15000 });
+  // the platform she picked joined her platforms
+  expect((await page.evaluate(() => window.desk.getSettings())).defaultPlatforms).toContain('tiktok');
+});

@@ -63,7 +63,7 @@ import { keyHint } from '../lib/keys';
 import { useAutoRender } from '../lib/autoRender';
 import { plainProject } from '../lib/plainTitle';
 import { ClipImported } from './imports/ClipImported';
-import { CaptionLooks, ClipCopyRewrite, ClipCovers, ClipFill, ClipInfoPanel, ClipScheduleView, ClipVisualsRedo, ClipVoice, RenderPill, useClipSchedule } from './ClipInfo';
+import { CaptionLooks, ClipCopyRewrite, ClipCovers, ClipFill, ClipInfoPanel, ClipScheduleView, ClipVisualsRedo, ClipVoice, RenderPill, SchedulePicker, useClipSchedule } from './ClipInfo';
 import { ProjectAIPanel } from './ProjectAIPanel';
 
 // cover, captions, versions and export live in the clip's info (ClipInfo) now; the drawer keeps the precise tools
@@ -440,6 +440,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   // every saved change re-renders the clip in the background (what goes out is what she sees)
   const auto = useAutoRender(id, clip, odoc, flushCuts);
   const sched = useClipSchedule(id, clip, odoc?.targets);
+  const [picking, setPicking] = useState(false);
   // the rendered "after" of a look: render the clip as it is now (once; an unchanged clip is a cache hit)
   const wantsRender = !holdC && preview.compare && !!preview.before && !!preview.rendered && !!doc && !doc.renders.some((r) => r.fresh && !r.simulated);
   const renderRef = useRef<() => void>(() => undefined);
@@ -1209,7 +1210,8 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
             ) : (
               // one filled button: the question's answer while one waits, else Finish while a recording is not made
               // yet, else Schedule
-              <button className={`btn ${pinItem || finishing ? '' : 'primary'}`} disabled={!sched.loaded || !sched.pfs.length} onClick={() => void sched.scheduleNow()} title={sched.when ? t('ci.schedule', { when: sched.when }) : t('ci.noPlatforms')} data-testid="studio-schedule">
+              // no platform on yet: it opens the platform picker in place (never a disabled button with its reason in a tip)
+              <button className={`btn ${pinItem || finishing ? '' : 'primary'}`} disabled={!sched.loaded} aria-busy={!sched.loaded || undefined} onClick={() => (sched.pfs.length ? void sched.scheduleNow() : setPicking(true))} title={sched.when ? t('ci.schedule', { when: sched.when }) : undefined} aria-haspopup={sched.pfs.length ? undefined : 'dialog'} data-testid="studio-schedule">
                 <CalendarClock className="ico" />
                 {t('st.schedule')}
               </button>
@@ -1218,6 +1220,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
           </div>
         </header>
         {notice}
+        {picking && <SchedulePicker s={sched} onClose={() => setPicking(false)} />}
         <div className="cs-body" ref={bodyRef} style={{ ['--cs-player' as string]: `${playerPane.size}px`, ['--cs-ai' as string]: `${aiPane.size}px` }}>
           <section className="cs-left" ref={leftCol} aria-label={t('st.playerCol')}>
             {stageEl}
@@ -1257,7 +1260,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
             <div className="cs-made">{madeEl}</div>
             <div className="cs-lower">{lowerEl}</div>
             <div className="ci cs-post">
-              <ClipScheduleView s={sched} compact files={files} />
+              <ClipScheduleView s={sched} compact files={files} button={false} />
               <ClipCopyRewrite item={id} clip={clip} onDone={sched.reload} imported={!!odoc.imported} />
             </div>
           </section>
