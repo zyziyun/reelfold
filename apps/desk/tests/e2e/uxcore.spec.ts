@@ -486,8 +486,10 @@ test('transcript: select -> Delete -> skipped in the preview at once -> saved by
   await page.keyboard.press('Escape');
   await expect(rb).toBeHidden();
   // a selection across the cut offers Restore in its bar
-  const sa = (await w(start - 1).boundingBox())!;
-  const sb = (await w(start + 4).boundingBox())!;
+  // a word that wraps onto two lines has a box as wide as the column: press on its last line box
+  const lastBox = (i: number) => w(i).evaluate((el) => { const r = [...el.getClientRects()].pop()!; return { x: r.x, y: r.y, width: r.width, height: r.height }; });
+  const sa = await lastBox(start - 1);
+  const sb = await lastBox(start + 4);
   await page.mouse.move(sa.x + 3, sa.y + sa.height / 2);
   await page.mouse.down();
   await page.mouse.move(sb.x + sb.width - 3, sb.y + sb.height / 2, { steps: 6 });
