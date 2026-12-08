@@ -94,7 +94,7 @@ export const en = {
       { t: 'Covers that read small', b: 'It picks a sharp frame, cuts out the subject, upscales it and keeps the title clear of faces and each app’s buttons. Three cover options for a YouTube test.' },
       { t: 'Course videos from notes', b: 'Drop in lecture notes or an exported Notion page and ask for an episode, drafted to your length, narrated and animated. Or record yourself with the built-in teleprompter.' },
       { t: 'Keep editing, anywhere', b: 'Import a video made anywhere and edit it again. Your own changes stay when the AI renders again. Send any clip to Premiere Pro, DaVinci Resolve, CapCut or OpenTimelineIO.' },
-      { t: 'Checked before you see it', b: 'Every file is checked for flicker, framing, loudness, captions in the right language and on-screen text. History and explainer narration is fact-checked. You look only at what was flagged.' },
+      { t: 'Checked before you see it', b: 'Finished clips go through automatic checks for framing, loudness, caption language and on-screen text, plus a flicker screen that sends anything doubtful to you. In history and explainer narration, claims the AI can’t back up, such as superlatives and exact numbers, are softened or cut and listed for you.' },
       { t: 'Copy and a calendar per platform', b: 'A title, text and hashtags within each platform’s limits, your watermark if you want one, and a week calendar. YouTube uploads through its official API; for the others Reelfold fills in the upload page.' },
       { t: 'Free voices on your Mac', b: 'Transcription and narration run on your Mac: Kokoro for English, Qwen3-TTS for a natural Chinese voice, offline on Apple silicon with no API key.' },
     ],
