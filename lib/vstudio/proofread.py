@@ -718,7 +718,8 @@ def _swap(text, k, a, b):
         b = " " + b
     if b and re.search(r"[A-Za-z0-9]$", b) and re.match(r"[A-Za-z0-9]", post) and not re.match(r"[A-Za-z0-9]", a[-1:]):
         b = b + " "
-    return pre + b + post
+    from .subs import tidy_spaces
+    return tidy_spaces(pre + b + post)          # a latin word replaced by Chinese leaves no "所以 当" space
 
 
 def _overlaps(text, span, kept):
