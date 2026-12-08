@@ -445,7 +445,8 @@ export function AiSection({ sub }: SettingsCtx) {
 /** Works in mainland China? A small tag beside a provider's name. */
 function ChinaTag({ p }: { p: ProviderId }) {
   const c = PROVIDERS[p].china;
-  if (!c) return null;
+  // the App Store edition offers international services only: the tag would say nothing useful there
+  if (!c || CAPS.cloudKeys !== 'all') return null;
   return (
     <span className={`s2-china ${c}`} data-testid={`china-${p}`} data-china={c}>
       {t(c === 'yes' ? 'agents.china.yes' : c === 'partly' ? 'agents.china.partly' : 'agents.china.no')}
@@ -453,8 +454,9 @@ function ChinaTag({ p }: { p: ProviderId }) {
   );
 }
 
-/** Settings › AI › Coding agents: the installed ones as rows (model, test, sign in, ⋯); the others folded, each with
- * its maker, whether it works in China, how it signs in, and its install command. */
+/** Settings › AI › Advanced › Coding agents, folded behind one row until asked for (or a link points at one): the
+ * installed ones as rows (model, test, sign in, ⋯); the others folded again, each with its maker, whether it works in
+ * China, how it signs in, and its install command. */
 function AgentsGroup({
   ids,
   row,
@@ -482,7 +484,27 @@ function AgentsGroup({
 }) {
   const ui = useUi();
   const [open, setOpen] = useState(false);
+  const [adv, setAdv] = useState(false);
   const installed = ids.filter((p) => row(p) && row(p)!.state !== 'not-installed');
+  if (!adv && !expand && !(focus && ids.includes(focus as ProviderId)))
+    return (
+      <Group title={t('s2.ai.advanced')} testId="ai-advanced">
+        <div className="s2-row">
+          <span className="s2-pico plain">
+            <Bot className="ico" />
+          </span>
+          <div className="s2-rtext">
+            <div className="s2-rlabel">{t('agents.group')}</div>
+            <div className="s2-rhint">{t('s2.ai.advancedHint', { n: installed.length })}</div>
+          </div>
+          <div className="s2-rctl">
+            <button className="s2-link" onClick={() => setAdv(true)} data-testid="ai-advanced-show">
+              {t('s2.ai.advancedShow')}
+            </button>
+          </div>
+        </div>
+      </Group>
+    );
   const absent = ids.filter((p) => !installed.includes(p));
   const shown = open || focus || expand ? [...installed, ...absent] : installed;
   return (

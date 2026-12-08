@@ -105,6 +105,9 @@ const card = (p: string) => page.getByTestId(`provider-${p}`);
 
 test('detection: installed agents as rows, the absent ones folded with their install command', async () => {
   await hash('#/settings/ai');
+  // coding agents sit behind Advanced until asked for
+  await expect(page.getByTestId('ai-agents')).toHaveCount(0);
+  await page.getByTestId('ai-advanced-show').click();
   const group = page.getByTestId('ai-agents');
   await expect(group).toBeVisible();
   await expect(card('qwen-code').getByTestId('provider-pill')).toHaveAttribute('data-state', 'logged-in', { timeout: 15000 });
@@ -143,6 +146,7 @@ test('detection: installed agents as rows, the absent ones folded with their ins
   await expect(page).toHaveURL(/#\/settings\/ai\/more$/);
   await expect(card('codebuddy')).toBeVisible(); // the ones she can install, unfolded
   await hash('#/settings/ai');
+  await page.getByTestId('ai-advanced-show').click();
 });
 
 test('the one-click test call says whether it works, in plain words', async () => {
@@ -180,6 +184,7 @@ test('the agents in 简体中文: no missing keys', async () => {
   await page.reload();
   await page.waitForURL(/^app:\/\/desk\//);
   await hash('#/settings/ai');
+  await page.getByTestId('ai-advanced-show').click();
   await expect(card('qwen-code').getByTestId('china-qwen-code')).toHaveText('国内可直接用', { timeout: 15000 });
   await expect(page.getByTestId('ai-agents')).toContainText('编程助手');
   await expect(card('kimi-cli')).toContainText('用 Kimi / 月之暗面账号登录');
