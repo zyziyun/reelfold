@@ -496,6 +496,54 @@ def detect_language(path, backend="auto", model=None, seconds=30.0):
         return None
 
 
+def speech_end(wav, frame_s=0.03, win_s=0.6, floor=0.01):
+    """Seconds where the last voice-ish sound of a 16-bit mono wav ends (energy above ``floor`` in more than half of
+    a ``win_s`` window), or None (unreadable / silent). A loudness measure, not speech recognition: music counts."""
+    import wave
+    try:
+        import numpy as np
+        with wave.open(wav) as w:
+            if w.getsampwidth() != 2:
+                return None
+            sr, ch = w.getframerate(), w.getnchannels()
+            n = max(1, int(sr * frame_s))
+            voiced, rest = [], np.zeros(0, np.float32)
+            while True:
+                b = w.readframes(sr * 60)
+                if not b:
+                    break
+                x = np.frombuffer(b, np.int16).astype(np.float32) / 32768
+                if ch > 1:
+                    x = x[: len(x) // ch * ch].reshape(-1, ch).mean(axis=1)
+                x = np.concatenate([rest, x])
+                k = len(x) // n
+                fr = x[: k * n].reshape(-1, n)
+                voiced.append(np.sqrt((fr ** 2).mean(axis=1)) > floor)
+                rest = x[k * n:]
+    except Exception:  # noqa: BLE001 - a hint only
+        return None
+    if not voiced:
+        return None
+    v = np.concatenate(voiced).astype(np.float32)
+    m = max(1, int(round(win_s / frame_s)))
+    if len(v) < m:
+        return None
+    share = np.convolve(v, np.ones(m) / m, mode="valid")
+    idx = np.nonzero(share > 0.5)[0]
+    return round(float((idx[-1] + m) * frame_s), 2) if len(idx) else None
+
+
+def coverage(segs, end):
+    """How much of the sounding audio a transcript covers -> {speech_end, transcribed_end, missing_s}: missing_s > 0
+    when the last words end more than max(5 s, 10 %) before the sound does (a dropped tail)."""
+    got = max((float(s.get("end") or 0) for s in segs or [] if (s.get("text") or "").strip()), default=0.0)
+    if not end:
+        return dict(speech_end=None, transcribed_end=round(got, 2), missing_s=0.0)
+    gap = end - got
+    return dict(speech_end=end, transcribed_end=round(got, 2),
+                missing_s=round(gap, 2) if gap > max(5.0, 0.1 * end) else 0.0)
+
+
 def _persona_language():
     try:
         from .config import persona
@@ -727,6 +775,7 @@ def transcribe(path, language=None, prompt=None, word_timestamps=True, model=Non
                 dur = round(max(0, os.path.getsize(wav) - 44) / 32000.0, 3)
             except OSError:
                 dur = None
+            forced = language != "auto"
             if language == "auto":
                 language = detect_language(wav, be, model) or _persona_language()
             segs = _RUN[be](wav, language, prompt, word_timestamps, model, hst)
@@ -737,9 +786,23 @@ def transcribe(path, language=None, prompt=None, word_timestamps=True, model=Non
                 alt = _RUN[be](wav, language, prompt, word_timestamps, model, hst, greedy=True)
                 if loop_score(alt) < loop_score(segs):
                     segs = alt
+            cover = coverage(segs, speech_end(wav))
+            if forced and cover["missing_s"] > 0:
+                # A forced language that is not the one spoken: whisper translates into it, invents text and stops
+                # early (an English take forced to zh lost its last 28 s). Hear the language and decode again.
+                heard = detect_language(wav, be, model)
+                if heard and heard != language:
+                    _PROGRESS = None
+                    alt = _RUN[be](wav, heard, prompt, word_timestamps, model, hst)
+                    alt_cover = coverage(alt, cover["speech_end"])
+                    if alt_cover["missing_s"] < cover["missing_s"]:
+                        cover = dict(alt_cover, forced=language, heard=heard)
+                        segs, language = alt, heard
     finally:
         _PROGRESS = prev
     raw = dict(language=language, backend=be, segments=segs, **({"duration": dur} if dur else {}))
+    if cover.get("speech_end"):
+        raw["coverage"] = cover
     if cache:
         raw["source_sha1"] = fh                            # lets ``cached`` find it under other settings
         cp = _cache_path(path)
