@@ -64,6 +64,23 @@ Keep the reference recording for a cloned voice outside the repo, in your local 
 | Music grid | bar | In music mode: cut on every bar, every beat or every two beats. |
 | Clip sound | muted | Per clip: keep it in the foreground, keep it as ambience, or mute. Clips with speech can get the shared filler cleanup. |
 
+## Story vlog with your own voice
+
+For a day out, a market or a trip, you can narrate with your own recording instead of a synthetic voice, and show your face on the opinion beats. This runs through the Claude Code skill. The Mac app's automatic photo story does not use these passes yet.
+
+| Pass | What it does |
+|---|---|
+| Your own narration | Cue times come from your cleaned recording instead of TTS. Fillers are swept first, including connectors like 然后 that the cleanup missed. Read every restart cut before you accept it. |
+| Narrator face card | Your face from the same recording, as a circle, rounded square or tilted polaroid that glides between screen corners. Lips and voice stay in sync. |
+| Cutout sticker | A head-and-shoulders cutout with a white outline that grows slowly through the line. Best for one or two long opinion stretches. |
+| Text stamps | Big lines anchored to the spoken words: a title, a tag, an accent number, an end card, with an optional sound effect. Numbers land just after the word. |
+| Design cards | A cover design shown for about 2 seconds as a tilted card at the line it belongs to. |
+| Finish pass | An optional highlight hook cut from the finished film, loudness to −14 LUFS, and subtitle files in the version's language. |
+
+Story covers can be a receipt, a magazine cover, an inside-outside split or a narrator sticker, built from the video's own facts.
+
+Two smaller spec options help on bright footage. A pan can run edge to edge to show a photo's whole width. Title text can get a stronger shadow or a soft dark glow so light type stays readable on white frames.
+
 ## Example prompts
 
 - "Make a narrated 3:4 video of my museum visit from these 40 photos. Three chapters, bilingual subtitles, a memory-film look on the last chapter."

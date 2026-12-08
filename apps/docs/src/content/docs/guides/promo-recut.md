@@ -18,7 +18,7 @@ You get a polished promo from a recording of you talking about something you mad
 2. The **plan** shows the orientation (horizontal or vertical), the platforms and the render quality.
 3. **Keep spans.** Decide which sentences make the cut, for the body and for the outro. You can ask the agent to propose them from the transcript.
 4. **Confirm filler cuts.** Hesitations and stutters are already gone; possible real words wait for your yes.
-5. **Cards, highlights, montage.** Which screenshot appears when, which rows get the highlighter, where the freeze-frame lands, what goes in the highlight reel. This is a creative step, so it's always yours.
+5. **Cards, highlights, montage.** Which screenshot appears when, which rows get the highlighter, where the freeze-frame lands, what goes in the highlight reel. This is a creative step, so it's always yours. If you ask the agent for a first draft of where supporting clips and screenshots go, it looks at contact sheets of them next to the kept transcript. File names are only labels, and a file whose content does not match anything you say stays unused. Check the placements before you publish.
 6. The **batch** builds the promo, renders it, normalises loudness, and makes the cover and post copy. Review it, then publish.
 
 ## With the Claude Code skill
