@@ -5,17 +5,28 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, Cpu, Image as ImageIcon, Mic, Monitor, Plus } from 'lucide-react';
 import type { SecretName, SecretsStatusMsg, SettingsMsg } from '../../../../shared/deskApi';
 import type { ProviderStatus } from '../../../../shared/create';
-import { yuan } from '../../../../shared/create';
+import { CNY_PER_USD, USD_CAPS, usdOf, yuan } from '../../../../shared/create';
 import { keyAllowed } from '../../../../shared/aiRoutes';
 import { CAPS as EDITION_CAPS, type EditionCaps } from '../../../../shared/edition';
-import { t } from '../../i18n';
+import { getLang, t } from '../../i18n';
 import { href } from '../../lib/router';
 import { useAction, useCreate, useCreateLoad } from '../api';
 import { localGenEnabled, useCreateEnabled } from '../flag';
 import { createHref } from '../routes';
 import { PluginsCard } from './PluginsCard';
 
-const CAPS = [100, 300, 500, 1000, 0];
+const CNY_CAPS = [100, 300, 500, 1000];
+
+/** Spending is tracked in yuan (the engine's rate card); a Chinese UI shows yuan, English and French show dollars at
+ * the engine's fixed rate, with the rate said under the limit. */
+function money() {
+  const zh = getLang() === 'zh-CN';
+  return {
+    zh,
+    fmt: zh ? yuan : usdOf,
+    caps: [...(zh ? CNY_CAPS : USD_CAPS.map((d) => Math.round(d * CNY_PER_USD * 100) / 100)), 0],
+  };
+}
 
 interface Svc {
   id: string;
@@ -60,6 +71,7 @@ export function VideoGenSection({ onSettings }: { onSettings?: (s: SettingsMsg) 
   const byId = new Map<string, ProviderStatus>((providers.data?.providers ?? []).map((p) => [p.id, p]));
   const cap = spend.data?.cap ?? null;
   const used = spend.data?.used ?? 0;
+  const m = money();
 
   const saveKey = (k: SecretName) =>
     act.run(async () => {
@@ -84,7 +96,8 @@ export function VideoGenSection({ onSettings }: { onSettings?: (s: SettingsMsg) 
           <div style={{ flex: 1 }}>
             <h3>{t('create.set.limit')}</h3>
             <div className="muted" style={{ fontSize: 15, marginTop: 4 }}>
-              {t('create.set.limitSub', { used: yuan(used) })}
+              {t('create.set.limitSub', { used: m.fmt(used) })}
+              {!m.zh && <div data-testid="create-cap-rate">{t('create.set.usdRate', { rate: CNY_PER_USD })}</div>}
             </div>
           </div>
           <select
@@ -99,12 +112,12 @@ export function VideoGenSection({ onSettings }: { onSettings?: (s: SettingsMsg) 
             aria-label={t('create.set.limit')}
             data-testid="create-cap-select"
           >
-            {CAPS.map((v) => (
+            {m.caps.map((v) => (
               <option key={v} value={v}>
-                {v ? yuan(v) : t('create.set.noLimit')}
+                {v ? m.fmt(v) : t('create.set.noLimit')}
               </option>
             ))}
-            {cap && !CAPS.includes(cap) && <option value={cap}>{cap >= 100000 ? t('create.set.noLimit') : yuan(cap)}</option>}
+            {cap && !m.caps.includes(cap) && <option value={cap}>{cap >= 100000 ? t('create.set.noLimit') : m.fmt(cap)}</option>}
           </select>
         </div>
         <div className="cr-meter">

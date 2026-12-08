@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CreateClient, swatch, yuan } from '../../src/shared/create';
+import { CNY_PER_USD, CreateClient, swatch, usdOf, yuan } from '../../src/shared/create';
 import { EngineClient } from '../../src/shared/engineClient';
 import { validateIpc } from '../../src/shared/ipc';
 import { allowMedia, createFlagFrom, MAX_CHUNK } from '../../src/shared/recIpc';
@@ -68,6 +68,16 @@ describe('CreateClient', () => {
     expect(swatch('cloud', 'minimax')).toBe('hailuo');
     expect(swatch('manual', 'jimeng')).toBe('seed');
     expect(swatch('record')).toBe('record');
+  });
+
+  it('shows dollars at the engine’s own rate', () => {
+    const rates = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../lib/vstudio/create/rates.json'), 'utf8'));
+    expect(rates.currency).toBe('CNY');
+    expect(rates.fx.USD).toBe(CNY_PER_USD);
+    expect(usdOf(50 * CNY_PER_USD)).toBe('$50');
+    expect(usdOf(300)).toBe('$42');
+    expect(usdOf(10)).toBe('$1.41');
+    expect(usdOf(null)).toBe('$–');
   });
 });
 

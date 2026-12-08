@@ -537,6 +537,21 @@ export function yuan(n: number | null | undefined): string {
   return n < 10 && n % 1 !== 0 ? `¥${n.toFixed(1)}` : `¥${Math.round(n)}`;
 }
 
+/** Yuan per US dollar: the fixed rate the engine converts dollar prices with (lib/vstudio/create/rates.json fx.USD;
+ * tests/unit/create.test.ts keeps the two equal). Spending is tracked in yuan; an English or French UI shows dollars. */
+export const CNY_PER_USD = 7.1;
+
+/** The monthly-limit choices in dollars (stored in yuan: dollars x CNY_PER_USD). */
+export const USD_CAPS = [15, 50, 100, 150];
+
+/** A yuan amount in dollars at CNY_PER_USD: "$42", "$3.20". */
+export function usdOf(cny: number | null | undefined): string {
+  if (cny === null || cny === undefined || !Number.isFinite(cny)) return '$–';
+  const d = cny / CNY_PER_USD;
+  if (Math.abs(d - Math.round(d)) < 0.01 || d >= 10) return `$${Math.round(d)}`;
+  return `$${d.toFixed(2)}`;
+}
+
 /** The source swatch colour class for a route / option (8 px chips; tokens in create.css). */
 export function swatch(kind: SourceKind | string, provider?: string | null): string {
   if (kind === 'record') return 'record';
