@@ -41,6 +41,8 @@ button { cursor: pointer; }
 .v4 .side > .brand { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; margin: 0 0 var(--s2); color: var(--text); -webkit-app-region: drag; user-select: none; }
 .v4 .side > .brand .brand-symbol { flex: none; }
 .v4 .side > .brand .brand-word { flex: none; margin-top: 1px; }
+.v4.app.rail .side > .brand { padding: 0; justify-content: center; }
+.v4.app.rail .side > .brand .brand-word, .v4.app.rail .side > .brand .zh { display: none; }
 .v4 .side > .brand .zh { font-size: var(--fs-12); color: var(--text-muted); letter-spacing: 0.08em; margin-top: 1px; }
 .v4 .ws { display: flex; align-items: center; gap: var(--s1); padding: var(--s1); border-radius: var(--radius); margin-bottom: var(--s2); border: 1px solid var(--border); color: var(--text); background: transparent; text-align: left; width: 100%; }
 .v4 .ws .av { width: 24px; height: 24px; border-radius: 7px; background: var(--accent); opacity: 0.9; flex: none; }

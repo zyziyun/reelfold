@@ -100,7 +100,7 @@ function Shell({ onSettings }: { onSettings: (s: SettingsMsg) => void }) {
   // Settings opens inside the same shell: the app sidebar stays, its sections are a second column
   const inSettings = r.name === 'settings' || r.name === 'aiAccounts';
   return (
-    <div className="v4 app">
+    <div className={`v4 app ${r.name === 'clip' || r.name === 'studio' ? 'rail' : ''}`}>
       <nav className="side" aria-label={t('nav.main')}>
         {/* solo creator first: the app itself, no workspace / account switcher */}
         <div className="brand" title={t('app.name')} data-testid="app-brand">
@@ -145,25 +145,30 @@ function Shell({ onSettings }: { onSettings: (s: SettingsMsg) => void }) {
         </div>
       </nav>
       <main className="main">
-        <AssetsBanner />
-        <UsageAsk />
-        {error ? (
-          <div className="pg">
-            <div className="banner">
-              <i className="dot error" />
-              <div className="sp">
-                <b>{t('engine.down')}</b>
-                <span className="muted">{error}</span>
-              </div>
-              <a className="btn" href={href({ name: 'settings' })}>
-                {t('engine.fix')}
-              </a>
-            </div>
-          </div>
-        ) : inSettings ? (
+        {inSettings ? (
+          // Settings works with the engine down (that is where she fixes it), without the banners above
           <SettingsShell section={r.name === 'aiAccounts' ? 'ai' : r.name === 'settings' ? r.section ?? 'general' : 'general'} sub={r.name === 'aiAccounts' ? r.focus : r.name === 'settings' ? r.sub : undefined} onChange={onSettings} />
         ) : (
-          <Screen r={r} onSettings={onSettings} />
+          <>
+            <AssetsBanner />
+            <UsageAsk />
+            {error ? (
+              <div className="pg">
+                <div className="banner">
+                  <i className="dot error" />
+                  <div className="sp">
+                    <b>{t('engine.down')}</b>
+                    <span className="muted">{error}</span>
+                  </div>
+                  <a className="btn" href={href({ name: 'settings' })}>
+                    {t('engine.fix')}
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <Screen r={r} onSettings={onSettings} />
+            )}
+          </>
         )}
       </main>
     </div>
