@@ -20,7 +20,8 @@ walk('dist');
 for (let i = files.length - 1; i >= 0; i--) if (files[i].startsWith('dist/docs/')) files.splice(i, 1);
 let bad = 0;
 for (const f of files) {
-  const text = readFileSync(f, 'utf8').replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ');
+  // a section marked data-verbatim quotes a repo file as written (the changelog): not site copy
+  const text = readFileSync(f, 'utf8').replace(/<style[\s\S]*?<\/style>/g, '').replace(/<section\b[^>]*\sdata-verbatim[\s\S]*?<\/section>/g, '').replace(/<[^>]+>/g, ' ');
   for (const [re, name] of banned) {
     for (const m of text.matchAll(re)) {
       bad++;

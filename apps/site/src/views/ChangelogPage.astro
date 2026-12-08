@@ -1,0 +1,45 @@
+---
+// /changelog/: CHANGELOG.md from the repo root, rendered at build time (Keep a Changelog format). The file's own title
+// and intro are dropped (this page has its own); each "## [x.y.z] - date" becomes an h2, "### Added" an h3.
+// Release notes are written in English, so the notes carry lang="en" on every language's page. They are quoted
+// verbatim (data-verbatim), so scripts/check-copy.mjs does not apply the site's copy rules to them.
+import Base from '../layouts/Base.astro';
+import Crumbs from '../components/Crumbs.astro';
+import { releasesUrl, SITE } from '../config';
+import { t, HTML_LANG, type Lang } from '../i18n';
+import { heading } from '../lib/zhHeading';
+import { breadcrumbs } from '../lib/schema';
+import * as changelog from '../../../../CHANGELOG.md';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const c = t(lang);
+const cl = c.cl;
+const html: string = await changelog.compiledContent();
+// keep from the first release heading on; drop the link-reference footer (it renders as nothing anyway)
+const start = html.search(/<h2[\s>]/);
+let notes = start >= 0 ? html.slice(start) : html;
+// "[Unreleased]" -> a plain label in this page's language; release headings link to their compare view already
+notes = notes.replace(/(<h2[^>]*>)(?:<a[^>]*>)?\[?Unreleased\]?(?:<\/a>)?(<\/h2>)/, `$1<span lang="${HTML_LANG[lang]}">${cl.unreleased}</span>$2`);
+const source = `${SITE.githubUrl}/blob/main/CHANGELOG.md`;
+const jsonld = [breadcrumbs(lang, [[cl.h1, 'changelog']])];
+---
+<Base {lang} page="changelog" title={cl.title} description={cl.description} {jsonld}>
+  <Crumbs {lang} trail={[[cl.h1, null]]} />
+  <div class="wrap phero">
+    <h1 set:html={heading(cl.h1, lang)} />
+    <p class="lede">{cl.lede}</p>
+    <p class="fine">{cl.en && <>{cl.en} · </>}<a href={source}>{cl.source}</a> · <a href={releasesUrl}>{cl.all}</a></p>
+  </div>
+  <section class="wrap prose changelog" lang="en" data-verbatim set:html={notes} />
+  <div style="height:clamp(64px,8vw,112px)"></div>
+</Base>
+<style>
+  .changelog { padding-top: clamp(40px, 5vw, 64px); max-width: 78ch; }
+  .changelog :global(h2) { font: 400 clamp(28px, 3vw, 38px)/1.15 var(--serif); max-width: none; margin: 56px 0 0; padding-top: 24px; border-top: 1px solid var(--ink); }
+  .changelog :global(h2:first-child) { margin-top: 0; }
+  .changelog :global(h2 a) { color: inherit; text-decoration: none; }
+  .changelog :global(h3) { font: 500 12.5px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink3); margin: 28px 0 0; }
+  .changelog :global(ul) { padding-left: 1.2rem; }
+  .changelog :global(li) { margin: 8px 0; }
+  .changelog :global(code) { font: 400 .88em/1 var(--mono); }
+</style>
