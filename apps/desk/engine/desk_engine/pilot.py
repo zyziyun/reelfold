@@ -157,9 +157,11 @@ def failure(d, now=None):
         return None                                           # waiting in line: an older run's end is history
     if rec.get("stopped"):
         return None                                           # she stopped it (``stop``): not a failure
+    if isinstance(rec.get("stalled"), dict):
+        return rec["stalled"]                                 # the watchdog ended it (frozen): Stuck, Try again
     code = rec.get("exit")
-    if code is None and rec.get("pid") and _pid_alive(rec.get("pid")):
-        return None                                           # still running
+    if code is None and rec.get("pid") and _alive(d, rec):
+        return stuck(d, rec, now)                             # still running: None, or stuck (watchdog)
     lines = _tail(log, int(rec.get("offset") or 0))
     evs = _events(lines)
     end = next((e for e in reversed(evs) if e.get("event") == "project-end" or e.get("ok") is False), None)
@@ -223,9 +225,133 @@ def failure(d, now=None):
 def running(d):
     """The pilot child the desk started is still going -> {started, provider}, else None."""
     rec = read_json(os.path.join(d, REC), None)
-    if isinstance(rec, dict) and rec.get("exit") is None and rec.get("pid") and _pid_alive(rec.get("pid")):
+    if isinstance(rec, dict) and rec.get("exit") is None and rec.get("pid") and _alive(d, rec):
         return dict(started=rec.get("started"), provider=rec.get("provider"))
     return None
+
+
+def stuck(d, rec=None, now=None):
+    """The run of ``d`` is alive but stuck (``watchdog.stall``: frozen, or no progress for longer than its step may
+    take) -> a failure document {state: failed, code: stalled, stage, params {minutes, kind}} (Try again kills it and
+    goes on; the time left is never shown frozen), else None."""
+    from . import watchdog
+    if rec is None:
+        rec = read_json(os.path.join(d, REC), None)
+    if not isinstance(rec, dict) or rec.get("stopped"):
+        return None                                           # she stopped it: stop() ends it, not a failure
+    s = watchdog.stall(d, rec, now=now, log_name=LOG)
+    if not s:
+        return None
+    out = dict(state="failed", code="stalled", provider=None, exit=None, at=now or time.time(),
+               error=f"no progress for {s['minutes']} min", params=dict(minutes=s["minutes"], kind=s["kind"]),
+               stall=s)
+    if s.get("stage"):
+        out["stage"] = str(s["stage"])
+    if s["kind"] == "frozen" and not rec.get("stalled"):
+        # a wedged interpreter never comes back: end it so its run slot frees up for the next project, and keep why
+        # (its exit code alone would read as a crash)
+        cur = read_json(os.path.join(d, REC), None)
+        if isinstance(cur, dict) and cur.get("pid") == rec.get("pid"):
+            cur["stalled"] = out
+            write_json(os.path.join(d, REC), cur)
+            threading.Thread(target=end_run, args=(d,), daemon=True, name="desk-end-stuck").start()
+    return out
+
+
+# ------------------------------------------------------------------ the run processes the desk started
+_PROCS = {}                    # realpath(project) -> Popen of the run this desk started (exact liveness, reaped)
+_WAITERS = {}                  # realpath(project) -> the thread that records its exit and frees its run slot
+STOP_GRACE_S = 10.0            # SIGINT (stop at a safe point) -> SIGTERM after this long
+TERM_GRACE_S = 5.0             # SIGTERM -> SIGKILL after this long (a run wedged in a native deadlock ignores both)
+
+
+def _alive(d, rec):
+    """The recorded run of ``d`` is alive. The desk's own child: its Popen says (exact, reaped, no pid reuse); a run
+    from before the desk started: its pid is alive (a recycled pid shows no progress and is caught by the watchdog;
+    signals only ever go to a pid that leads its own session, ``_signal_group``)."""
+    pid = rec.get("pid")
+    p = _PROCS.get(os.path.realpath(d))
+    if p is not None and p.pid == pid:
+        return p.poll() is None
+    return _pid_alive(pid)
+
+
+def _leads_session(pid):
+    from .proc import WINDOWS
+    if WINDOWS:
+        return True
+    try:
+        return os.getsid(int(pid)) == int(pid)
+    except (OSError, TypeError, ValueError):
+        return False
+    except AttributeError:                                    # no getsid on this platform
+        return True
+
+
+def _signal_group(pid, sig):
+    """``sig`` to the run's process group (the engine and every ffmpeg / model CLI it started); never to a pid that
+    no longer leads its own session (recycled)."""
+    from .proc import WINDOWS, interrupt_pid
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return False
+    if pid <= 1 or pid == os.getpid():
+        return False                                          # never the desk itself
+    if WINDOWS:
+        return interrupt_pid(pid)
+    if not _leads_session(pid) or pid == os.getpgrp():
+        return False
+    try:
+        os.killpg(int(pid), sig)
+        return True
+    except OSError:
+        return False
+
+
+def _wait_gone(d, rec, timeout):
+    end = time.time() + timeout
+    while time.time() < end:
+        if not _alive(d, rec):
+            return True
+        time.sleep(0.1)
+    return not _alive(d, rec)
+
+
+def _escalate(d, rec, grace=None, term=None):
+    """After Stop's SIGINT: still alive after ``grace`` s -> SIGTERM to its group, then SIGKILL. A run frozen in a native
+    deadlock never reaches Python's SIGINT handler (it needs the GIL), so Stop alone did nothing (dogfood F3)."""
+    import signal
+    if _wait_gone(d, rec, STOP_GRACE_S if grace is None else grace):
+        return "interrupted"
+    _signal_group(rec["pid"], signal.SIGTERM)
+    if _wait_gone(d, rec, TERM_GRACE_S if term is None else term):
+        return "terminated"
+    _signal_group(rec["pid"], getattr(signal, "SIGKILL", signal.SIGTERM))
+    _wait_gone(d, rec, TERM_GRACE_S if term is None else term)
+    return "killed"
+
+
+def end_run(d, timeout=10.0):
+    """End the run of ``d`` now (SIGKILL to its group; it is stuck or stopped, so nothing graceful is left) and wait
+    until it is gone and its run slot is free, so a new run of ``d`` can start. -> True when nothing of it is left."""
+    import signal
+    rec = read_json(os.path.join(d, REC), None)
+    if not isinstance(rec, dict) or not rec.get("pid") or rec.get("exit") is not None:
+        return True
+    if _alive(d, rec):
+        _signal_group(rec["pid"], getattr(signal, "SIGKILL", signal.SIGTERM))
+        if not _wait_gone(d, rec, timeout):
+            return False
+    rd = os.path.realpath(d)
+    w = _WAITERS.get(rd)
+    if w is not None and w.is_alive():
+        w.join(timeout)                                       # records its exit and frees its run slot
+    if w is not None and w.is_alive():
+        return False
+    if rd in QUEUE.active:
+        QUEUE.done(rd)                                        # the process is gone: its slot must not stay taken
+    return True
 
 
 def retry_env(env, provider):
@@ -310,7 +436,7 @@ class RunQueue:
 QUEUE = RunQueue()
 
 
-def stop(d, bus=None):
+def stop(d, bus=None, by="you", escalate=True):
     """「停止」 a project's run (the Studio's row menu): out of the line when it waits there, else the run the desk
     started is interrupted (SIGINT to its session: the engine stops at a safe point and the run can go on later,
     ``resume``; on Windows it is ended, ``proc.interrupt_pid``). The record says ``stopped`` (not a failure).
@@ -321,14 +447,16 @@ def stop(d, bus=None):
     how = None
     if QUEUE.cancel(d):
         how = "queued"
-    elif rec.get("exit") is None and rec.get("pid") and _pid_alive(rec.get("pid")):
+    elif rec.get("exit") is None and rec.get("pid") and _alive(d, rec):
         how = "running"
     if how:
-        rec.update(stopped=time.time(), queued=False)
+        rec.update(stopped=time.time(), stopped_by=by, queued=False)
         write_json(recp, rec)
     if how == "running":
         from .proc import interrupt_pid
         interrupt_pid(rec["pid"])                            # the child runs in its own session (start_new_session)
+        if escalate:                                         # still there after the grace: SIGTERM, then SIGKILL
+            threading.Thread(target=_escalate, args=(d, dict(rec)), daemon=True, name="desk-stop").start()
     if bus:
         bus.publish("batches")
     return dict(ok=True, stopped=how)
@@ -357,6 +485,10 @@ def run_args(python, d, autopilot=False, lang=None, retry=False):
 def spawn(python, env, d, provider=None, bus=None, args=None):
     """Start the pilot of project ``d`` in the background (or ``args`` instead of the default run command), or put it
     in line when the desk's run slots are taken (``RunQueue``): its record says ``queued`` until it starts."""
+    old = read_json(os.path.join(d, REC), None)
+    if isinstance(old, dict) and old.get("exit") is None and old.get("pid") and _alive(d, old):
+        if old.get("stopped") or stuck(d, old):
+            end_run(d)                                        # Try again on a stuck / stopped run: end it first
     holder = {}
 
     def start(done):
@@ -400,7 +532,11 @@ def _start(python, env, d, provider=None, bus=None, args=None, done=None):
         if bus:
             bus.publish("batches")
             bus.publish("inbox")
-    threading.Thread(target=wait, daemon=True).start()
+    rd = os.path.realpath(d)
+    _PROCS[rd] = p
+    t = threading.Thread(target=wait, daemon=True, name="desk-run-wait")
+    _WAITERS[rd] = t
+    t.start()
     return rec
 
 
@@ -486,5 +622,5 @@ def progress_feed(d, n=30):
         if ev == "run-start" and isinstance(e.get("jobs"), list):
             row["n"] = len(e["jobs"])
         out.append(row)
-    running = bool(rec.get("pid")) and rec.get("exit") is None and _pid_alive(rec.get("pid"))
+    running = bool(rec.get("pid")) and rec.get("exit") is None and _alive(d, rec)
     return dict(events=out[-max(1, min(int(n), 200)):], running=running)

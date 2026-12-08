@@ -744,7 +744,7 @@ class Goals:
             from . import pilot
             for p, s, _d in states:
                 if s == "running":
-                    pilot.stop(p["dir"], self.bus)
+                    pilot.stop(p["dir"], self.bus, by="stall")   # the goal stopped it, not her (ends a frozen one too)
             return self._failed(g, v, "stalled", now)
         return None
 
