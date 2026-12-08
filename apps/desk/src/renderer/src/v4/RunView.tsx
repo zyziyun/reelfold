@@ -8,7 +8,7 @@ import { Sparkles, Square, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { HistoryItem } from '../../../shared/v02';
 import type { AutopilotDoc, CalendarPost, OpenRequest } from '../../../shared/v04';
-import { fmtClock, fmtMinutes, fmtTime, t, tk, type MessageKey } from '../i18n';
+import { fmtClock, fmtMinutes, fmtTime, has, t, tk, type MessageKey } from '../i18n';
 import { providerName } from '../../../shared/aiRoutes';
 import { useEngine, useLoad } from '../lib/engine';
 import { useHistory } from '../lib/history';
@@ -172,7 +172,7 @@ function Story({ entries, label, now, empty }: { entries: StoryEntry[]; label: (
                   <Sparkles className="ico" />
                   <span>
                     {d.job ? `${d.job} · ` : ''}
-                    {t(d.by === 'ai' ? 'run.decidedAi' : 'run.decidedRules', { what: d.kind ? tk(`checkpoint.${d.kind}`) : t('hub.decisionOther') })}
+                    {t(d.by === 'ai' ? 'run.decidedAi' : 'run.decidedRules', { what: d.kind && has(`checkpoint.${d.kind}`) ? tk(`checkpoint.${d.kind}`) : t('hub.decisionOther') })}
                   </span>
                 </div>
               ))}
