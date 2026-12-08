@@ -4,6 +4,7 @@ recording, timeline.json for post_copy; `npx hyperframes lint` = 0 errors when n
 
     python3 -m pytest tests/test_promo_build_e2e.py -q
 """
+import contextlib
 import json
 import os
 import pathlib
@@ -11,6 +12,8 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 
 import pytest
 
@@ -198,6 +201,33 @@ def _fonts_ok():
 FONTS_OK = _fonts_ok()
 
 
+@contextlib.contextmanager
+def _npx_turn():
+    """One ``npx --yes hyperframes`` at a time across pytest-xdist workers: parallel first runs install into the same
+    npx cache folder and fail with ENOTEMPTY (seen on the Linux runner). A directory made atomically is the lock."""
+    lock = pathlib.Path(tempfile.gettempdir()) / "vstudio-npx-hyperframes.lock"
+    t0 = time.monotonic()
+    while True:
+        try:
+            lock.mkdir()
+            break
+        except FileExistsError:
+            if time.monotonic() - t0 > 900:            # a worker killed while holding it: take the turn anyway
+                break
+            time.sleep(0.5)
+    try:
+        yield
+    finally:
+        shutil.rmtree(lock, ignore_errors=True)
+
+
+def _lint(cwd):
+    env = node.child_env()
+    with _npx_turn():
+        return subprocess.run(node.npx("--yes", "hyperframes", "lint", env=env), cwd=str(cwd), capture_output=True,
+                              text=True, env=env, timeout=600)
+
+
 @pytest.mark.skipif(not NODE_OK, reason="supported node not installed")
 @pytest.mark.skipif(not FONTS_OK, reason="fonts not installed (install.sh)")
 @pytest.mark.parametrize("platform", [None, "douyin"])
@@ -207,9 +237,7 @@ def test_hyperframes_lint_zero_errors(built, platform):
     if platform:
         build(tmp / "promo.config.json", "--platform", platform, "--out", "promo-v")
         promo = tmp / "promo-v"
-    env = node.child_env()
-    r = subprocess.run(node.npx("--yes", "hyperframes", "lint", env=env), cwd=str(promo), capture_output=True, text=True,
-                       env=env, timeout=600)
+    r = _lint(promo)
     out = r.stdout + r.stderr
     m = re.search(r"(\d+) error\(s\)", out)
     assert r.returncode == 0, out
@@ -246,9 +274,7 @@ def test_example_config_builds_and_lints(tmp_path):
     html = (tmp_path / "promo" / "index.html").read_text(encoding="utf-8")
     assert 'class="scene"' in html and 'id="hooks"' in html
     if FONTS_OK and NODE_OK:
-        env = node.child_env()
-        r = subprocess.run(node.npx("--yes", "hyperframes", "lint", env=env), cwd=str(tmp_path / "promo"), capture_output=True,
-                           text=True, env=env, timeout=600)
+        r = _lint(tmp_path / "promo")
         assert r.returncode == 0, r.stdout + r.stderr
         m = re.search(r"(\d+) error\(s\)", r.stdout + r.stderr)
         assert m is None or m.group(1) == "0", r.stdout + r.stderr
