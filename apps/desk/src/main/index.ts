@@ -33,7 +33,7 @@ import { fillScheduledPost } from './publish/postFill';
 import { FillRuns } from './publish/fillControl';
 import { PublishScheduler, apiFailure, type ApiUpload } from './publish/scheduler';
 import { AppTray, applyLoginItem, startedHidden } from './tray';
-import { Splash, splashLang } from './splash';
+import { settledStep, Splash, splashLang, type BootStep } from './splash';
 import { copyForPost, localDate, pickFile } from '../shared/publish/postNow';
 import { postAccount } from '../shared/publish/account';
 import { API_PLATFORMS, apiDeliveryState, postDelivered, apiOnly, BROWSER_UPLOAD_URL, type ApiStatusMsg, type PostPackageMsg } from '../shared/publish/apiPlatforms';
@@ -609,8 +609,8 @@ function createWindow(route?: string, show = true) {
   // Load once the engine is up (or failed / is slow): the page's actions need its client, so it does not show a UI
   // whose buttons cannot work yet. The engine URL itself (app://desk/api) never changes.
   const url = (IS_DEV ? DEV_URL! : 'app://desk/index.html') + (route && /^#\/[A-Za-z0-9/_.%?=&-]{0,200}$/.test(route) ? route : '');
-  const engineSettled = currentEngine().then(() => 'ui' as const, () => 'failed' as const);
-  void Promise.race([engineSettled, new Promise<'ui'>((r) => setTimeout(() => r('ui'), 15000))])
+  const engineSettled = currentEngine().then(() => settledStep(), (e: unknown) => settledStep(e ?? new Error('engine failed')));
+  void Promise.race([engineSettled, new Promise<BootStep>((r) => setTimeout(() => r('ui'), 15000))])
     .then((step) => {
       splash?.step(step);
       return win?.loadURL(url);

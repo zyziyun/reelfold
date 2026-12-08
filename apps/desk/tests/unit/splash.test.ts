@@ -22,7 +22,7 @@ vi.mock('electron', () => ({
   },
 }));
 
-import { BOOT_PROGRESS, splashCopy, splashLang, splashScript } from '../../src/main/splash';
+import { BOOT_PROGRESS, settledStep, splashCopy, splashLang, splashScript } from '../../src/main/splash';
 import { trayImage } from '../../src/main/tray';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -33,7 +33,7 @@ describe('start-up window', () => {
     expect(splashCopy('zh-CN').tagline).toBe('一条素材，剪好发遍每个平台。');
     expect(splashCopy('fr').tagline).toBe('Vos rushes, prêts pour chaque plateforme.');
     for (const l of ['en', 'zh-CN', 'fr'] as const) {
-      for (const s of ['scan', 'engine', 'ui', 'failed'] as const) expect(splashCopy(l).steps[s]).toBeTruthy();
+      for (const s of ['scan', 'engine', 'ui', 'failed', 'mismatch'] as const) expect(splashCopy(l).steps[s]).toBeTruthy();
     }
   });
 
@@ -55,6 +55,13 @@ describe('start-up window', () => {
     expect(js).toContain('"step":"Starting the editing engine"');
     expect(js).toContain('"p":0.45');
     expect(splashScript('en', '1.0.0', 'ui', true)).toContain('"p":1');
+  });
+
+  it('engine refused for another API version (handshake) reads as its own step, other failures as failed', () => {
+    expect(settledStep()).toBe('ui');
+    expect(settledStep(Object.assign(new Error('engine-mismatch: ...'), { code: 'engine-mismatch' }))).toBe('mismatch');
+    expect(settledStep(new Error('engine did not start in time'))).toBe('failed');
+    expect(splashCopy('zh-CN').steps.mismatch).toBe('引擎与当前应用版本不一致，先打开窗口');
   });
 
   it('copy is JSON-encoded into the page script, never spliced as code', () => {

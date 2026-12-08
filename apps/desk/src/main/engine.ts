@@ -184,9 +184,10 @@ export class EngineProcess {
       rl.on('line', (line) => {
         if (!settled && line.startsWith('{')) {
           try {
-            const msg = JSON.parse(line) as { ready: boolean; socket?: string; port?: number; mode?: EngineMode; note?: string; error?: string };
+            const msg = JSON.parse(line) as { ready: boolean; socket?: string; port?: number; mode?: EngineMode; note?: string; error?: string; code?: string };
             const target: EngineTarget | null = msg.socket ? { socketPath: msg.socket } : msg.port ? { port: msg.port } : null;
-            if (!msg.ready || !target) return done(new Error(msg.error ?? 'engine failed to start'));
+            // code: why it refused, e.g. 'engine-mismatch' (desk_engine/handshake.py: another engine API version)
+            if (!msg.ready || !target) return done(Object.assign(new Error(msg.error ?? 'engine failed to start'), msg.code ? { code: msg.code } : {}));
             if (this.cfg.socketPath && msg.socket !== this.cfg.socketPath) return done(new Error(`engine listens on ${msg.socket ?? msg.port}, not ${this.cfg.socketPath}`));
             this.target = target;
             this.info = { baseUrl: ENGINE_BASE, token, mode: msg.mode ?? 'real', note: msg.note ?? null };
