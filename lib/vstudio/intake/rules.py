@@ -377,6 +377,21 @@ def subtitles_of(t):
     return {}
 
 
+LENGTH_SLACK = (0.85, 1.1)          # "about 45 s": segments of 38-50 s (the final cut, hook and speed included, ±25 %)
+
+
+def length_bounds(intent):
+    """(min_s, max_s) a request's clip length asks for, or None: "about 45 s" -> (38, 50) (``LENGTH_SLACK``), a range
+    "30-45 s" -> (30, 45), "under 60 s" -> (None, 60) (the minimum stays the recipe's unless it is longer)."""
+    t, lo, hi = intent.get("target_s"), intent.get("min_s"), intent.get("max_s")
+    if t and not hi:
+        lo, hi = max(10, int(round(t * LENGTH_SLACK[0]))), max(15, int(round(t * LENGTH_SLACK[1])))
+        return (min(lo, hi - 5), hi)
+    if hi:
+        return (lo, hi)
+    return None
+
+
 def _count(text):
     m = re.search(rf"{NUM}\s*(条|个|段|支|篇|期)", text or "")
     if m:
@@ -740,9 +755,11 @@ def rule_projects(intent, analysis, ctx):
             p["why"] = f"{src['rel']}（{_fmt_dur(src.get('duration'))}，{_role_zh(rmap[src['id']])}）→ {'选段' if not intent['extract'] else '按你说的内容截取'}"
             p["items"] = dict(method="focus" if intent["extract"] and intent.get("focus") else "planner", count=cnt,
                               focus=_focus_text(intent))
-            if intent.get("max_s"):
-                p["params"]["max_s"] = intent["max_s"]
-                p["params"]["min_s"] = min(p["params"].get("min_s", 30), max(10, intent["max_s"] // 2))
+            b = length_bounds(intent)
+            if b:
+                p["params"]["max_s"] = b[1]
+                p["params"]["min_s"] = b[0] if b[0] is not None else min(p["params"].get("min_s", 30),
+                                                                          max(10, b[1] // 2))
             if cnt:
                 p["params"]["count"] = cnt
         elif rid in FILE_INPUT:
@@ -930,12 +947,12 @@ def revise_rules(plan, instruction):
                 p.setdefault("params", {})["platforms"] = cur + [x for x in it["platforms"] if x not in base]
         notes.append(("只发 " if only else "平台加上 ") + "、".join(it["platforms"]))
     if it.get("max_s") or it.get("target_s"):
-        mx = it.get("max_s") or it.get("target_s")
+        lo, mx = length_bounds(it)
         for p in projects:
             pr = p.setdefault("params", {})
             if p["recipe"] in ("longform-to-short", "call-clips", "batch"):
                 pr["max_s"] = mx
-                pr["min_s"] = min(pr.get("min_s") or 30, max(10, int(mx * 0.5)))
+                pr["min_s"] = lo if lo is not None else min(pr.get("min_s") or 30, max(10, int(mx * 0.5)))
             for r in (p.get("items") or {}).get("rows") or []:
                 rng = (r.get("params") or {}).get("range")
                 if rng and rng[1] - rng[0] > mx:

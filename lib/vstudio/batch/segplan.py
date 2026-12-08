@@ -809,7 +809,7 @@ def plan_segments(source, transcript=None, client=None, count=None, min_s=None, 
         for h in hooks:
             ha, hb = C.snap_range(W, h["start"], h["end"])
             hk.append(dict(start=round(ha, 3), end=round(hb, 3), text=h["text"]))
-        rows.append(dict(id=f"s{n + 1:03d}", start=round(start, 3), end=round(end, 3), title=title, chapter=chapter,
+        rows.append(dict(id=f"s{n + 1:03d}", start=round(max(0.0, start), 3), end=round(end, 3), title=title, chapter=chapter,
                          hook=hk[0] if hk else None, hook_candidates=hk, notes=notes, tags=tags, why=why, risk=risk,
                          score=score))
     # named entities (vstudio.entities): titles / notes cards / hooks / tags spell names like the captions will

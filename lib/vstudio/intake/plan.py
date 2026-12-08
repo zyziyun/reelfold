@@ -969,12 +969,16 @@ def _apply_intent(m, params, sources, intent, items):
         params["language"], sources["language"] = intent["language"], "prompt"
     if intent.get("cleanup") and "cleanup_profile" in props:
         params["cleanup_profile"], sources["cleanup_profile"] = intent["cleanup"], "prompt"
-    if intent.get("max_s"):
+    bounds = R.length_bounds(intent)
+    if bounds:
+        lo, hi = bounds
         if "max_s" in props:
-            params["max_s"], sources["max_s"] = intent["max_s"], "prompt"
-            if params.get("min_s", props.get("min_s", {}).get("default", 0)) > intent["max_s"]:
-                params["min_s"], sources["min_s"] = max(5, intent["max_s"] // 2), "prompt"
-        items["max_s"] = intent["max_s"]
+            params["max_s"], sources["max_s"] = hi, "prompt"
+            if "min_s" in props and (lo is not None or params.get("min_s", props["min_s"].get("default", 0)) > hi):
+                params["min_s"], sources["min_s"] = (lo if lo is not None else max(5, hi // 2)), "prompt"
+        items["max_s"] = hi
+        if intent.get("target_s"):
+            items["target_s"] = intent["target_s"]
     if intent.get("style") and m["id"] == "vlog":
         params["style"], sources["style"] = intent["style"], "prompt"
     if intent.get("mask") is not None and m["id"] == "call-clips":
