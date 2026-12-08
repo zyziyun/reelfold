@@ -89,12 +89,18 @@ const mp4s = () => fs.readdirSync(OUT).filter((f) => f.endsWith('.mp4')).sort();
 const openFrom916 = async () => {
   await page.getByTestId('ci-version-9:16').click();
   await expect(page.getByTestId('ci-version-detail')).toHaveAttribute('data-aspect', '9:16');
-  const before = await page.getByTestId('card-export').count();
+  // the card not exported yet: a new one, or the one still open from before a reload (never a second one)
+  const fresh = page.locator('[data-testid=card-export]:not(:has([data-testid=export-row]))');
   await page.getByTestId('ci-version-export').dblclick();
-  await expect(page.getByTestId('card-export')).toHaveCount(before + 1);
-  await page.waitForTimeout(600);
-  await expect(page.getByTestId('card-export')).toHaveCount(before + 1); // a double click is one card
-  const card = page.getByTestId('card-export').last();
+  await expect(fresh).toHaveCount(1);
+  await page.waitForTimeout(1500);
+  await expect(fresh).toHaveCount(1); // a double click is one card
+  // pin it by its place (it gets its rows once it exports)
+  const all = page.getByTestId('card-export');
+  const n = await all.count();
+  let at = n - 1;
+  for (let i = 0; i < n; i++) if ((await all.nth(i).getByTestId('export-row').count()) === 0) at = i;
+  const card = all.nth(at);
   // the version's own platforms, never Douyin by default
   await expect(card.getByTestId('pf-tiktok').locator('input')).toBeChecked();
   await expect(card.getByTestId('pf-douyin').locator('input')).not.toBeChecked();

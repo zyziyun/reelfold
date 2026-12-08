@@ -230,7 +230,10 @@ for (const [lang, clip] of [['en', 'A_换圈子'], ['zh-CN', 'B_底气']] as con
     await expect(ex).toBeVisible();
     await expect(ex.getByTestId('export-go')).toHaveClass(/primary/);
     // Two platforms for the same native 9:16 canvas: a new canvas asks for a remake.
-    await ex.getByTestId('pf-tiktok').click();
+    // the card ticks the clip's own platforms; make it exactly two 9:16 ones
+    for (const box of await ex.locator('.pf input:checked').all()) await box.uncheck();
+    await ex.getByTestId('pf-tiktok').locator('input').check();
+    await ex.getByTestId('pf-douyin').locator('input').check();
     await ex.getByTestId('export-go').click();
     await expect(ex.getByTestId('export-row')).toHaveCount(2);
     await expect(ex.getByTestId('export-stop')).toBeVisible();
