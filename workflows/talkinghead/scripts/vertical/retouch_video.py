@@ -29,12 +29,12 @@ import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().par
 import argparse
 import os
 import subprocess
-from multiprocessing import Pool
 
 import cv2
 import numpy as np
 
 from vstudio import face as VF, media
+from vstudio.forksafe import mp_context
 from vstudio.config import persona
 from vstudio.retouch import PRESETS, RetouchState, retouch
 
@@ -197,7 +197,7 @@ def main():
     tmp = os.path.join(os.path.dirname(os.path.abspath(o.out)), 'rt'); os.makedirs(tmp, exist_ok=True)
     jobs = [(o.src, a0 + i * step, min(n, a0 + (i + 1) * step), os.path.join(tmp, f'c{i}.mp4'), dict(P), dict(SPEED))
             for i in range(k) if a0 + i * step < n]
-    with Pool(len(jobs)) as pool:
+    with mp_context().Pool(len(jobs)) as pool:   # spawn: never fork a process with BLAS / MediaPipe threads
         res = []
         for r_ in pool.imap(run_chunk, jobs):        # in order; each chunk is reported as soon as it is done
             res.append(r_); print(f"done {r_[0]} ({r_[1]}/{r_[2]} frames)", flush=True)

@@ -46,6 +46,10 @@ __version__ = "0.2.0"
 
 import os as _os
 
+from . import forksafe as _forksafe
+
+_forksafe.apply()                    # before numpy loads: OpenBLAS's fork handler can deadlock a threaded run
+
 if _os.environ.get("VSTUDIO_H264_ENCODER") or _os.environ.get("VSTUDIO_FFMPEG") or _os.environ.get("VSTUDIO_FFPROBE"):
     from . import h264 as _h264      # one encoder / ffmpeg for every subprocess (see vstudio/h264.py)
 

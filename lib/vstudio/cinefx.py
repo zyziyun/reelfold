@@ -898,12 +898,12 @@ def cli(project_file, argv=None):
             Image.fromarray(np.clip(pic, 0, 255).astype(np.uint8)).resize((540, 960)).save(p, quality=88)
             print(p, type(s).__name__)
     elif cmd == "video":
-        from multiprocessing import Pool
+        from .forksafe import mp_context
         os.makedirs(os.path.join(ROOT, "scenes"), exist_ok=True)
         js = jobs(project_file, P)
         only = {int(x) for x in argv[1:]}
         todo = [j for j in js if not only or j[1] in only]
-        with Pool(max(1, (os.cpu_count() or 8) - 1)) as pool:
+        with mp_context().Pool(max(1, (os.cpu_count() or 8) - 1)) as pool:
             for p in pool.imap_unordered(render_range, todo):
                 print("done", os.path.basename(p), flush=True)
         lst = os.path.join(ROOT, "scenes", "list.txt")
