@@ -58,6 +58,12 @@ export const homeDashEn = {
   'hd.key.schedule': 'Schedule it (or what is picked)',
   'hd.key.pick': 'Pick it / unpick it',
   'hd.key.all': 'Pick every video shown',
+  'home.readyTitle': 'Ready to post',
+  'home.readyLine': 'Not scheduled yet',
+  'home.readyReview': 'Review',
+  'home.readyPublish': 'Publish',
+  'home.readyAll': 'All ready videos',
+  'home.runOpen': 'Open',
 };
 
 export const homeDashZh: Record<keyof typeof homeDashEn, string> = {
@@ -116,6 +122,12 @@ export const homeDashZh: Record<keyof typeof homeDashEn, string> = {
   'hd.key.schedule': '排期（或选中的）',
   'hd.key.pick': '选中 / 取消',
   'hd.key.all': '选中列表里全部',
+  'home.readyTitle': '可以发了',
+  'home.readyLine': '还没排期',
+  'home.readyReview': '检查',
+  'home.readyPublish': '发布',
+  'home.readyAll': '全部可发的视频',
+  'home.runOpen': '打开',
 };
 
 export const homeDashFr: Record<keyof typeof homeDashEn, string> = {
@@ -174,4 +186,10 @@ export const homeDashFr: Record<keyof typeof homeDashEn, string> = {
   'hd.key.schedule': 'La planifier (ou la sélection)',
   'hd.key.pick': 'La choisir / la retirer',
   'hd.key.all': 'Choisir toutes les vidéos affichées',
+  'home.readyTitle': 'Prêtes à publier',
+  'home.readyLine': 'Pas encore programmée',
+  'home.readyReview': 'Revoir',
+  'home.readyPublish': 'Publier',
+  'home.readyAll': 'Toutes les vidéos prêtes',
+  'home.runOpen': 'Ouvrir',
 };

@@ -156,42 +156,30 @@ async function api<T>(p: string): Promise<T> {
 }
 const noMissing = async () => expect(await page.evaluate(() => document.body.innerText.match(/⟦[^⟧]+⟧|\b(?:tai|mdl|aiacc)\.[a-z][\w.-]+/g))).toBeNull();
 
-test('the composer’s AI chip: Kimi for this request plans it with Kimi; her default is back for the next one', async () => {
+test('the AI is chosen in Settings only: no AI chip in the composer or on the run page; a request plans with her default', async () => {
   test.setTimeout(300000);
   await hash('#/');
   await page.evaluate((f) => sessionStorage.setItem('v4.composer', JSON.stringify({ prompt: 'Cut this talk into a short clip', files: [f] })), path.join(tmp, 'media', 'talk.mp4'));
   await page.reload();
   await page.waitForURL(/^app:\/\/desk\//);
-  const chip = page.getByTestId('composer-ai');
-  await expect(chip).toHaveAttribute('data-provider', 'claude-code', { timeout: 30000 });
-  await expect(chip).toHaveAttribute('data-own', '0');
-  await chip.click();
-  // ready-only: Kimi (its key is set) is offered; "Set up more…" for the rest
-  await expect(page.getByTestId('composer-ai-pick-kimi')).toBeVisible({ timeout: 30000 });
-  await expect(page.getByTestId('composer-ai-setup')).toBeVisible();
-  await page.getByTestId('composer-ai-pick-kimi').click();
-  await expect(chip).toHaveAttribute('data-provider', 'kimi');
-  await expect(chip).toHaveAttribute('data-own', '1');
-  await expect(chip).toContainText('Kimi');
-  await shot('T1-composer-kimi');
+  await expect(page.getByTestId('make-plan')).toBeEnabled({ timeout: 30000 });
+  await expect(page.getByTestId('composer-ai')).toHaveCount(0);
+  await shot('T1-composer');
   await page.getByTestId('make-plan').click();
-  // the plan: made by Kimi, never by Claude
-  await expect.poll(() => KIMI_LOG.filter((x) => x.intake).length, { timeout: 180000 }).toBeGreaterThan(0);
-  expect(claudeCalls().filter((c) => c.intake)).toEqual([]);
+  // the plan: made by her default (Claude), never by Kimi
+  await expect.poll(() => claudeCalls().filter((c) => c.intake).length, { timeout: 180000 }).toBeGreaterThan(0);
+  expect(KIMI_LOG.filter((x) => x.intake)).toEqual([]);
   const open = async () => (await api<{ items: { id: string; ai?: { provider: string } | null; state: string }[] }>('/api/intake/open')).items[0];
   await expect.poll(async () => (await open())?.state, { timeout: 180000 }).toBe('done');
-  expect((await open()).ai).toMatchObject({ provider: 'kimi' });
-  // the chip is her default again for the next request
-  await expect(chip).toHaveAttribute('data-provider', 'claude-code');
-  await expect(chip).toHaveAttribute('data-own', '0');
-  // the request's row and its run page say Kimi
+  expect((await open()).ai).toMatchObject({ provider: 'claude-code' });
+  // its run page names no model
   await hash('#/studio');
-  await expect(page.getByTestId('studio-row-ai').filter({ hasText: 'Kimi' }).first()).toBeVisible({ timeout: 30000 });
-  await page.getByTestId('studio-row-ai').filter({ hasText: 'Kimi' }).first().click();
-  await expect(page.getByTestId('run-ai-chip')).toHaveAttribute('data-provider', 'kimi', { timeout: 30000 });
+  await page.locator('[data-testid=studio-row][data-kind=request]').first().click({ timeout: 30000 });
+  await expect(page.getByTestId('hub-request')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId('run-ai-chip')).toHaveCount(0);
   expect(routes().default.provider).toBe('claude-code');
   await noMissing();
-  await shot('T2-request-kimi');
+  await shot('T2-request-default');
 });
 
 test('a project’s AI switched on its page: the next AI step runs on it; switched back, Claude again', async () => {
@@ -261,7 +249,7 @@ test('the composer default is saved for this request even when the intake task h
   await hash('#/');
   await page.evaluate(f => sessionStorage.setItem('v4.composer', JSON.stringify({prompt:'Plan first: cut this talk into a short clip', files:[f]})), path.join(tmp,'media','talk.mp4'));
   await page.reload();
-  await expect(page.getByTestId('composer-ai')).toHaveAttribute('data-provider','claude-code');
+  await expect(page.getByTestId('make-plan')).toBeEnabled({ timeout: 30000 });
   const before = claudeCalls().filter(x=>x.intake).length;
   await page.getByTestId('make-plan').click();
   await expect.poll(()=>claudeCalls().filter(x=>x.intake).length, {timeout:120000}).toBeGreaterThan(before);

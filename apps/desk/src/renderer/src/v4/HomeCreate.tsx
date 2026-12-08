@@ -1,8 +1,8 @@
 // Home's share of Create (the Create page lives under Home now): a compact "Start from" row under the composer (the
-// formats, write a script, record yourself - each opens Create's own screen) and "Keep creating" (her series in
+// formats, write a script - each opens Create's own screen; Record yourself is the composer's own button) and "Keep creating" (her series in
 // progress). Both only with the Create flag on; what they last loaded is shown at once on the next visit (no flash).
 import { useEffect, useRef } from 'react';
-import { BookOpen, Circle, PenLine } from 'lucide-react';
+import { BookOpen, PenLine } from 'lucide-react';
 import type { Format, SeriesSummary } from '../../../shared/create';
 import { t } from '../i18n';
 import { useCreate, useCreateLoad, msgText } from '../create/api';
@@ -22,8 +22,8 @@ function statusClass(code?: string): string {
   return '';
 }
 
-/** The starts: a format plans a new series of it, "Write a script" plans one with the format left to AI, "Record"
- * opens the teleprompter. ``scrollTo``: #/create landed here - bring the row into view. */
+/** The starts: a format plans a new series of it, "Write a script" plans one with the format left to AI (the
+ * teleprompter opens from the composer's Record yourself). ``scrollTo``: #/create landed here - bring the row into view. */
 export function HomeStartFrom({ scrollTo }: { scrollTo?: boolean }) {
   const on = useCreateEnabled();
   return on ? <StartRow scrollTo={scrollTo} /> : null;
@@ -63,10 +63,6 @@ function StartRow({ scrollTo }: { scrollTo?: boolean }) {
       <a className="ux-sf" href={createHref({ screen: 'new' })} data-tip={t('create.start.scriptTip')} data-testid="home-start-script">
         <PenLine className="ico" />
         {t('create.start.script')}
-      </a>
-      <a className="ux-sf" href={createHref({ screen: 'record' })} data-tip={t('create.start.recordTip')} data-testid="home-start-record">
-        <Circle className="ico rec" />
-        {t('st.record')}
       </a>
     </section>
   );

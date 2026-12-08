@@ -14,7 +14,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, CalendarDays, Check, ChevronDown, Circle, Clapperboard, File as FileIcon, FileText, Film, Folder, FolderOpen, GraduationCap, Image as ImageIcon, Lightbulb, MessageSquare, MessagesSquare, Mic, Music, Paperclip, Play, Plus, Repeat, Sparkles, Video, X } from 'lucide-react';
 import type { HistoryItem } from '../../../shared/v02';
 import type { CalendarPost } from '../../../shared/v04';
-import { fmtAgo, fmtTime, getLang, t, tk, type MessageKey } from '../i18n';
+import { fmtAgo, fmtClock, fmtTime, getLang, t, tk, type MessageKey } from '../i18n';
 import { platformName } from '../lib/platformName';
 import { useEngine, useLoad } from '../lib/engine';
 import type { EngineClient } from '../../../shared/engineClient';
@@ -27,7 +27,8 @@ import { itemStatus } from '../lib/status';
 import { Empty, Mosaic, StatusPill, Thumb } from './kit';
 import { HomeChips, HomeGoingOut, HomeInbox, HomeRunning, HomeSkeleton, homeSignals, runCards, useChipAction, useMyPlatforms } from './HomeTriage';
 import { useStudioEnabled } from '../lib/studioFlag';
-import { useStudioData } from '../lib/studioData';
+import { rowHref, useStudioData } from '../lib/studioData';
+import { plainClip, plainProject } from '../lib/plainTitle';
 import { PlatformIcon } from './PlatformIcon';
 import { PlatformPicker } from './PlatformPicker';
 import { DownloadStrip, useAssets } from '../components/assets';
@@ -48,9 +49,9 @@ import { liveStep, liveText } from '../lib/liveStatus';
 import { itemPipeline } from '../lib/pipeline';
 import { keyHint } from '../lib/keys';
 import { goalHref, goalWorking, useGoals } from '../lib/goals';
-import { AiPickChip, AiTag } from './AiPick';
+import { AiTag } from './AiPick';
 import { useAi } from '../lib/ai';
-import { cleanAi, effectiveAi, type ProjectAi } from '../../../shared/projectAi';
+import { cleanAi, effectiveAi } from '../../../shared/projectAi';
 import { ManyToggle } from './ManyToggle';
 import { useCreateEnabled } from '../create/flag';
 import { HomeKeepCreating, HomeStartFrom } from './HomeCreate';
@@ -108,10 +109,10 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
   }, [client]);
   const ui = useUi();
   const createOn = useCreateEnabled();
-  const { data: hist, reload: reloadHist } = useHistory();
+  const { data: hist, reload: reloadHist, requests: openReqs } = useHistory();
   const draft = useMemo(() => {
     try {
-      return JSON.parse(sessionStorage.getItem(DRAFT) ?? '{}') as { prompt?: string; files?: string[]; ai?: unknown; originItem?: string };
+      return JSON.parse(sessionStorage.getItem(DRAFT) ?? '{}') as { prompt?: string; files?: string[]; originItem?: string };
     } catch {
       return {};
     }
@@ -131,19 +132,18 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
   const [platforms, setPlatforms] = useState<string[] | null>(null);
   const [auto, setAuto] = useState(true); // Settings › New projects: autopilot (default) or ask me first
   const [many, setMany] = useState(false); // 「Several videos」: a goal (survey + a group of videos)
-  // this request's AI (the composer's AI chip; null = her default from Settings › AI), back to the default once sent
   const [originItem, setOriginItem] = useState<string | undefined>(draft.originItem);
-  const [ai, setAi] = useState<ProjectAi | null>(() => cleanAi(draft.ai));
   const ta = useRef<HTMLTextAreaElement | null>(null);
   const { data: recent } = useLoad((c) => c.recentPrompts(), [sent]);
-  // a goal being read or made is work under way (its videos are not projects yet): not the first-run page
+  // a goal being read or made, or a request being planned (not a project yet), is work under way: not the first-run
+  // page - Home shows it under Running at once
   const { goals: homeGoals } = useGoals();
-  const firstRun = !!hist && hist.items.length === 0 && !homeGoals.length;
+  const firstRun = !!hist && hist.items.length === 0 && !homeGoals.length && !openReqs.length;
   const wp = useWeekPlan();
 
   useEffect(() => {
-    sessionStorage.setItem(DRAFT, JSON.stringify({ prompt, files, originItem, ...(ai ? { ai } : {}) }));
-  }, [prompt, files, ai, originItem]);
+    sessionStorage.setItem(DRAFT, JSON.stringify({ prompt, files, originItem }));
+  }, [prompt, files, originItem]);
   useEffect(() => {
     void window.desk.getSettings().then((s) => {
       // her choice, else her accounts' platforms, else the international pair - international first (Create agrees)
@@ -193,7 +193,8 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
     try {
       const auto = (await window.desk.getSettings()).autopilot !== false;
       const chosenRoutes = aiRoutes ?? await window.desk.ai.routes();
-      const pickedAi = cleanAi(effectiveAi(ai, chosenRoutes.routes));
+      // the AI is chosen in Settings only: the request keeps the default it was sent with
+      const pickedAi = cleanAi(effectiveAi(null, chosenRoutes.routes));
       for (let i = 0; ; i++) {
         try {
           const r = await (latest.current ?? client).startIntake(p.prompt, p.files, platforms ?? undefined, getLang(), {
@@ -213,7 +214,6 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
           setFiles([]);
           setSent((n) => n + 1);
           setMany(false);
-          setAi(null);
           reloadHist();
           if (r.goal) ui.toast(t('goal.sent'), { action: { label: t('home.sentOpen'), href: goalHref(r.id) }, ms: 8000 });
           else ui.toast(t(auto ? 'home.sent' : 'home.sentAsk', { name }), { action: { label: t('home.sentOpen'), href: selHref(r.id) }, ms: 8000 });
@@ -365,13 +365,12 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
               </button>
               {/* record yourself: the teleprompter with her script (or speak freely) */}
               {createOn && (
-                <a className="btn ghost sm ux-rec" href={href({ name: 'create', path: ['record'] })} data-tip={t('st.record')} data-testid="composer-record">
+                <a className="btn ghost sm ux-rec" href={href({ name: 'create', path: ['record'] })} data-tip={t('create.start.recordTip')} data-testid="composer-record">
                   <Circle className="ico rec" />
                   {t('st.record')}
                 </a>
               )}
               <PlatformChip value={platforms} onChange={savePlatforms} saved={savedPf} onMakeDefault={makeDefault} />
-              <AiPickChip value={ai} onChange={setAi} testId="composer-ai" title={t('tai.composerTip')} />
               <ManyToggle on={many} onChange={setMany} />
               <span className="sp" />
               <span className="ux-kbdhint" aria-hidden>{keyHint('⌘↵')}</span>
@@ -410,7 +409,7 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
           </div>
         )}
         <HomeKeepCreating />
-        {!planning && !waitDl && (firstRun ? <FirstRunStarts onPick={(p) => fill(p)} onSample={() => void trySample()} /> : <Below fill={fill} addFile={(f) => setFiles((x) => [...new Set([...x, f])])} />)}
+        {!planning && !waitDl && (firstRun ? <FirstRunStarts onPick={(p) => fill(p)} onSample={() => void trySample()} starts={!createOn} /> : <Below fill={fill} addFile={(f) => setFiles((x) => [...new Set([...x, f])])} />)}
       </div>
     </div>
   );
@@ -477,7 +476,9 @@ function samePlatforms(a: string[], b: string[]): boolean {
 }
 
 // ---------------------------------------------------------------- first run
-function FirstRunStarts({ onPick, onSample }: { onPick: (prompt: string) => void; onSample: () => void }) {
+/** ``starts``: the eight starting points too - only without the Create flag (with it, the Start from row under the
+ * composer is Home's one row of starts and a second grid would repeat it). */
+function FirstRunStarts({ onPick, onSample, starts }: { onPick: (prompt: string) => void; onSample: () => void; starts: boolean }) {
   return (
     <>
       <button className="card ux-start ux-sample" onClick={onSample} data-testid="home-sample">
@@ -491,7 +492,7 @@ function FirstRunStarts({ onPick, onSample }: { onPick: (prompt: string) => void
         <span className="sp" />
         <span className="btn primary">{t('sample.try')}</span>
       </button>
-    <div className="ux-starts" data-testid="home-starts">
+    {starts && <div className="ux-starts" data-testid="home-starts">
       {STARTS.map((s) => (
         <button key={s.title} className="card ux-start" onClick={() => onPick(t(s.prompt))} data-testid="home-start">
           <span className="ic">
@@ -503,7 +504,7 @@ function FirstRunStarts({ onPick, onSample }: { onPick: (prompt: string) => void
           </span>
         </button>
       ))}
-    </div>
+    </div>}
     </>
   );
 }
@@ -541,6 +542,28 @@ function Below({ fill, addFile }: { fill: (p: string) => void; addFile: (path: s
     return runCards(studio ? st.rows.filter((r) => !mine(r.i) && !mine(r.r)) : null, live.filter((i) => !mine(i)), requests.filter((r) => !mine(r)));
   }, [studio, st.rows, live, requests, goals]);
   const waiting = items.filter((i) => i.queued).length;
+  // made and not scheduled or posted yet: one tile each with its next step (a goal's videos stay in its group)
+  const ready = useMemo<ReadyTileModel[]>(() => {
+    const ids = new Set(goals.map((g) => g.id));
+    const ofGoal = (i: HistoryItem | undefined) => !!i?.goal && ids.has(i.goal);
+    if (studio)
+      return st.rows
+        .filter((r) => r.group === 'ready' && r.kind !== 'request' && !r.header && !ofGoal(r.i))
+        .sort((a, b) => b.at - a.at)
+        .map((r) => ({
+          key: r.key,
+          title: r.kind === 'clip' ? plainClip(r.title, r.i ?? { name: r.project }, r.pos) : plainProject(r.i ?? { name: r.title }),
+          thumb: r.thumb,
+          duration: r.duration,
+          href: rowHref(r),
+          // checked already (approved / packaged): publishing is what is left, else she looks at it first
+          publish: r.clipState === 'approved' || r.clipState === 'packaged',
+        }));
+    return items
+      .filter((i) => !ofGoal(i) && i.kind === 'project' && itemPipeline(i, cal?.posts ?? []).state === 'ready')
+      .map((i) => ({ key: i.id, title: plainProject(i), thumb: i.thumb ?? null, duration: null, href: projectHref(i.id), publish: false }));
+  }, [studio, st.rows, items, cal, goals]);
+  const readyIds = useMemo(() => new Set(ready.map((r) => r.key)), [ready]);
   const signals = useMemo(() => homeSignals(sug ?? null, items, cal?.posts ?? [], mine), [sug, items, cal, mine]);
   const waits = [!data && 'history', !requestsLoaded && 'requests', !inbox.loaded && 'inbox', cal === null && calErr === null && 'calendar', sug === null && sugErr === null && 'suggestions', studio && !st.ready && 'videos'].filter(Boolean) as string[];
   // everything already known (Home seen before in this window, the app's lists loaded): no skeleton at all
@@ -555,13 +578,14 @@ function Below({ fill, addFile }: { fill: (p: string) => void; addFile: (path: s
     return () => window.clearTimeout(tm);
   }, [settled, !!data]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!settled) return <HomeSkeleton waits={waits} />;
-  const quiet = !inbox.items.length && !cards.length && !runGoals.length;
+  const quiet = !inbox.items.length && !cards.length && !runGoals.length && !ready.length;
   return (
     <>
       <HomeChips signals={signals} onPick={pick} />
       <DueBanner />
       <HomeInbox items={inbox.items} />
       <HomeRunning cards={cards} waiting={waiting} goals={runGoals} />
+      <HomeReady tiles={ready} studio={studio} />
       {quiet && <AllClear next={next ?? null} />}
       <HomeGoingOut posts={todays} />
       {!studio && items.length > 0 && (
@@ -575,7 +599,7 @@ function Below({ fill, addFile }: { fill: (p: string) => void; addFile: (path: s
           </div>
           <div className="ux-tiles">
             {items
-              .filter((i) => i.live?.state !== 'running')
+              .filter((i) => i.live?.state !== 'running' && !readyIds.has(i.id))
               .slice(0, 5)
               .map((i) => (
                 <ContinueTile key={i.id} i={i} />
@@ -583,8 +607,48 @@ function Below({ fill, addFile }: { fill: (p: string) => void; addFile: (path: s
           </div>
         </section>
       )}
-      {!items.length && <Empty title={t('projects.empty')} hint={t('home.firstTime')} />}
+      {!items.length && !requests.length && !runGoals.length && <Empty title={t('projects.empty')} hint={t('home.firstTime')} />}
     </>
+  );
+}
+
+interface ReadyTileModel {
+  key: string;
+  title: string;
+  thumb: string | null;
+  duration: number | null;
+  href: string;
+  publish: boolean;
+}
+
+/** Made, not scheduled yet: the video, and the one thing to do next (look at it, or publish it once checked). */
+function HomeReady({ tiles, studio }: { tiles: ReadyTileModel[]; studio: boolean }) {
+  if (!tiles.length) return null;
+  return (
+    <section className="ux-sec" data-testid="home-ready">
+      <div className="ux-sech">
+        <h2>{t('home.readyTitle')}</h2>
+        <span className="muted">{tiles.length}</span>
+        <span className="sp" />
+        <a className="ux-link" href={studio ? `${href({ name: 'studio' })}?f=ready` : href({ name: 'projects' })}>
+          {t('home.readyAll')} <ArrowRight className="ico" />
+        </a>
+      </div>
+      <div className="ux-runs">
+        {tiles.slice(0, 3).map((x) => (
+          <a key={x.key} className="card ux-run" href={x.href} data-testid="home-ready-tile" data-key={x.key}>
+            <Thumb src={x.thumb} className="ux-runth" />
+            <div className="tx">
+              <b className="clamp1">{x.title}</b>
+              <span className="muted clamp1">{[x.duration ? fmtClock(x.duration) : null, t('home.readyLine')].filter(Boolean).join(' · ')}</span>
+              <span className={`btn sm ${x.publish ? 'primary' : ''} ux-readygo`} data-testid="home-ready-action" data-action={x.publish ? 'publish' : 'review'}>
+                {t(x.publish ? 'home.readyPublish' : 'home.readyReview')}
+              </span>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -633,7 +697,7 @@ function ContinueTile({ i }: { i: HistoryItem }) {
           {i.counts?.total ? ` · ${Math.max(i.counts.done, i.counts.approved)}/${i.counts.total}` : ''}
         </span>
       </div>
-      <b className="clamp1">{i.name}</b>
+      <b className="clamp1">{plainProject(i)}</b>
       <span className="muted clamp1 ux-tline">
         <i className={`dot ${asks ? 'you' : s ?? ''}`} />
         {line}
@@ -656,7 +720,7 @@ export function ProjectTile({ i, onContext, note, posts }: { i: HistoryItem; onC
   return (
     <a className="pcard" href={projectHref(i.id)} onContextMenu={onContext} data-testid="project-card">
       <TileThumb i={i} />
-      <div className="t clamp1">{i.name}</div>
+      <div className="t clamp1">{plainProject(i)}</div>
       <div className="meta">
         <span className="clamp1">
           {tk(typeKey) === typeKey ? t('type.other') : tk(typeKey)} · {note ?? fmtAgo(i.updated)}

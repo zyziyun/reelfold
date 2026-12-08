@@ -58,3 +58,8 @@ button.ux-link { background: none; border: 0; padding: 0; font: inherit; font-we
 .ux-sfcv { width: 36px; height: 46px; border-radius: 6px; overflow: hidden; flex: none; background: var(--surface-3); }
 .ux-sfcv img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ux-sfcv .cr-art { height: 100%; aspect-ratio: auto; }
+
+/* Home's running cards say they open; the ready tiles carry their one next step */
+.ux-run .ux-runopen { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font-size: 13px; flex: none; }
+.ux-run .ux-runopen .ico { width: 13px; height: 13px; }
+.ux-run .ux-readygo { align-self: flex-start; margin-top: 4px; pointer-events: none; }

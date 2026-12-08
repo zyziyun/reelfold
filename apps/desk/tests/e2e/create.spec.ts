@@ -70,9 +70,10 @@ test.describe('Create on', () => {
     const start = page.getByTestId('home-start-from');
     await expect(start).toBeVisible({ timeout: 30000 });
     await expect(page.getByTestId('nav-create')).toHaveCount(0);
-    // five formats (record is its own start), write a script, record
+    // five formats (record is its own start), write a script; Record yourself is the composer's (once on Home)
     await expect(start.locator('a[data-testid^="create-fmt-"]')).toHaveCount(5);
-    await expect(page.getByTestId('home-start-record')).toHaveAttribute('href', '#/create/record');
+    await expect(page.getByTestId('home-start-record')).toHaveCount(0);
+    await expect(page.getByTestId('composer-record')).toHaveAttribute('href', '#/create/record');
     // nothing in progress yet: no Keep creating
     await expect(page.getByTestId('home-keep-creating')).toHaveCount(0);
     // a format opens the planner with it chosen; Create's pages light Home

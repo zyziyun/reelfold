@@ -3,8 +3,6 @@
 
 export const taskAiEn = {
   'tai.chipTip': 'The AI for this',
-  'tai.composerTip': 'The AI for this request',
-  'tai.runTip': 'The AI this request plans with',
   'tai.projectTip': 'This project’s AI (from its next AI step)',
   'tai.groupTip': 'The AI of every video in this group',
   'tai.videoTip': 'This video’s AI',
@@ -20,8 +18,6 @@ export const taskAiEn = {
 
 export const taskAiZh: Record<keyof typeof taskAiEn, string> = {
   'tai.chipTip': '这里用的 AI',
-  'tai.composerTip': '这次请求用的 AI',
-  'tai.runTip': '这次请求规划用的 AI',
   'tai.projectTip': '这个项目的 AI（从下一个 AI 步骤起）',
   'tai.groupTip': '这组所有视频用的 AI',
   'tai.videoTip': '这个视频用的 AI',
@@ -37,8 +33,6 @@ export const taskAiZh: Record<keyof typeof taskAiEn, string> = {
 
 export const taskAiFr: Record<keyof typeof taskAiEn, string> = {
   'tai.chipTip': 'L’IA utilisée ici',
-  'tai.composerTip': 'L’IA de cette demande',
-  'tai.runTip': 'L’IA qui planifie cette demande',
   'tai.projectTip': 'L’IA de ce projet (dès sa prochaine étape IA)',
   'tai.groupTip': 'L’IA de toutes les vidéos de ce groupe',
   'tai.videoTip': 'L’IA de cette vidéo',

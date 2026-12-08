@@ -34,9 +34,12 @@
 .ux-kbdhint { color: var(--text-faint); font-family: var(--font-mono); font-size: 13px; }
 .btn.ux-make { height: 38px; padding: 0 18px; border-radius: 10px; font-size: 15px; }
 .btn.ux-make:not(.primary) { background: var(--surface-2); border-color: transparent; color: var(--text-faint); opacity: 1; }
-.ux-pfchip-wrap { position: relative; min-width: 0; }
-.ux-pfchip { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px 0 6px; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--text); font-size: 14px; max-width: 360px; }
+/* the chip shrinks with the toolbar (its names end in …) and never runs under the next control */
+.ux-pfchip-wrap { position: relative; min-width: 0; max-width: 360px; }
+.ux-pfchip { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px 0 6px; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--text); font-size: 14px; max-width: 100%; min-width: 0; }
 .ux-pfchip:hover { background: var(--surface-3); }
+.ux-pfchip .clamp1 { min-width: 0; }
+.ux-pfchip .ux-pfics, .ux-pfchip .ico { flex: none; }
 .ux-pfchip.empty { padding-left: 10px; color: var(--text-muted); }
 .ux-pfchip .ico { color: var(--text-muted); width: 14px; height: 14px; }
 .ux-pfics { display: inline-flex; gap: 3px; }

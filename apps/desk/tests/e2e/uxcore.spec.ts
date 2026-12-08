@@ -684,7 +684,7 @@ test('Home quiet: All clear + Continue once nothing runs and nothing needs her',
   await shot('A2-home-quiet');
 });
 
-test('first run: no projects yet -> the starting points (8 with lesson and q&a)', async () => {
+test('first run: no projects yet -> one row of starts and the sample', async () => {
   const empty = path.join(tmp, 'empty');
   fs.mkdirSync(empty, { recursive: true });
   const app2 = await electron.launch({
@@ -699,13 +699,12 @@ test('first run: no projects yet -> the starting points (8 with lesson and q&a)'
       await window.desk.setSettings({ lang: 'en', theme: 'notebook-light' });
     });
     await p2.reload();
-    await expect(p2.getByTestId('home-starts')).toBeVisible({ timeout: 30000 });
-    await expect(p2.getByTestId('home-start')).toHaveCount(8); // + lesson clips, interview q&a (801678c)
-    await expect(p2.getByTestId('home-sample')).toBeVisible(); // "Try with a sample" above them on a first run
+    // one row of starts: the Start from row under the composer, and "Try with a sample" on a first run - no second
+    // grid of starting points repeating it
+    await expect(p2.getByTestId('home-sample')).toBeVisible({ timeout: 30000 });
+    await expect(p2.getByTestId('home-start-from')).toBeVisible();
+    await expect(p2.getByTestId('home-starts')).toHaveCount(0);
     await expect(p2.locator('.ux-hello h1')).toHaveText('What do you want to make?');
-    await p2.getByTestId('home-start').nth(1).click();
-    await expect(p2.getByTestId('composer-input')).not.toHaveValue('');
-    await p2.getByTestId('composer-input').fill('');
     await p2.screenshot({ path: path.join(SHOTS, 'A3-home-first-run.png') });
   } finally {
     await app2.close();

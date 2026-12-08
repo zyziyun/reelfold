@@ -20,7 +20,8 @@ import { platformName } from '../lib/platformName';
 import { useEngine } from '../lib/engine';
 import { homeSignals, type HomeSignal } from '../lib/homeSignals';
 import { inboxSub, inboxTitle } from '../lib/inboxView';
-import { liveText } from '../lib/liveStatus';
+import { freshEta, liveText } from '../lib/liveStatus';
+import { plainProject } from '../lib/plainTitle';
 import { clipHref, inboxHref, itemTarget, postHref, projectHref, reviewInRow, selHref } from '../lib/nav';
 import { href } from '../lib/router';
 import { useInbox } from '../lib/inbox';
@@ -341,6 +342,8 @@ interface RunCardModel {
   thumb: string | null;
   line: string;
   eta: number | null;
+  /** when the engine last said the eta (the card counts down from there, and drops it once stale) */
+  beat: number | null;
   progress: number | null;
   href: string;
   /** its state in the list's words (read out with the card) */
@@ -352,25 +355,34 @@ export function runCards(rows: StudioRow[] | null, live: HistoryItem[], requests
   if (rows) {
     return runningJobs(rows).map((r) => ({
       key: r.key,
-      title: r.kind === 'request' ? r.title || t('home.planningRow') : (r.i?.name ?? r.title),
+      title: r.kind === 'request' ? r.title || t('home.planningRow') : plainProject(r.i ?? { name: r.title }),
       thumb: r.kind === 'request' ? null : (r.i?.thumb ?? r.thumb),
       // what it is doing in words ("Cutting clip 3 of 8"), else the step it is at
       line: r.kind === 'request' ? t('home.planningRow') : liveText(r.i?.live) || t(`hub.step.${r.p.current}` as MessageKey),
       eta: r.p.eta ?? null,
+      beat: r.i?.live?.heartbeat ?? null,
       progress: r.kind === 'request' ? null : (r.p.progress ?? null),
       href: rowHref(r),
       status: 'run' as Status4,
     }));
   }
   return [
-    ...requests.filter((r) => r.state === 'running').map((r) => ({ key: `r:${r.id}`, title: r.name || r.prompt || t('home.planningRow'), thumb: null, line: t('home.planningRow'), eta: null, progress: null, href: selHref(r.id), status: 'run' as Status4 })),
+    ...requests.filter((r) => r.state === 'running').map((r) => ({ key: `r:${r.id}`, title: r.name || r.prompt || t('home.planningRow'), thumb: null, line: t('home.planningRow'), eta: null, beat: null, progress: null, href: selHref(r.id), status: 'run' as Status4 })),
     ...live
       .filter((i) => i.live?.state === 'running')
-      .map((i) => ({ key: i.id, title: i.name, thumb: i.thumb, line: liveText(i.live) || t('status.running'), eta: i.live?.eta ?? null, progress: i.live?.progress ?? null, href: projectHref(i.id), status: (itemStatus(i) ?? 'run') as Status4 })),
+      .map((i) => ({ key: i.id, title: plainProject(i), thumb: i.thumb, line: liveText(i.live) || t('status.running'), eta: i.live?.eta ?? null, beat: i.live?.heartbeat ?? null, progress: i.live?.progress ?? null, href: projectHref(i.id), status: (itemStatus(i) ?? 'run') as Status4 })),
   ];
 }
 
 export function HomeRunning({ cards, waiting, goals = [] }: { cards: RunCardModel[]; waiting: number; goals?: Goal[] }) {
+  // the time left counts down between the engine's updates (and goes once it is stale)
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  const ticking = cards.some((c) => c.eta);
+  useEffect(() => {
+    if (!ticking) return;
+    const tm = window.setInterval(() => setNow(Date.now() / 1000), 15000);
+    return () => window.clearInterval(tm);
+  }, [ticking]);
   if (!cards.length && !waiting && !goals.length) return null;
   // the Studio opens on the first running job with every running job tiled over its page
   const watch = () => {
@@ -411,7 +423,13 @@ export function HomeRunning({ cards, waiting, goals = [] }: { cards: RunCardMode
                     {c.line}
                   </span>
                   <span className="sp" />
-                  {c.eta ? <span className="num">{t('hd.left', { t: fmtMinutes(Math.max(1, Math.round(c.eta / 60))) })}</span> : null}
+                  {(() => {
+                    const left = freshEta(c.eta, c.beat, now);
+                    return left ? <span className="num">{t('hd.left', { t: fmtMinutes(Math.max(1, Math.round(left / 60))) })}</span> : null;
+                  })()}
+                  <span className="ux-runopen">
+                    {t('home.runOpen')} <ArrowRight className="ico" />
+                  </span>
                 </div>
                 <div className={`bar ${c.progress == null ? 'indet' : ''}`}>
                   <i style={{ width: `${Math.max(4, Math.round((c.progress ?? 0.3) * 100))}%` }} />

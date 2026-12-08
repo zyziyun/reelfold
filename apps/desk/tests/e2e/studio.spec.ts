@@ -303,13 +303,12 @@ test('with the Studio on, Home starts Create: the formats, a script, Record your
   await page.evaluate(() => window.desk.setSettings({ lang: 'en' }));
   await page.reload();
   await page.waitForURL(/^app:\/\/desk\//);
-  // the Start from row's record and the composer's open the recorder; its page lights Home
-  await page.getByTestId('home-start-record').click();
-  await expect(page).toHaveURL(/#\/create\/record/);
-  await expect(page.getByTestId('nav-home')).toHaveAttribute('aria-current', 'page');
-  await page.evaluate(() => (location.hash = '#/home'));
+  // Record yourself is on Home once (the composer's, not again in the Start from row); its page lights Home
+  await expect(page.getByTestId('home-start-record')).toHaveCount(0);
+  await expect(page.getByText('Record yourself', { exact: true })).toHaveCount(1);
   await page.getByTestId('composer-record').click();
   await expect(page).toHaveURL(/#\/create\/record/);
+  await expect(page.getByTestId('nav-home')).toHaveAttribute('aria-current', 'page');
 });
 
 test('a saved recording stays selected when its generation request is slow to appear', async () => {
