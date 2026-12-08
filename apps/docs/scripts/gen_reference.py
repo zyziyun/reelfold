@@ -160,9 +160,29 @@ def source_note(rel: str) -> str:
             "the same file the engine and the Claude Code skill read.\n:::\n\n")
 
 
+# An inline code span such as `src="v1234"` is rendered as <code>src="v1234"</code> with the quotes unescaped, and link
+# crawlers read that text as a real src / href attribute (a relative link that 404s). Such spans are written as raw
+# <code> with &quot; (no curly quotes) and an invisible <wbr> between = and the quote (the renderer turns &quot; back
+# into a plain quote), which looks the same; scripts/check-links.mjs fails on any span that slips through.
+_ATTR_SPAN = re.compile(r"(?<!`)`([^`\n]*\b(?:src|href)=\"[^`\n]*)`(?!`)")
+
+
+def escape_attr_spans(md: str) -> str:
+    out, in_code = [], False
+    for line in md.splitlines():
+        if line.lstrip().startswith("```"):
+            in_code = not in_code
+        if not in_code:
+            line = _ATTR_SPAN.sub(
+                lambda m: "<code>" + m.group(1).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;").replace("=&quot;", "=<wbr>&quot;").replace("...", "&#46;&#46;&#46;").replace("--", "-&#45;").replace("'", "&#39;") + "</code>",
+                line)
+        out.append(line)
+    return "\n".join(out)
+
+
 def write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text.rstrip() + "\n", encoding="utf-8")
+    path.write_text(escape_attr_spans(text).rstrip() + "\n", encoding="utf-8")
     print("wrote", path.relative_to(DOCS))
 
 

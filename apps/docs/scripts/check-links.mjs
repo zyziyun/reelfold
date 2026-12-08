@@ -34,8 +34,19 @@ const broken = [];
 let checked = 0;
 for (const file of files) {
   if (file.endsWith('404.html')) continue; // the 404 page's language links are relative to the missing URL
-  const html = readFileSync(file, 'utf8').replace(/<(code|pre)\b[\s\S]*?<\/\1>/g, '');
+  const raw = readFileSync(file, 'utf8');
+  const html = raw.replace(/<(code|pre)\b[\s\S]*?<\/\1>/g, '');
   const pagePath = BASE + '/' + relative(dist, dirname(file)).split('\\').join('/') + '/';
+  // Text inside <code> such as src="v1234" keeps its quotes unescaped, and link crawlers follow it as a real
+  // attribute. A relative one is a broken link for them: gen_reference.py writes such spans with &quot;, and any
+  // that slips through (or is hand-written in a page) fails here.
+  for (const c of raw.matchAll(/<code\b[^>]*>([^<]*)<\/code>/g)) {
+    for (const m of c[1].matchAll(/(?:^|[\s(\[,])(?:href|src)="([^"]+)"/g)) {
+      const url = m[1];
+      if (/^(https?:|mailto:|data:|#|\/)/.test(url)) continue;
+      broken.push(`${relative(dist, file)} -> ${posix.normalize(posix.join(pagePath, url))} (attribute-like text in <code>; write it with &quot;)`);
+    }
+  }
   for (const m of html.matchAll(/\s(?:href|src)="([^"]+)"/g)) {
     let url = m[1].replace(/&amp;/g, '&');
     if (/^(https?:|mailto:|data:|javascript:)/.test(url)) {
