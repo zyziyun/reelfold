@@ -235,7 +235,7 @@ for (const [lang, clip] of [['en', 'A_换圈子'], ['zh-CN', 'B_底气']] as con
     await expect(ex.getByTestId('export-row')).toHaveCount(2);
     await expect(ex.getByTestId('export-stop')).toBeVisible();
     await expect(ex.locator('[data-testid=export-row][data-done="1"]')).toHaveCount(2, { timeout: 20000 });
-    await expect(ex.getByTestId('export-state')).toContainText(/re-encode|重新编码/);
+    await expect(ex.getByTestId('export-state')).toContainText(/All versions are ready|所有版本都好了/);
     expect((await api(clip)).exports.map((e: { target: string }) => e.target)).toContain('tiktok:vertical');
   });
 
