@@ -17,7 +17,7 @@ import { useCreateEnabled, useExperimental } from '../create/flag';
 import { useWeekPlan } from '../weekplan/useWeekPlan';
 import { PlatformChip } from './Home';
 import { ManyToggle } from './ManyToggle';
-import { useAi } from '../lib/ai';
+import { aiState, refreshStatus, rowOf, useAi } from '../lib/ai';
 import { cleanAi, effectiveAi } from '../../../shared/projectAi';
 import { errText } from './msg';
 import { useUi } from './ui';
@@ -110,7 +110,11 @@ export function Composer({ compact = false, autoFocus = false, onSent, onClose }
       const auto = (await window.desk.getSettings()).autopilot !== false && !reviewPlan;
       const chosenRoutes = aiRoutes ?? await window.desk.ai.routes();
       // the AI is chosen in Settings only: the request keeps the default it was sent with
-      const pickedAi = cleanAi(effectiveAi(null, chosenRoutes.routes));
+      const chosen = cleanAi(effectiveAi(null, chosenRoutes.routes));
+      // a provider that is not connected (no CLI signed in, no key) is not this request's AI: the project would
+      // claim it ("ai: claude-code") while every step runs on the rules
+      if (chosen && !aiState().status) await refreshStatus({ probe: false }).catch(() => undefined);
+      const pickedAi = chosen && rowOf(aiState().status, chosen.provider)?.ready !== false ? chosen : null;
       const r = await client.startIntake(p.prompt, p.files, platforms ?? undefined, getLang(), {
         mode: auto ? 'autopilot' : 'ask',
         sampleName: p.sample ? t('sample.projectName') : undefined,
