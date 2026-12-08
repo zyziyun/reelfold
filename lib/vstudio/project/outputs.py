@@ -2887,10 +2887,20 @@ def _rule_ops(text, dur, ctx=None):
     m = re.search(r"(?:去掉|剪掉|删掉|cut)\s*(?:结尾|最后|the last)\s*(\d+(?:\.\d+)?)\s*(?:秒|s)", text, re.I)
     if m:
         ops.append(dict(op="trim", end=max(0.0, dur - float(m.group(1)))))
-    for word, tgt in (("小红书", "xiaohongshu:vertical"), ("抖音", "douyin:vertical"), ("b站", "bilibili:horizontal"),
-                      ("youtube", "youtube:horizontal"), ("视频号", "douyin:vertical"), ("3:4", "xiaohongshu:vertical"),
-                      ("9:16", "douyin:vertical"), ("16:9", "youtube:horizontal")):
-        if word in text.lower() and re.search(r"导出|export|发|版本|做一个|出一版", text, re.I):
+    # a version for a platform: "TikTok version", "a Shorts version", "export for Reels", 出抖音版 (each in its own
+    # profile's shape; "YouTube Shorts" is the Shorts one, not also the 16:9 YouTube)
+    low = text.lower()
+    if re.search(r"导出|export|发|版本|版|做一个|出一版|version", text, re.I):
+        named = [tgt for word, tgt in ((r"小红书|xiaohongshu|rednote", "xiaohongshu:vertical"),
+                                       (r"抖音|douyin", "douyin:vertical"), (r"b站|bilibili", "bilibili:horizontal"),
+                                       (r"\btik\s?tok\b", "tiktok:vertical"), (r"\bshorts\b", "youtube-shorts:vertical"),
+                                       (r"\breels?\b|instagram", "instagram:reels"),
+                                       (r"youtube(?!\s*shorts)", "youtube:horizontal"), (r"视频号", "douyin:vertical"))
+                 if re.search(word, low)]
+        if not named:                                 # a bare shape: "a 9:16 version"
+            named = [tgt for word, tgt in (("3:4", "xiaohongshu:vertical"), ("9:16", "douyin:vertical"),
+                                           ("16:9", "youtube:horizontal")) if word in low]
+        for tgt in dict.fromkeys(named):
             ops.append(dict(op="export_add", target=tgt))
     if re.search(r"配色|主题|风格|颜色|色调|高级|好看|品味|丑|黑白|夜间|深色|柔和|低饱和|红色|小红书红|theme|palette", text, re.I):
         from vstudio import theme as TH

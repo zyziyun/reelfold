@@ -2222,9 +2222,14 @@ def propose(doc, prompt, context=None):
         t = round(min(dur * 0.3, 8.0), 2) if dur else 0
         add(dict(op="cover", t=t, text=(doc.get("post") or {}).get("title") or doc.get("title") or ""),
             _m("op-cover", "new cover", "换封面", t=t), _m("why-cover", "a clearer frame", "换一帧更清楚的"))
-    if re.search(r"抖音|9[:：比]16|竖屏|douyin", p, re.I):
-        add(dict(op="export_add", target="9:16"), _m("op-export-add", "add 9:16", "加 9:16 版本", target="9:16"),
-            _m("why-douyin", "Douyin and Channels use 9:16", "抖音 / 视频号用 9:16"))
+    # a vertical version: in the named platform's own profile (TikTok, Shorts, Reels), else the plain 9:16
+    vert = [tg for rx, tg in ((r"\btik\s?tok\b", "tiktok:vertical"), (r"\bshorts\b", "youtube-shorts:vertical"),
+                              (r"\breels?\b|instagram", "instagram:reels")) if re.search(rx, p, re.I)]
+    if not vert and re.search(r"抖音|9[:：比]16|竖屏|douyin", p, re.I):
+        vert = ["9:16"]
+    for tg in vert:
+        add(dict(op="export_add", target=tg), _m("op-export-add", "add 9:16", "加 9:16 版本", target=tg),
+            _m("why-douyin", "Shorts, TikTok and Reels use 9:16", "抖音 / 视频号用 9:16"))
     if re.search(r"推近|放大|zoom", p, re.I):
         hit = _find_word(words, quoted[0]) if quoted else None
         t = hit[0] if hit else (dur / 2 if dur else 0)
@@ -2267,6 +2272,6 @@ def propose(doc, prompt, context=None):
         add(dict(op="loudness", lufs=float(m.group(1))), _m("op-loudness", "louder", "调整响度", lufs=float(m.group(1))),
             _m("why-style", "as asked", "按你说的调整"))
     if not props and not warnings:
-        warnings.append(_m("not-understood", "try: start at “…”, tighter, pop “…”, new cover, Douyin version",
+        warnings.append(_m("not-understood", "try: start at “…”, tighter, pop “…”, new cover, TikTok version",
                            "这句我还没看懂。可以试试：从「…」开始 / 再紧凑一点 / 把「…」弹出来 / 换个封面 / 出抖音版"))
     return dict(summary=None, proposals=props, dropped=[], warnings=warnings, engine="desk")

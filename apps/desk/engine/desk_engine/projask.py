@@ -567,7 +567,7 @@ class ProjectAsk:
                       reason=reason, targets=stems, rule=True, paths=_desk_paths(e, blocked, cls, zh))
         has = [g for g in groups if g["proposals"]]
         answer = "mixed" if has and nr else "changes" if has else "needs_rerender" if nr else "nothing"
-        warnings = [] if has or nr else [_m("not-understood", "try: tighter, 1.2x, a progress bar, a Douyin version",
+        warnings = [] if has or nr else [_m("not-understood", "try: tighter, 1.2x, a progress bar, a TikTok version",
                                             "这句我还没看懂。可以试试：再紧凑一点 / 1.2 倍速 / 加进度条 / 出抖音版")]
         self._finish(j, dict(answer=answer, groups=groups, needs_rerender=nr, summary=None, warnings=warnings,
                              provider="rules", model=None, fallback=None, cost_usd=0.0,
