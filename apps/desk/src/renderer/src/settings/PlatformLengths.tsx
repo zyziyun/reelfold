@@ -67,7 +67,7 @@ export function VideoLengthGroup({ chosen }: { chosen: string[] | null }) {
       action={
         chosen?.length && mine.length < doc.platforms.length ? (
           <button className="s2-link" onClick={() => setAll(!all)} data-testid="video-length-all">
-            {all ? t('pls.mine') : t('pls.all', { n: doc.platforms.length })}
+            {all ? t('pls.mine') : t('pls.all')}
           </button>
         ) : undefined
       }
