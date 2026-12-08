@@ -963,7 +963,13 @@ def _arg_project(a):
 
 
 def main(argv=None):
-    a = build_parser().parse_args(argv)
+    args = sys.argv[1:] if argv is None else list(argv)
+    if args[:1] == ["--version"]:                      # the desk's start-up handshake (vstudio.project.API_VERSION)
+        from . import API_VERSION
+        info = dict(api_version=API_VERSION, engine="vstudio")
+        print(json.dumps(info) if "--json" in args else f"vstudio.project api {API_VERSION}")
+        return 0
+    a = build_parser().parse_args(args)
     with _project_env(_arg_project(a)):
         return _main(a)
 

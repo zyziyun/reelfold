@@ -20,6 +20,13 @@ refresh), home (projects registry, series), inbox, calendar, adapters/ (thin per
 existing workflow scripts and lib APIs). Docs: references/PROJECTS.md.
 """
 
+# The contract the desk sidecar (apps/desk/engine) is written against: the ``output`` verbs (list, show, edit,
+# render, undo, redo, revert, chat, preview-edl, ``--by``, ``ai --context``), ``ai``, ``deliver`` and the JSON shapes in
+# references/OUTPUT_EDIT.md. Bump it with any change the sidecar must follow, together with
+# ``desk_engine.handshake.ENGINE_API_VERSION``; the sidecar refuses to start against another version.
+#     python -m vstudio.project --version --json   -> {"api_version": N, "engine": "vstudio"}
+API_VERSION = 1
+
 
 def touch(d, recipe=None, title=None, outputs=None, **kw):
     """Register a job folder for the desk app and report its live status (see works.touch)."""
