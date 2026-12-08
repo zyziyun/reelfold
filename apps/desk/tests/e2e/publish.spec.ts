@@ -60,11 +60,11 @@ test('the top-left is the app, not a workspace; no client screens', async () => 
   await expect(page.getByTestId('projects-client')).toHaveCount(0);
   await hash('#/settings/advanced');
   await expect(page.getByTestId('settings-nav')).toBeVisible();
-  await expect(page.locator('nav.side')).not.toContainText(/All projects|全部项目/); // Settings has its own sub-nav
+  await expect(page.getByTestId('settings-nav')).not.toContainText(/All projects|全部项目/); // the settings sub-nav lists only sections
   await expect(page.getByTestId('agency-toggle')).toHaveCount(0);
   await expect(page.getByTestId('open-clients')).toHaveCount(0);
-  await page.getByTestId('settings-back').click();
-  await expect(page.getByTestId('projects')).toBeVisible(); // back to where she was
+  await page.getByTestId('nav-projects').click();
+  await expect(page.getByTestId('projects')).toBeVisible(); // the sidebar stays in Settings
   await hash('#/clients'); // the retired client screens land on Home
   await expect(page.getByTestId('home')).toBeVisible();
   await hash('#/settings/accounts');

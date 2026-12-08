@@ -1,8 +1,8 @@
-// Settings = direction A of ux/settings-redesign: the app sidebar becomes the settings sub-nav (Back to Reelfold,
-// General / AI / Publishing / Advanced with status dots, the version at the bottom), each section a short page of
-// macOS-style rows. Every control applies at once; nothing has a Save button.
+// Settings inside the app shell: the app sidebar stays, the sections are a second column (General / AI / Publishing /
+// Advanced with status dots, the version at the bottom), each section a short page of macOS-style rows. Every control
+// applies at once; nothing has a Save button.
 import { useCallback, useEffect, useState } from 'react';
-import { AudioLines, Clapperboard, ChevronLeft, Music, Send, Settings2, Sparkles, Stamp, Wrench } from 'lucide-react';
+import { AudioLines, Clapperboard, Music, Send, Settings2, Sparkles, Stamp, Wrench } from 'lucide-react';
 import { useExperimental } from '../create';
 import { VideoGenSection } from '../create/settings/VideoGenSection';
 import type { SettingsMsg } from '../../../shared/deskApi';
@@ -121,19 +121,9 @@ export function SettingsShell({ section, sub, onChange }: { section: string; sub
     [onChange],
   );
   const cur = sections.find((x) => x.id === section) ?? sections[0];
-  let back = '#/';
-  try {
-    back = sessionStorage.getItem(BACK) || '#/';
-  } catch {
-    /* private mode */
-  }
   return (
-    <div className="v4 app s2">
-      <nav className="side s2-nav" aria-label={t('s2.title')} data-testid="settings-nav">
-        <a className="s2-backlink" href={back} data-testid="settings-back">
-          <ChevronLeft className="ico" />
-          {t('s2.back')}
-        </a>
+    <div className="s2 s2-embed" data-testid="settings-shell">
+      <nav className="s2-nav" aria-label={t('s2.title')} data-testid="settings-nav">
         <h2 className="s2-navtitle">{t('s2.title')}</h2>
         {sections.map((x) => (
           <NavItem key={x.id} s={x} on={x.id === cur?.id} />
@@ -141,9 +131,9 @@ export function SettingsShell({ section, sub, onChange }: { section: string; sub
         <div className="grow" />
         <VersionLine />
       </nav>
-      <main className="main">
+      <div className="s2-main">
         {s && cur ? <Body s={cur} fallback={sections[0]} ctx={{ settings: s, save, onChange: change, sub }} /> : null}
-      </main>
+      </div>
     </div>
   );
 }
