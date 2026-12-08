@@ -152,6 +152,9 @@ def run_cleanup(ctx):
     from vstudio import cleanup as C
     p, src = ctx.params, _src(ctx.job)
     tr = ctx.inputs["asr"]["transcript"]
+    if not C.load_words(tr):                          # a muted or wrong microphone: nothing to cut or caption. The
+        from .thfolder import NO_SPEECH, NoSpeechError  # same failure as the vtrack path (stage-no-speech, check-mic)
+        raise NoSpeechError(f"{NO_SPEECH} ({os.path.basename(str(tr))}: no words)")
     prof = p.get("cleanup_profile")
     prof = None if prof in (None, "off") else prof
     rng = p.get("range")
