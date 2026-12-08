@@ -52,7 +52,8 @@ export function rowActions(x: ActionTarget): RowAction[] {
   if (i.archived) return [...out, 'restore', 'delete'];
   const going = busy(i);
   if (going && (i.pilot || i.queued)) out.push('stop'); // a run the desk started (an outside one is its own)
-  if (!going && (i.stopped || i.failure)) out.push('retry');
+  // no speech in the recording: a retry would hear the same silence (the row's own page says to record again)
+  if (!going && (i.stopped || i.failure) && i.failure?.code !== 'stage-no-speech') out.push('retry');
   if (!going) out.push('archive');
   if (!going) out.push('delete');
   return out;

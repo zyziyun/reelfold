@@ -83,7 +83,9 @@ _TOOLS = (
 _KNOWN = ((re.compile(r"no '## Line N' blocks in SCRIPT\.md|SCRIPT\.md is not in the script format"),
            "stage-script-format", "draft-script"),
           # the launch kit's settings miss something the video needs (vstudio.launch: "launch-kit config: ...")
-          (re.compile(r"launch-kit config:"), "stage-launch-config", "ask-fix-config"))
+          (re.compile(r"launch-kit config:"), "stage-launch-config", "ask-fix-config"),
+          # a talking-head recording with no speech in it (batch.thfolder NO_SPEECH): check the mic, record again
+          (re.compile(r"no speech was heard in this recording"), "stage-no-speech", "check-mic"))
 
 
 # the app's free voice (Kokoro) / free Chinese voice (Qwen3-TTS) before its one-time download
@@ -232,7 +234,7 @@ def tool_failure(text):
     app caused (APP_BUG: no such filter / unknown encoder ...) -> {code: "app-bug", params: {}}; ffmpeg could not
     open / read an input -> media_failure(); else None.
     fix: brew-reinstall-node | install-node | reinstall-app | install-ffmpeg | draft-script | download-voice |
-    rephrase-line."""
+    rephrase-line | check-mic."""
     t = str(text or "")
     low = t.lower()
     key = key_failure(t) or voice_failure(t) or voice_dropped(t)

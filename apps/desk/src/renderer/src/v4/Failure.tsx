@@ -15,6 +15,9 @@ import { openReport } from '../support/Support';
 import { useUi } from './ui';
 import { redactClip } from '../../../shared/redact';
 
+/** failures a Try again would only repeat (no speech in the recording): the fix is outside the run */
+export const NO_RETRY = new Set(['stage-no-speech']);
+
 const AI = new Set(['ai-login', 'ai-quota', 'ai-timeout', 'ai-missing', 'ai-region', 'ai-needs-model']);
 
 const TOOL_NAMES: Record<string, string> = { node: 'Node.js', ffmpeg: 'ffmpeg', ffprobe: 'ffprobe', npx: 'Node.js (npx)' };
@@ -128,12 +131,21 @@ export function FailureActions({ item, failure, primary = true, onDone, only = f
       {t('fail.addKey', { service: String(failure.params?.service ?? '') || t('fail.keyService') })}
     </button>
   );
+  // nothing was said in the recording: trying again would hear the same silence, recording again is the fix
+  const recordAgain = (
+    <button className={p} onClick={() => (location.hash = '#/create/record')} data-testid="fail-record-again">
+      {t('fail.recordAgain')}
+    </button>
+  );
   // one button: the step that fixes it (a model to connect, a key to add), else Sign in / Try again
   if (only && (failure.code === 'ai-needs-model' || failure.code === 'ai-region')) return settings;
   if (only && failure.code === 'ai-key-missing') return addKey;
+  if (only && NO_RETRY.has(failure.code)) return recordAgain;
   return (
     <>
-      {failure.code === 'ai-login' || failure.code === 'ai-missing' ? (
+      {NO_RETRY.has(failure.code) ? (
+        recordAgain
+      ) : failure.code === 'ai-login' || failure.code === 'ai-missing' ? (
         <button className={p} onClick={() => go({ name: 'aiAccounts', focus: failure.provider ?? undefined })} data-testid="fail-login">
           {t('fail.login')}
         </button>

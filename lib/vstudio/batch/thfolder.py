@@ -38,6 +38,15 @@ VDIR = os.path.join(ROOT, "workflows", "talkinghead", "scripts", "vertical")
 LIB = os.path.join(ROOT, "lib")
 
 
+# the words proctail.tool_failure knows (code ``stage-no-speech``): the app says no speech was heard, to check the
+# microphone and record again, and offers no Try again (it would hear the same silence)
+NO_SPEECH = "no speech was heard in this recording"
+
+
+class NoSpeechError(ValueError):
+    """The recording has no speech to cut (a muted or wrong microphone, a silent clip)."""
+
+
 def _th(spec):
     return dict(spec.get("talkinghead") or {})
 
@@ -118,7 +127,7 @@ def edit_list(whisper, profile=None, rng=None, dur=None):
     index)."""
     rows = _rows(whisper, rng, dur)
     if not rows:
-        raise ValueError(f"{whisper}: no sentences (silent clip?)")
+        raise NoSpeechError(f"{NO_SPEECH} ({os.path.basename(str(whisper))}: no sentences)")
     head = "# written by vstudio.batch talkinghead-folder: every whisper sentence kept (sid = index)\n"
     if profile:
         head += f"PROFILE = {profile!r}\n"

@@ -82,6 +82,10 @@ describe('row actions', () => {
     // a run started outside the desk: nothing to stop from here, and it is not archived while it runs
     expect(rowActions(P(item('o', { live: { state: 'running' } as HistoryItem['live'] })))).toEqual(['open-folder', 'rename']);
     expect(rowActions(P(item('s', { stopped: NOW })))).toEqual(['open-folder', 'rename', 'retry', 'archive', 'delete']);
+    // no speech in the recording: a retry would hear the same silence, so it is not offered
+    const silent = { state: 'failed', code: 'stage-no-speech', provider: null, stage: 'cleanup', at: 1, error: 'x' } as NonNullable<HistoryItem['failure']>;
+    expect(rowActions(P(item('m', { failure: silent })))).toEqual(['open-folder', 'rename', 'archive', 'delete']);
+    expect(rowActions(P(item('f', { failure: { ...silent, code: 'stage' } })))).toEqual(['open-folder', 'rename', 'retry', 'archive', 'delete']);
     expect(rowActions(P(item('w', { kind: 'work' })))).toEqual(['open-folder', 'rename', 'archive', 'delete']);
     expect(rowActions(P(item('b', { kind: 'batch' })))).toEqual(['open-folder', 'rename', 'archive', 'delete']);
     expect(rowActions(P(item('z', { archived: true })))).toEqual(['open-folder', 'rename', 'restore', 'delete']);
