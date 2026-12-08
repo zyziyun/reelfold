@@ -17,7 +17,7 @@ export const publishBoardEn = {
   'pb.confirm': '{n, plural, one {Confirm # post} other {Confirm # posts}}',
   'pb.confirmHint': 'Hands this week’s posts to Reelfold: at each time it fills the upload form, you press publish.',
 
-  'pb.nl.ph': 'Describe a schedule — e.g. “every weekday at 8 pm on RedNote”',
+  'pb.nl.ph': 'Describe a schedule, for example “every weekday at 8 pm on TikTok”',
   'pb.nl.go': 'Preview',
   'pb.nl.reading': 'Reading your schedule…',
   'pb.nl.summary': '{n, plural, one {# new post} other {# new posts}} on {platforms} · {days} at {time}',
@@ -36,7 +36,7 @@ export const publishBoardEn = {
   'pb.nl.edit': 'Edit plan',
   'pb.nl.apply': '{n, plural, one {Apply # post} other {Apply # posts}}',
   'pb.nl.applied': '{n, plural, one {Scheduled # post} other {Scheduled # posts}}',
-  'pb.nl.not_understood': 'I couldn’t read a schedule in that. Try “every weekday at 8 pm on RedNote, not on weekends”.',
+  'pb.nl.not_understood': 'I couldn’t read a schedule in that. Try “every weekday at 8 pm on TikTok, not on weekends”.',
   'pb.nl.no_clips': 'There are no clips waiting to schedule.',
   'pb.nl.no_days': 'No days are left in that week for this rule.',
 
@@ -333,7 +333,7 @@ export const publishBoardFr: Record<PbKey, string> = {
   'pb.confirm': '{n, plural, one {Confirmer # publication} other {Confirmer # publications}}',
   'pb.confirmHint': 'Confie les publications de la semaine à Reelfold : à chaque heure il remplit le formulaire, vous appuyez sur publier.',
 
-  'pb.nl.ph': 'Décrivez un planning — p. ex. « en semaine à 20 h sur RedNote »',
+  'pb.nl.ph': 'Décrivez un planning, p. ex. « en semaine à 20 h sur TikTok »',
   'pb.nl.go': 'Aperçu',
   'pb.nl.reading': 'Lecture de votre planning…',
   'pb.nl.summary': '{n, plural, one {# nouvelle publication} other {# nouvelles publications}} sur {platforms} · {days} à {time}',
@@ -352,7 +352,7 @@ export const publishBoardFr: Record<PbKey, string> = {
   'pb.nl.edit': 'Modifier',
   'pb.nl.apply': '{n, plural, one {Appliquer # publication} other {Appliquer # publications}}',
   'pb.nl.applied': '{n, plural, one {# publication programmée} other {# publications programmées}}',
-  'pb.nl.not_understood': 'Je n’ai pas compris ce planning. Essayez « tous les soirs à 20 h sur RedNote, pas le week-end ».',
+  'pb.nl.not_understood': 'Je n’ai pas compris ce planning. Essayez « tous les soirs à 20 h sur TikTok, pas le week-end ».',
   'pb.nl.no_clips': 'Aucun clip à programmer.',
   'pb.nl.no_days': 'Il ne reste aucun jour dans cette semaine pour cette règle.',
 
