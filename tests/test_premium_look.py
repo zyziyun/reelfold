@@ -149,7 +149,7 @@ def test_captions_are_one_language_per_platform(monkeypatch):
     assert not S.bilingual_wanted("Narrate in English for YouTube")
     assert OR.mono_caption("夜幕下的西雅图\nSeattle at night", None, "en") == "Seattle at night"
     assert OR.mono_caption("Seattle at night", "夜幕下的西雅图", "zh") == "夜幕下的西雅图"
-    assert OR.mono_caption("Seattle at night", "夜幕下的西雅图", "zh", both=True) == "Seattle at night"
+    assert OR.mono_caption("Seattle at night", "夜幕下的西雅图", "zh", both=True) == "Seattle at night\n夜幕下的西雅图"
     # Han characters in Japanese do not make that line Chinese. Without labelled
     # alternatives, preserve the supplied text instead of guessing its language.
     assert OR.mono_caption("日本語の説明\nAPI", None, "ja") == "日本語の説明\nAPI"
