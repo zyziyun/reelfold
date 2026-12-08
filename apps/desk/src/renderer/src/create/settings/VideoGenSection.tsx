@@ -69,8 +69,9 @@ export function VideoGenSection({ onSettings }: { onSettings?: (s: SettingsMsg) 
   const stored = spend.data?.cap ?? null;
   const used = spend.data?.used ?? 0;
   const m = money();
-  // in dollars a yuan cap (the ¥300 default, a yuan choice) shows as the nearest dollar choice ("$50", never "$42"),
-  // and that choice is what gets stored, so the limit kept is the one she sees (here and on the Create page)
+  // in dollars a yuan cap (the ¥300 default, a yuan choice) shows as the dollar choice at or below it ("$15", never
+  // "$42": the limit never goes up silently), and that choice is what gets stored, so the limit kept is the one she
+  // sees (here and on the Create page)
   const cap = m.zh ? stored : snapCap(stored, USD_CAPS_CNY);
   useEffect(() => {
     if (!c || m.zh || stored === null || cap === null || cap === stored) return;

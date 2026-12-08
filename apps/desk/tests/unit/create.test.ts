@@ -80,13 +80,16 @@ describe('CreateClient', () => {
     expect(usdOf(null)).toBe('$–');
   });
 
-  it('snaps a saved yuan cap to the nearest dollar choice (never "$42")', () => {
-    expect(snapCap(300, USD_CAPS_CNY)).toBe(355);
-    expect(usdOf(snapCap(300, USD_CAPS_CNY))).toBe('$50');
-    expect(usdOf(snapCap(100, USD_CAPS_CNY))).toBe('$15');
+  it('snaps a saved yuan cap down to a dollar choice (never "$42", never a higher limit)', () => {
+    expect(snapCap(300, USD_CAPS_CNY)).toBe(106.5);
+    expect(usdOf(snapCap(300, USD_CAPS_CNY))).toBe('$15');
     expect(usdOf(snapCap(500, USD_CAPS_CNY))).toBe('$50');
-    expect(usdOf(snapCap(1000, USD_CAPS_CNY))).toBe('$150');
+    expect(usdOf(snapCap(1000, USD_CAPS_CNY))).toBe('$100');
+    expect(usdOf(snapCap(1065, USD_CAPS_CNY))).toBe('$150');
     expect(snapCap(710, USD_CAPS_CNY)).toBe(710);
+    for (const v of [120, 300, 354.9, 500, 709, 1000, 5000]) expect(snapCap(v, USD_CAPS_CNY)!).toBeLessThanOrEqual(v);
+    // below every choice: the lowest
+    expect(usdOf(snapCap(100, USD_CAPS_CNY))).toBe('$15');
     expect(snapCap(355, CNY_CAPS)).toBe(300);
     expect(snapCap(NO_CAP, USD_CAPS_CNY)).toBe(NO_CAP);
     expect(snapCap(null, USD_CAPS_CNY)).toBeNull();
