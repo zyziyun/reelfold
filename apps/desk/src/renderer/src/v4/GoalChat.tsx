@@ -11,8 +11,6 @@ import type { FanRowState, Goal, GoalCandidates, GoalFanout } from '../../../sha
 import { t } from '../i18n';
 import { useEngine } from '../lib/engine';
 import { groupVideos, videoHref, videoTitle } from '../lib/goals';
-import { labelOf } from '../lib/projectAi';
-import { AiPickChip } from './AiPick';
 import { Thumb } from './kit';
 import { emsg, errText } from './msg';
 import { useUi } from './ui';
@@ -49,7 +47,6 @@ const FAN_TONE: Record<FanRowState, 'run' | 'you' | 'error' | 'done' | 'off'> = 
 
 export function GoalChat({ g, onGoal, recut, setRecut }: { g: Goal; onGoal: (g: Goal) => void; recut: RecutAsk | null; setRecut: (r: RecutAsk | null) => void }) {
   const { client } = useEngine();
-  const ui = useUi();
   const [msgs, setMsgsS] = useState<Msg[]>(() => KEPT.get(g.id) ?? []);
   const setMsgs = (f: (m: Msg[]) => Msg[]) =>
     setMsgsS((m) => {
@@ -119,7 +116,6 @@ export function GoalChat({ g, onGoal, recut, setRecut }: { g: Goal; onGoal: (g: 
         <b style={{ whiteSpace: 'nowrap', flex: 'none' }}>
           <Sparkles className="ico" /> {t('ge.title')}
         </b>
-        <AiPickChip value={g.ai ?? null} onChange={(v) => client && void client.setGoalAi(g.id, v).then((x) => (onGoal(x), ui.toast(t('tai.groupSwitched', { name: labelOf(v) }))))} testId="goal-chat-ai" title={t('tai.groupTip')} disabled={busy} />
         <span className="sp" />
       </div>
       <div className="alog goalv-chatlog" ref={log} data-testid="goal-chat-log">

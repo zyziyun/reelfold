@@ -10,18 +10,17 @@ import { providerName } from '../../../../shared/aiRoutes';
 import { EngineError } from '../../../../shared/engineClient';
 import type { EditOp, EffectDef } from '../../../../shared/v04';
 import { fmtClock, getLang, intlLocale, t, type MessageKey } from '../../i18n';
-import { askFirstReason, needsRenderedCompare, cardFor, cardState, contextOf, costLine, failureOf, isCardSlash, lengthChange, offlineFrom, slashCommand, slashMatches, suggestions, undoPlan, undoToCount, SLASH, type Primary, type Slash, type SlashId, type Suggestion } from '../../lib/chatEdit';
-import { labelOf, switchProjectByWords, useProjectAi } from '../../lib/projectAi';
-import { currentLine, switchByWords } from '../../lib/modelCmd';
-import { effectiveAi, sameAi } from '../../../../shared/projectAi';
-import { aiState, pickModel } from '../../lib/ai';
-import type { ProviderId } from '../../../../shared/aiRoutes';
+import { askFirstReason, needsRenderedCompare, cardFor, cardState, contextOf, failureOf, isCardSlash, lengthChange, offlineFrom, slashCommand, slashMatches, suggestions, undoPlan, undoToCount, SLASH, type Primary, type Slash, type SlashId, type Suggestion } from '../../lib/chatEdit';
+import { labelOf, useProjectAi } from '../../lib/projectAi';
+import { currentLine } from '../../lib/modelCmd';
+import { effectiveAi } from '../../../../shared/projectAi';
+import { aiState } from '../../lib/ai';
 import { useAskAiEdits } from '../../lib/prefs';
+import { ledgerReady } from '../../lib/ledger';
 import { useEngine } from '../../lib/engine';
 import { go } from '../../lib/router';
 import { textLang } from '../../lib/transcript';
-import { FallbackNote, ModelPicker } from '../AiChip';
-import { ProjectAiChip } from '../AiPick';
+import { FallbackNote } from '../AiChip';
 import { effectLabel, emsg, errText } from '../msg';
 import { useUi } from '../ui';
 import { useResizeChoice } from '../ResizeChoice';
@@ -280,18 +279,15 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
     setPending(null);
     if (client && live) void client.stopAsk(live).catch(() => undefined); // the engine call + the model CLI end too
   };
-  /** /model, /help, an unknown /word: a turn in the thread (her command + the answer), no model involved */
+  /** /help, an unknown /word: a turn in the thread (her command + the answer), no model involved. /model opens
+   * Settings › AI: the model is chosen there only. */
   const runSlash = async (sc: Slash, raw: string) => {
     if (sc.id !== 'unknown' && isCardSlash(sc.id)) return openCard(sc.id);
     if (!client) return;
     setText('');
+    if (sc.id === 'model') return go({ name: 'aiAccounts' });
     try {
-      if (sc.id === 'model') {
-        const r = sc.arg ? (hasProjAi ? await switchProjectByWords(client, item, sc.arg, projAi) : await switchByWords(sc.arg, 'edit')) : null;
-        // `/model` alone keeps what ran at that moment (summary): a later switch does not rewrite the old line
-        const now = r ? null : projNow();
-        await client.addChatTurn(item, clip, { role: 'user', text: raw.trim(), card: 'model', status: 'note', reply: r ? r.text : null, ...(now ? { summary: t('mdl.cur', { name: now.name }) } : {}), ...(r?.ok ? { provider: r.provider, model: r.model ?? null } : {}) });
-      } else await client.addChatTurn(item, clip, { role: 'user', text: raw.trim(), card: 'help', status: 'note', reply: sc.id === 'unknown' ? t('mdl.unknownCmd', { cmd: sc.name }) : null });
+      await client.addChatTurn(item, clip, { role: 'user', text: raw.trim(), card: 'help', status: 'note', reply: sc.id === 'unknown' ? t('mdl.unknownCmd', { cmd: sc.name }) : null });
       p.reload();
     } catch (e) {
       ui.toast(errText(e), { error: true });
@@ -388,6 +384,7 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
       else await client.updateChatTurn(item, clip, x.id, { status: 'applied' });
       const j = await client.exportOutput(item, clip, rt, watermark);
       trackUsage('export_done', { count: rt.length });
+      void ledgerReady(client, item, clip, 'export');
       setRuns((rs) => ({ ...rs, [x.id]: { ...rs[x.id], job: j.job } }));
       p.reload();
     } catch (e) {
@@ -412,7 +409,7 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
     setAdjust(null);
   };
 
-  const matches = slashMatches(text);
+  const matches = slashMatches(text).filter((k) => k !== 'model');
   const slashOpen = matches.length > 0 && text.startsWith('/');
   useImperativeHandle(ref, () => ({
     focus(s?: string) {
@@ -723,7 +720,6 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
     else if (x.proposals.length) say = x.summary || (st === 'draft' ? t('ce.reply.draft') : '');
     else if (off) say = '';
     else say = notes.join('\n') || x.summary || t('ce.reply.nothing'); // no change: the model's own words when it gave some
-    const cost = costLine(x, (pv) => (pv === 'rules' || pv === 'none' ? t('aiacc.name.rules') : providerName(pv)));
     let body: React.ReactNode = null;
     if (adj) {
       const op = l.ops[adj.i];
@@ -757,53 +753,22 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
             </div>
           )}
           {body}
-          {cost && <span className="cost" data-testid="chat-cost">{cost}</span>}
           {x.fallback && <FallbackNote fallback={x.fallback} />}
         </div>
       </div>
     );
   };
 
-  const lastModelTurn = [...turns].reverse().find((x) => x.card === 'model')?.id ?? null;
   const slashTurn = (x: ChatTurn) => {
-    const now = projNow();
     let body: React.ReactNode;
-    if (x.card === 'model') {
-      // `/model 5.5`: what it switched to (or why not); `/model`: what runs now + the picker (on the newest one)
-      // a switch of this project: "Make this my default" (her default for new requests) on the newest one
-      const mine = hasProjAi && x.provider && projAi && projAi.provider === x.provider && (projAi.model ?? null) === (x.model ?? null);
-      const isDefault = !!x.provider && sameAi({ provider: x.provider as ProviderId, model: x.model ?? null }, { provider: aiState().routes?.routes.default.provider as ProviderId, model: aiState().routes?.routes.default.model ?? null });
-      body = x.reply ? (
-        <>
-          <div className="say" data-testid="model-reply">{x.reply}</div>
-          {mine && !isDefault && x.id === lastModelTurn && (
-            <button
-              className="btn ghost sm"
-              style={{ alignSelf: 'flex-start' }}
-              onClick={() => void pickModel('default', x.provider as ProviderId, x.model ?? null).then(() => ui.toast(t('tai.madeDefault', { name: labelOf(projAi) })))}
-              data-testid="model-make-default"
-            >
-              {t('tai.makeDefault')}
-            </button>
-          )}
-        </>
-      ) : (
-        <>
-          <div className="say" data-testid="model-current">{x.summary ?? (now ? t('mdl.cur', { name: now.name }) : t('mdl.noRoutes'))}</div>
-          {now && now.provider !== 'none' && x.id === lastModelTurn && (
-            <>
-              <ModelPicker provider={now.provider} current={now.model} onPick={(id) => void send(`/model ${id ?? 'default'}`)} />
-              <span className="faint small">{t('mdl.pickHint')}</span>
-            </>
-          )}
-        </>
-      );
-    } else
+    // an old `/model` turn: what it said then (the model is chosen in Settings › AI now)
+    if (x.card === 'model') body = <div className="say" data-testid="model-reply">{x.reply ?? x.summary ?? t('mdl.noRoutes')}</div>;
+    else
       body = (
         <>
           <div className="say">{x.reply ? `${x.reply} ${t('mdl.helpTitle')}` : t('mdl.helpTitle')}</div>
           <div className="col" style={{ gap: 4 }} data-testid="slash-help">
-            {SLASH.map((c) => (
+            {SLASH.filter((c) => c.id !== 'model').map((c) => (
               <span key={c.id} className="small">
                 <span className="mono">/{getLang() === 'zh-CN' ? c.zh : c.en}</span> <span className="muted">{t(`ce.slash.${c.id}` as MessageKey)}</span>
               </span>
@@ -1018,7 +983,7 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
           <div className="slash" role="listbox" data-testid="slash-menu">
             <div className="t">{p.sel ? t('ce.slash.titleSel') : t('ce.slash.title')}</div>
             {matches.map((k, i) => {
-              const Icon = k === 'model' ? Cpu : k === 'help' ? HelpCircle : CARD_ICON[k];
+              const Icon = k === 'help' ? HelpCircle : CARD_ICON[k];
               const ok = !isCardSlash(k) || capOk(k);
               return (
                 <button key={k} className={i === Math.min(mi, matches.length - 1) ? 'on' : ''} disabled={!ok} title={ok ? undefined : t('ce.slash.off')} onMouseEnter={() => setMi(i)} onClick={() => runPick(k)} role="option" aria-selected={i === mi} data-testid={`slash-${k}`}>
@@ -1094,14 +1059,12 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
                 </button>
               ))}
             </div>
-            {/* "No model" only when none is connected: a model that timed out once is still hers (its chip stays) */}
-            {offline === 'no-model' ? (
+            {/* "No model" only when none is connected (the model itself is chosen in Settings › AI) */}
+            {offline === 'no-model' && (
               <button className="chip nomodel" onClick={() => go({ name: 'aiAccounts' })} data-testid="model-chip-off">
                 <i className="dot" style={{ background: 'var(--danger)' }} />
                 {t('ce.off.noModel')}
               </button>
-            ) : (
-              <ProjectAiChip item={item} testId="ce-provider-chip" compact orTask="edit" />
             )}
             {pending && !pending.failed ? (
               <button className="send on" onClick={stop} aria-label={t('ce.stop')} data-tip={t('ce.stop')} data-testid="chat-stop">
