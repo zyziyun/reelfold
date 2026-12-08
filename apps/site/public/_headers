@@ -1,0 +1,16 @@
+# Cloudflare static asset headers (Workers static assets read this file from the assets directory, dist/).
+# Hashed build output (/_astro/) never changes under the same name: cache it for a year. Pages revalidate (default).
+# HSTS: browsers that reached https://reelfold.com once stay on HTTPS. The HTTP to HTTPS redirect itself is the
+# Cloudflare dashboard setting "Always Use HTTPS" (an owner action; see the report), and www to apex is a redirect rule.
+
+/*
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Font files keep their names when the 中文 subset is regenerated (scripts/subset-zh-font.py), so a day, not a year.
+/fonts/*
+  Cache-Control: public, max-age=86400
