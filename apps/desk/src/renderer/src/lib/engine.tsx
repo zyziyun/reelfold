@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { EngineClient } from '../../../shared/engineClient';
 import type { EngineInfo, StreamEvent } from '../../../shared/types';
 import { t } from '../i18n';
+import { withLedger } from './ledger';
 
 interface Ctx {
   client: EngineClient | null;
@@ -30,7 +31,7 @@ export function EngineProvider({ children }: { children: ReactNode }) {
       .then((i) => {
         if (!alive) return;
         setInfo(i);
-        setClient(new EngineClient(i.baseUrl, i.token));
+        setClient(withLedger(new EngineClient(i.baseUrl, i.token)));
         setError(null);
       })
       .catch((e: Error) => alive && setError(e.message));

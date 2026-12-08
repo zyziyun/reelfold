@@ -1,4 +1,5 @@
 // The API the preload exposes as window.desk.
+import type { LedgerEvent } from './ledger';
 import type { ModelsMsg } from './aiModels';
 import type { AiRoutes, AuthStatusMsg, KeyName, ProviderId } from './aiRoutes';
 import type { AssetsStatusMsg } from './assets';
@@ -75,7 +76,8 @@ export interface SettingsMsg {
   cleanupDays?: number;
   aiRoutes?: AiRoutes;
   channels?: Record<string, ChannelPrefs>;
-  agencyMode?: boolean;
+  /** Settings › Advanced › Experimental: the AI-generated series formats (Create's sketch, talk show, ad, product spot) */
+  experimental?: boolean;
   /** the clip editor's chat: AI edits wait for her Apply (default off: they apply at once, with Undo) */
   askAiEdits?: boolean;
   /** new projects from Home run on autopilot (default true); false = "Ask me first" (plan to confirm + a pilot) */
@@ -168,7 +170,7 @@ export interface DeskApi {
   openLogs(): Promise<void>;
   copyText(text: string): Promise<void>;
   getSettings(): Promise<SettingsMsg>;
-  setSettings(patch: Partial<Pick<SettingsMsg, 'enginePath' | 'python' | 'lang' | 'theme' | 'accent' | 'defaultPlatforms' | 'cleanupDays' | 'agencyMode' | 'askAiEdits' | 'autopilot' | 'createPage' | 'createLocalGen' | 'studio' | 'usagePings' | 'openAtLogin' | 'zhVoice' | 'zhLocal' | 'zhEngine' | 'systemZhVoice'>>): Promise<SettingsMsg>;
+  setSettings(patch: Partial<Pick<SettingsMsg, 'enginePath' | 'python' | 'lang' | 'theme' | 'accent' | 'defaultPlatforms' | 'cleanupDays' | 'experimental' | 'askAiEdits' | 'autopilot' | 'createPage' | 'createLocalGen' | 'studio' | 'usagePings' | 'openAtLogin' | 'zhVoice' | 'zhLocal' | 'zhEngine' | 'systemZhVoice'>>): Promise<SettingsMsg>;
   openFiles(kind: 'video' | 'any'): Promise<string[]>;
   /** absolute path of a file dropped on the window (Electron webUtils; '' when unavailable) */
   pathForFile(file: File): string;
@@ -186,6 +188,11 @@ export interface DeskApi {
     track(ev: 'batch_done' | 'export_done' | 'publish_package', n?: UsageNumbersMsg): Promise<void>;
     resetId(): Promise<UsageStatusMsg>;
     deleteData(): Promise<{ ok: boolean; deleted?: number; error?: string; status: UsageStatusMsg }>;
+  };
+  /** the local value ledger ("Your numbers"): kept in <userData>/ledger.jsonl, never sent anywhere */
+  ledger: {
+    add(e: LedgerEvent): Promise<boolean>;
+    read(): Promise<LedgerEvent[]>;
   };
   secrets: {
     status(): Promise<SecretsStatusMsg>;

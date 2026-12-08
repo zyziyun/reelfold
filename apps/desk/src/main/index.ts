@@ -1,4 +1,5 @@
 // Electron main process: window + security, engine sidecar, media protocol, IPC, publish browser.
+import { Ledger } from './ledger';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -229,6 +230,13 @@ function createOn(): boolean {
   return createFlagFrom(settings?.get().createPage, app.isPackaged ? undefined : process.env.DESK_CREATE);
 }
 
+/** The experimental AI-generated series: the saved setting (off unless she turned it on); DESK_EXPERIMENTAL=1/0
+ * overrides it in dev / test builds only. */
+function experimentalOn(): boolean {
+  const env = app.isPackaged ? undefined : process.env.DESK_EXPERIMENTAL;
+  return env === '1' ? true : env === '0' ? false : settings?.get().experimental === true;
+}
+
 /** The Studio flag: the saved setting (else the default); DESK_STUDIO=1/0 overrides it in dev / test builds only. */
 function studioOn(): boolean {
   return studioFlagFrom(settings?.get().studio, app.isPackaged ? undefined : process.env.DESK_STUDIO);
@@ -236,7 +244,7 @@ function studioOn(): boolean {
 
 function settingsMsg() {
   const s = settings.get();
-  return { ...s, createPage: createOn(), studio: studioOn(), firstRunDone: s.firstRunDone || testSwitch('DESK_SKIP_FIRST_RUN'), resolved: resolvedConfig(), packaged: app.isPackaged, platform: process.platform, edition: EDITION };
+  return { ...s, createPage: createOn(), experimental: experimentalOn(), studio: studioOn(), firstRunDone: s.firstRunDone || testSwitch('DESK_SKIP_FIRST_RUN'), resolved: resolvedConfig(), packaged: app.isPackaged, platform: process.platform, edition: EDITION };
 }
 
 /** One engine socket per app session (Windows: null, a TCP port the engine picks), reused by every restart: the old
@@ -251,6 +259,9 @@ let engineGen = 0;
 /** the running engine's mode: batches in the demo (mock) engine are never counted as usage */
 let engineMode: EngineInfo['mode'] | null = null;
 let usage: UsageReporter | null = null;
+let ledgerStore: Ledger | null = null;
+/** the local value ledger in the profile folder (made on first use, after userData is set) */
+const ledger = () => (ledgerStore ??= new Ledger(app.getPath('userData')));
 function startEngine(): Promise<EngineInfo> {
   const gen = ++engineGen;
   const old = engine;
@@ -898,6 +909,8 @@ function registerIpc() {
   handle('clipboard:write', async (p) => clipboard.writeText(p.text));
   // ---------------- opt-in anonymous usage counts (main/usage.ts); no-ops while sharing is off
   handle('usage:status', async () => usage!.status());
+  handle('ledger:add', async (p) => ledger().add(p));
+  handle('ledger:read', async () => ledger().read());
   handle('usage:track', async (p) => usage?.track(p.ev, p.n));
   handle('usage:resetId', async () => usage!.resetId());
   handle('usage:delete', async () => usage!.deleteData());
@@ -918,7 +931,7 @@ function registerIpc() {
       tray?.set(p.openAtLogin);
     }
     // engine path / Python apply on the next engine start: Settings shows "Restart to apply" (one click)
-    return { ...settingsMsg(), ...next, createPage: createOn(), studio: studioOn(), firstRunDone: settingsMsg().firstRunDone, resolved: resolvedConfig(), packaged: app.isPackaged, platform: process.platform };
+    return { ...settingsMsg(), ...next, createPage: createOn(), experimental: experimentalOn(), studio: studioOn(), firstRunDone: settingsMsg().firstRunDone, resolved: resolvedConfig(), packaged: app.isPackaged, platform: process.platform };
   });
 
   // ---------------- publish

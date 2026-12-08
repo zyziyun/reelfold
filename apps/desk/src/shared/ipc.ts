@@ -70,7 +70,7 @@ export const ipcSchemas = {
     accent: z.enum(['teal', 'red']).optional(),
     defaultPlatforms: z.array(platformId).min(1).max(16).optional(),
     cleanupDays: z.number().int().min(0).max(365).optional(),
-    agencyMode: z.boolean().optional(),
+    experimental: z.boolean().optional(),
     askAiEdits: z.boolean().optional(),
     autopilot: z.boolean().optional(),
     createPage: z.boolean().optional(),
@@ -98,6 +98,17 @@ export const ipcSchemas = {
       .optional(),
   }),
   'usage:resetId': z.undefined(),
+  // the local value ledger (shared/ledger.ts): a timestamp, ids and small integers, kept on this Mac only
+  'ledger:add': z.strictObject({
+    ev: z.enum(['make', 'edit', 'ready', 'active']),
+    t: z.number().int().positive(),
+    p: code,
+    c: z.string().regex(/^[0-9a-f]{8}$/).optional(),
+    via: z.enum(['export', 'schedule', 'approve']).optional(),
+    qc: z.union([z.literal(0), z.literal(1)]).optional(),
+    s: z.number().int().min(1).max(600).optional(),
+  }),
+  'ledger:read': z.undefined(),
   'usage:delete': z.undefined(),
   // ---------------- v0.2: first run, keys (OS keychain via safeStorage), persona, exports
   'firstRun:complete': z.strictObject({ defaultPlatforms: z.array(platformId).min(1).max(16), skipped: z.boolean().optional() }),

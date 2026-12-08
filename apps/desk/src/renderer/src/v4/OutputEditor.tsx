@@ -52,6 +52,7 @@ import { TranscriptPane, type TranscriptApi } from './transcript/TranscriptPane'
 import { useStrip, useTranscribe } from '../lib/timelineMedia';
 import { isTyping, useUi } from './ui';
 import { useCreateEnabled } from '../create/flag';
+import { useActiveTime } from '../lib/ledger';
 import { AutoCleanCard } from './pickup/AutoCleanCard';
 import { PickupStage } from './pickup/PickupStage';
 import { FinishButton, TakesMenu } from './pickup/RecordingBar';
@@ -113,6 +114,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   const pickupOn = useRef(false);
   pickupOn.current = !!pickup;
   const createOn = useCreateEnabled();
+  useActiveTime(id, clip); // her active minutes on this clip, for Your numbers (kept on this Mac)
   const [, setRendered] = useState<{ simulated?: boolean } | null>(null);
   const [drawer, setDrawer] = useState(() => sessionStorage.getItem('ce.drawer') === '1');
   const [info, setInfo] = useState(() => localStorage.getItem('ce.info') !== '0');

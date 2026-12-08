@@ -46,6 +46,10 @@ const api: DeskApi = {
     resetId: () => call('usage:resetId'),
     deleteData: () => call('usage:delete'),
   },
+  ledger: {
+    add: (e) => call('ledger:add', e),
+    read: () => call('ledger:read'),
+  },
   secrets: {
     status: () => call('secrets:status'),
     set: (name, value) => call('secrets:set', { name, value }),
