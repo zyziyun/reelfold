@@ -1,7 +1,7 @@
 // Runs the app with the Studio off (DESK_STUDIO=0): the pages before the Studio (2026-10 review step 7) stay
 // supported behind its flag, and this spec covers them.
-// First ten minutes (window hidden, mock engine, a FRESH profile, no AI logged in): the wizard says "continue without
-// AI" out loud and lands on Home; Home offers the built-in sample; one click plans it (planned without AI, said in the
+// First ten minutes (window hidden, mock engine, a FRESH profile, no AI logged in): the setup card says AI is optional
+// out loud, the tour walks four steps and lands on Home; Home offers the built-in sample; one click plans it (planned without AI, said in the
 // UI language), Start makes a project labelled as the sample, and the sample can be deleted again.
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import fs from 'node:fs';
@@ -59,21 +59,21 @@ test.afterAll(async () => {
   await app?.close();
 });
 
-test('fresh profile: welcome -> continue without AI (said out loud) -> platforms -> Home', async () => {
+test('fresh profile: setup (AI optional, said out loud) -> four tour steps -> Home', async () => {
   await expect(page.getByTestId('first-run')).toBeVisible({ timeout: 30000 });
-  await expect(page.getByTestId('first-run')).toContainText(/sample/i);
-  await page.getByTestId('fr-next').click();
-  await expect(page.getByTestId('fr-ai')).toBeVisible();
-  await expect(page.getByTestId('fr-sub-claude-code').getByTestId('fr-sub-state')).toHaveAttribute('data-state', 'not-installed', { timeout: 15000 });
-  // no AI: the choice is explicit, explained, and it is the one primary button
-  await expect(page.getByTestId('fr-no-ai')).toContainText(/captions/i);
-  await expect(page.getByTestId('fr-no-ai')).toContainText(/post copy/i);
+  await expect(page.getByTestId('first-run')).toHaveAttribute('data-step', 'setup');
+  // no AI: the setup card says it is optional and where to connect it later; one primary button
+  await expect(page.getByTestId('fr-ai-later')).toContainText(/optional/i);
+  await expect(page.getByTestId('fr-ai-later')).toContainText(/Settings/);
   await expect(page.locator('[data-testid="first-run"] .btn.primary')).toHaveCount(1);
-  await expect(page.getByTestId('fr-next')).toHaveText(/continue without ai/i);
-  await page.getByTestId('fr-next').click();
   // English UI: TikTok + YouTube Shorts by default (not Xiaohongshu)
-  await expect(page.locator('[data-testid="first-run"] .tab[aria-pressed="true"]')).toHaveText(['YouTube Shorts', 'TikTok']);
+  await expect(page.locator('[data-testid="fr-platforms"] .tab[aria-pressed="true"]')).toHaveText(['YouTube Shorts', 'TikTok']);
   await page.getByTestId('fr-next').click();
+  for (const m of ['composer', 'projects', 'ready', 'publish']) {
+    await expect(page.getByTestId('first-run')).toHaveAttribute('data-step', m);
+    await expect(page.getByTestId('tour-coach')).toBeVisible();
+    await page.getByTestId('fr-next').click();
+  }
   await expect(page.getByTestId('home')).toBeVisible({ timeout: 15000 });
   expect(await page.evaluate(() => location.hash)).toBe('#/');
   const s = await page.evaluate(() => window.desk.getSettings());

@@ -1,255 +1,343 @@
-// First-run wizard (feat/first-run, dogfood "first 10 minutes"): language -> AI (her Claude Code / Codex
-// subscription first, API keys folded under it, or an explicit "continue without AI") -> where she posts. The one-time
-// downloads start by themselves the moment the wizard opens (the smallest speech model first) and run in the
-// background: every step shows how far they are and how long is left, and nothing waits for them except the first
-// batch. One primary per step; everything can be changed later in Settings. No engine words, ports, tokens or paths.
-import { useEffect, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
-import { pill, PROVIDERS, type ProviderId } from '../../../shared/aiRoutes';
+// First open: show the app by showing the app. One setup card over the real (dimmed) Home with three choices
+// (look, language, where you post), then four coach marks that spotlight the real UI: the composer, the All projects
+// item, Ready to post, Publish. Skippable at every step (Esc), keys move it (arrows, Return). Re-opened from
+// Help › Show the Tour and Settings › General (#/welcome). AI is not a step: it is optional and lives in Settings › AI.
+// The one-time downloads start the moment it opens and run in the background (the Home banner shows them).
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 import type { SettingsMsg } from '../../../shared/deskApi';
 import { DownloadStrip, useAssets, useAutoDownload } from '../components/assets';
 import { BrandSymbol, BrandWordmark } from '../components/Brand';
-import { KeysCard } from '../components/KeysCard';
 import { ErrorBox } from '../components/ui';
-import { getLang, LANGS, LOCALES, setLang, t, tk } from '../i18n';
-import { refreshStatus, rowOf, useAi } from '../lib/ai';
-import { defaultPlatformsFor } from '../lib/firstRun';
-import { LoginTerminal, type LoginReq } from '../v4/LoginTerminal';
-import { PlatformToggles } from '../settings/platformChoices';
+import { LiteCard } from '../components/Lite';
 import { UsageFirstRunCard } from '../components/UsageConsent';
-import { LiteAiNote, LiteCard } from '../components/Lite';
-import { CAPS, IS_LITE } from '../../../shared/edition';
+import { LANGS, LOCALES, getLang, setLang, t, type MessageKey } from '../i18n';
+import { defaultPlatformsFor } from '../lib/firstRun';
+import { PlatformToggles } from '../settings/platformChoices';
+import { IS_LITE } from '../../../shared/edition';
+import { applyTheme, type AccentName, type ThemePref } from '../theme/tokens';
+import { useArt } from '../lib/art';
+import './tour/tour.css';
 
-// The order of the wizard (the usage-counts consent card sits on the welcome step).
-const ALL_STEPS = ['welcome', 'ai', 'platforms'] as const;
-type Step = (typeof ALL_STEPS)[number];
+interface Mark {
+  id: 'composer' | 'projects' | 'ready' | 'publish';
+  /** the first selector that is on screen gets the spotlight; none: the card sits in the middle */
+  targets: string[];
+  title: MessageKey;
+  body: MessageKey;
+}
+
+const MARKS: Mark[] = [
+  { id: 'composer', targets: ['[data-testid="composer"]'], title: 'tour.composer.title', body: 'tour.composer.body' },
+  { id: 'projects', targets: ['[data-testid="nav-projects"]'], title: 'tour.projects.title', body: 'tour.projects.body' },
+  { id: 'ready', targets: ['[data-testid="home-ready"]', '[data-testid="nav-projects"]'], title: 'tour.ready.title', body: 'tour.ready.body' },
+  { id: 'publish', targets: ['[data-testid="nav-publish"]'], title: 'tour.publish.title', body: 'tour.publish.body' },
+];
 
 const STEP_KEY = 'firstRunStep';
-// the Lite (Mac App Store) build has no subscription sign-in: API keys / local models only
-const SUBS: ProviderId[] = CAPS.cliLogins ? ['claude-code', 'codex'] : [];
+const PAD = 8;
 
-export function FirstRun({ settings, onDone }: { settings: SettingsMsg; onDone: (s: SettingsMsg) => void }) {
+export function FirstRun({ settings, onDone, replay = false }: { settings: SettingsMsg; onDone: (s: SettingsMsg) => void; replay?: boolean }) {
   const assets = useAssets();
-  useAutoDownload(assets);
-  const steps: readonly Step[] = ALL_STEPS;
-  // the step survives a page reload (e.g. an engine restart that had to change port): downloads never move the user
-  const [step, setStepState] = useState<Step>(() => {
-    const s = sessionStorage.getItem(STEP_KEY) as Step | null;
-    return s && (ALL_STEPS as readonly string[]).includes(s) ? s : 'welcome';
+  useAutoDownload(replay ? null : assets);
+  // the step survives a page reload (an engine restart that had to change port): downloads never move the user
+  const [step, setStepState] = useState<number>(() => {
+    const n = Number(sessionStorage.getItem(STEP_KEY));
+    return Number.isInteger(n) && n >= 0 && n <= MARKS.length ? n : 0;
   });
-  const setStep = (s: Step) => {
-    sessionStorage.setItem(STEP_KEY, s);
-    setStepState(s);
+  const setStep = (n: number) => {
+    sessionStorage.setItem(STEP_KEY, String(n));
+    setStepState(n);
   };
   const [lang, setL] = useState(settings.lang);
+  const [theme, setTheme] = useState<ThemePref>(settings.theme ?? 'notebook-light');
   const [platforms, setPlatforms] = useState<string[]>(() => defaultPlatformsFor(getLang(), settings.defaultPlatforms));
   const [touched, setTouched] = useState(false);
-  const [needsRestart, setNeedsRestart] = useState(false);
-  const [aiReady, setAiReady] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const i = Math.max(0, steps.indexOf(step));
+  const total = MARKS.length;
+  const art = useArt();
 
-  async function finish(skipped = false) {
-    setErr(null);
-    try {
-      // the ONLY place first run is marked done: the explicit finish / skip buttons (never a finished download)
-      const s = await window.desk.firstRun.complete(platforms.length ? platforms : defaultPlatformsFor(getLang()), skipped);
-      sessionStorage.removeItem(STEP_KEY);
-      if (needsRestart) void window.desk.restartEngine().catch(() => undefined);
-      location.hash = '#/'; // Home: the composer and "Try with a sample"
-      onDone(s);
-    } catch (e) {
-      setErr((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
-    }
-  }
+  // the tour points at Home and its sidebar
+  useEffect(() => {
+    if (location.hash !== '#/' && location.hash !== '') location.hash = '#/';
+  }, []);
 
-  const next = () => (i < steps.length - 1 ? setStep(steps[i + 1]) : void finish());
-  const primary = i === steps.length - 1 ? t('fr.start') : step === 'ai' && !aiReady ? t('fr.noAiPrimary') : t('fr.next');
+  const finish = useCallback(
+    async (skipped: boolean, then = '#/') => {
+      setErr(null);
+      try {
+        const pf = platforms.length ? platforms : defaultPlatformsFor(getLang());
+        // the ONLY place first run is marked done: the explicit finish / skip (never a finished download)
+        const s = replay ? await window.desk.setSettings({ defaultPlatforms: pf }) : await window.desk.firstRun.complete(pf, skipped);
+        sessionStorage.removeItem(STEP_KEY);
+        location.hash = then;
+        onDone(s);
+      } catch (e) {
+        setErr((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
+      }
+    },
+    [platforms, replay, onDone],
+  );
+  const next = useCallback(() => (step < total ? setStep(step + 1) : void finish(false)), [step, total, finish]);
+  const back = useCallback(() => step > 0 && setStep(step - 1), [step]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        void finish(true);
+      } else if (e.key === 'ArrowRight' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+        e.preventDefault();
+        if (step === 0 && !platforms.length) return;
+        next();
+      } else if (e.key === 'ArrowLeft' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+        e.preventDefault();
+        back();
+      } else if (e.key === 'Enter' && tag !== 'BUTTON' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'A') {
+        e.preventDefault();
+        if (step === 0 && !platforms.length) return;
+        next();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [step, next, back, finish, platforms.length]);
+
+  const pickTheme = (th: ThemePref) => {
+    setTheme(th);
+    applyTheme(th, document.documentElement, (settings.accent ?? 'teal') as AccentName);
+    void window.desk.setSettings({ theme: th }).then(onDoneQuiet);
+  };
+  // a setting changed while the tour stays open: the app follows (theme, language), first run is not done yet
+  const onDoneQuiet = (s: SettingsMsg) => onDone({ ...s, firstRunDone: replay ? s.firstRunDone : false });
+
+  const mark = step > 0 ? MARKS[step - 1] : null;
   return (
-    <div className="firstrun" data-testid="first-run">
-      <div className="frcard col">
-        <div className="row">
-          <span className="fr-brand" data-testid="fr-brand">
-            <BrandSymbol size={34} />
-            <BrandWordmark height={18} />
-            {lang === 'zh-CN' ? <span className="zh">千剪</span> : null}
-          </span>
-          <div style={{ flex: 1 }} />
-          <button className="btn ghost sm" onClick={() => finish(true)} data-testid="fr-skip">
-            {t('fr.skip')}
-          </button>
-        </div>
-        <div className="steps">
-          {steps.map((s, k) => (
-            <span key={s} className={s === step ? 'on' : ''}>
-              {k + 1}. {t(`fr.step.${s}`)}
-            </span>
-          ))}
-        </div>
-        {step === 'welcome' && (
-          <div className="col">
-            <b style={{ fontSize: 18, fontWeight: 600 }}>{t('fr.title')}</b>
-            <p style={{ margin: 0 }}>{t('fr.welcome')}</p>
-            <div className="tabs" role="group" aria-label={t('set.language')}>
-              {LANGS.map((l) => (
-                <button
-                  key={l}
-                  className={`tab ${lang === l ? 'on' : ''}`}
-                  aria-pressed={lang === l}
-                  data-testid={`fr-lang-${l}`}
-                  onClick={() => {
-                    setL(l);
-                    setLang(l);
-                    if (!touched) setPlatforms(defaultPlatformsFor(l, settings.defaultPlatforms));
-                    void window.desk.setSettings({ lang: l });
-                  }}
-                >
-                  {LOCALES[l].label}
+    <div className="tour" data-testid="first-run" data-step={mark ? mark.id : 'setup'} role="dialog" aria-modal="true" aria-label={t('tour.welcome.title')}>
+      {mark ? (
+        <Spotlight key={mark.id} mark={mark} n={step} total={total} onNext={next} onBack={back} onSkip={() => void finish(true)} last={step === total} err={err} extra={replay ? null : <DownloadStrip status={assets} />} />
+      ) : (
+        <>
+          <div className="tour-scrim" />
+          <div className="tour-setup" data-testid="fr-setup">
+            {art && (
+              <div className="tour-art" aria-hidden="true" data-testid="tour-art" data-art={art.id}>
+                <img src={art.url} alt="" decoding="async" style={{ objectPosition: art.pos }} />
+              </div>
+            )}
+            <div className="tour-in">
+              <div className="row">
+                <span className="fr-brand" data-testid="fr-brand">
+                  <BrandSymbol size={28} />
+                  <BrandWordmark height={16} />
+                  {lang === 'zh-CN' ? <span className="zh">千剪</span> : null}
+                </span>
+                <span className="sp" />
+                <button className="btn ghost sm" onClick={() => void finish(true)} data-testid="fr-skip">
+                  {t('tour.skip')}
                 </button>
-              ))}
+              </div>
+              <h1 className="tour-h">{t('tour.welcome.title')}</h1>
+              <p className="tour-lead">{t('tour.welcome.lead')}</p>
+              <div className="tour-rows">
+                <div className="tour-row">
+                  <span className="tour-lbl">{t('tour.setup.theme')}</span>
+                  <div className="seg" role="radiogroup" aria-label={t('tour.setup.theme')} data-testid="fr-theme">
+                    {(
+                      [
+                        ['notebook-light', 's2.theme.light'],
+                        ['studio-dark', 's2.theme.dark'],
+                        ['system', 's2.theme.system'],
+                      ] as [ThemePref, MessageKey][]
+                    ).map(([v, k]) => (
+                      <button key={v} role="radio" aria-checked={theme === v} className={theme === v ? 'on' : ''} onClick={() => pickTheme(v)} data-testid={`fr-theme-${v === 'notebook-light' ? 'light' : v === 'studio-dark' ? 'dark' : 'system'}`}>
+                        {t(k)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="tour-row">
+                  <span className="tour-lbl">{t('tour.setup.lang')}</span>
+                  <div className="seg" role="radiogroup" aria-label={t('tour.setup.lang')}>
+                    {LANGS.map((l) => (
+                      <button
+                        key={l}
+                        role="radio"
+                        aria-checked={lang === l}
+                        aria-pressed={lang === l}
+                        className={lang === l ? 'on' : ''}
+                        lang={LOCALES[l].intl}
+                        data-testid={`fr-lang-${l}`}
+                        onClick={() => {
+                          setL(l);
+                          setLang(l);
+                          if (!touched) setPlatforms(defaultPlatformsFor(l, settings.defaultPlatforms));
+                          void window.desk.setSettings({ lang: l }).then(onDoneQuiet);
+                        }}
+                      >
+                        {LOCALES[l].label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="tour-row top" data-testid="fr-platforms">
+                  <span className="tour-lbl">{t('tour.setup.platforms')}</span>
+                  <div className="col" style={{ gap: 8, minWidth: 0 }}>
+                    <PlatformToggles
+                      value={platforms}
+                      onChange={(v) => {
+                        setTouched(true);
+                        setPlatforms(v);
+                      }}
+                    />
+                    <span className="muted small">{t('tour.setup.platformsHint')}</span>
+                  </div>
+                </div>
+              </div>
+              <p className="muted small tour-ai" data-testid="fr-ai-later">
+                {t('tour.setup.ai')}{' '}
+                <button className="link" onClick={() => void finish(false, '#/settings/ai')} data-testid="fr-ai-link">
+                  {t('tour.setup.aiLink')}
+                </button>
+              </p>
+              {!replay && <DownloadStrip status={assets} />}
+              <LiteCard />
+              {!replay && <UsageFirstRunCard settings={settings} />}
+              <p className="muted small" data-testid="fr-privacy">
+                {t('s2.privacyLine')}
+                {IS_LITE ? ` ${t('settings.privacyLite')}` : ''}
+              </p>
+              <ErrorBox error={err} />
+              <div className="row tour-foot">
+                <span className="muted small">{t('tour.keys')}</span>
+                <span className="sp" />
+                <button className="btn lg primary" disabled={!platforms.length} onClick={next} data-testid="fr-next">
+                  {t('tour.start')}
+                  <ArrowRight className="ico" />
+                </button>
+              </div>
             </div>
-            <div className="muted small" data-testid="fr-privacy">
-              {t('s2.privacyLine')}
-              {IS_LITE ? ` ${t('settings.privacyLite')}` : ''}
-            </div>
-            <LiteCard />
-            <UsageFirstRunCard settings={settings} />
           </div>
-        )}
-        {step === 'ai' && (
-          <AiStep
-            onKeys={() => {
-              setNeedsRestart(true);
-              setAiReady(true);
-            }}
-            onReady={(r) => setAiReady((old) => old || r)}
-          />
-        )}
-        {step === 'platforms' && (
-          <div className="col" data-testid="fr-platforms">
-            <b style={{ fontSize: 16, fontWeight: 600 }}>{t('fr.platformsTitle')}</b>
-            <p className="small" style={{ margin: 0 }}>
-              {t('fr.platformsWhy')}
-            </p>
-            <PlatformToggles
-              value={platforms}
-              onChange={(v) => {
-                setTouched(true);
-                setPlatforms(v);
-              }}
-            />
-            <p className="muted small" style={{ margin: 0 }}>
-              {t('fr.laterInSettings')}
-            </p>
-          </div>
-        )}
-        <DownloadStrip status={assets} />
-        <ErrorBox error={err} />
-        <div className="row">
-          <button className="btn" disabled={i === 0} onClick={() => setStep(steps[Math.max(0, i - 1)])}>
-            {t('common.back')}
-          </button>
-          <div style={{ flex: 1 }} />
-          <button className="btn primary" disabled={step === 'platforms' && !platforms.length} onClick={next} data-testid="fr-next">
-            {primary}
-          </button>
-        </div>
-      </div>
+        </>
+      )}
     </div>
   );
 }
 
-/** Subscription logins first (one row each: name, state, Sign in), API keys folded below, and "continue without AI"
- * said out loud: what still works and what does not. */
-function AiStep({ onKeys, onReady }: { onKeys: () => void; onReady: (ready: boolean) => void }) {
-  const { status, checking } = useAi();
-  const [login, setLogin] = useState<LoginReq | null>(null);
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** The element the step points at, followed while the layout settles (the page loads under the tour). */
+function useTarget(targets: string[]): Box | null {
+  const [box, setBox] = useState<Box | null>(null);
+  useLayoutEffect(() => {
+    let raf = 0;
+    let last = '';
+    const find = () => {
+      let el: Element | null = null;
+      for (const s of targets) {
+        const e = document.querySelector(s);
+        if (e && (e as HTMLElement).offsetParent !== null) {
+          el = e;
+          break;
+        }
+      }
+      if (el) {
+        (el as HTMLElement).scrollIntoView?.({ block: 'nearest' });
+        const r = el.getBoundingClientRect();
+        const b = { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(Math.min(r.height, window.innerHeight - r.top - 16)) };
+        const k = JSON.stringify(b);
+        if (k !== last) {
+          last = k;
+          setBox(b);
+        }
+      } else if (last) {
+        last = '';
+        setBox(null);
+      }
+    };
+    find();
+    const tick = () => {
+      find();
+      raf = window.setTimeout(tick, 250);
+    };
+    raf = window.setTimeout(tick, 250);
+    window.addEventListener('resize', find);
+    return () => {
+      window.clearTimeout(raf);
+      window.removeEventListener('resize', find);
+    };
+  }, [targets]);
+  return box;
+}
+
+function Spotlight({ mark, n, total, onNext, onBack, onSkip, last, err, extra }: { mark: Mark; n: number; total: number; onNext: () => void; onBack: () => void; onSkip: () => void; last: boolean; err: string | null; extra?: ReactNode }) {
+  const box = useTarget(mark.targets);
+  const card = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const c = card.current;
+    if (!c) return;
+    const cw = c.offsetWidth;
+    const ch = c.offsetHeight;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    if (!box) {
+      setPos({ left: (vw - cw) / 2, top: (vh - ch) / 2 });
+      return;
+    }
+    const gap = 16;
+    const clampY = (y: number) => Math.max(16, Math.min(vh - ch - 16, y));
+    const clampX = (x: number) => Math.max(16, Math.min(vw - cw - 16, x));
+    // right of a narrow target (the sidebar), else below, else above
+    if (box.x + box.w + gap + cw < vw - 16 && box.w < vw / 2) setPos({ left: box.x + box.w + gap, top: clampY(box.y - 8) });
+    else if (box.y + box.h + gap + ch < vh - 16) setPos({ left: clampX(box.x), top: box.y + box.h + gap });
+    else setPos({ left: clampX(box.x), top: clampY(box.y - gap - ch) });
+  }, [box]);
   useEffect(() => {
-    void refreshStatus({ refresh: true, probe: false });
+    card.current?.querySelector<HTMLButtonElement>('[data-testid="fr-next"]')?.focus();
   }, []);
-  const ready = SUBS.find((p) => rowOf(status, p)?.state === 'logged-in');
-  useEffect(() => onReady(Boolean(ready)), [ready, onReady]);
-  if (!CAPS.cliLogins) {
-    // Lite: the keys card open and local models named (no subscription sign-in, no pointer to another download)
-    return (
-      <div className="col" data-testid="fr-ai">
-        <b style={{ fontSize: 16, fontWeight: 600 }}>{t('lite.aiTitle')}</b>
-        <p className="small" style={{ margin: 0 }}>
-          {t('lite.aiWhy')}
-        </p>
-        <LiteAiNote />
-        <KeysCard onChange={onKeys} />
-        <div className="card col" style={{ gap: 4, padding: '12px 14px' }} data-testid="fr-no-ai">
-          <b style={{ fontWeight: 500 }}>{t('fr.noAiTitle')}</b>
-          <span className="muted small">{t('fr.noAiBody')}</span>
-        </div>
-      </div>
-    );
-  }
   return (
-    <div className="col" data-testid="fr-ai">
-      <b style={{ fontSize: 16, fontWeight: 600 }}>{t('fr.aiTitle')}</b>
-      <p className="small" style={{ margin: 0 }}>
-        {t('fr.aiWhy')}
-      </p>
-      <div className="muted small" style={{ fontWeight: 500 }}>
-        {t('fr.subsTitle')}
-      </div>
-      <div className="col" style={{ gap: 8 }}>
-        {SUBS.map((p) => {
-          const row = rowOf(status, p);
-          const st = row?.state;
-          const pl = pill(row ?? (status ? { provider: p, kind: 'subscription-cli', ready: false, state: 'not-installed' } : undefined));
-          const tone = pl.tone === 'ok' ? 'done' : pl.tone === 'bad' ? 'error' : pl.tone === 'warn' ? 'you' : '';
-          return (
-            <div key={p} className="card row fr-sub" data-testid={`fr-sub-${p}`}>
-              <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
-                <b style={{ fontWeight: 500 }}>{PROVIDERS[p].name}</b>
-                <span className="muted small">{tk(`fr.sub.${p}`)}</span>
-              </div>
-              <span className={`st ${tone}`} data-testid="fr-sub-state" data-state={st ?? (checking ? 'checking' : 'unknown')}>
-                {tk(pl.key)}
-              </span>
-              {st !== 'logged-in' && st !== 'not-installed' && row?.can_login !== false && row && (
-                <button className="btn sm" onClick={() => setLogin({ provider: p, action: 'login' })} data-testid={`fr-login-${p}`}>
-                  {st === 'expired' ? t('aiacc.relogin') : t('aiacc.login')}
-                </button>
-              )}
-              {st === 'not-installed' && row?.install && (
-                <button className="btn ghost sm" onClick={() => void window.desk.openExternal(row.install!.url)}>
-                  {t('fr.howToInstall')}
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      <details className="fr-keys">
-        <summary>
-          <ChevronRight className="ico" />
-          {t('fr.orKeys')}
-        </summary>
-        <KeysCard onChange={onKeys} />
-      </details>
-      {ready ? (
-        <p className="small" style={{ margin: 0 }} data-testid="fr-ai-ready">
-          {t('fr.aiReady', { name: PROVIDERS[ready].name })}
-        </p>
+    <>
+      {box ? (
+        <div className="tour-hole" style={{ left: box.x - PAD, top: box.y - PAD, width: box.w + PAD * 2, height: box.h + PAD * 2 }} data-testid="tour-hole" />
       ) : (
-        <div className="card col" style={{ gap: 4, padding: '12px 14px' }} data-testid="fr-no-ai">
-          <b style={{ fontWeight: 500 }}>{t('fr.noAiTitle')}</b>
-          <span className="muted small">{t('fr.noAiBody')}</span>
+        <div className="tour-scrim" />
+      )}
+      <div ref={card} className="tour-coach" style={pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden' }} data-testid="tour-coach" data-mark={mark.id}>
+        <div className="row">
+          <span className="muted small">{t('tour.stepOf', { n, total })}</span>
+          <span className="sp" />
+          <button className="btn ghost sm icon" onClick={onSkip} aria-label={t('tour.skip')} title={t('tour.skip')} data-testid="fr-skip">
+            <X className="ico" />
+          </button>
         </div>
-      )}
-      {login && (
-        <LoginTerminal
-          req={login}
-          onClose={() => {
-            setLogin(null);
-            void refreshStatus({ refresh: true, probe: false });
-          }}
-        />
-      )}
-    </div>
+        <h2 className="tour-h2">{t(mark.title)}</h2>
+        <p className="tour-body">{t(mark.body)}</p>
+        {extra}
+        <ErrorBox error={err} />
+        <div className="row tour-foot">
+          <span className="tour-dots" aria-hidden="true">
+            {Array.from({ length: total }, (_, i) => (
+              <i key={i} className={i + 1 === n ? 'on' : ''} />
+            ))}
+          </span>
+          <span className="sp" />
+          <button className="btn ghost" onClick={onBack} data-testid="fr-back">
+            <ArrowLeft className="ico" />
+            {t('tour.back')}
+          </button>
+          <button className="btn lg primary" onClick={onNext} data-testid="fr-next">
+            {last ? t('tour.done') : t('tour.next')}
+            {!last && <ArrowRight className="ico" />}
+          </button>
+        </div>
+      </div>
+    </>
   );
 }

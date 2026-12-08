@@ -123,7 +123,7 @@ test('a failed pilot is visible: project, inbox, all projects; retry with Codex 
   await expect(page.getByTestId('projects-filter')).not.toContainText(/Failed|失败/, { timeout: 30000 });
 });
 
-test('French: the first-run wizard and the main screens have every message', async () => {
+test('French: the first-open tour and the main screens have every message', async () => {
   await page.evaluate(async () => {
     await window.desk.setSettings({ lang: 'fr' });
   });
@@ -141,8 +141,8 @@ test('French: the first-run wizard and the main screens have every message', asy
   await expect(page.getByTestId('first-run')).toContainText('Bienvenue');
   await shot('06-firstrun-fr');
   await page.getByTestId('fr-next').click();
-  await expect(page.getByTestId('fr-ai')).toContainText(/abonnement/i);
-  await shot('06b-firstrun-fr-ai');
+  await expect(page.getByTestId('tour-coach')).toContainText('Déposez vos rushes ici');
+  await shot('06b-firstrun-fr-tour');
   await page.getByTestId('fr-skip').click();
   await page.evaluate(async () => {
     await window.desk.setSettings({ lang: 'en' });

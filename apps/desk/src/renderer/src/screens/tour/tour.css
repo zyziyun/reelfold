@@ -1,0 +1,43 @@
+/* First open (screens/FirstRun.tsx): the setup card and the coach marks over the real app. */
+.tour { position: fixed; inset: 0; z-index: 300; -webkit-app-region: no-drag; }
+.tour-scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--scrim-base) 45%, transparent); animation: tour-in 200ms var(--ease); }
+:root[data-theme='studio-dark'] .tour-scrim { background: color-mix(in srgb, var(--scrim-base) 70%, transparent); }
+@keyframes tour-in { from { opacity: 0; } to { opacity: 1; } }
+
+.tour-setup { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(720px, calc(100vw - 48px)); max-height: calc(100vh - 48px); overflow: auto;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: 0 24px 64px var(--black-a5); animation: tour-in 200ms var(--ease); }
+.tour-art { height: 168px; overflow: hidden; border-radius: var(--r-xl) var(--r-xl) 0 0; background: var(--surface-3); }
+.tour-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+@media (prefers-reduced-transparency: reduce) { .tour-art img { opacity: 0.9; } }
+.tour-in { padding: 20px 32px 24px; display: flex; flex-direction: column; gap: 16px; }
+.tour .fr-brand { display: inline-flex; align-items: center; gap: 8px; color: var(--text); }
+.tour .fr-brand .zh { font-size: var(--fs-16); font-weight: 600; }
+.tour-h { margin: 4px 0 0; font-family: var(--font-display); font-weight: 500; font-size: var(--fs-32); line-height: var(--lh-32); letter-spacing: -0.01em; }
+.tour-lead { margin: -8px 0 0; color: var(--text-muted); font-size: var(--fs-16); line-height: var(--lh-16); }
+.tour-rows { display: flex; flex-direction: column; gap: 12px; padding: 16px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.tour-row { display: grid; grid-template-columns: 136px minmax(0, 1fr); gap: 16px; align-items: center; }
+.tour-row.top { align-items: start; }
+.tour-row.top .tour-lbl { padding-top: 6px; }
+.tour-lbl { font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; color: var(--text); }
+.tour-row .seg { justify-self: start; }
+.tour-row .seg button { height: var(--h-md); padding: 0 16px; }
+.tour .tabs { gap: 8px; }
+.tour .tab { height: var(--h-md); padding: 0 12px; border-radius: 999px; font-size: var(--fs-14); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); }
+.tour .tab.on { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-ink); font-weight: 500; }
+.tour-ai { margin: 0; }
+.tour .fr-usage { padding: 12px 14px; }
+.tour-foot { gap: 8px; padding-top: 4px; }
+.tour-foot .btn.lg { min-width: 160px; }
+
+/* the spotlight: a hole in the scrim around the real element, with an accent ring */
+.tour-hole { position: absolute; border-radius: var(--r-lg); box-shadow: 0 0 0 2px var(--accent-line), 0 0 0 9999px color-mix(in srgb, var(--scrim-base) 45%, transparent);
+  transition: left 220ms var(--ease), top 220ms var(--ease), width 220ms var(--ease), height 220ms var(--ease); pointer-events: none; }
+:root[data-theme='studio-dark'] .tour-hole { box-shadow: 0 0 0 2px var(--accent-line), 0 0 0 9999px color-mix(in srgb, var(--scrim-base) 70%, transparent); }
+.tour-coach { position: absolute; width: 380px; max-width: calc(100vw - 32px); padding: 16px 20px 16px; display: flex; flex-direction: column; gap: 8px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: 0 16px 48px var(--black-a5); animation: tour-in 200ms var(--ease); }
+.tour-h2 { margin: 4px 0 0; font-family: var(--font-display); font-weight: 500; font-size: var(--fs-24); line-height: var(--lh-24); letter-spacing: -0.01em; }
+.tour-body { margin: 0; color: var(--text-muted); font-size: var(--fs-16); line-height: var(--lh-16); }
+.tour-dots { display: inline-flex; gap: 6px; }
+.tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--border-strong); }
+.tour-dots i.on { width: 18px; border-radius: 3px; background: var(--accent-line); }
+@media (prefers-reduced-motion: reduce) { .tour-hole, .tour-coach, .tour-setup, .tour-scrim { transition: none; animation: none; } }

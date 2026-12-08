@@ -22,6 +22,7 @@ const L = {
     openMain: 'Open Reelfold',
     help: 'Help',
     feedback: 'Send Feedback…',
+    tour: 'Show the Tour',
     privacy: 'Privacy Policy',
     resetAiConsent: 'Reset AI Sharing Permissions',
     services: 'Services',
@@ -55,6 +56,7 @@ const L = {
     openMain: '打开千剪',
     help: '帮助',
     feedback: '发送反馈…',
+    tour: '查看导览',
     privacy: '隐私政策',
     resetAiConsent: '重置 AI 数据分享许可',
     services: '服务',
@@ -88,6 +90,7 @@ const L = {
     openMain: 'Ouvrir Reelfold',
     help: 'Aide',
     feedback: 'Envoyer un avis…',
+    tour: 'Voir la visite guidée',
     privacy: 'Politique de confidentialité',
     resetAiConsent: 'Réinitialiser les autorisations IA',
     services: 'Services',
@@ -123,6 +126,8 @@ export interface MenuDeps {
   /** Recreate the main window, or restore and focus it when hidden/minimized. */
   onOpenMain: () => void;
   onResetAiConsent?: () => void;
+  /** Help › Show the Tour (the first-run tour over the real screens, again) */
+  onTour?: () => void;
 }
 
 function licencesFile(res: string): string | null {
@@ -198,6 +203,7 @@ export function installAppMenu(d: MenuDeps) {
     role: 'help',
     submenu: [
       ...(mac ? [] : [{ label: a['about.menu'], click: () => showAbout(d) }, { type: 'separator' as const }]),
+      ...(d.onTour ? [{ id: 'show-tour', label: t.tour, click: () => d.onTour?.() }, { type: 'separator' as const }] : []),
       { label: a['about.licences'], click: () => openLicences(d), enabled: Boolean(licencesFile(d.res)) },
       { label: a['about.repo'], click: () => void shell.openExternal(REPO_URL) },
       { id: 'privacy-policy', label: t.privacy, click: () => void shell.openExternal('https://reelfold.com/privacy/') },

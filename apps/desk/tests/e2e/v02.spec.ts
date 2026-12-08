@@ -38,34 +38,51 @@ test.afterAll(async () => {
   await closeApp(app);
 });
 
-test('first-run wizard: brand, AI (subscriptions first, keys folded), default platforms, finish', async () => {
+test('first open: setup card (look, language, platforms), four-step tour, finish', async () => {
   await expect(page.getByTestId('first-run')).toBeVisible({ timeout: 30000 });
   await expect(page.getByTestId('fr-brand')).toBeVisible();
   // no engine / port / token words, one primary per step
   await expect(page.getByTestId('first-run')).not.toContainText(/\b(token|port|engine)\b|127\.0\.0\.1|引擎|persona/i);
   await expect(page.locator('[data-testid="first-run"] .btn.primary')).toHaveCount(1);
-  await page.getByTestId('fr-next').click(); // welcome -> AI
-  await expect(page.getByTestId('fr-ai')).toBeVisible();
-  await expect(page.getByTestId('fr-sub-claude-code')).toBeVisible();
-  await expect(page.getByTestId('fr-sub-codex')).toBeVisible();
-  await expect(page.getByTestId('keys-card')).toBeHidden(); // API keys are the second choice, folded
-  await page.locator('.fr-keys summary').click();
-  await expect(page.getByTestId('keys-card')).toBeVisible();
-  await expect(page.getByTestId('keys-card')).toContainText(/API keys|API 密钥/);
-  await expect(page.getByTestId('keys-card')).not.toContainText(/Keyboard shortcuts|快捷键/);
-  await expect(page.locator('[data-testid="first-run"] .btn.primary')).toHaveCount(1);
+  // light by default; the look applies at once
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'notebook-light');
+  await page.getByTestId('fr-theme-dark').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'studio-dark');
+  await page.getByTestId('fr-theme-light').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'notebook-light');
+  // AI moved to Settings: no keys or sign-in on the first screen
+  await expect(page.getByTestId('keys-card')).toHaveCount(0);
+  await expect(page.getByTestId('fr-ai-link')).toBeVisible();
   const keyStatus = await page.evaluate(() => window.desk.secrets.status());
   // + the Create page's video services (MiniMax, Gemini / Veo, Ark, the Kling MCP token)
   expect(Object.keys(keyStatus.keys).sort()).toEqual(['anthropic', 'ark', 'deepseek', 'gemini', 'glm', 'hedra', 'kimi', 'kling', 'minimax', 'openai', 'openrouter', 'qwen']);
-  await page.getByTestId('fr-next').click(); // -> platforms (no downloads step on a dev checkout)
   // English UI: TikTok + YouTube Shorts are pre-picked; add Bilibili
-  await page.getByRole('button', { name: /Bilibili/ }).click();
-  await page.getByTestId('fr-next').click(); // finish
+  await page.getByTestId('fr-platforms').getByRole('button', { name: /Bilibili/ }).click();
+  await page.getByTestId('fr-next').click(); // -> tour
+  // coach marks over the real UI, keyboard works, Back goes back
+  await expect(page.getByTestId('tour-coach')).toHaveAttribute('data-mark', 'composer');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('tour-coach')).toHaveAttribute('data-mark', 'projects');
+  await page.getByTestId('fr-back').click();
+  await expect(page.getByTestId('tour-coach')).toHaveAttribute('data-mark', 'composer');
+  for (let i = 0; i < 4; i++) await page.getByTestId('fr-next').click(); // finish
   await expect(page.getByTestId('first-run')).toHaveCount(0);
   const s = await page.evaluate(() => window.desk.getSettings());
   expect(s.firstRunDone).toBe(true);
+  expect(s.theme).toBe('notebook-light');
   expect(s.defaultPlatforms).toContain('tiktok');
   expect(s.defaultPlatforms).toContain('bilibili');
+});
+
+test('the tour opens again from Settings, and Esc closes it without touching the setup', async () => {
+  await page.evaluate(() => (location.hash = '#/settings/general'));
+  await page.getByTestId('settings-tour').click();
+  await expect(page.getByTestId('first-run')).toBeVisible({ timeout: 15000 });
+  await page.getByTestId('fr-next').click();
+  await expect(page.getByTestId('tour-coach')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('first-run')).toHaveCount(0);
+  expect((await page.evaluate(() => window.desk.getSettings())).firstRunDone).toBe(true);
 });
 
 test('the retired agency and batch pages: old links land on Home, Your numbers or the project', async () => {

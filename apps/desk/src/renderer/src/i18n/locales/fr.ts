@@ -57,6 +57,7 @@ import type { releaseEn } from './release';
 import { aboutFr } from './about';
 import { uxCoreFr } from './uxcore';
 import { firstRunFr } from './firstRun';
+import { tourFr } from './tour';
 import { liteFr } from './lite';
 import { sessionFixesFr } from './sessionFixes';
 
@@ -2039,4 +2040,4 @@ const learningStrings = {
   "learning.takeAdded": "Commentaire ajouté. Préparez la séquence quand vous le souhaitez.",
 };
 
-export const fr: Record<MessageKey, string> = { ...takeReviewFr, ...learningStrings, ...legacyFr, ...legacyFrV02, ...v04Fr, ...aiaccFr, ...publishPlatformsFr, ...chatEditFr, ...channelsFr, ...projectAiFr, ...aboutFr, ...releaseFr, ...publishBoardFr, ...publishLoopFr, ...ytApiFr, ...settingsV2Fr, ...createFr, ...pluginsFr, ...uxCoreFr, ...usageFr, ...weekPlanFr, ...shareFr, ...qaFr, ...firstRunFr, ...liteFr, ...sessionFixesFr, ...watermarkFr, ...musicFr, ...platformLengthsFr, ...voiceFr, ...archiveFr, ...autopilotFr, ...recordFr, ...fewerStepsFr, ...pickupsFr, ...studioFr, ...layoutFr, ...runFr, ...draftsFr, ...updateFr, ...composerFilesFr, ...rowActionsFr, ...purgeFr, ...projectPageFr, ...homeDashFr, ...checksFr, ...modelsFr, ...importsFr, ...goalFr, ...goalFlowFr, ...goalEditFr, ...brainFr, ...agentsFr, ...nleFr, ...taskAiFr, ...pruneFr };
+export const fr: Record<MessageKey, string> = { ...takeReviewFr, ...learningStrings, ...legacyFr, ...legacyFrV02, ...v04Fr, ...aiaccFr, ...publishPlatformsFr, ...chatEditFr, ...channelsFr, ...projectAiFr, ...aboutFr, ...releaseFr, ...publishBoardFr, ...publishLoopFr, ...ytApiFr, ...settingsV2Fr, ...createFr, ...pluginsFr, ...uxCoreFr, ...usageFr, ...weekPlanFr, ...shareFr, ...qaFr, ...firstRunFr, ...liteFr, ...sessionFixesFr, ...watermarkFr, ...musicFr, ...platformLengthsFr, ...voiceFr, ...archiveFr, ...autopilotFr, ...recordFr, ...fewerStepsFr, ...pickupsFr, ...studioFr, ...layoutFr, ...runFr, ...draftsFr, ...updateFr, ...composerFilesFr, ...rowActionsFr, ...purgeFr, ...projectPageFr, ...homeDashFr, ...checksFr, ...modelsFr, ...importsFr, ...goalFr, ...goalFlowFr, ...goalEditFr, ...brainFr, ...agentsFr, ...nleFr, ...taskAiFr, ...pruneFr, ...tourFr };

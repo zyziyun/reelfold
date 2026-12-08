@@ -9,6 +9,7 @@ import { EngineProvider, useEngine } from './lib/engine';
 import { HistoryProvider, useHistory } from './lib/history';
 import { InboxProvider, useInbox } from './lib/inbox';
 import { setPrefs } from './lib/prefs';
+import { setArtPref } from './lib/art';
 import { trackUsage } from './lib/usage';
 import { href, useRoute, type Route } from './lib/router';
 import { PostNow } from './publish/PostNow';
@@ -16,7 +17,7 @@ import { FirstRun } from './screens/FirstRun';
 import { UsageAsk } from './components/UsageConsent';
 import { Publish } from './screens/Publish';
 import { rememberNonSettings, SettingsShell } from './settings/SettingsShell';
-import { applyTheme, type AccentName, type ThemeName } from './theme/tokens';
+import { applyTheme, type AccentName, type ThemePref } from './theme/tokens';
 import { CalendarScreen } from './v4/Calendar';
 import { Channels } from './v4/Channels';
 import { Focus } from './v4/Focus';
@@ -96,11 +97,10 @@ function Shell({ onSettings }: { onSettings: (s: SettingsMsg) => void }) {
     <NavLink to={to} on={on} icon={icon} label={t(key)} count={count} testId={testId} />
   );
   if (r.name === 'focus') return <Focus key={r.id} id={r.id} />;
-  // Settings has its own sub-nav in place of the app sidebar
-  if (r.name === 'settings' || r.name === 'aiAccounts')
-    return <SettingsShell section={r.name === 'aiAccounts' ? 'ai' : r.name === 'settings' ? r.section ?? 'general' : 'general'} sub={r.name === 'aiAccounts' ? r.focus : r.name === 'settings' ? r.sub : undefined} onChange={onSettings} />;
+  // Settings opens inside the same shell: the app sidebar stays, its sections are a second column
+  const inSettings = r.name === 'settings' || r.name === 'aiAccounts';
   return (
-    <div className={`v4 app ${r.name === 'clip' || r.name === 'studio' ? 'rail' : ''}`}>
+    <div className="v4 app">
       <nav className="side" aria-label={t('nav.main')}>
         {/* solo creator first: the app itself, no workspace / account switcher */}
         <div className="brand" title={t('app.name')} data-testid="app-brand">
@@ -126,7 +126,7 @@ function Shell({ onSettings }: { onSettings: (s: SettingsMsg) => void }) {
         {nav({ name: 'numbers' }, 'nav.numbers', r.name === 'numbers', <BarChart3 className="ico" />, 'nav-numbers')}
         <div className="grow" />
         <UpdatePill />
-        {nav({ name: 'settings' }, 'nav.settings', false, <SettingsIcon className="ico" />, 'nav-settings')}
+        {nav({ name: 'settings' }, 'nav.settings', inSettings, <SettingsIcon className="ico" />, 'nav-settings')}
         <div className="eng" data-testid="engine-status" data-mode={error ? 'down' : (info?.mode ?? 'starting')}>
           {error ? (
             <>
@@ -160,6 +160,8 @@ function Shell({ onSettings }: { onSettings: (s: SettingsMsg) => void }) {
               </a>
             </div>
           </div>
+        ) : inSettings ? (
+          <SettingsShell section={r.name === 'aiAccounts' ? 'ai' : r.name === 'settings' ? r.section ?? 'general' : 'general'} sub={r.name === 'aiAccounts' ? r.focus : r.name === 'settings' ? r.sub : undefined} onChange={onSettings} />
         ) : (
           <Screen r={r} onSettings={onSettings} />
         )}
@@ -193,7 +195,7 @@ function Screen({ r, onSettings }: { r: Route; onSettings: (s: SettingsMsg) => v
     case 'numbers':
       return <Numbers />;
     case 'welcome':
-      return <WelcomeAgain onDone={onSettings} />;
+      return <WelcomeAgain />;
     case 'create':
       // Create's own landing is Home's Start from row (#/create = Home, scrolled to it); its pages render here
       return isCreateLanding(r.path) ? <Home startFrom /> : <CreateScreen path={r.path} onSettings={onSettings} />;
@@ -202,13 +204,16 @@ function Screen({ r, onSettings }: { r: Route; onSettings: (s: SettingsMsg) => v
   }
 }
 
-function WelcomeAgain({ onDone }: { onDone: (s: SettingsMsg) => void }) {
-  const [s, setS] = useState<SettingsMsg | null>(null);
+/** #/welcome (Help › Show the Tour, Settings › General): the tour again, over Home */
+function WelcomeAgain() {
   useEffect(() => {
-    void window.desk.getSettings().then(setS);
+    window.dispatchEvent(new Event(TOUR_EVENT));
+    location.hash = '#/';
   }, []);
-  return s ? <FirstRun settings={s} onDone={onDone} /> : null;
+  return <Home />;
 }
+
+const TOUR_EVENT = 'reelfold:tour';
 
 export function App() {
   const [ready, setReady] = useState(false);
@@ -219,7 +224,8 @@ export function App() {
     setPrefs(s);
     setCreatePrefs(s);
     setStudioPrefs(s);
-    applyTheme(s.theme as ThemeName, document.documentElement, (s.accent ?? 'teal') as AccentName);
+    setArtPref(s.background);
+    applyTheme(s.theme as ThemePref, document.documentElement, (s.accent ?? 'teal') as AccentName);
     setSettings(s);
     force((n) => n + 1);
   }, []);
@@ -229,28 +235,50 @@ export function App() {
       .then(apply)
       .finally(() => setReady(true));
   }, [apply]);
-  const onTheme = useCallback((theme: ThemeName) => void window.desk.setSettings({ theme }).then(apply), [apply]);
+  // "Match system": follow the macOS appearance while the app is open
+  useEffect(() => {
+    if (settings?.theme !== 'system' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const on = () => applyTheme('system', document.documentElement, (settings.accent ?? 'teal') as AccentName);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, [settings?.theme, settings?.accent]);
+  const onTheme = useCallback((theme: ThemePref) => void window.desk.setSettings({ theme }).then(apply), [apply]);
   const onLang = useCallback((l: string) => void window.desk.setSettings({ lang: normalizeLang(l) }).then(apply), [apply]);
+  const [replay, setReplay] = useState(false);
+  useEffect(() => {
+    const on = () => setReplay(true);
+    window.addEventListener(TOUR_EVENT, on);
+    return () => window.removeEventListener(TOUR_EVENT, on);
+  }, []);
   if (!ready) return null;
+  // first open: the real app underneath, the setup card and the tour on top (screens/FirstRun.tsx)
+  const first = !!settings && !settings.firstRunDone;
   return (
     <EngineProvider>
-      {settings && !settings.firstRunDone ? (
-        <FirstRun settings={settings} onDone={apply} />
-      ) : (
-        <HistoryProvider>
-          <InboxProvider>
-            <StudioProvider>
-              <UiProvider theme={settings?.theme ?? 'studio-dark'} onTheme={onTheme} onLang={onLang}>
-                <UpdateProvider>
-                  <Shell key={settings?.lang} onSettings={apply} />
-                  <SupportLayer key={`sup-${settings?.lang}`} />
-                  <ImportHost />
-                </UpdateProvider>
-              </UiProvider>
-            </StudioProvider>
-          </InboxProvider>
-        </HistoryProvider>
-      )}
+      <HistoryProvider>
+        <InboxProvider>
+          <StudioProvider>
+            <UiProvider theme={settings?.theme ?? 'notebook-light'} onTheme={onTheme} onLang={onLang}>
+              <UpdateProvider>
+                <Shell key={settings?.lang} onSettings={apply} />
+                {!first && <SupportLayer key={`sup-${settings?.lang}`} />}
+                <ImportHost />
+                {settings && (first || replay) && (
+                  <FirstRun
+                    settings={settings}
+                    replay={!first}
+                    onDone={(s) => {
+                      if (s.firstRunDone) setReplay(false);
+                      apply(s);
+                    }}
+                  />
+                )}
+              </UpdateProvider>
+            </UiProvider>
+          </StudioProvider>
+        </InboxProvider>
+      </HistoryProvider>
     </EngineProvider>
   );
 }
