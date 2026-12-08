@@ -1,8 +1,10 @@
 // Build edition: the full download (Developer ID, GitHub Releases) or the Mac App Store "Lite" build.
 // Chosen at build time: BUILD_EDITION=mas npm run build (scripts/build.mjs and vite.config.ts define
 // __REELFOLD_EDITION__). Unset, or anything else, is the full edition. The Lite build runs inside the App Sandbox:
-//   - AI through API keys or local model servers only (no Claude Code / Codex subscription login: a sandboxed app
-//     cannot run the CLIs the user installed, and has no terminal);
+//   - AI through local model servers, or API keys only for providers that sell access through In-App Purchase in
+//     their own App Store app (Anthropic, OpenAI, Google Gemini: App Review 3.1.1); other keys are neither stored nor
+//     handed to the engine. No Claude Code / Codex subscription login: a sandboxed app cannot run the CLIs the
+//     user installed, and has no terminal;
 //   - only folders the user picked (security-scoped bookmarks) are read, watched or kept across launches;
 //   - no in-app updater (the App Store updates the app), no anonymous usage counts;
 //   - first-run downloads are data only (speech models, fonts): no Chromium download; HTML covers render in the
@@ -38,11 +40,22 @@ export interface EditionCaps {
   chromiumDownload: boolean;
   /** connect the YouTube Data API (Google's desktop OAuth redirects to a loopback port: a listening socket) */
   youtubeApi: boolean;
+  /** which cloud API keys may be stored and used: every one, or only those whose provider sells access through
+   *  In-App Purchase in its own App Store app (App Review 3.1.1: Anthropic / Claude, OpenAI / ChatGPT, Google / Gemini) */
+  cloudKeys: 'all' | 'store';
 }
 
 export function capsFor(e: Edition): EditionCaps {
   const full = e === 'full';
-  return { cliLogins: full, anyFolder: full, autoUpdate: full, usageCounts: full, chromiumDownload: full, youtubeApi: full };
+  return {
+    cliLogins: full,
+    anyFolder: full,
+    autoUpdate: full,
+    usageCounts: full,
+    chromiumDownload: full,
+    youtubeApi: full,
+    cloudKeys: full ? 'all' : 'store',
+  };
 }
 
 export const CAPS: EditionCaps = capsFor(EDITION);

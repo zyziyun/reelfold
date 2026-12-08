@@ -6,6 +6,7 @@ import { Bot, ChevronLeft, ChevronRight, Copy, Cpu, KeyRound, MoreHorizontal, Sp
 import { agentIssue, availableProviders, effective, hasRegions, issuePill, offerable, pill, PROVIDERS, providerName, usable, type AgentIssue, type AuthRow, type ProviderId, type Region } from '../../../shared/aiRoutes';
 import type { ModelProblem } from '../../../shared/aiModels';
 import { LiteAiNote } from '../components/Lite';
+import { CAPS } from '../../../shared/edition';
 import type { AiTestMsg, SecretsStatusMsg } from '../../../shared/deskApi';
 import { AI_TASK_IDS } from '../../../shared/aiRoutes';
 import { fmtAgo, getLang, has, t, tk } from '../i18n';
@@ -317,7 +318,7 @@ export function AiSection({ sub }: SettingsCtx) {
           </span>
           <div className="s2-rtext">
             <div className="s2-rlabel">{t('s2.ai.keys')}</div>
-            <div className="s2-rhint">{t('s2.ai.keysHint')}</div>
+            <div className="s2-rhint">{t(CAPS.cloudKeys === 'all' ? 's2.ai.keysHint' : 's2.ai.keysHintStore')}</div>
           </div>
           <div className="s2-rctl">
             <span className="s2-val">{nKeys ? t('s2.ai.keysN', { n: nKeys }) : t('s2.ai.keysNone')}</span>

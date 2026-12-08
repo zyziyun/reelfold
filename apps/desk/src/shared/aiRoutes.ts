@@ -94,13 +94,20 @@ export function hasRegions(p: string): boolean {
 }
 
 /** The providers this build can use: the Lite (Mac App Store) build has no subscription CLIs (it is sandboxed and
- * cannot run the claude / codex she installed): API keys and local model servers only. */
+ * cannot run the claude / codex she installed) and only the API keys App Review accepts (STORE_KEY_NAMES), plus local
+ * model servers. */
+function providerUsable(p: ProviderId, caps: EditionCaps): boolean {
+  const info = PROVIDERS[p];
+  if (info.kind === 'subscription-cli') return caps.cliLogins;
+  return !info.secret || keyAllowed(info.secret, caps);
+}
+
 export function availableProviders(caps: EditionCaps = CAPS): ProviderId[] {
-  return PROVIDER_IDS.filter((p) => caps.cliLogins || PROVIDERS[p].kind !== 'subscription-cli');
+  return PROVIDER_IDS.filter((p) => providerUsable(p, caps));
 }
 
 export function providerAllowed(p: string, caps: EditionCaps = CAPS): boolean {
-  return p === 'none' || (isProvider(p) && (caps.cliLogins || PROVIDERS[p].kind !== 'subscription-cli'));
+  return p === 'none' || (isProvider(p) && providerUsable(p, caps));
 }
 
 /** What a fresh profile uses when nothing is configured: her subscription CLIs (Claude Code, Codex as fallback); in
@@ -129,6 +136,22 @@ export const KEY_ENV: Record<KeyName, string> = {
   // the AI presenter (talking head from her own photo + the narration): her Hedra plan's API key
   hedra: 'HEDRA_API_KEY',
 };
+
+/** Keys the Mac App Store build may store and use (App Review 3.1.1): an API key may unlock functionality only when
+ * the API provider sells that access through In-App Purchase in its own App Store app - Claude (Anthropic), ChatGPT
+ * (OpenAI) and Gemini (Google). The rest (DeepSeek, Qwen, Kimi, GLM, OpenRouter, MiniMax, Volcengine Ark, Kling,
+ * Hedra) stay in the full edition only. */
+export const STORE_KEY_NAMES = ['anthropic', 'openai', 'gemini'] as const satisfies readonly KeyName[];
+
+export function keyAllowed(k: string, caps: EditionCaps = CAPS): k is KeyName {
+  if (!(KEY_NAMES as readonly string[]).includes(k)) return false;
+  return caps.cloudKeys === 'all' || (STORE_KEY_NAMES as readonly string[]).includes(k);
+}
+
+/** The keys this build offers, in their usual order. */
+export function allowedKeys(caps: EditionCaps = CAPS): KeyName[] {
+  return KEY_NAMES.filter((k) => keyAllowed(k, caps));
+}
 
 /** The desk's AI tasks -> the engine's routing task names. */
 export const AI_TASKS = {

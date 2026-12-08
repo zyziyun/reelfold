@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { availableProviders, defaultChoice, normalizeRoutes, providerAllowed, routesFromEngine } from '../../src/shared/aiRoutes';
+import { allowedKeys, availableProviders, defaultChoice, keyAllowed, normalizeRoutes, providerAllowed, routesFromEngine } from '../../src/shared/aiRoutes';
+import { visibleServices } from '../../src/renderer/src/create/settings/VideoGenSection';
+import { SecretStore, type Crypto } from '../../src/main/secrets';
 import { capsFor, CAPS, EDITION, editionFrom } from '../../src/shared/edition';
 import { AccessStore, commonFolder, inside } from '../../src/main/access';
 import { parseJob } from '../../src/main/htmlRender';
@@ -20,16 +22,19 @@ describe('edition', () => {
     expect(editionFrom(undefined)).toBe('full');
   });
   it('Lite has no CLI logins, updater, usage counts, Chromium download, arbitrary folders or YouTube API sign-in', () => {
-    expect(lite).toEqual({ cliLogins: false, anyFolder: false, autoUpdate: false, usageCounts: false, chromiumDownload: false, youtubeApi: false });
+    expect(lite).toEqual({ cliLogins: false, anyFolder: false, autoUpdate: false, usageCounts: false, chromiumDownload: false, youtubeApi: false, cloudKeys: 'store' });
+    expect(capsFor('full').cloudKeys).toBe('all');
   });
 });
 
 describe('AI providers per edition', () => {
-  it('Lite offers API keys and local models only', () => {
+  it('Lite offers local models and only the API keys App Review accepts (3.1.1)', () => {
     const ids = availableProviders(lite);
     expect(ids).not.toContain('claude-code');
     expect(ids).not.toContain('codex');
-    expect(ids).toEqual(expect.arrayContaining(['anthropic', 'openai', 'deepseek', 'ollama', 'lmstudio']));
+    expect(ids).toEqual(['anthropic', 'openai', 'ollama', 'lmstudio', 'vllm']);
+    for (const p of ['deepseek', 'qwen', 'kimi', 'glm', 'doubao', 'openrouter']) expect(providerAllowed(p, lite), p).toBe(false);
+    expect(availableProviders(capsFor('full'))).toContain('deepseek');
     expect(availableProviders(capsFor('full'))).toContain('claude-code');
     expect(providerAllowed('codex', lite)).toBe(false);
     expect(providerAllowed('none', lite)).toBe(true);
@@ -41,12 +46,44 @@ describe('AI providers per edition', () => {
     const r = routesFromEngine({ default: { provider: 'claude-code', fallback: ['codex', 'openai'] }, intake: { provider: 'codex', source: 'persona llm.tasks.intake' } }, lite);
     expect(r.default.provider).toBe('anthropic');
     expect(r.tasks.plan).toBeUndefined();
-    const keep = routesFromEngine({ default: { provider: 'deepseek', fallback: ['codex', 'ollama'] } }, lite);
-    expect(keep.default).toEqual({ provider: 'deepseek', model: null, fallback: ['ollama'] });
+    const keep = routesFromEngine({ default: { provider: 'openai', fallback: ['codex', 'deepseek', 'ollama'] } }, lite);
+    expect(keep.default).toEqual({ provider: 'openai', model: null, fallback: ['ollama'] });
+    // a key provider App Review does not accept falls back to the Lite default
+    expect(routesFromEngine({ default: { provider: 'deepseek', fallback: ['ollama'] } }, lite).default.provider).toBe('anthropic');
   });
   it('the full edition still defaults to the subscription CLIs', () => {
     expect(routesFromEngine(null, capsFor('full')).default).toEqual({ provider: 'claude-code', model: null, fallback: ['codex'] });
     expect(normalizeRoutes({ default: { provider: 'codex', fallback: [] }, tasks: {} }).default.provider).toBe('codex');
+  });
+});
+
+describe('API keys per edition (App Review 3.1.1)', () => {
+  const crypto: Crypto = {
+    isEncryptionAvailable: () => true,
+    encryptString: (v) => Buffer.from([...v].reverse().join(''), 'utf8'),
+    decryptString: (b) => [...b.toString('utf8')].reverse().join(''),
+  };
+  it('Lite keeps only keys whose provider sells access by In-App Purchase in its own app', () => {
+    expect(allowedKeys(lite)).toEqual(['anthropic', 'openai', 'gemini']);
+    expect(allowedKeys(capsFor('full'))).toContain('deepseek');
+    expect(keyAllowed('kling', lite)).toBe(false);
+    expect(keyAllowed('nope', capsFor('full'))).toBe(false);
+  });
+  it('the Lite secret store refuses other keys and never hands a stored one to the engine', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vsdesk-sec-'));
+    const full = new SecretStore(dir, crypto, 'darwin', (k) => keyAllowed(k, capsFor('full')));
+    full.set('deepseek', 'test-deepseek');
+    full.set('openai', 'test-openai');
+    const store = new SecretStore(dir, crypto, 'darwin', (k) => keyAllowed(k, lite));
+    expect(() => store.set('deepseek', 'test-x')).toThrow(/not available in this edition/);
+    expect(store.status().keys.deepseek).toBe(false);
+    expect(store.status().keys.openai).toBe(true);
+    expect(store.env()).toEqual({ OPENAI_API_KEY: 'test-openai' });
+    expect(full.env()).toEqual({ OPENAI_API_KEY: 'test-openai', DEEPSEEK_API_KEY: 'test-deepseek' });
+  });
+  it('Lite lists only Google Veo among video generation services', () => {
+    expect(visibleServices(lite).map((s) => s.id)).toEqual(['veo']);
+    expect(visibleServices(capsFor('full')).map((s) => s.id)).toEqual(['kling-mcp', 'minimax', 'jimeng', 'veo', 'seedance-ark', 'hedra']);
   });
 });
 

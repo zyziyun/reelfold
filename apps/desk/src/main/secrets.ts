@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { KEY_ENV, KEY_NAMES, type KeyName } from '../shared/aiRoutes';
+import { KEY_ENV, KEY_NAMES, keyAllowed, type KeyName } from '../shared/aiRoutes';
 
 export type SecretName = KeyName;
 export const SECRET_ENV: Record<SecretName, string> = KEY_ENV;
@@ -25,6 +25,8 @@ export class SecretStore {
     dir: string,
     private crypto: Crypto,
     private platform: NodeJS.Platform = process.platform,
+    /** keys this build may store and use (the Mac App Store build: only those App Review accepts) */
+    private allowed: (name: string) => boolean = (name) => keyAllowed(name),
   ) {
     this.file = path.join(dir, 'secrets.json');
   }
@@ -68,10 +70,11 @@ export class SecretStore {
 
   status(): { backend: 'keychain' | 'basic' | 'unavailable'; keys: Record<SecretName, boolean> } {
     const d = this.read();
-    return { backend: this.backend(), keys: Object.fromEntries(KEY_NAMES.map((k) => [k, this.readable(d[k])])) as Record<SecretName, boolean> };
+    return { backend: this.backend(), keys: Object.fromEntries(KEY_NAMES.map((k) => [k, this.allowed(k) && this.readable(d[k])])) as Record<SecretName, boolean> };
   }
 
   set(name: SecretName, value: string) {
+    if (!this.allowed(name)) throw new Error(`the ${name} key is not available in this edition`);
     if (this.backend() !== 'keychain') throw new Error('the OS keychain is not available: keys are not stored');
     const d = this.read();
     d[name] = this.crypto.encryptString(value).toString('base64');
@@ -91,7 +94,8 @@ export class SecretStore {
     if (!this.crypto.isEncryptionAvailable()) return {};
     const out: Record<string, string> = {};
     for (const [k, v] of Object.entries(this.read()) as [SecretName, string][]) {
-      if (!(k in SECRET_ENV) || !v) continue;
+      // a key saved by another edition on this Mac is kept on disk but never handed to this build's engine
+      if (!(k in SECRET_ENV) || !v || !this.allowed(k)) continue;
       try {
         out[SECRET_ENV[k]] = this.crypto.decryptString(Buffer.from(v, 'base64'));
       } catch {

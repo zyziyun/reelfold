@@ -54,6 +54,7 @@ import { AccessStore, commonFolder } from './access';
 import { HtmlRenderService } from './htmlRender';
 import { AiConsentService, AI_DATA } from './aiConsent';
 import { CAPS, EDITION, IS_LITE } from '../shared/edition';
+import { STORE_KEY_NAMES } from '../shared/aiRoutes';
 
 protocol.registerSchemesAsPrivileged([
   // stream: the engine's event stream (app://desk/api/stream) is forwarded as it arrives
@@ -186,6 +187,8 @@ function editionEnv(): Record<string, string> {
     VSTUDIO_AI_CONSENT_SOCKET: aiConsent?.socketPath ?? '',
     VSTUDIO_AI_CONSENT_TOKEN: aiConsent?.token ?? '',
     VSTUDIO_LLM_NO_CLI: '1',
+    // only the services whose keys App Review accepts are offered or routed to (shared/aiRoutes STORE_KEY_NAMES)
+    VSTUDIO_STORE_KEYS: STORE_KEY_NAMES.join(','),
     DESK_HISTORY_WATCH: '',
     VSTUDIO_NO_CHROME: '1',
     ...(htmlRender?.socketPath ? { VSTUDIO_HTML_RENDER_SOCKET: htmlRender.socketPath, VSTUDIO_HTML_RENDER_TOKEN: htmlRender.token } : {}),

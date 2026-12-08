@@ -6,6 +6,8 @@ import { ArrowLeft, Cpu, Image as ImageIcon, Mic, Monitor, Plus } from 'lucide-r
 import type { SecretName, SecretsStatusMsg, SettingsMsg } from '../../../../shared/deskApi';
 import type { ProviderStatus } from '../../../../shared/create';
 import { yuan } from '../../../../shared/create';
+import { keyAllowed } from '../../../../shared/aiRoutes';
+import { CAPS as EDITION_CAPS, type EditionCaps } from '../../../../shared/edition';
 import { t } from '../../i18n';
 import { href } from '../../lib/router';
 import { useAction, useCreate, useCreateLoad } from '../api';
@@ -32,6 +34,12 @@ const SERVICES: Svc[] = [
   { id: 'seedance-ark', key: 'ark', glyph: 'S', color: '#5c6b8a', name: 'create.set.ark', sub: 'create.set.arkSub' },
   { id: 'hedra', key: 'hedra', glyph: 'P', color: '#7a5c8a', name: 'create.set.hedra', sub: 'create.set.hedraSub' },
 ];
+
+/** The services this build lists: the Mac App Store build keeps only those whose key App Review accepts (Google Veo
+ * through a Gemini key); a membership used on the provider's own website (即梦) is full edition only. */
+export function visibleServices(caps: EditionCaps = EDITION_CAPS): Svc[] {
+  return SERVICES.filter((s) => (s.key ? keyAllowed(s.key, caps) : caps.cloudKeys === 'all'));
+}
 
 export function VideoGenSection({ onSettings }: { onSettings?: (s: SettingsMsg) => void }) {
   const c = useCreate();
@@ -115,7 +123,7 @@ export function VideoGenSection({ onSettings }: { onSettings?: (s: SettingsMsg) 
         </div>
       )}
       <div className="card cr-svc" data-testid="create-services">
-        {SERVICES.map((s) => {
+        {visibleServices().map((s) => {
           const st = byId.get(s.id);
           const hasKey = s.key ? !!secrets?.keys[s.key] : true;
           return (
