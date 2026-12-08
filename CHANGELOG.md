@@ -8,6 +8,39 @@ App releases are tagged `v*`; engine-only releases are tagged `engine-v*`.
 
 ## [Unreleased]
 
+### Added
+
+- **A new Home**: one row of starting points under the request box, then what needs you, what is running (a request shows the moment you send it), up to three videos ready to post with one Review or Publish button each, and what goes out today.
+- **Finish a recording in place**: press Finish in the recorder and the take is cut, captioned and made into a version for each platform you post to, without typing a request.
+- **Cine vlog style**: film looks (clean, night, Super 8, paper, black and white), a letterbox title card, a Super 8 gate, a 35mm photo strip and a slide projector for travel vlogs.
+- **Photo stories**: narrate with your own recording (fillers are swept out), narrator face cards, stickers, text stamps, design cards, a finish pass, full-width pans and a title shade.
+- **New cover styles**: receipt, magazine, inside-outside and sticker.
+- **Caption files**: export the original speech and each translation as separate caption files, and attach them to YouTube uploads as caption tracks.
+- **AI video take review**: see every generated take with the evidence it was checked against, pick the one you want, and refresh a review without generating new videos.
+- **Xiaohongshu cover upload**: the assisted upload page now fills in the cover too.
+- **Flicker evidence**: the frames on both sides of a flagged flash are saved so you can look at them in the project.
+- **Delete a series** together with the files it generated.
+- Product films, company introductions and process films are recognized from the request and planned around what the footage actually shows.
+
+### Changed
+
+- The request box no longer has an AI picker. Every request uses the AI set in Settings › AI.
+- The run page uses plain step titles, folds the engine log away and shows a live time estimate.
+- Settings is reorganized: international AI keys are listed first, coding agents and client work move to Advanced, and prices show in dollars outside the Chinese interface.
+- International platforms and video services are listed first when you start a video.
+- Reelfold Lite (Mac App Store) accepts only Anthropic, OpenAI and Google Gemini keys, and names only Veo for AI video.
+- The Apple Silicon build pins MediaPipe 0.10.15.
+- A recording with no speech now stops with "No speech was heard in this recording", a microphone tip and a Record again button.
+
+### Fixed
+
+- Publishing: uploads resume safely after a restart or a lost connection, are not posted twice after an uncertain finish, and are only marked posted once the platform confirms it. Account errors show with a retry.
+- Recording: takes survive encoder failures, ended screen shares and restarts, and a failed save can be retried.
+- Captions: languages you chose are kept through every edit and export, translations are checked for gaps, and line breaks keep words and phrases together.
+- Checks: flicker reports point to the exact frames and nearby cuts, silent videos get picture checks, and incomplete caption translations block approval.
+- Layout: captions, labels and detail panels no longer overlap or crop the footage they explain, and stay readable at phone size.
+- Voice: narration keeps the requested language and voice through casting, auditions and edits.
+
 ## [0.2.9] - 2026-10-16
 
 ### Added
