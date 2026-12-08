@@ -258,7 +258,7 @@ or a panel filling the caption area), render a master per UI with `compose.py co
 - Retouch, strict pass, face track, covers: unchanged (they work on any body size).
 
 ## B-roll (plain 口播)
-`BROLL = [dict(t0=S(3), t1=E(3), src="broll/demo.mp4", mode="cut"), ...]` in the config (see the example). The voice
+<code>BROLL = [dict(t0=S(3), t1=E(3), src=<wbr>&quot;broll/demo.mp4&quot;, mode=<wbr>&quot;cut&quot;), &#46;&#46;&#46;]</code> in the config (see the example). The voice
 continues; the inserted clip's own audio is not used. Modes:
 - **cut**: full cut-away (video fills the canvas; a screenshot becomes a card on its own blurred fill).
 - **pip**: rounded card with a white rim, placed on the corner / side that covers least of the face box; pops in.
@@ -270,6 +270,11 @@ Tall images (pages, chats, docs) become **screenshot cards**: they scroll top �
 `highlight=[(t, y0, y1)]` rows, each marker wiping in left → right at its time. `label="演示"` adds a small badge. With
 `sfx` on, whooshes mark cut-away / split in and out. Zoom, stamps and pop words pause during cut / split; subtitles
 and the progress bar stay on. Circle / card scenes win over B-roll in the same window.
+If an inserted video's frame cannot be decoded, rendering stops with the source path and frame time.
+Repair or replace that source before retrying; a failed decode is never substituted with black or the last
+good frame. `loop=False` still intentionally holds the video's final frame when the insertion outlasts it.
+The compositor checks both decoding and encoding before replacing a completed master. A failed render keeps
+the previous output, removes its partial temporary file, and reports the error instead of writing new cues.
 
 ## Iterating
 Typical asks, each one re-run: swap hooks or their order; 加速; cut 废话 sentences; switch strategies in STYLE;
@@ -280,3 +285,84 @@ about 3 min; re-QC with `preview` stills before a full render.
 Read `references/gotchas.md` before debugging: runaway duration and xfade math, TCC, whisper tail
 hallucination, **xfades swallowing the first syllable of every hook** (fixed with muted pads), HDR→SDR,
 ffmpeg flag changes, frame-exact cutting, MLS warp streaks, landmark jitter, stamps on the chin or the subtitle.
+
+
+### Supplied supporting material
+
+Before choosing additions, the finishing stage inspects ordered samples of the composed
+speech video (at most 40 frames, with the actual sampling gap reported). These are visual
+context, not selectable insert assets. It considers existing burned subtitles, notes and
+demonstrations, and is instructed to avoid duplicate explanations or full-frame replacements
+that hide necessary information. Missing or undecodable composed pictures stop planning.
+This is sampled planning context, not guaranteed subtitle preservation: review the final
+interval, especially where source text appears between samples. Full-frame cards and inserts
+cover burned text; they do not extract or reconstruct that text automatically.
+
+Attach optional `broll` images or videos alongside the primary speech recording. The
+finishing stage previews the actual material and selects source IDs against proofread
+caption spans, then renders full-frame inserts with the original voice continuing.
+Images preserve EXIF orientation; videos use a bounded source offset. `contain` preserves
+the frame, `cover` explicitly crops, and `card` scrolls a tall document at full width.
+Selections and quoted speech evidence are saved in `finish/editorial-plan.json` and
+remain removable through output editing. Supplying material enables this planning pass
+even with `finishing: assembly`; unused material is not forced into the story.
+
+Talking-head fast and V-track exports support these inserts. Long-form slices require
+`layout_mode: reframe`; split-screen slices currently reject this input explicitly.
+Missing files or wholly unavailable previews stop the pass. Sampled video sheets do not
+prove unseen action boundaries: review the selected interval and document reading time
+in the finished export. This does not replace narrative recutting or establish premium
+quality by the number of effects.
+
+
+For verified document/code details, a `media-insert` effect can set
+`detail_regions: [[x, y, width, height]]` (one or two rectangles in the decoded,
+rotation-corrected source pixels). Portrait outputs preserve an overview and enlarge
+those regions using the shared course layout; landscape retains the whole source.
+The spoken planner can select these regions for supplied still-image assets with verified
+dimensions and `contain` fit; output editing can also specify them explicitly. Moving video
+regions are not automatically selected. Inspect the original at sufficient resolution before specifying coordinates;
+contact-sheet tile coordinates are not source coordinates. Select the single relevant
+line or detail and allow enough time to understand it. Regions are fixed, not tracked:
+do not use them for moving targets or changing slides. Invalid bounds stop rendering.
+Detail inserts reserve the rendered subtitle area throughout their interval. Check the
+remaining detail size as well as overlap: avoiding subtitles alone does not prove that
+a dense diagram or code excerpt is readable. Text burned into source images still
+requires visual inspection.
+
+
+### Explanatory value and portrait acceptance
+
+A visual beat must reveal a supported comparison, relationship, sequence or useful synthesis.
+Do not turn consecutive subtitle fragments into boxes just to increase the effect count.
+Repeated item labels are rejected and receive the normal single plan-repair attempt; this
+exact-text guard does not verify semantic novelty or factual support. Review those separately.
+
+When adapting a finished horizontal source, preserving all source pixels is necessary but
+not sufficient. Review at phone size for excessive empty space, a small presenter, and repeated
+information. Enlarging a whole existing note card below its original, or enlarging a line that
+merely repeats the burned subtitle, does not by itself satisfy a strong-edit brief. Prefer a
+speech-grounded explanation where it adds understanding; retain existing notes when they already
+explain the point. Do not invent a diagram or cover essential source text to fill empty space.
+The explanation-card renderer replaces the picture by default. For an explicitly selected
+letterbox or blurred-fit layout, automatic finishing can choose a named top/bottom margin
+outside the source picture and reserved platform/caption bands. It receives the native canvas
+and validates text at that size; it cannot guess empty regions inside the source or in a moving
+crop. Each platform has its own plan in `finish/editorial-plan.json`; exports and subsequent
+edits retain that platform's effects. Changing platforms, layout or captions reruns finishing.
+An automatically placed panel is bound to its planned aspect; changing aspect requires
+replanning rather than stretching its coordinates over the picture. Export also checks actual
+rendered caption bounds and rejects a conflicting panel.
+
+This does not make padding the default adaptation or make every spare margin worth filling.
+A relevant, nonredundant explanation and final phone-size motion review are still required.
+Keep an unaccepted layout in review rather than presenting technical render success as
+editorial acceptance. User-authored `panel_box` regions still need source-content inspection.
+
+When `preserve_source_aspect` is enabled, editorial summary cards must also keep the
+source visible. Verified output margins can hold the graphic; otherwise landscape
+outputs use a source-and-diagram split. The shared renderer retains the full source
+frame, including baked subtitles, and returns to full size after the beat. Check the
+result at viewing size: preserving subtitle pixels does not establish readability.
+This applies to summary cards; supporting-footage replacements still need their own
+source-content review.

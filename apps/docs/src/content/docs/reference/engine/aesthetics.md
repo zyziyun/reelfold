@@ -23,8 +23,8 @@ The 2026-10-12 review of six DJI films: "有点俗气，不够高端大气", "�
 travel / documentary film looks like, and what the engine now does by default (each one configurable):
 
 **P1. No flicker, ever.** No white flashes, dips through black, light leaks, glitches or whips between shots;
-dissolves (0.8 s on aerials) or hard cuts on the beat. Captions crossfade from cue to cue and never cut out for a
-frame; the shade behind them eases in and out. Every render is measured by `vstudio.flicker` (flash / blink /
+dissolves (0.8 s on aerials) or hard cuts on the beat. Spoken captions switch at their exact cue boundaries; do not crossfade different words at the same
+position or extend them into silence. The shade behind them eases in and out independently. Every render is measured by `vstudio.flicker` (flash / blink /
 max luma jump) and fails on a flicker (`qc.flicker: fail | warn | off`, persona or recipe config).
 *Engine:* vlog `transition` dips -> fade (`allow_dips` to keep), fun reel `transitions: clean` (default; `expressive`
 restores flash / leak / glitch / whip), photo-story `LOOK = "cinema"` maps every transition to fade / cut.
@@ -66,8 +66,12 @@ and out after ~5 s. The end fades to black over 1.5-1.8 s; no "Thanks for watchi
 no blurred pad), a quiet gradient at the bottom, the title in the serif with generous spacing, a small spaced
 place line. No stickers, no arrows, no heavy boxes.
 
-**P9. YouTube is English.** Title, on-screen lines, captions, narration and post copy on YouTube / Shorts are
-English whatever the request's language; Chinese versions go to Xiaohongshu / Bilibili.
+**P9. YouTube defaults to English.** This is an editorial default, not a platform language restriction.
+The language used to write a request does not by itself change the output language. An explicit subtitle-language
+choice takes precedence: pass the same `--caption-lang` to `vstudio.export` and `vstudio.firstpass` (for example
+`--caption-lang fr`). Translation cues retain `meta.lang` / `meta.alt_lang`, so Japanese, French and other
+languages are not guessed from their script. This subtitle override does not translate or change narration,
+titles or post copy. Without an explicit choice, keep the existing English YouTube / Chinese domestic-platform defaults.
 
 ## Rhythm
 
@@ -169,3 +173,13 @@ offset, not to the analysis.
   moment that gets to breathe: a reaction, food, a view, a line). Energy rises block to block.
 - Peak finale: accelerate cuts, riser → impact → sparkle.
 - Outro: a slow wide shot and a sign-off.
+
+### Interpreting a flash report
+
+A `flash` event measures a transient in the frame's mean luminance; it does not establish its cause.
+The JSON report also gives `peak_t` and `active_cell_fraction`: the fraction of luma-grid cells whose
+activity-adjusted transient exceeds the same flash threshold at that peak. A localized moving object
+can change the frame mean. A large fraction can also come from content, so neither value proves an
+exposure defect or a clean shot. Compare the source and output around the event before choosing a
+repair. These fields are diagnostic only: they do not change thresholds, waive failures or approve
+a render. Cropping may amplify a source transient; repeating the same render cannot fix it.

@@ -42,7 +42,12 @@ takeaway cards from the proofread captions (`finish/editorial-plan.json`) and dr
 times after each platform's reframe. Intake selects editorial for identified solo talking-head recordings.
 `captions: false` retains baked source subtitles without adding another track; `preserve_source_aspect: true`
 selects the platform's matching original shape instead of manufacturing a vertical version with padding.
-An incompatible platform needs a real remake. Argument-level recutting, contextual B-roll and final listening
+An incompatible platform needs a real remake. In `layout_mode: reframe`, `layout` selects the actual aspect
+conversion: `face` tracks a face, `center` crops the centre, `letterbox` keeps the whole picture with plain bars,
+and `pad-blur` uses blurred fill. This choice is separate from the split/reframe pipeline selector. Preserve
+source aspect when required text or composition cannot survive a crop; inspect the exported frame before
+accepting a crop. Plain bars are still padding and do not satisfy a request for a fully redesigned portrait edit.
+Argument-level recutting, contextual B-roll and final listening
 still require the editorial passes in the reference; cards alone do not establish premium quality.
 
 ## Setup
@@ -250,6 +255,11 @@ loudness, length / title / label warnings; merged across runs, so `--targets you
 小红书 run adds entries instead of replacing them). `qa.py` summarises them and writes contact sheets.
 Speed: ~2x real time per canvas on a laptop (decode, compose in numpy, x264), plus one export per target.
 
+Screen QC also reports `screen-content-cropped` when part of the detected content width never appears
+in any crop of an item, even after panning. Review the reported times for cut-off code lines and annotations.
+Large text alone does not make a screen crop usable: retain the full explanation, or recompose it into
+verified detail shots with context. This heuristic does not prove semantic completeness or vertical coverage.
+
 ## Hard-won defaults
 - **Platform auto-captions are unusable** for non-English speech (Meet/Zoom map Chinese onto random
   English words). Keep only speaker labels + timestamps; re-transcribe with whisper.
@@ -308,3 +318,22 @@ Change one knob, re-run from that step down:
 
 Coaching-call variant (diarization, visual privacy leaks, word-level filler tightening):
 `references/coaching-variant.md`.
+
+
+### Supplied supporting material
+
+Attach optional `broll` images or videos alongside the primary speech recording. The
+finishing stage previews the actual material and selects source IDs against proofread
+caption spans, then renders full-frame inserts with the original voice continuing.
+Images preserve EXIF orientation; videos use a bounded source offset. `contain` preserves
+the frame, `cover` explicitly crops, and `card` scrolls a tall document at full width.
+Selections and quoted speech evidence are saved in `finish/editorial-plan.json` and
+remain removable through output editing. Supplying material enables this planning pass
+even with `finishing: assembly`; unused material is not forced into the story.
+
+Talking-head fast and V-track exports support these inserts. Long-form slices require
+`layout_mode: reframe`; split-screen slices currently reject this input explicitly.
+Missing files or wholly unavailable previews stop the pass. Sampled video sheets do not
+prove unseen action boundaries: review the selected interval and document reading time
+in the finished export. This does not replace narrative recutting or establish premium
+quality by the number of effects.

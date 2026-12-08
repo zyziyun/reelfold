@@ -42,6 +42,71 @@ This page is generated from [`references/PUBLISHING.md`](https://github.com/zyzi
 The selectors of every assisted-fill page are marked **unverified** until someone checks them against the live page
 with a logged-in account. The desk keeps the adapter files.
 
+## Authored translations in post files
+
+`post.json` can keep separate copy blocks keyed by language tags such as `en`, `zh`, `fr`, `ja`, `ar` or `pt-BR`.
+Each block contains the usual title, hook, body, tags, chapters and links. The existing `lang`,
+`lang_by_platform`, and content-language selectors choose the matching block for formatting; this does not
+translate missing text. A missing requested block emits a warning before using an available block.
+The legacy `bilingual` option combines English and Chinese only, even when other translations are present.
+YouTube/Shorts still use the current English-only policy; this file support does not change that policy or
+promise arbitrary-language narration or automatic translation in every workflow.
+
+## Duplicate a post
+
+Duplicating a calendar card to tomorrow or next week creates new drafts. Each enabled platform keeps its selected
+finished video, account and custom title/caption. Inherited copy stays inherited. Old upload receipts, public URLs
+and statistics are not copied. A selected file that is no longer available stops the copy instead of silently
+switching to a default rendition. The whole card is copied atomically and can be undone together.
+
+## Continue an interrupted YouTube upload
+
+Reopen the post to see its saved account, visibility and scheduled time. **Continue original upload**
+queries the existing resumable session and sends only the remaining bytes; it never creates a second
+video. The original publishing settings stay in effect. A scheduled video stays private until its
+scheduled publication. Restore the original post account and calendar time if you changed them.
+
+The source must still match the file used to start the upload. Missing or changed files, unavailable
+credentials and expired sessions remain errors; use YouTube Studio to check the existing result.
+Older saved sessions without file verification cannot be resumed here. After recovery, check the cover
+and playlist in YouTube Studio when the result warns that these follow-up steps are unconfirmed.
+Manual continuation and automatic recovery share one in-flight owner. No automatic opt-in is needed
+for the user's explicit **Continue original upload** action.
+
+## Automatic upload recovery
+
+YouTube receipts keep processing status separately from visibility. Public visibility does not count as published
+while processing is incomplete, failed, rejected or unknown. The post page offers **Check YouTube status**, shows
+an accepted future schedule separately from pending processing,
+the last successful check and retains the previous result when a query fails or the account cannot see the video.
+An empty response is not treated as proof of deletion. Confirmed failed/rejected results show the provider's reason
+and a link to inspect the video; they do not trigger another upload.
+
+While the app is open, connected API posts are checked in bounded batches (at most three status reads per five
+minutes, oldest checked first), independently of the automatic-upload switch. Failed/rejected/deleted results need
+a manual recheck. Tokens and account selection use the existing official API path. Updated results are saved to
+the upload journal before the calendar, so restarting cannot restore an earlier private receipt. A pending check
+cannot undo a manual publication confirmation or recreate a removed calendar post.
+
+Manual and scheduled official API uploads share one desktop execution gate. It saves an attempt before starting an official API upload. If this record cannot be saved,
+it does not upload. A successful API response is saved separately before updating the local calendar; failure
+to update the calendar retries that update, including after restart, without uploading the video again.
+Reconciliation continues outside the upload time window and after automatic uploads are switched off.
+
+An interrupted upload with no confirmed result is not automatically repeated: the platform may already have it.
+A corrupt receipt journal is preserved and automatic uploads stop; it must not be silently replaced with an
+empty history. A manual request cannot start another upload while the scheduler owns that post (or vice versa). Completed
+requests reuse the saved provider result, including after restart. Changing the local time or account of an
+already uploaded post cannot insert another remote video; make changes on the platform or create a separate
+post. A failed manual upload is not retried by the automatic scheduler with different visibility or audience
+defaults; the creator retries from the form. The calendar stores the platform response and distinguishes uploaded (private, unlisted, or visibility not
+confirmed), scheduled on the platform, and publicly posted. A requested visibility or a passed schedule time
+is not confirmation of public visibility. Receipt cards survive reopening the page. The existing receipt journal
+can repair earlier rows incorrectly marked posted when it contains a private or scheduled result; older history
+without a provider receipt cannot establish remote visibility. Delivered rows cannot change their time, video,
+account or copy locally: open their platform link to edit them. Periodic remote status refresh remains separate
+work; these labels describe the last confirmed response.
+
 ## Length per platform
 
 Not every platform gets the same video length. Each platform's version is cut to that platform's habits for the kind
@@ -62,13 +127,13 @@ fill until then); **assisted** = no official upload API she can use.
 
 | platform | official upload API | auth model | review / approval | cost | limits | desk path |
 |---|---|---|---|---|---|---|
-| YouTube (long-form + Shorts) | Data API v3 `videos.insert` (resumable), `thumbnails.set`, `playlistItems.insert` [S: https://developers.google.com/youtube/v3/docs/videos/insert] | OAuth 2.0 for installed apps, PKCE + loopback, system browser [S: https://developers.google.com/identity/protocols/oauth2/native-app] | YouTube scopes are sensitive: an app used by others needs **Google OAuth verification** (until then: "unverified app" screen, 100-user cap). Uploads from projects that have not passed the **YouTube API audit** are locked to private [S] | free | 10,000 quota units / day per project; an upload costs ~1,600 units [S: https://developers.google.com/youtube/v3/determine_quota_cost] | **API** |
-| TikTok | Content Posting API (direct post / upload to inbox) [S: https://developers.tiktok.com/doc/content-posting-api-get-started] | OAuth 2.0 (Login Kit), PKCE for desktop | app review per product; unaudited clients post only `SELF_ONLY` from a private account [S] | free | per-creator daily post cap; file or verified-domain URL | API later |
-| Instagram (Reels / feed) | Graph API Content Publishing [S: https://developers.facebook.com/docs/instagram-platform/content-publishing] | Instagram Login or Facebook Login (OAuth, registered redirect, app secret) | Professional (Business / Creator) account + Meta **App Review** for `instagram_business_content_publish` | free | rolling 24 h publishing cap; the video must be at a **public URL** | API later |
+| YouTube (long-form + Shorts) | Data API v3 `videos.insert` (resumable), `thumbnails.set`, `playlistItems.insert` [S: https://developers.google.com/youtube/v3/docs/videos/insert] | OAuth 2.0 for installed apps, PKCE + loopback, system browser [S: https://developers.google.com/identity/protocols/oauth2/native-app] | YouTube scopes are sensitive: an app used by others needs **Google OAuth verification** (until then: "unverified app" screen, 100-user cap). The current `videos.insert` reference says unverified API projects are not automatically restricted to private; account restrictions still apply [S] | free | Current default: 100 `videos.insert` calls/day in its own bucket; other endpoints share 10,000 units/day. Check the project console [S: https://developers.google.com/youtube/v3/determine_quota_cost] | **API** |
+| TikTok | Content Posting API (direct post / upload to inbox) [S: https://developers.tiktok.com/doc/content-posting-api-get-started] | OAuth 2.0 (Login Kit), PKCE for desktop | app review per product; unaudited client posts are private; explicit privacy choice and current creator-info required [S] | free | per-creator daily post cap; file or verified-domain URL | API later |
+| Instagram (Reels / feed) | Graph API Content Publishing [S: https://developers.facebook.com/docs/instagram-platform/content-publishing] | Instagram Login or Facebook Login (OAuth, registered redirect, app secret) | Professional (Business / Creator) account + Meta **App Review** for `instagram_business_content_publish` | free | rolling 24 h publishing cap; Meta’s Facebook Login sample supports resumable local files; transfer requirements for each login path need verification | API later |
 | Facebook | Graph API Reels / video publishing, **Pages only** [S: https://developers.facebook.com/docs/video-api/guides/reels-publishing] | Facebook Login, Page access token | App Review (`pages_manage_posts`); personal profiles: no API | free | 30 API Reels / 24 h per Page | API later (Pages) |
 | Threads | Threads API `threads_content_publish` [S: https://developers.facebook.com/docs/threads/posts/] | Threads OAuth (registered redirect, app secret) | App Review to post for accounts other than the app's testers | free | 250 posts / 24 h; video at a public URL | API later |
 | LinkedIn | Posts API + Videos API [S: https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/videos-api] | 3-legged OAuth, registered redirect URLs, client secret | members: "Share on LinkedIn" (`w_member_social`, self-serve); Company Pages: Community Management API approval | free | per-member daily throttles | API later |
-| X | API v2 chunked media upload + `POST /2/tweets` [3P: https://docs.x.com/x-api/media/upload-media] | OAuth 2.0 with PKCE | developer account | **paid** access (see the X developer portal) | per tier | API later |
+| X | API v2 chunked media upload + `POST /2/tweets` [S: https://docs.x.com/x-api/media/upload-media] | OAuth 2.0 with PKCE | developer account | Prepaid, pay-per-usage credits [S: https://docs.x.com/x-api/getting-started/pricing] | endpoint-specific rates and limits; check the developer console | API later |
 | Pinterest | API v5 `media` + `pins` [S: https://developers.pinterest.com/docs/key-concepts/access-tiers/] | OAuth 2.0 (registered redirect, app secret) | Trial tier: pins private; Standard tier needs review | free | per tier | API later |
 | Dailymotion | Data API v2 upload sessions [S: https://developers.dailymotion.com/docs/upload-videos] | OAuth 2.0, `video.manage`, API key from Studio | self-serve API key | free | per key | API later |
 | Reddit | Data API (OAuth); the **video** upload flow is undocumented (media asset lease + websocket) [3P: PRAW] | OAuth 2.0 | app pre-approval for many uses [3P] | free at low volume | 100 QPM | assisted (undocumented upload) |
@@ -96,7 +161,7 @@ the refusal pages (also inside sign-in popups), hides them and says so.
   encrypted with Electron safeStorage (macOS Keychain); nothing reaches the renderer, the engine or a log.
 - Publish: on a YouTube post, the form takes title, description, tags, category, visibility, now or a time
   (private + `publishAt`), Made for kids (she must answer), altered / synthetic content, Short (vertical or square,
-  60 s or less; `#Shorts` added), the cover as thumbnail, a playlist. The upload is resumable, in 8 MiB chunks; a
+  3 min or less; `#Shorts` added (YouTube decides classification)), the cover as thumbnail, a playlist. The upload is resumable, in 8 MiB chunks; a
   dropped connection or a 5xx asks the session how much arrived and resumes (exponential backoff, 6 tries per chunk).
   A refused thumbnail (channel not verified) or playlist is reported as a note; the video stays up.
 - The Mac App Store (Lite) build has no loopback port (no `network.server` entitlement), so it cannot sign in:
@@ -108,10 +173,8 @@ the refusal pages (also inside sign-in popups), hides them and says so.
    in the release environment (`apps/desk/scripts/build.mjs`); **never committed**. A desktop client's secret is not
    confidential by Google's own rules, PKCE protects the code. Until the maintainer completes Google's OAuth app
    verification for the YouTube scopes (privacy policy + homepage on a verified domain, a demo video of the consent
-   flow, the scope justification) and the YouTube API Services audit, users see the "unverified app" screen, at
-   most 100 users can sign in, and uploads stay private.
-2. **Her own Google Cloud client** (no shared caps; her uploads stay private until her own project passes the audit,
-   which matters only for public uploads). The same steps are in the app (Settings › Publishing accounts › My own
+   flow, the scope justification) users may see the "unverified app" screen and be subject to the OAuth user cap. Upload visibility is reported from the API response; do not infer its cause.
+2. **Her own Google Cloud client** (using her own project quotas and OAuth configuration). The same steps are in the app (Settings › Publishing accounts › My own
    Google Cloud client):
 
 **English**
@@ -178,7 +241,7 @@ detection on first use. Platform-specific notes:
   board and the topics.
 - **Snapchat**: 5-60 s, 9:16, no watermarks. Story and Spotlight cannot be posted together from the web.
 - **YouTube**: one channel, two formats. The desk marks an upload as a Short (`#Shorts`) only when it is vertical or
-  square and ≤ 60 s; YouTube itself accepts Shorts up to 3 min. Long-form from a vertical-only clip is flagged at
+  square and ≤ 3 min, matching the shared platform registry. Long-form from a vertical-only clip is flagged at
   packaging time.
 - **AI label**: every Chinese platform has a 内容由 AI 生成 / 作者声明 toggle (labeling rules in force since
   2025-09-01). YouTube has "Altered or synthetic content", TikTok "AI-generated content", Meta "AI info". The creator
@@ -186,3 +249,40 @@ detection on first use. Platform-specific notes:
 
 The ai-video workflow's own notes (series packages, the API audit rules, the confirm step) are in
 `workflows/ai-video/references/PUBLISHING.md`.
+
+### Policy recheck (2026-10-15)
+
+YouTube Shorts are square or taller and at most three minutes for new uploads: https://support.google.com/youtube/answer/15424877 . The publish form uses the same duration limit as the platform registry. Invalid/unknown media metadata cannot establish eligibility; this does not guarantee YouTube classification, processing or rights clearance.
+
+TikTok Direct Post requires current creator-info, explicit privacy selection, user-selected interaction settings, app review and confidential client credentials. A desktop app must not embed a confidential client secret; a compliant confidential component is still needed before this adapter can be marked available. See https://developers.tiktok.com/docs/en/content-sharing-guidelines and https://developers.tiktok.com/docs/en/content-posting-api-get-started . Autopilot must honor each platform’s required choices.
+
+### TikTok integration status (2026-11-08)
+
+The desktop build currently marks TikTok as `api-later`: no TikTok OAuth or Content Posting API implementation is
+wired into its publishing scheduler. Developer approval is a separate prerequisite, not a switch that enables
+this build. Browser sign-in does not grant API scopes. Until an integration is implemented and validated, use
+assisted upload and confirm publication on TikTok.
+
+An isolated Content Posting transport now implements inbox initialization, bounded file chunks and status
+queries. An encrypted inbox coordinator persists initialization intent before contacting TikTok and checks
+the original account, file digest and confirmed remote chunk boundary before resuming. It is not exposed by
+the UI or scheduler. Login Kit, creator consent, scheduler wiring and real-account acceptance remain required
+before enabling the adapter. Ambiguous upload responses must be
+reconciled with the existing publish ID rather than automatically creating another upload.
+
+The official [Direct Post guide](https://developers.tiktok.com/docs/en/content-posting-api-get-started) restricts
+unaudited clients to private viewing. The [Upload guide](https://developers.tiktok.com/docs/en/content-posting-api-get-started-upload-content)
+describes a separate draft/inbox flow in which the creator finishes the post on TikTok; a successful upload must
+not be recorded as a published post. Keep these delivery states distinct when implementing the official adapter.
+
+### Assisted browser execution
+
+Calendar posts show the current field while it is being located/filled, followed by its actual outcome. Pause
+stops further browser commands and excludes the pause from selector timeouts; Continue resumes that operation.
+Finish myself stops the run and preserves the fields already on the platform page. Leaving the page, changing the
+browser destination/account or starting another fill cancels the prior run; its debugger is detached before the
+replacement starts. A file selected in an upload control is not publication: only a platform success signal or the
+creator's manual posted confirmation can mark a post posted. The browser remains visible for inspection and the
+platform's required choices. This is assisted form filling, not a general web agent or Muse-style VM isolation.
+
+Meta’s official sample now demonstrates local video uploads for its Facebook Login path: https://github.com/fbsamples/reels_publishing_apis/tree/main/insta_reels_publishing_api_sample . This does not establish parity with Instagram Login. Its LICENSE grants use for Facebook web services/APIs subject to Meta Platform Policy and attribution; it is not MIT. It has not been bundled into Reelfold or used with real accounts.

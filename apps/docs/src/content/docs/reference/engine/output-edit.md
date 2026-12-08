@@ -80,6 +80,15 @@ timeline); positions are fractions of the canvas (x, y = centre).
 | `reset` | | everything back to the original (undoable) |
 | `override_reset` | `key` | one of her hand edits (`show.overrides[].key`) back to the AI version: her ops on that key are left out of the state (undo brings them back); `unknown-override` when the key is not hers |
 
+Explicit export languages take precedence over platform defaults. A translated version replaces the source subtitle track with its translated, retimed lines; manually added caption overlays remain. Unlabelled Japanese and other non-English/Chinese text is preserved rather than classified using Han characters.
+
+Language exports use the transcriber's source-language code when it is cached for the current video. Legacy transcripts without language metadata still use the existing English/Chinese text heuristic; they are not evidence of reliable multilingual language detection.
+Pipeline cuts also retain the cleanup sidecar's language while mapping words through cuts and speed changes. A combined hook/body supplies a single language only when all parts containing words have matching language metadata. Missing or conflicting metadata does not establish a source language; mixed-language translation remains unsupported by this single-language mapping.
+Imported videos use the configured ASR language (including automatic detection), not the language of their publication title or description. Localized post copy is not evidence of the language spoken in the video. Existing cached transcripts are retained; this does not retroactively correct a transcript made with the wrong language.
+Translated narration uses the shared language-aware voice routing, including the Chinese system-voice preference and native Japanese/Korean Qwen speakers when available. A named catalog voice selects its own engine. The resolved engine/voice is part of the render cache key, so changing the voice does not reuse the previous narration audio.
+
+For pipeline outputs, turning captions off also hides generated narration and translated subtitles, without changing the voice track. Imported videos keep the narration step's caption setting because their original burned captions cannot be toggled off.
+
 ### 3a. Transcript cuts (Descript-style editing)
 
 Word indices refer to the cached transcript (`transcript.json` words `[{w, t, te, p?}]`, `paths.transcript` in
@@ -192,9 +201,10 @@ frames rendered once into `$VSTUDIO_CACHE/output_fx/`.
 | `callout-bubble` | 标注气泡 / 箭头 | frame | text, arrow_x, arrow_y, theme, anim, x, y |
 | `chapter-card` | 章节卡 | frame | title, index, total, accent |
 | `notes-panel` | 记笔记面板 | frame | title, bullets, theme, width, anim, x, y |
+| `media-insert` | 素材切入（原声保留） | frame | file (existing local image/video), offset (source seconds), fit contain|cover|card; optional detail_regions [[x,y,width,height]] in source pixels |
 | `overlay-images` | 贴纸 / 标签 | frame | image, text, style tag|chip|badge|star|image, color, scale, angle, anim, x, y |
 | `badge` | 角标 | frame | text, color, scale, anim, x, y |
-| `red-box` | 框选高亮 | frame | x, y, w, h, color, width, anim |
+| `red-box` | 框选高亮 | frame | x, y, w, h, color, width, anim, anchor |
 | `progress-bar-pil` | 进度条 | frame | style line|classic|refined (empty = theme hairline), chapters [{start, end, label}], y, theme (whole clip) |
 | `marker-sweep` | 马克笔划重点 | frame | text (【kw】), size, surface auto|paper|card, sweep, anim, x, y |
 | `chapter-rule` | 章节细线 | frame | label, title, index, width, anim, x, y |
@@ -208,6 +218,28 @@ frames rendered once into `$VSTUDIO_CACHE/output_fx/`.
 | `portrait-retouch` | 磨皮美颜 | frame | strength 0.1-1, mode skin \| beauty (whole clip; face-tracked `vstudio.retouch.VideoRetoucher`, texture kept, no face = untouched; aliases 磨皮 / 美颜 / skin / beauty) |
 
 ## 5. Render (`output render [--quality preview|final] [--targets primary,douyin:vertical|all] [--json-events]`)
+
+`red-box.params.anchor` defaults to `canvas` (normalized output coordinates). Use `source` only for a
+verified region in the clean master (pipeline output) or imported file (flattened output). Its normalized
+coordinates refer to that entire source frame, not the preview crop. It is drawn before framing and timeline
+edits, so it follows their crop, scaling, cuts and speed. This is a fixed source region, not object tracking.
+Swapped or rebuilt shots use their new footage without the old source annotation; locate and annotate the
+new source separately. Do not guess source coordinates from a cropped preview.
+
+Source-anchored outlines add a cached `source-annotations` stage before shot assembly and `canvas`.
+Changing one invalidates downstream stages; ordinary output-space effects retain their cheaper final-pass edits.
+
+Spoken editorial finishing can propose `source-outline` beats for stationary notes or diagrams already in
+the composed video. These become source-anchored `red-box` effects instead of duplicate summary cards.
+The planner must use full-source coordinates and quote the relevant speech; local validation checks the
+region's bounds, visible detail and frame-by-frame stability over the proposed interval. This rejects
+visibly changing regions but does not verify their semantic relevance, guarantee legibility after a crop,
+or provide object tracking. Review the actual target render for those qualities.
+Automatic first-export and second-pass reframing checks the source outline over its active interval.
+When the crop would cut it off, the renderer fits the full source throughout the export to avoid an
+abrupt framing change. The first-export manifest records why. This preserves visibility, not phone-size
+readability or a finished vertical layout; inspect the target frame before accepting it. Replaced shot
+intervals do not constrain the new footage's crop.
 
 Stages per target: `canvas` (reframe the master / file to the target canvas) -> `timeline` (trim, cuts, joins,
 speed, grade, end fade) -> `audio` (SFX, music bed, two-pass loudness) -> `final` (frame pass: mask / band layout,
@@ -308,7 +340,10 @@ the copy it came with stays as `post_original`).
 
 On such an output `show` adds `imported {clip, original, platform, sources, shots [{i, start, end, source, t, score,
 swap}], coverage}` and caps `imported, sources, shots, shot_swap, languages`; the AI gets the shots with their
-alternatives. Framing of another aspect follows the subject; a version WIDER than the file (a 16:9 YouTube cut of a
+alternatives. A `shot_swap` source may be an exact linked path or a unique bare filename.
+When linked videos share a filename, use the full path; an ambiguous name fails without changing the shot.
+An unlinked path is never silently replaced by a linked file with the same name.
+Framing of another aspect follows the subject; a version WIDER than the file (a 16:9 YouTube cut of a
 vertical 小红书 video) or in another language is rebuilt shot by shot from the full source frame when at least 60 %
 of it is matched (stage `canvas` op `sources`); swapped shots go through a `splice` stage before the canvas.
 
@@ -344,3 +379,47 @@ Remote sticker images in AI edits use direct public HTTPS raster URLs. The engin
 an RGBA PNG under the output edit assets before proposing the operation; replay does not depend on the URL.
 A sticker is a fixed overlay, not person tracking. Privacy requests require verified target positions across
 the full interval; never guess a face position or claim a person has been anonymized without checking coverage.
+
+Second-pass renders also return `sidecars` (SRT and WebVTT) and record them in the render manifest. The composite track reproduces the visible caption layer after cuts and speed changes and is omitted when that layer is hidden. A current, source-signature-matched ASR cache with explicit language metadata also exports original speech as a separate `speech` track, even when picture captions are hidden. Words are mapped through cuts and speed before shared subtitle grouping; removed words and editorial overlays are excluded. No new ASR run is triggered, and unknown language, stale caches, silent sources or additional narration do not produce this original-speech track. Full translated narration also exports a separate known-language `speech` track, independent of the on-picture caption toggle. This speech track excludes editorial captions; additional narration must have the same known language, otherwise no single-language speech track is claimed. Files include the render key in their names, plus SHA-256 and cue counts in the manifest, so a later revision cannot overwrite an earlier publication's caption file. These composite tracks may mix languages or editorial text and are marked `lang: und`, `role: rendered-captions`; they are not automatically uploaded as a language-specific closed-caption track. Existing burned-in text in imported videos is not extracted by this export.
+
+Publishing packages carry verified `sidecars` and `captionIssues`. The edited-file listing checks the video signature, render key, caption location and SHA-256 before returning a subtitle file. Missing, changed or mismatched artifacts are excluded and reported; the video remains available. Older caption manifests without video binding require rendering again. No neighboring subtitle files are discovered by filename guesses. YouTube sign-in offers an optional subtitle permission. Existing accounts can use Settings → Publishing accounts → Update permissions without disconnecting. Permission updates verify the original channel ID before replacing either stored or in-memory credentials; use a separate publishing account for a different channel. Failed verification preserves the existing connection. Previously granted permissions remain selected; each desktop authorization requests the full desired scope set. Google requires the broader `youtube.force-ssl` scope for caption uploads, which also permits editing and deleting videos, ratings and comments; the consent sheet explains this scope rather than describing it as subtitle-only. When granted, verified known-language speech SRT tracks accompany API uploads, including opted-in scheduled posts. Composite/editorial tracks remain local. Caption processing status is separate from video delivery; Check status reconciles or retries the original caption artifacts without uploading the video again. Missing/changed local caption files are reported, and creator-owned tracks are never deleted or overwritten.
+
+Secondary edits retain the shared cue translation (`alt`) and metadata when loading pipeline or file captions. Explicit bilingual display includes both text and translation; monolingual English/Chinese selection can use the retained translation. Cuts and speed changes retime the chosen caption together.
+
+### Supporting material cutaways
+
+Use `media-insert` for a verified local supporting video or screenshot at a relevant spoken moment.
+The insert replaces the picture only; the original narration continues. Inspect the material before
+selecting it, and use an interval within the source video (no automatic looping or end-frame hold).
+`contain` keeps the full material visible, `cover` explicitly crops to fill, and `card` shows a tall
+screenshot at canvas width and scrolls it from top to bottom over the selected interval. Choose enough
+time to read it. Existing captions and watermark are drawn after the insert. Trims, cuts and speed
+changes keep the insert tied to its original timeline; changing the asset invalidates the render cache.
+This is the shared rendering operation; it does not itself find or automatically plan supporting footage.
+
+
+`media-insert.detail_regions` accepts one or two source-verified rectangles in decoded
+source pixels. Portrait output shows the source overview plus enlarged details using
+the shared course layout; landscape retains the full source. This overrides `fit`.
+Coordinates must come from the original frame, not its contact-sheet position; bounds
+are checked against decoded frames. Fixed regions do not track motion. Use only a
+stable document or shot, and check reading time and captions in the actual export.
+First export and re-edit reserve the actual burned-caption height and position for the
+whole insert, including translated lines. The layout stays fixed while cues change.
+If subtitles leave no usable area, rendering stops rather than hiding the detail.
+Burned text already inside a source image is not detected by this reservation.
+The spoken planner does not automatically select these regions yet.
+
+
+### Explanation panel in verified free space
+
+`explanation-card` accepts optional `panel_box: [left, top, width, height]`, normalized
+to the final output canvas. It reuses the card's typography and animation inside that region
+and leaves every outside pixel unchanged. Without the parameter, existing full-frame behavior
+is unchanged. For example, `[0.05, 0.62, 0.9, 0.28]` is a lower panel only if that area is
+actually free in the selected version. Inspect the complete interval and platform keep-outs
+before choosing it; the renderer does not detect faces, subtitles or empty space for this option.
+Invalid or too-small regions fail rather than falling back to a full-frame card. Text must fit
+at the renderer's minimum size. Recheck at phone size and after changing aspect ratio.
+This explicit output-edit capability does not automatically recompose the source or make a
+repeated caption into an explanatory graphic.

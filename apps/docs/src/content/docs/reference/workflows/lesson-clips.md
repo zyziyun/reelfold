@@ -46,7 +46,7 @@ Or by hand (same modules the stages run):
    --out work/sync.json`. Audio cross-correlation of the two tracks; `confidence` < 0.3 = a guess, then the
    container timestamps are used (or pass `--offset`, camera = source + offset).
 2. **Plan**: `python -m vstudio.lesson plan --source lesson.mp4 --out work/points.json [--count 6]
-   [--provider auto|none]`. Transcribes once (shared cache), then finds the points: `phrase`, `vocab`,
+   [--provider auto|none] [--asr-prompt "domain terms, exact identifiers"]`. Transcribes once (shared cache), then finds the points: `phrase`, `vocab`,
    `concept`, `correction` (examples attach to the point they illustrate). The routed model (task
    `lesson_plan`) picks sentence ranges + kinds + glosses; the rules fill in and always work offline.
 3. **Review** `work/points.json` with her (checkpoint `points`): kind, start / end, title, gloss (the
@@ -65,6 +65,12 @@ Or by hand (same modules the stages run):
 One master per canvas among the platforms (9:16 and 16:9 render separately), so nothing is cropped later.
 
 ## Captions
+Use the project `asr_prompt` (CLI `--asr-prompt`) for verified domain names and technical
+identifiers from the lesson brief or slides. It is recognition context, not a replacement script.
+Changing it selects a different shared transcript cache entry; an explicitly supplied transcript
+remains authoritative. Check technical words against the audio and visible slides before export:
+recognition hints can improve spelling but do not prove a correct transcript.
+
 `vstudio.bilingual`: the source line + the translation as a smaller second line in the theme's secondary
 ink (`over_ink2`); `translated` shows only the translation. The translation goes through `vstudio.llm`
 task `translate` (its fallback chain); persona `subtitles.glossary` ({source: target}) is enforced and
@@ -90,3 +96,29 @@ requested aspect remains an explicit recomposition task. Review text at the actu
 portrait requests: keeping every source pixel does not by itself prove that small code is readable on a phone.
 Local visual classification is a heuristic, recorded as such, not OCR or a semantic proof that a slide is correct.
 Do not treat a green media check as proof that technical names in ASR or an explanation's boundaries are correct.
+
+For dense slides in a portrait clip, a point may specify `detail_regions`, one or two
+`[x, y, width, height]` rectangles in the displayed source's pixels. The shared renderer keeps the complete
+source above enlarged detail panes, with captions in a separate bottom rail. Landscape keeps the full source.
+For example, `detail_regions: [[80, 120, 900, 300], [1000, 120, 500, 180]]` describes two regions;
+these are example coordinates, never defaults. Verify complete code lines, labels and arrows on actual source
+frames throughout the point. Split at a slide change; a region belongs only to its source part. Clipkit's
+`parts` entries accept the same field for other screen-based workflows. The output timeline records each
+source rectangle and destination box, and subtitle keepouts follow those part times.
+
+This is an explicit layout capability, not automatic semantic region selection. Never invent coordinates from
+the transcript. Separate camera tiles and face masking are not supported with these detail panes and fail
+explicitly; embedded camera footage remains in the overview. Bounds and finite dimensions are validated.
+Inspect at phone size: enlargement alone does not prove the selected detail is complete or readable.
+
+### Caption proofreading
+
+Before translation or burn-in, the shared caption proofreader follows the configured `proofread` LLM route.
+The plan may set `proofread: {provider: none}` for local term fixes only, or select `provider`, `model`,
+`low_conf` and `enabled`. Recognition confidence is retained at the edited timeline times; corrections must
+pass the shared fidelity checks. Identical captions across aspect ratios reuse one correction result.
+The clip report records the actual provider, changes, rejected proposals, uncertain words and provider
+warnings. A provider failure is reported as degraded local correction, not successful AI proofreading.
+Uncertain corrections are withheld before translation, subtitle export and burn-in. The report's
+`pending_changes` retains their proposed text, times and supporting evidence for audio review. Earlier
+supported corrections remain applied; later edits depending on a withheld correction also await review.

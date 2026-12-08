@@ -12,7 +12,7 @@ editUrl: false
 This page is generated from [`workflows/vlog/WORKFLOW.md`](https://github.com/zyziyun/reelfold/blob/main/workflows/vlog/WORKFLOW.md) in the repository, the same file the engine and the Claude Code skill read.
 :::
 
-**Use when:** Edit a pile of silent or ambient B-roll clips (drone/DJI aerials, phone travel or walking clips, nature, city, action cam) into one short polished vlog - inspect the footage, cut the good windows out of long takes, colour grade (HDR phone clips tone-mapped), speed-adjust per shot, crossfade with a clean non-black opening and a fade-out ending, build a scrapbook torn-paper cover, and add CC-BY or catalog music. Use when someone hands over several clips and wants them "剪成一个vlog / 合并 / 去掉不好的部分 / 加转场 / 调色 / 配乐 / 做封面", even if they mention only one piece, or to tweak one stage of an already-built vlog (re-cut, re-grade, speed, music swap, cover, smaller upload file).
+**Use when:** Edit a pile of silent or ambient B-roll clips (drone/DJI aerials, phone travel or walking clips, nature, city, action cam) into one short polished vlog - inspect the footage, cut the good windows out of long takes, colour grade (HDR phone clips tone-mapped), speed-adjust per shot, choose joins with a clean non-black opening and a fade-out ending, design a source-based cover, and add CC-BY or catalog music. Use when someone hands over several clips and wants them "剪成一个vlog / 合并 / 去掉不好的部分 / 加转场 / 调色 / 配乐 / 做封面", even if they mention only one piece, or to tweak one stage of an already-built vlog (re-cut, re-grade, speed, music swap, cover, smaller upload file).
 
 **Use when** the footage carries the story without narration: drone flights, walks, trips, nature,
 city wandering, a day of phone clips. The raw material is long takes, slow moves, dim or HDR light,
@@ -27,16 +27,18 @@ optional still photos (JPG/PNG/HEIC) and, for the fun style, a music track.
 `work/vlog_music.mp4`, `work/cover.png` (+ `cover_1920.jpg`), `music/*.mp3` + `music/ATTRIBUTION.txt`.
 Fun style: `work/fun_vlog.mp4` (+ `.nomusic.mp4`, `.report.json`, `.cues.json`/`.srt`, `.clean.mp4`).
 
-## Choose a style: calm or fun
-Ask once ("calm & cinematic, or fun & fast, cut to the beat?") and recommend from the footage + platform:
+## Choose a style: calm, fun or cine
+Follow the current request mode. In Autopilot, choose from the footage, request and platform and record the
+style in `edit.json`; do not add a style confirmation gate. In Ask me first, recommend a style and ask only
+when the choice is genuinely unclear:
 
-| | **calm** (default, `build_vlog.py`) | **fun** (`"style": "fun"`, `build_fun.py`) |
-|---|---|---|
-| feel | slow crossfades, long holds, ambience, music laid on after | cut to the beat of the track, speed ramps, whips, text pops, SFX |
-| footage | drone / nature / walks, long smooth takes, little action | trips with many places, people, food, action, 60/120 fps clips, photos |
-| sound | silent or ambient master, music muxed by `add_music.py` | music-led: bed + SFX + talking-to-camera speech (ducked, captioned) |
-| length | 1-5 min, horizontal 4K is common | 20-90 s short, vertical first (小红书 / 抖音 / Shorts / Reels), also YouTube |
-| pick when the user says | "安静 / 治愈 / cinematic / 慢一点 / 空镜" | "卡点 / 快节奏 / 有趣 / 旅行vlog / fun / fast / travel reel" |
+| | **calm** (default, `build_vlog.py`) | **fun** (`"style": "fun"`, `build_fun.py`) | **cine** (`vstudio.cinefx`, a project file) |
+|---|---|---|---|
+| feel | slow crossfades, long holds, ambience, music laid on after | cut to the beat of the track, speed ramps, whips, text pops, SFX | film look on every frame, one effect family per chapter (letterbox, Super 8, film strip, slides, stacked bands, print), hard cuts on beats, no flashes |
+| footage | drone / nature / walks, long smooth takes, little action | trips with many places, people, food, action, 60/120 fps clips, photos | one place or activity plus a city / night walk; phone clips of mixed orientation, full-resolution photos, a few talking-to-camera lines |
+| sound | silent or ambient master, music muxed by `add_music.py` | music-led: bed + SFX + talking-to-camera speech (ducked, captioned) | her own voice lines as narration (cleaned), music bed ducked under them, a few quiet SFX (shutter, camera, typewriter) |
+| length | 1-5 min, horizontal 4K is common | 20-90 s short, vertical first (小红书 / 抖音 / Shorts / Reels), also YouTube | 60-100 s vertical, plus an optional 15 s short cut |
+| pick when the user says | "安静 / 治愈 / slow cinematic / 慢一点 / 空镜" | "卡点 / 快节奏 / 有趣 / 旅行vlog / fun / fast / travel reel" | "电影感 + 效果丰富 / 胶片 / 幻灯片 / 各种效果 / 切换快但不俗气 / 不要屏闪" |
 
 Both read the same `edit.json` shape (`clips`, `src_dir`, `grade`, `hdr`, `platform`); `build_vlog.py` hands a
 `"style": "fun"` config to `build_fun.py`, so one command works for both.
@@ -48,6 +50,7 @@ Read `references/recipes.md` before writing edit.json or hand-rolling any filter
 ## Entry points
 - "merge / 剪个vlog / 去掉不好的部分" -> full pipeline (calm), after asking calm vs fun.
 - "卡点 / 快节奏 / fun travel vlog / reel / 有我说话的片段" -> Fun style section (`build_fun.py`).
+- "电影感 / 胶片 / 幻灯片 / 效果丰富 / 多种效果切换 / 不要太多屏闪 / 不要俗气" -> Cine style section (`vstudio.cinefx`).
 - "for 小红书 / 抖音 / YouTube / Shorts" -> Platforms section (`platform` / `--platform`).
 - "make a cover / 封面 / 剪贴报" -> step 6.
 - "add music / 配乐 / 换首曲子" -> step 7.
@@ -62,7 +65,9 @@ Read `references/recipes.md` before writing edit.json or hand-rolling any filter
    python3 $VSTUDIO/workflows/vlog/scripts/probe.py footage/*.MP4 footage/*.MOV
    ```
    Note size, fps, duration, audio and HDR per clip. If the user named a subset, edit only those.
-   Confirm the subset and target (16:9 4K master? vertical 1080x1920?) before any long render.
+   Use the requested subset and target. Ask only when those are missing or materially ambiguous; Autopilot
+   resolves routine choices and records them. Keep a finished source’s original canvas unless clean sources
+   support a genuine remake; do not pad an exported movie just to label it a different format.
 
 2. **SEE the footage (never edit blind).**
    ```bash
@@ -71,15 +76,22 @@ Read `references/recipes.md` before writing edit.json or hand-rolling any filter
    Read every `work/sheets/*_sheet.jpg`: one tile per 4 s, 5 across, left->right top->bottom,
    each labelled with its source time (tile n = (n-1)*4 s). Mark windows where the subject is clearly framed and the move is smooth;
    skip approach/retreat tails, pocket shots, shaky stretches.
+   Choose an opening with clear story-bearing action rather than automatically the widest view. Compare
+   adjacent shots for screen direction, motion, weather and exposure. Keep useful context and breathing room;
+   trimming to a fixed duration or adding effects does not by itself improve the story.
 
 3. **Write the edit list.**
    ```bash
    python3 $VSTUDIO/workflows/vlog/scripts/probe.py footage/* --init work/edit.json
    ```
    then replace the placeholder `segments` with `{clip,start,dur}` windows (optional `speed`,
-   `kind:"empty"`, `bright`, `stabilize`). Order them into a small arc: wide establishing ->
-   reveal -> intimate subject moments -> calm closing shot. Keep most segments 8-22 s of source.
+   `kind:"empty"`, `bright`, `stabilize`). Order them into a small arc: a readable opening action, enough context to locate it, a reveal or
+   closer subject moment, then a deliberate closing shot. Let the action determine the source windows.
    Schema + example: `references/recipes.md`, `examples/edit.example.json`.
+   Choose each join after reviewing the actual boundary. A long dissolve can double moving people; use the
+   supported per-segment `xfade: 0` for a clean cut where it reads better. Save dissolves for compatible motion
+   or a deliberate time/place change. Do not apply the same transition to every shot merely because the style
+   is calm. The example is a starting shape, not a grade or shot-length prescription for arbitrary material.
 
 4. **(optional) Draft first.** Copy edit.json with `res` at 1080p (or `--max-res 1920` on `--init`)
    and `"out": "draft.mp4"`; render, watch, adjust windows.
@@ -99,8 +111,24 @@ Read `references/recipes.md` before writing edit.json or hand-rolling any filter
    the cleaned clip; EDL + review sheet in `<out dir>/clips/cleanup/`. Needs `"ambient_audio": true`; transcript
    from the segment's `words`, `<clip>.words.json`, else ASR.
 
-6. **Build the cover** (scrapbook torn-paper collage, full-bleed, no text by default).
-   Extract 5-6 frames where the subject reads clearly plus one wide frame for the darkened backing:
+   **Requested face privacy:** inspect each continuous source shot, then use its segment `face_mask`
+   (schema in `references/recipes.md`). The native calm builder tracks and masks the selected face before
+   dissolving shots together. Select the intended person in every affected shot; a middle position does not
+   establish identity across different groups. Keep uncertainty failures visible and check the actual output,
+   including both images of a person during a dissolve. Do not substitute a fixed sticker on a flattened movie.
+
+6. **Design the cover from the material.** In a recipe project, use its cover decision (shared cover engine).
+   For a standalone edit, compare a clean hero frame with a collage at phone size. Keep the main subject clear
+   and use a short, source-faithful title if it helps. A collage is an option for a travel scrapbook, not a
+   requirement for every calm film. A native-size hero cover can reuse `vstudio.cover_engine.single_cover`:
+   ```bash
+   ffmpeg -ss 3 -i work/vlog_master.mp4 -frames:v 1 work/frames/hero.jpg
+   python3 -c 'from vstudio.cover_engine import single_cover; single_cover("work/frames/hero.jpg", "A quiet afternoon", "work/cover.png")'
+   ```
+   Use the actual film title and check the result: automated saliency/matting can select the wrong person, crop
+   useful context or miss a small face. Small-size text tests alone do not establish a good cover.
+
+   **Optional scrapbook cover.** Extract 5-6 frames where the subject reads clearly plus one wide frame for the darkened backing:
    ```bash
    mkdir -p work/frames
    ffmpeg -ss 3 -i footage/CLIP.MP4 -frames:v 1 -vf "scale=1400:-1,hue=s=1.18" work/frames/a.jpg
@@ -115,8 +143,9 @@ Read `references/recipes.md` before writing edit.json or hand-rolling any filter
    `examples/cover.example.json`, adjust `bgpos`/`bgsize`/`left/top`, and re-run with `--config`.
    For HDR phone clips pull frames from the master, not the source.
 
-7. **Add music.** Ask for the vibe in the user's words, map it to the cheatsheet inside
-   `fetch_music.sh`, fetch, mux:
+7. **Add music.** Follow a stated vibe; otherwise Autopilot selects a suitable licensed track and records why,
+   while Ask me first offers a recommendation if needed. Prefer the installed catalog below. The optional
+   `fetch_music.sh` path fetches the named CC-BY track and its credit, then muxes it:
    ```bash
    bash $VSTUDIO/workflows/vlog/scripts/fetch_music.sh music "Atlantean Twilight"
    python3 $VSTUDIO/workflows/vlog/scripts/add_music.py work/vlog_master.mp4 \
@@ -148,7 +177,10 @@ Read `references/recipes.md` before writing edit.json or hand-rolling any filter
 
    **Vertical platforms + post copy (in a project).** A landscape master going to 9:16 / 3:4 is reframed with
    `--mode follow` (`vstudio.reframe` subject mode: the camera follows what stands out in each shot, holds on
-   static shots, eases through the crossfades; a shot that cannot be cropped is shown whole on a blurred fill).
+   static shots and eases through the crossfades). Inspect each target: the current subject planner can fall back
+   to a blurred fill on a wide/split shot. That is not a successful native remake. Choose compatible original
+   windows or retain the native video with a platform cover/orientation hint when important content cannot fit.
+   A padded or blurred composition requires an explicit choice of that layout, not an automatic platform default.
    The `framing` decision records it (autopilot: follow the subject); she can switch to "Fill with blur" in the
    Inbox or on the clip page (On vertical screens). The `copy` stage writes each platform's post copy
    (`vstudio.postcopy`): title / hook, 2-4 line body (a longer YouTube description), topic hashtags within the
@@ -291,6 +323,74 @@ in the report. Still check A3 (first version too fast? use `pace: "relaxed"`) an
 "less text" -> drop `word_pops`/`date`/`map`; "no SFX" -> `sfx: false`; "too loud music" -> `music_lufs:
 -22`; "speech too quiet" -> `duck_db: -16`.
 
+**Readable evidence in a portrait vlog.** When the speaker points out a time, price, or route,
+show the actual ticket, timetable or map at that moment. If the full image is illegible at
+360 px wide, use a photo shot with `detail_regions`, e.g.
+`{"photo":"schedule.png","detail_regions":[[20,140,800,410]]}`. Measure one or two
+`[x,y,width,height]` rectangles in the displayed, EXIF-oriented source pixels; the numbers
+in this example are not defaults. Include the row label and value together. The fun renderer
+holds the overview and enlarged detail steady in portrait and reserves room for burned captions.
+Check the exported frame at phone size while the cue is active. For language variants, distinguish
+translated captions from dubbed audio in the handoff; matching durations do not prove a dub.
+
+## Cine style (电影感, many effects, few flashes)
+
+Engine: `lib/vstudio/cinefx.py` (numpy frames + ffmpeg, 1080x1920, 30 fps). A project is one Python file:
+copy `examples/cine.example.py` to `<project>/work/project.py`, rename the clips, edit the timeline.
+Helpers: `scripts/cine_tools.py` (`ingest`, `voice`, `covers`, `practice`). Effects and their pitfalls:
+`references/EFFECTS.md`, ids `cine-*`.
+
+```bash
+python3 $VSTUDIO/workflows/vlog/scripts/cine_tools.py ingest raw/*.MOV raw/*.HEIC --work work  # sdr/, photos_full/, sheets/
+python3 work/project.py stills 1 9 20 35 50     # look at every effect and every caption before rendering
+python3 work/project.py video                   # one scene per shot, rendered in parallel; `video 3 7` re-renders two
+python3 $VSTUDIO/workflows/vlog/scripts/cine_tools.py voice raw/TALK.MOV --work work   # before `audio`
+python3 work/project.py audio && python3 work/project.py final   # loudnorm -14, bt709 tags, cover on frames 1-3
+```
+
+**Pipeline**
+1. **Ingest and read every contact sheet** (1 tile per second). Transcribe every clip that might hold speech;
+   whisper invents text over ambient sound ("我可以看到..."), so a clip counts as speech only when the words make sense.
+2. **Find the story in the material, then the title.** The structure that worked: the activity told in order of
+   arrival (lift, floor number, view, her, the action itself), then the city afterwards. The one shot the story
+   cannot do without (her actually swimming, eating, climbing) must be in it; if the footage lacks it, ask for it.
+   Title: conversational and specific, with a number, 7-12 characters plus an 8-10 character subtitle; a pun that
+   can become a series name is best ("换个方式游上海" beat "特殊方式游上海": it talks, implies the contrast with ordinary
+   sightseeing, and does not praise itself).
+3. **Hook = highlights under her own sentence.** The first 7-10 s are 1-2 beat cuts of the best shots, each with a
+   different treatment, played under the line where she says what and where it is; the cover title appears as a big
+   line in the first second (`Project.hook`). Never half-beat cuts: she called them unreadable. Shots with text or a
+   layout (strip, slides, print, triptych) get 2 beats. The hook ends on a band closing; the Opening reopens it.
+4. **One look per chapter, one shared finish.** `finish()` runs on every frame (curve, split tone, halation, grain).
+   Chapters change the treatment: stacked bands for the activity, Super8 for a transition, beat montage + FilmStrip
+   for a landmark, Slides for a second landmark, widescreen bands + Print for the ending. A chapter label (中文 +
+   small English) marks each change.
+5. **Landscape clips: stack 2-3 in `Dual` / `Triptych` bands.** Cover-cropping a landscape take of a person to 9:16
+   cut faces at the frame edge twice. Pick takes of the same subject or motion so the bands read as one moment.
+6. **Not tacky**: no white flash, no glitch, no whip. One warm light leak in the whole video, chapter breaks dip to
+   black for a few frames, cuts sit on beats. Text is one serif family plus one mono, never coloured.
+7. **Captions** from her own voice, proofread (ASR mishears place names), bottom at y 1560; when she is on camera
+   keep her lips in sync (the VO timeline time equals the clip's source time).
+8. **Cover**: offer `cover_negative`, `cover_still` and `cover_strip` (three different subjects in the strip, not two
+   takes of one scene). Film covers measure dark (0.2-0.3); say so instead of lifting until the grain looks dirty.
+   `final` burns the chosen cover into the first 3 frames (replace, not insert: duration and sync unchanged), so the
+   hook line starts after 0.1 s.
+
+**Clarity** (she noticed every time): photos at full resolution, never a 1600 px export; video zooms <= 1.05 (a 1080p
+source cannot be enlarged); open on a sharp photo rather than a blurry clip; 30 fps (24 drops a third of the frames);
+grain <= 2 with a mild sharpen, because the platform re-encode turns heavier grain into mush; export CRF 16 capped at
+16 Mbps (`ENC`). A tone-map other than avconvert does not add detail: compare 1:1 crops before switching.
+
+**Voice**: `cine_tools.py voice` runs DeepFilterNet then studiosound "light", re-transcribes the result and measures
+its lag. Indoor takes take full strength (SNR 12 -> 57 dB); a street take at 7 dB SNR starts losing words above
+`--atten-lim 10`, so stop there. Give her before / after files to judge by ear.
+
+**Short cut and English version** (on request): a 15 s cut of long holds with three big story lines over them and a
+no-music export for a platform trending sound; an English script per VO slot with each slot's duration, practice audio
+from `cine_tools.py practice` (spell hard names phonetically for the TTS), and b-roll over the slots where she was
+speaking Chinese on camera. What made a reference post spread was one striking shot held, one emotional line with
+concrete numbers and a sound that names the place, not the length; copy the lesson, not the length.
+
 ## Platforms
 `platform` in edit.json (or `--platform` on `build_vlog.py` / `build_fun.py` / `add_music.py` /
 `make_cover.py`): `xiaohongshu:full`, `xiaohongshu:vertical` (3:4), `douyin`, `tiktok`, `youtube`,
@@ -301,8 +401,10 @@ in the report. Still check A3 (first version too fast? use `pace: "relaxed"`) an
 - **fun**: default = persona `platforms.default` in its full-screen vertical orientation. The profile sets
   canvas, fps, safe box (every overlay), caption box + caption size/char limits, loudness (LUFS / true
   peak), encode guidance, length check (warning in the report). Off-aspect clips are reframed with
-  `vstudio.reframe` (face mode keeps the face in the safe box; faceless scenery falls back to `pad-blur`, or
-  `"reframe_fallback": "center"` / per-shot `"fit": "crop"` for a centre crop).
+  `vstudio.reframe` (face mode keeps the face in the safe box; standalone `build_fun.py` uses a centre crop
+  fallback, while the project adapter requests subject following). Neither a blind crop nor automatic blurred
+  fill proves a good adaptation. Review the source and native target; `"reframe_fallback": "pad-blur"` is an
+  explicit layout choice. Use original-canvas video plus an adapted cover when a safe remake is unavailable.
 - **Several platforms from one edit**: re-run `build_fun.py --platform X` per target (layouts, captions and
   reframes are native to each canvas; cached analysis makes reruns cheap). Or render once with
   `--clean-master` (caption-free `<out>.clean.mp4` + `<out>.cues.json`) and
@@ -320,9 +422,12 @@ in the report. Still check A3 (first version too fast? use `pace: "relaxed"`) an
 - `scripts/make_cover.py` - torn-paper scrapbook cover, any size, optional title; Chrome/Chromium/Playwright.
 - `scripts/fetch_music.sh` - CC-BY Incompetech tracks by title + `ATTRIBUTION.txt`.
 - `scripts/add_music.py` - loop/fade/two-pass-loudnorm music mux (optional ambient bed), video copied.
+- `scripts/cine_tools.py` - cine style: `ingest` (SDR clips, full-res photos, 1 s sheets), `voice` (DeepFilterNet +
+  studiosound, checked by ASR and lag), `covers` (negative / still / strip), `practice` (English VO practice audio).
+- `examples/cine.example.py` - a cine project file to copy; the engine is `lib/vstudio/cinefx.py`.
 
 ## Persona keys (all optional)
-`vlog.speed_subject` (1.2), `vlog.speed_empty` (1.3), `vlog.grade` ({brightness, contrast,
+`vlog.speed_subject` (1.0), `vlog.speed_empty` (1.0), `vlog.grade` ({brightness, contrast,
 saturation, gamma}), `vlog.cover_tape` (title label underline colour), `vlog.fun_grade` (fun-style grade),
 `vlog.fun_music_lufs` (-19); `brand.*` colours for the fun graphics; `platforms.default`; plus existing
 `audio.loudness_lufs`, `audio.music_lufs` (bed level before the final loudnorm), `audio.voice_lufs`,
@@ -333,3 +438,5 @@ saturation, gamma}), `vlog.cover_tape` (title label underline colour), `vlog.fun
 "speech" clip, a 120 BPM drum track, generated photos + HEIC; ~6 min): fun renders for xiaohongshu:full and
 youtube (beats, spikes, transitions, loudness, caption box, SFX peaks, ducking, slow-mo), calm output
 identical to git HEAD, calm platform wiring. `VLOG_TEST_DIR=/tmp/vt` keeps media and renders between runs.
+Cine: `python3 -m pytest tests/test_cinefx.py -q` (every shot class, looks, overlays, covers, cover burn-in,
+the example timeline on whole beats, voice lag, full-resolution photo import; ~15 s).

@@ -283,8 +283,10 @@ One clean master into a file, cover and post stub per platform.
 ```text
 usage: python -m vstudio.export [-h] [--platforms PLATFORMS] [--out OUT] [--cues CUES]
                                 [--captions {both,burn,sidecar}] [--cover COVER]
-                                [--cover-ab COVER_AB] [--no-captions] [--title TITLE]
-                                [--post POST] [--lang LANG] [--bilingual] [--account ACCOUNT]
+                                [--cover-canvas {platform,video}] [--cover-ab COVER_AB]
+                                [--no-captions] [--title TITLE] [--post POST]
+                                [--caption-lang CAPTION_LANG] [--lang LANG] [--bilingual]
+                                [--account ACCOUNT]
                                 [--mode {face,subject,center,pad-blur,letterbox,follow,blur}]
                                 [--shots SHOTS] [--fallback {subject,center,pad-blur,letterbox}]
                                 [--start START] [--dur DUR] [--encoder ENCODER] [--preset PRESET]
@@ -326,11 +328,15 @@ options:
   --cover COVER         cover image(s): a path (closest aspect wins; another aspect is fitted on a
                         blurred pad) or platform[:orientation]=path for one target, e.g. --cover
                         xiaohongshu=c34.png
+  --cover-canvas {platform,video}
+                        cover on the platform canvas or on the exported video canvas
   --cover-ab COVER_AB   thumbnail A/B pack for one target: platform=a.jpg,b.jpg,c.jpg (YouTube
                         Test & Compare) -> <target>.cover.ab1..3.jpg + a note in its post
   --no-captions         do not burn --cues (the master already carries its captions)
   --title TITLE         post title (checked against each platform's limit)
   --post POST           post.json {title, hook, body, chapters, links, tags} -> <target>.post.md
+  --caption-lang CAPTION_LANG
+                        explicit subtitle language, e.g. zh or fr; overrides platform default
   --lang LANG           post copy language (en | zh); default: the content language detected from
                         the cues (English content -> English copy on X / Instagram / TikTok /
                         YouTube)
