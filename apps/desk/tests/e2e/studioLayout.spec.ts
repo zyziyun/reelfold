@@ -266,6 +266,29 @@ test('the smallest window: nothing spills sideways; a wide list stacks the clip 
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 
+test('the player column follows the window until she drags it: max(380, 32 % of the page), at most 900', async () => {
+  await openClip();
+  const left = page.locator('.cs-left');
+  const sizes: string[] = [];
+  // the window's CSS size on each screen (src/main/windowState.ts: window / zoom)
+  for (const [w, h] of [[1280, 775], [1280, 800], [1412, 913], [1536, 960], [1920, 1080]]) {
+    await page.setViewportSize({ width: w, height: h });
+    const body = () => page.locator('.cs-body').evaluate((e) => e.clientWidth);
+    await expect.poll(async () => (await width(left)) === Math.min(900, Math.max(380, Math.round(0.32 * (await body()))))).toBe(true);
+    sizes.push(`${w}x${h}: body ${await body()} player ${await width(left)}`);
+  }
+  console.log(sizes.join('\n'));
+  // her own width stays whatever the window does
+  await page.getByTestId('studio-player-split').focus();
+  await page.keyboard.press('ArrowRight');
+  const mine = await width(left);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect.poll(() => width(left)).toBe(mine);
+  await page.getByTestId('studio-player-split').dblclick();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(() => width(left)).toBe(380);
+});
+
 test('zh-CN + fr: the new words read in her language', async () => {
   for (const lang of ['zh-CN', 'fr'] as const) {
     await page.evaluate(async (l) => window.desk.setSettings({ lang: l }), lang);

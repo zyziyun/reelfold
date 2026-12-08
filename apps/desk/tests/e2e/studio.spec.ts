@@ -328,8 +328,12 @@ test('Schedule with no platform on opens the platform picker in place; picking o
   await expect(page.getByTestId('editor')).toHaveAttribute('data-layout', 'studio', { timeout: 30000 });
   const btn = page.getByTestId('studio-schedule');
   await expect(btn).toBeEnabled({ timeout: 15000 });
-  // the post section under the words has no second, disabled "Schedule ·"
+  // every platform turned off in the post section under the words (the dead end the judge hit)
+  const on = page.locator('[data-testid=ci-schedule] [data-testid=ci-pf][aria-pressed=true]');
+  while (await on.count()) await on.first().click();
+  // no second, disabled "Schedule ·" there, and the page's Schedule still works
   await expect(page.getByTestId('ci-schedule-btn')).toHaveCount(0);
+  await expect(btn).toBeEnabled();
   await btn.click();
   const pick = page.getByTestId('ci-pick');
   await expect(pick).toBeVisible();
