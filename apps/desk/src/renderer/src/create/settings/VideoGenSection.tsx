@@ -27,12 +27,13 @@ interface Svc {
 }
 
 const SERVICES: Svc[] = [
+  // international services first, then those made in China (the platform order rule)
+  { id: 'veo', key: 'gemini', glyph: 'G', color: 'var(--src-veo)', name: 'create.set.veo', sub: 'create.set.veoSub' },
+  { id: 'hedra', key: 'hedra', glyph: 'P', color: '#7a5c8a', name: 'create.set.hedra', sub: 'create.set.hedraSub' },
   { id: 'kling-mcp', key: 'kling', glyph: 'K', color: 'var(--src-kling)', name: 'create.set.kling', sub: 'create.set.klingSub' },
   { id: 'minimax', key: 'minimax', glyph: 'H', color: 'var(--src-hailuo)', name: 'create.set.minimax', sub: 'create.set.minimaxSub' },
-  { id: 'jimeng', key: null, glyph: 'J', color: 'var(--src-seed)', name: 'create.set.jimeng', sub: 'create.set.jimengSub' },
-  { id: 'veo', key: 'gemini', glyph: 'G', color: 'var(--src-veo)', name: 'create.set.veo', sub: 'create.set.veoSub' },
   { id: 'seedance-ark', key: 'ark', glyph: 'S', color: '#5c6b8a', name: 'create.set.ark', sub: 'create.set.arkSub' },
-  { id: 'hedra', key: 'hedra', glyph: 'P', color: '#7a5c8a', name: 'create.set.hedra', sub: 'create.set.hedraSub' },
+  { id: 'jimeng', key: null, glyph: 'J', color: 'var(--src-seed)', name: 'create.set.jimeng', sub: 'create.set.jimengSub' },
 ];
 
 /** The services this build lists: the Mac App Store build keeps only those whose key App Review accepts (Google Veo

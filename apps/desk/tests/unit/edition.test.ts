@@ -83,7 +83,7 @@ describe('API keys per edition (App Review 3.1.1)', () => {
   });
   it('Lite lists only Google Veo among video generation services', () => {
     expect(visibleServices(lite).map((s) => s.id)).toEqual(['veo']);
-    expect(visibleServices(capsFor('full')).map((s) => s.id)).toEqual(['kling-mcp', 'minimax', 'jimeng', 'veo', 'seedance-ark', 'hedra']);
+    expect(visibleServices(capsFor('full')).map((s) => s.id)).toEqual(['veo', 'hedra', 'kling-mcp', 'minimax', 'seedance-ark', 'jimeng']);
   });
 });
 
