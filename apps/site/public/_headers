@@ -11,6 +11,10 @@
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
 
+# Background art: content-hashed names (scripts/art.mjs)
+/assets/art/*
+  Cache-Control: public, max-age=31536000, immutable
+
 # Font files keep their names when the 中文 subset is regenerated (scripts/subset-zh-font.py), so a day, not a year.
 /fonts/*
   Cache-Control: public, max-age=86400
