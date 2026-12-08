@@ -3,6 +3,7 @@ import { SITE, DOCS_PATH } from '../config';
 import { t, pathFor, LANGS, HREFLANG, HTML_LANG, LANG_NAME, type Lang } from '../i18n';
 import Icon from './Icon.astro';
 import Logo from './Logo.astro';
+import { promo } from '../lib/promo';
 interface Props { lang: Lang; page: string }
 const { lang, page } = Astro.props;
 const c = t(lang);
@@ -20,6 +21,19 @@ const base = page === '' && Astro.url.pathname === home ? '' : home;
       {anchors.map(([id, label]) => <a href={`${base}#${id}`}>{label}</a>)}
       <a href={DOCS_PATH[lang]}>{c.nav.docs}</a>
     </nav>
+    <details class="menu">
+      <summary aria-label={c.nav.menu}><Icon name="menu" /></summary>
+      <nav aria-label={c.nav.menu}>
+        <ul>
+          {anchors.map(([id, label]) => <li><a href={`${base}#${id}`}>{label}</a></li>)}
+          <li><a href={DOCS_PATH[lang]}>{c.nav.docs}</a></li>
+          <li><a href={pathFor(lang, 'demo')}>{promo(lang).link}</a></li>
+          <li><a href={pathFor(lang, 'download')}>{c.nav.download}</a></li>
+          <li><a href={pathFor(lang, 'changelog')}>{c.nav.changelog}</a></li>
+          <li><a href={SITE.githubUrl}>GitHub</a></li>
+        </ul>
+      </nav>
+    </details>
     <div class="right">
       <details class="langsel">
         <summary aria-label={`${c.nav.lang}: ${LANG_NAME[lang]}`}><span lang={HTML_LANG[lang]}>{LANG_NAME[lang]}</span><Icon name="chev" class="chev" /></summary>
@@ -31,7 +45,7 @@ const base = page === '' && Astro.url.pathname === home ? '' : home;
       </details>
       <a href={SITE.githubUrl} class="hide-m"><Icon name="github" />GitHub</a>
       {SITE.downloadReady ? (
-        <a class="btn ink sm" href={SITE.downloadUrl}><Icon name="apple" />{c.cta.downloadShort}</a>
+        <a class="btn ink sm" href={pathFor(lang, 'download')}><Icon name="apple" />{c.cta.downloadShort}</a>
       ) : (
         <a class="btn ink sm" href={SITE.githubUrl}><Icon name="star" />{c.cta.starShort}</a>
       )}

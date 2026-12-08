@@ -1,21 +1,25 @@
 ---
 // The two main buttons + fine print. Follows SITE.downloadReady (the single "coming soon" switch in config.ts):
 // ready: [Download for macOS] [Star on GitHub]; coming soon: [Star on GitHub] [Build from source].
-// When the latest release also carries the Windows installer (SITE.windowsDownloadUrl), the fine print ends with a
-// "Windows (preview, unsigned)" link: secondary on purpose, the Mac app is the supported one.
-import { SITE, buildFromSourceUrl } from '../config';
-import { t, type Lang } from '../i18n';
+// Download goes straight to the DMG of the latest release when the build knows it (else the release page); the fine
+// print links /download/ for requirements, sizes, the Windows preview and the skill.
+// On a touch phone (hover: none, pointer: coarse) the Mac download is useless, so the buttons become
+// [Copy download link] [Email me the link]: the link copied is the /download/ page, nothing is collected or sent.
+import { SITE, site, buildFromSourceUrl } from '../config';
+import { t, pathFor, type Lang } from '../i18n';
 import Icon from './Icon.astro';
 interface Props { lang: Lang; fine?: boolean; class?: string }
 const { lang, fine = true, class: cls = '' } = Astro.props;
 const c = t(lang);
 const ready = SITE.downloadReady;
-const win = ready ? SITE.windowsDownloadUrl : null;
+const dl = pathFor(lang, 'download');
+const dlAbs = `${site}${dl}`;
+const mail = `mailto:?subject=${encodeURIComponent(c.cta.mailSubject)}&body=${encodeURIComponent(dlAbs)}`;
 ---
-<div class={`ctas ${cls}`}>
+<div class={`ctas ctas-d ${cls}`}>
   {ready ? (
     <>
-      <a class="btn ink" href={SITE.downloadUrl}><Icon name="apple" />{c.cta.download}</a>
+      <a class="btn ink" href={SITE.dmgUrl ?? SITE.downloadUrl} data-dl="mac"><Icon name="apple" />{c.cta.download}</a>
       <a class="btn line" href={SITE.githubUrl}><Icon name="star" />{c.cta.star}</a>
     </>
   ) : (
@@ -25,9 +29,16 @@ const win = ready ? SITE.windowsDownloadUrl : null;
     </>
   )}
 </div>
+{ready && (
+  <div class={`ctas ctas-m ${cls}`}>
+    <a class="btn ink" href={dl} data-copy={dlAbs} data-copied={c.cta.copied}><Icon name="apple" /><span>{c.cta.copy}</span></a>
+    <a class="btn line" href={mail}>{c.cta.mail}</a>
+  </div>
+)}
 {fine && (
   <p class="fine">
-    {ready ? c.cta.fine : c.cta.fineSoon}
-    {win && <> · <a href={win}>{c.cta.windows}</a></>}
+    <span class="fine-d">{ready ? c.cta.fine : c.cta.fineSoon}</span>
+    {ready && <span class="fine-m">{c.cta.mobileFine}</span>}
+    {ready && <> · <a href={dl}>{c.cta.more}</a></>}
   </p>
 )}

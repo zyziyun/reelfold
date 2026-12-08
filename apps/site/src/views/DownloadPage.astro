@@ -1,0 +1,122 @@
+---
+// /download/: every way to get Reelfold, with the facts a visitor needs before a 500 MB download.
+// Sizes and the version come from the latest GitHub release at build time (lib/releaseStatus.ts); macOS minimum and the
+// first-launch download size come from the repo (lib/facts.ts). Nothing here is typed by hand.
+import Base from '../layouts/Base.astro';
+import Crumbs from '../components/Crumbs.astro';
+import Icon from '../components/Icon.astro';
+import { SITE, site, DOCS_PATH, SKILL_CMD, buildFromSourceUrl, releasesUrl } from '../config';
+import { t, pathFor, fmtDate, type Lang } from '../i18n';
+import { FACTS, fmtMB } from '../lib/facts';
+import { heading } from '../lib/zhHeading';
+import { breadcrumbs, softwareApp } from '../lib/schema';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const c = t(lang);
+const d = c.dl;
+const ready = SITE.downloadReady;
+const dmgSize = fmtMB(SITE.dmgBytes);
+const winSize = fmtMB(SITE.windowsBytes);
+const req = d.req
+  .map((r) => r.replace('{macos}', FACTS.minMacos).replace('{gb}', String(FACTS.firstLaunchGB ?? '')))
+  // a line whose number the build could not read is left out instead of shown empty
+  .filter((r, i) => (i === 2 ? !!dmgSize : i === 3 ? FACTS.firstLaunchGB != null : true))
+  .map((r) => r.replace('{size}', dmgSize ?? ''));
+const ver = SITE.version && SITE.published ? d.ver.replace('{v}', SITE.version).replace('{date}', fmtDate(lang, SITE.published)) : null;
+const docs = DOCS_PATH[lang];
+const mail = `mailto:?subject=${encodeURIComponent(c.cta.mailSubject)}&body=${encodeURIComponent(`${site}${pathFor(lang, 'download')}`)}`;
+const jsonld = [breadcrumbs(lang, [[d.h1, 'download']]), softwareApp(lang)];
+---
+<Base {lang} page="download" title={d.title} description={d.description} {jsonld}>
+  <Crumbs {lang} trail={[[d.h1, null]]} />
+  <div class="wrap phero">
+    <h1 set:html={heading(d.h1, lang)} />
+    <p class="lede">{d.lede}</p>
+  </div>
+
+  <section class="wrap dl-phone" aria-labelledby="dl-phone">
+    <h2 id="dl-phone">{d.phoneT}</h2>
+    <p>{d.phoneB}</p>
+    <div class="ctas">
+      <a class="btn ink" href={pathFor(lang, 'download')} data-copy={`${site}${pathFor(lang, 'download')}`} data-copied={c.cta.copied}><span>{c.cta.copy}</span></a>
+      <a class="btn line" href={mail}>{c.cta.mail}</a>
+    </div>
+  </section>
+
+  <section class="wrap dl-grid" aria-label={d.h1}>
+    <article class="dl-card main" aria-labelledby="dl-mac">
+      <h2 id="dl-mac"><Icon name="apple" />{d.macT}</h2>
+      <p>{d.macB}</p>
+      {ready ? (
+        <>
+          <ul>{req.map((r) => <li>{r}</li>)}</ul>
+          <a class="btn ink" href={SITE.dmgUrl ?? SITE.downloadUrl} data-dl="mac"><Icon name="apple" />{d.macBtn}</a>
+          {ver && <p class="muted small">{ver} · <a href={releasesUrl}>{c.cl.all}</a></p>}
+        </>
+      ) : (
+        <>
+          <p>{d.notReady}</p>
+          <a class="btn line" href={buildFromSourceUrl}><Icon name="code" />{c.cta.source}</a>
+        </>
+      )}
+      <p class="small"><a href={`${docs}start/install-mac/`}>{d.guide} →</a></p>
+    </article>
+
+    <article class="dl-card" aria-labelledby="dl-store">
+      <h2 id="dl-store">{d.storeT} {!SITE.appStoreUrl && <span class="soon">{d.soon}</span>}</h2>
+      <p>{d.storeB}</p>
+      {SITE.appStoreUrl && <a class="btn line" href={SITE.appStoreUrl}>{d.storeBtn}</a>}
+      <p class="small"><a href={`${docs}help/editions/`}>{d.edMore} →</a></p>
+    </article>
+
+    <article class="dl-card" aria-labelledby="dl-win">
+      <h2 id="dl-win">{d.winT}</h2>
+      <p>{d.winB}</p>
+      {SITE.windowsDownloadUrl ? (
+        <>
+          {winSize && <ul><li>{d.winSize.replace('{size}', winSize)}</li></ul>}
+          <a class="btn line" href={SITE.windowsDownloadUrl}>{d.winBtn}</a>
+        </>
+      ) : <p class="muted small">{d.winNone}</p>}
+      <p class="small"><a href={`${docs}start/install-windows/`}>{d.guide} →</a></p>
+    </article>
+
+    <article class="dl-card" aria-labelledby="dl-skill">
+      <h2 id="dl-skill"><Icon name="code" />{d.skillT}</h2>
+      <p>{d.skillB}</p>
+      <pre class="code">{SKILL_CMD.join('\n')}</pre>
+      <p class="small"><a href={`${docs}start/install-skill/`}>{d.guide} →</a></p>
+    </article>
+  </section>
+
+  <section class="wrap sec" style="padding-top:clamp(64px,8vw,112px)" aria-labelledby="dl-ed">
+    <h2 id="dl-ed" class="h2wide" style="font-size:clamp(30px,3.4vw,44px)">{d.edT}</h2>
+    <div class="tblwrap" tabindex="0" role="region" aria-labelledby="dl-ed">
+      <table class="tbl">
+        <thead><tr>{d.edCols.map((h, i) => i === 0 ? <td></td> : <th scope="col">{h}</th>)}</tr></thead>
+        <tbody>{d.edRows.map(([label, ...cells]) => <tr><th scope="row">{label}</th>{cells.map((x) => <td>{x}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+    <p class="src"><a href={`${docs}help/editions/`}>{d.edMore}</a></p>
+  </section>
+  <div style="height:clamp(64px,8vw,112px)"></div>
+</Base>
+<style>
+  .dl-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; padding-top: clamp(40px, 5vw, 64px); }
+  .dl-card { min-width: 0; background: var(--card); padding: 28px; box-shadow: 0 0 0 1px var(--rule); display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
+  .dl-card.main { box-shadow: 0 0 0 1px var(--ink); }
+  .dl-card h2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0; max-width: none; font: 400 28px/1.15 var(--serif); }
+  :global(.lang-zh) .dl-card h2 { font-weight: 600; font-size: 22px; }
+  .dl-card p { margin: 0; color: var(--ink2); }
+  .dl-card ul { margin: 0; padding-left: 1.1rem; color: var(--ink2); line-height: 1.8; }
+  .dl-card a:not(.btn) { color: var(--teal); }
+  .dl-card .code { width: 100%; max-width: 100%; font-size: 12.5px; }
+  .soon { font: 500 11.5px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--teal); border: 1px solid var(--teal); border-radius: 999px; padding: 5px 9px; }
+  .dl-phone { display: none; padding-top: 32px; }
+  .dl-phone h2 { font-size: 26px; margin: 0; }
+  .dl-phone p { color: var(--ink2); }
+  .dl-phone .ctas { justify-content: flex-start; margin-top: 16px; }
+  .tbl td:empty { border-bottom: 1px solid var(--rule); }
+  @media (hover: none) and (pointer: coarse) { .dl-phone { display: block; } }
+  @media (max-width: 900px) { .dl-grid { grid-template-columns: 1fr; } }
+</style>

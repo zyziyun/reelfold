@@ -12,10 +12,11 @@ const f = c.footer;
 const p = (x: string) => pathFor(lang, x);
 const cols: { h: string; items: [string, string][] }[] = [
   { h: f.product, items: [
-    SITE.downloadReady ? [c.cta.download, SITE.downloadUrl] : [c.cta.source, `${SITE.githubUrl}#install`],
+    [f.download, p('download')],
     [c.nav.docs, DOCS_PATH[lang]],
     [promo(lang).link, p('demo')],
     [f.skill, `${p('')}#open-source`],
+    [f.changelog, p('changelog')],
     [f.releases, releasesUrl],
     [f.specs, p('platforms')],
   ] },

@@ -62,9 +62,21 @@ const beacon = /^[0-9a-f]{32}$/.test(process.env.CF_BEACON_TOKEN ?? '') ? proces
         document.querySelectorAll('a[data-keep-hash]').forEach(function (a) {
           a.addEventListener('click', function () { if (location.hash) a.href = a.getAttribute('href') + location.hash; });
         });
-        var ls = document.querySelector('.langsel');
-        document.addEventListener('click', function (e) { if (ls && ls.open && !ls.contains(e.target)) ls.open = false; });
-        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ls && ls.open) { ls.open = false; ls.querySelector('summary').focus(); } });
+        // the language list and the mobile menu close on an outside click or Escape
+        var pops = document.querySelectorAll('.langsel, .menu');
+        document.addEventListener('click', function (e) { pops.forEach(function (d) { if (d.open && !d.contains(e.target)) d.open = false; }); });
+        document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; pops.forEach(function (d) { if (d.open) { d.open = false; d.querySelector('summary').focus(); } }); });
+        document.querySelectorAll('.menu a').forEach(function (a) { a.addEventListener('click', function () { a.closest('details').open = false; }); });
+        // phones: "Copy download link" copies the /download/ URL (no clipboard: the link just opens that page)
+        document.querySelectorAll('a[data-copy]').forEach(function (a) {
+          a.addEventListener('click', function (e) {
+            if (!navigator.clipboard) return;
+            e.preventDefault();
+            navigator.clipboard.writeText(a.getAttribute('data-copy')).then(function () {
+              var s = a.querySelector('span'); if (s) s.textContent = a.getAttribute('data-copied');
+            }, function () { location.href = a.getAttribute('href'); });
+          });
+        });
       })();
     </script>
     {beacon && <script is:inline defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: beacon })}></script>}
