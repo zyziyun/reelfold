@@ -1287,6 +1287,8 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
             </div>
           </aside>
         </div>
+        {/* one request box: the bar below, or the conversation's own box while it is open */}
+        {!ai.open && (
         <footer className="cs-ai">
           <Sparkle className="ico" />
           <input
@@ -1312,6 +1314,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
             {t('st.ai.open')}
           </button>
         </footer>
+        )}
         {drawerEl}
       </div>
       </>

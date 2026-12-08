@@ -734,6 +734,16 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
     else if (x.proposals.length) body = st === 'applied' && x.id === newestChange && !conflict[x.id] ? appliedCard(x) : doneLine(x);
     else if (off && x.id === lastAi?.id)
       body = <FallbackCard q={x.text ?? ''} failed={off === 'llm-failed'} why={failWhy(x)} primary={primary === 'connect'} onTool={(k) => void openCard(k)} onSay={(s) => void send(s)} onConnect={() => go({ name: 'aiAccounts' })} onRetry={() => void send(x.text ?? '')} />;
+    // an older request no model answered keeps its answer in the history (the full card is only the newest one's)
+    else if (off) {
+      const why = failWhy(x);
+      body = (
+        <div className="say muted" data-testid="chat-offline-past">
+          <b>{off === 'llm-failed' ? t('ce.off.failed') : t('ce.off.title')}</b>
+          {why && <span className="small"> {why}</span>}
+        </div>
+      );
+    }
     return (
       <div className={`cc-ai ${hot === x.id ? 'hot' : ''}`} data-turn={x.id} data-testid="chat-ai">
         <span className="av">
