@@ -303,25 +303,7 @@ def _ver(p):
         return None
 
 
-def _file_row(p, e):
-    """One made file -> the clip file row. ``platform``: the export's own ("youtube:horizontal"), else the first
-    planned platform the collector says it is for; ``platforms``: every one of them (a photo story's out/story.mp4
-    is for 小红书, out/bilibili/story.mp4 for B站)."""
-    asp = WK.aspect_of(e.get("w"), e.get("h")) or WK.aspect_from_name(p) or "原尺寸"
-    pls = [str(x) for x in e.get("platforms") or [] if x]
-    own = ":".join(str(x) for x in (e.get("platform"), e.get("orientation")) if x) if e.get("platform") else None
-    row = dict(path=p, aspect=asp, w=e.get("w"), h=e.get("h"), fps=e.get("fps"), duration=e.get("duration"),
-               platform=own or (pls[0] if pls else None), safe_box=e.get("safe_box"), caption_box=e.get("caption_box"))
-    if pls:
-        row["platforms"] = pls
-    if e.get("sidecars"):
-        from vstudio.project.outrender import checked_sidecars
-        directory = os.path.dirname(os.path.abspath(p))
-        tracks = [dict(t, file=os.path.join(directory, t["file"]))
-                  for t in e["sidecars"] if isinstance(t, dict) and isinstance(t.get("file"), str)]
-        row["sidecars"], row["caption_issues"] = checked_sidecars(
-            dict(e, file=p, sidecars=tracks), directory)
-    return row
+_file_row = WK.file_row
 
 
 def _read_post(path):

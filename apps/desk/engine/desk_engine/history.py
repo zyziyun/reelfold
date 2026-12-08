@@ -883,7 +883,7 @@ class History:
     def adopt(self, item_id, recipe="guess", title=None):
         r = self.find(item_id)
         need(r["kind"] == "work", "only a plain work folder can be adopted (batches / projects already are)")
-        out = WK.adopt(r["dir"], recipe=recipe, title=title, home=vstudio_home())
+        out = WK.adopt(r["dir"], recipe=recipe, title=title)
         return dict(out, id=item_id)
 
     def remake_sources(self, item_id):
