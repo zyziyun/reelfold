@@ -11,6 +11,8 @@ export interface PaneSpec {
   max: number;
   /** can fold to the edge (dragging well past the min, or its toggle) */
   collapsible?: boolean;
+  /** starts folded until she opens it (the run page's engine log: details, not the page) */
+  folded?: boolean;
 }
 
 export interface PaneState {
@@ -34,10 +36,10 @@ export const PANES = {
   'studio.ai': { def: 440, min: 320, max: 760 },
   /** the editor's clip info above the chat (its height) */
   'editor.info': { def: 360, min: 96, max: 900 },
-  /** the run page's live pane docked below (its height) */
-  'run.live': { def: 300, min: 140, max: 1200, collapsible: true },
+  /** the run page's live pane docked below (its height): the engine's log, folded until she asks for it */
+  'run.live': { def: 300, min: 140, max: 1200, collapsible: true, folded: true },
   /** the run page's live pane beside the story (its width) */
-  'run.side': { def: 560, min: 360, max: 1400, collapsible: true },
+  'run.side': { def: 560, min: 360, max: 1400, collapsible: true, folded: true },
   /** the project chat beside a project's page (running, ready, details) */
   'project.chat': { def: 380, min: 300, max: 680, collapsible: true },
 } satisfies Record<string, PaneSpec>;
@@ -95,7 +97,8 @@ export function loadPanes(store: Pick<Storage, 'getItem'> = localStorage): Parti
 }
 
 export function loadPane(id: PaneId, store: Pick<Storage, 'getItem'> = localStorage): PaneState {
-  return loadPanes(store)[id] ?? { size: PANES[id].def, collapsed: false };
+  const spec: PaneSpec = PANES[id];
+  return loadPanes(store)[id] ?? { size: spec.def, collapsed: !!(spec.collapsible && spec.folded) };
 }
 
 export function savePane(id: PaneId, st: PaneState, store: Store = localStorage) {

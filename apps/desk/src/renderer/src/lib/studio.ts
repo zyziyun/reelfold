@@ -2,6 +2,7 @@
 // request still being planned and for a project that has no clips yet - in four groups: needs you (要你看), in
 // progress (进行中), ready to post (可以发), scheduled (已排期, posted ones too). Pure (unit-tested): the Studio, its
 // keys (↑ ↓ ⌘1–9), the Dock badge and the notifications share it.
+import { plainClip, plainProject } from './plainTitle';
 import type { HistoryItem } from '../../../shared/v02';
 import type { CalendarPost, Clip, InboxItem, OpenRequest } from '../../../shared/v04';
 import { itemPipeline, requestPipeline, type Pipeline } from './pipeline';
@@ -166,7 +167,8 @@ export function studioRows(
       kind: 'project',
       item: i.id,
       clip: null,
-      title: i.name,
+      // the engine's own ids ("vlog-1") read as the kind of video
+      title: plainProject(i),
       project: null,
       pos: null,
       thumb: i.thumb ?? null,
@@ -207,8 +209,9 @@ export function studioRows(
         kind: 'clip',
         item: i.id,
         clip: c.id,
-        title: c.title,
-        project: i.name,
+        // "main" / "primary.final" read as the project's title (numbered when it has several videos)
+        title: plainClip(c.title, i, cl.length > 1 ? [k + 1, cl.length] : null),
+        project: plainProject(i),
         pos: cl.length > 1 ? [k + 1, cl.length] : null,
         thumb: c.cover,
         thumbV: c.cover_v ?? null,

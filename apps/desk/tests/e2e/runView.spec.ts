@@ -55,7 +55,7 @@ test.beforeAll(async () => {
   await page.evaluate(async () => {
     localStorage.setItem('i18n.strict', '1');
     // a short live pane, so a few lines already scroll
-    localStorage.setItem('ui.panes', JSON.stringify({ 'run.live': { size: 200, collapsed: false } }));
+    localStorage.setItem('ui.panes', JSON.stringify({ 'run.live': { size: 200, collapsed: true } }));
     await window.desk.setSettings({ lang: 'en', theme: 'studio-dark' });
   });
   await page.reload();
@@ -94,6 +94,11 @@ test('a request being planned: the hero, what happened and the live pane streami
   await expect(page.getByTestId('hub-discard')).toBeVisible();
   await expect(page.getByTestId('hub-request-mode')).toBeVisible();
   await expect(page.getByTestId('hub-title')).toContainText('小红书');
+  // the engine's log is a detail: folded under the page until she asks for it
+  await expect(pane()).toHaveCount(0);
+  await expect(page.getByTestId('live-show')).toBeVisible();
+  await page.getByTestId('live-show').click();
+  await expect(pane()).toBeVisible();
   // the timeline moves through the plan's steps; the hero says what it is doing in words
   await expect(page.getByTestId('plan-step-model')).toHaveAttribute('data-state', 'current', { timeout: 20000 });
   await expect(page.getByTestId('run-now')).not.toHaveText('');

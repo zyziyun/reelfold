@@ -27,9 +27,11 @@
 .runv-track.indet i { position: absolute; width: 30%; animation: runv-indet 1.4s ease-in-out infinite; }
 @keyframes runv-indet { 0% { left: -30%; } 100% { left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .runv-track.indet i { animation: none; left: 0; } }
-.runv-tl { list-style: none; display: flex; margin: 0; padding: 0; }
-.runv-tl li { flex: 1; min-width: 0; padding-top: 8px; border-top: 2px solid var(--surface-3); font-size: 12px; color: var(--text-faint); }
-.runv-tl li span, .runv-tl li small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 8px; }
+/* every step's whole name ("Transcribe", "Ready to post"): a step is as wide as its name at least, and the row wraps
+   onto a second line on a narrow page instead of cutting names short */
+.runv-tl { list-style: none; display: flex; flex-wrap: wrap; row-gap: 10px; margin: 0; padding: 0; }
+.runv-tl li { flex: 1 0 auto; min-width: 56px; padding-top: 8px; border-top: 2px solid var(--surface-3); font-size: 12px; color: var(--text-faint); }
+.runv-tl li span, .runv-tl li small { display: block; white-space: nowrap; padding-right: 10px; }
 .runv-tl li small { color: var(--text-faint); font-size: 11px; }
 .runv-tl li.done { border-color: var(--accent); color: var(--text-muted); }
 .runv-tl li.current { color: var(--text); font-weight: 600; border-image: linear-gradient(90deg, var(--accent) 55%, var(--surface-3) 55%) 1; }

@@ -141,7 +141,10 @@ test('on the run page a piece opens over the whole window and fits it, at 1280x7
   await api(`/api/history/item/${encodeURIComponent(fresh)}/resume`, {});
   const run = page.locator('[data-testid=hub-project][data-run=project]');
   await expect(run).toBeVisible({ timeout: 60000 });
-  await expect(page.getByTestId('live-split')).toBeVisible(); // the Live pane docked under the page
+  // the Live pane docked under the page (folded until she opens it)
+  await expect(page.getByTestId('live-show').or(page.getByTestId('live-split'))).toBeVisible();
+  if (await page.getByTestId('live-show').count()) await page.getByTestId('live-show').click();
+  await expect(page.getByTestId('live-split')).toBeVisible();
   const sheet = page.locator('[data-testid=work-piece][data-stage=sheets]').first();
   const seg = page.locator('[data-testid=work-piece][data-stage=render][data-kind=videos]').first();
   await expect(sheet).toBeVisible({ timeout: 90000 });

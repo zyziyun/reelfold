@@ -2,7 +2,8 @@
 // made. One calm hero - the title, what it is doing right now in one plain sentence, a big number with the time left,
 // the pipeline as a slim timeline - then "what happened" stage by stage (files read, minutes transcribed, what the AI
 // answered and decided, clips past each step, with times and durations) and the live pane: the model CLIs' turns and
-// the engine's log as they stream (LivePane), docked below or beside, resizable, foldable. Stop / Discard / the
+// the engine's log as they stream (LivePane), folded to a small "Details · Show log" bar until she opens it, then
+// docked below or beside, resizable. Stop / Discard / the
 // Autopilot switch stay where they were (the hero's top row). The plan card still answers a plan that waits for her.
 import { Sparkles, Square, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -13,7 +14,7 @@ import { providerName } from '../../../shared/aiRoutes';
 import { useEngine, useLoad } from '../lib/engine';
 import { useHistory } from '../lib/history';
 import { planStory, runStory, useLive, type LiveState, type StoryEntry } from '../lib/live';
-import { liveText } from '../lib/liveStatus';
+import { freshEta, liveText } from '../lib/liveStatus';
 import { useBox, usePane } from '../lib/panes';
 import { STEPS, stepState, type Pipeline } from '../lib/pipeline';
 import { planProgressView, PLAN_STEPS } from '../lib/planProgress';
@@ -26,9 +27,7 @@ import { PlanCard } from './PlanCard';
 import { WithProjectChat } from './ProjectChat';
 import { Splitter } from './Splitter';
 import { WorkPieces } from './WorkPieces';
-import { AiPickChip, ProjectAiChip } from './AiPick';
-import { labelOf } from '../lib/projectAi';
-import type { ProjectAi } from '../../../shared/projectAi';
+import { plainJob, plainProject } from '../lib/plainTitle';
 import { newVideo, useUi } from './ui';
 import './runview.css';
 
@@ -66,6 +65,9 @@ function RunShell({ live, hero, children, running, testId, attrs }: { live: Live
   const pane = side ? beside : below;
   const flip = () => {
     const n: Layout = layout === 'side' ? 'below' : 'side';
+    // the log she opened stays open where it docks next (each dock starts folded on its own)
+    const next = side ? below : beside;
+    if (!pane.collapsed && next.collapsed) next.toggle();
     localStorage.setItem(LAYOUT_KEY, n);
     setLayout(n);
   };
@@ -78,10 +80,10 @@ function RunShell({ live, hero, children, running, testId, attrs }: { live: Live
       {pane.collapsed ? (
         <button className="runv-livebar" onClick={pane.toggle} data-testid="live-show" aria-expanded={false}>
           <span className={`lv-dot ${running ? 'on' : ''}`} aria-hidden />
-          <b>{t('lp.title')}</b>
-          <span className="muted">{live.lines.length ? t('run.liveLines', { n: live.lines.length }) : t('lp.none')}</span>
+          <b>{t('run.details')}</b>
+          {live.lines.length > 0 && <span className="muted">{t('run.liveLines', { n: live.lines.length })}</span>}
           <span className="sp" />
-          <span className="muted">{t('lp.show')}</span>
+          <span className="muted">{t('run.showLog')}</span>
         </button>
       ) : (
         <>
@@ -139,7 +141,8 @@ function Hero({ eyebrow, actions, title, prompt, now, pct, left, timeline }: { e
   );
 }
 
-function Story({ entries, label, now, empty }: { entries: StoryEntry[]; label: (s: string) => string; now: number; empty: string }) {
+/** ``job``: a job id from the log ("main", "primary.final") in her words */
+function Story({ entries, label, now, empty, job = (j) => j }: { entries: StoryEntry[]; label: (s: string) => string; now: number; empty: string; job?: (id: string) => string }) {
   return (
     <section className="runv-story" data-testid="run-story" aria-label={t('run.happened')}>
       <h2 className="runv-h">{t('run.happened')}</h2>
@@ -159,8 +162,8 @@ function Story({ entries, label, now, empty }: { entries: StoryEntry[]; label: (
               {e.files.length > 0 && (
                 <div className="runv-files" data-testid="run-files">
                   {e.files.slice(-12).map((f) => (
-                    <span key={f.name} className={`runv-f ${f.state}`} data-testid="run-file" data-state={f.state} title={f.name}>
-                      <span className="nm clamp1">{f.name}</span>
+                    <span key={f.name} className={`runv-f ${f.state}`} data-testid="run-file" data-state={f.state} title={job(f.name)}>
+                      <span className="nm clamp1">{job(f.name)}</span>
                       <i />
                     </span>
                   ))}
@@ -171,8 +174,8 @@ function Story({ entries, label, now, empty }: { entries: StoryEntry[]; label: (
                 <div key={`d${i}`} className="runv-dec" data-testid="run-decided">
                   <Sparkles className="ico" />
                   <span>
-                    {d.job ? `${d.job} · ` : ''}
-                    {t(d.by === 'ai' ? 'run.decidedAi' : 'run.decidedRules', { what: d.kind && has(`checkpoint.${d.kind}`) ? tk(`checkpoint.${d.kind}`) : t('hub.decisionOther') })}
+                    {d.job ? `${job(d.job)} · ` : ''}
+                    {t(d.by === 'ai' ? 'run.decidedAi' : 'run.decidedRules', { what: d.kind === 'author' && d.by !== 'ai' ? t('checkpoint.authorPlain') : d.kind && has(`checkpoint.${d.kind}`) ? tk(`checkpoint.${d.kind}`) : t('hub.decisionOther') })}
                   </span>
                 </div>
               ))}
@@ -220,21 +223,10 @@ export function RequestRun({ r }: { r: OpenRequest }) {
     } catch {
       // already gone
     }
-    sessionStorage.setItem('v4.composer', JSON.stringify({ prompt: r.prompt ?? '', files: r.inputs ?? [], ...(r.ai ? { ai: r.ai } : {}) }));
+    sessionStorage.setItem('v4.composer', JSON.stringify({ prompt: r.prompt ?? '', files: r.inputs ?? [] }));
     sessionStorage.removeItem('v4.hubSel');
     reload();
     newVideo();
-  };
-  // the request's AI: switched while it plans, the next AI call uses it (the call now is never interrupted)
-  const setAi = async (v: ProjectAi | null) => {
-    if (!client) return;
-    try {
-      await client.setRequestAi(r.id, v);
-      ui.toast(v ? t('tai.switched', { name: labelOf(v) }) : t('tai.switchedDefault', { name: labelOf(null) }));
-      reload();
-    } catch (e) {
-      ui.toast(errText(e), { error: true });
-    }
   };
   const stop = async () => {
     try {
@@ -281,7 +273,6 @@ export function RequestRun({ r }: { r: OpenRequest }) {
       }
       actions={
         <>
-          <AiPickChip value={r.ai ?? null} onChange={setAi} testId="run-ai-chip" title={t('tai.runTip')} />
           <span className={`hub-mode ${r.mode === 'autopilot' ? 'on' : ''}`} data-testid="hub-request-mode">
             {r.mode === 'autopilot' ? <Sparkles className="ico" /> : null}
             {t(r.mode === 'autopilot' ? 'ap.auto' : 'ap.ask')}
@@ -387,6 +378,8 @@ export function ProjectRun({ i, p }: { i: HistoryItem; p: Pipeline; posts: Calen
   const story = useMemo(() => runStory(live.lines, now, clipsTotal), [live.lines, now, clipsTotal]);
   const pct = p.progress == null ? null : Math.round(p.progress * 100);
   const started = i.live?.started ?? null;
+  // counted down from the engine's last word, gone once it is stale (never a "1 min left" that does not move)
+  const eta = p.state === 'run' ? freshEta(p.eta, i.live?.heartbeat, now) : null;
   const step = t(`hub.step.${p.current}` as MessageKey);
   const msg = liveText(i.live);
   const sentence = p.state === 'queued' ? t('hub.queuedLong') : msg ? t('run.nowRun', { step, what: msg }) : step;
@@ -401,7 +394,6 @@ export function ProjectRun({ i, p }: { i: HistoryItem; p: Pipeline; posts: Calen
       }
       actions={
         <>
-          <ProjectAiChip item={i.id} seed={i.ai ?? null} testId="run-ai-chip" />
           {(ap?.supported || i.autopilot !== undefined) && (
             <div className="seg hub-modeseg" role="radiogroup" aria-label={t('ap.setting')} data-testid="hub-mode" data-on={on ? '1' : '0'}>
               <button role="radio" aria-checked={on} className={on ? 'on' : ''} onClick={() => void setMode(true)} title={t('hub.modeOn')} data-testid="hub-mode-auto">
@@ -415,11 +407,11 @@ export function ProjectRun({ i, p }: { i: HistoryItem; p: Pipeline; posts: Calen
           )}
         </>
       }
-      title={i.name}
+      title={plainProject(i)}
       prompt={i.prompt}
       now={<span data-testid="hub-state-line">{sentence}</span>}
       pct={pct}
-      left={p.eta ? t('hub.left', { t: fmtMinutes(Math.max(1, Math.round(p.eta / 60))) }) : started ? t('run.soFar', { t: fmtClock(Math.max(0, now - started)) }) : ''}
+      left={eta ? t('hub.left', { t: fmtMinutes(Math.max(1, Math.round(eta / 60))) }) : started ? t('run.soFar', { t: fmtClock(Math.max(0, now - started)) }) : ''}
       timeline={
         <ol className="runv-tl" data-testid="hub-steps" data-current={p.current}>
           {STEPS.map((s) => {
@@ -446,7 +438,7 @@ export function ProjectRun({ i, p }: { i: HistoryItem; p: Pipeline; posts: Calen
         <div className="runv-pieces">
           <WorkPieces item={i.id} running={p.state === 'run'} onPaused={reloadHist} />
         </div>
-        <Story entries={story} label={(s) => t(`hub.step.${s}` as MessageKey)} now={now} empty={p.state === 'queued' ? t('hub.queuedLong') : t('run.storyNone')} />
+        <Story entries={story} label={(s) => t(`hub.step.${s}` as MessageKey)} now={now} empty={p.state === 'queued' ? t('hub.queuedLong') : t('run.storyNone')} job={(j) => plainJob(j, i)} />
         {ap?.supported !== false && (ap?.decisions?.length ?? 0) > 0 && (
           <div className="runv-decs">
             <Decisions item={i.id} doc={ap} clips={[]} busy={p.state === 'run'} onChanged={() => (reloadAp(), reloadHist())} />

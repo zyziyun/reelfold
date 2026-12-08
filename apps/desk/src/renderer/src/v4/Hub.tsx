@@ -505,7 +505,11 @@ function ClipTile({ item, c, post }: { item: string; c: Clip; post: CalendarPost
 
 /** The question in the desk's own words (「确认去口癖」, not the recipe's 「确认去 filler」); the recipe's label only for a
  * question the desk has no words for. */
+/** The checkpoints whose answer is a draft of her part: the AI's when an AI wrote it, else just "the draft". */
+const DRAFT_KINDS = new Set(['author', 'script-lock', 'storyboard-approval', 'media-selection']);
+
 function decisionLabel(d: AutopilotDecision): string {
+  if (d.kind === 'author' && d.by !== 'ai') return t('checkpoint.authorPlain');
   const kindKey = `checkpoint.${d.kind}`;
   if (has(kindKey)) return tk(kindKey);
   const l = d.labels ?? {};
@@ -537,10 +541,12 @@ export function Decisions({ item, doc, clips, busy, onChanged }: { item: string;
     }
   };
   const made = list.filter((d) => !d.asked);
+  // "What the AI decided" only when an AI did decide something; the rules' choices are just decisions
+  const byAi = made.some((d) => d.by === 'ai');
   return (
     <div className="card hub-card" data-testid="hub-decisions">
       <div className="row">
-        <b>{t('hub.decisions')}</b>
+        <b data-testid="hub-decisions-title">{t(byAi ? 'hub.decisions' : 'hub.decisionsPlain')}</b>
         {made.length > 0 && <span className="muted">· {t('hub.decisionsN', { n: made.length })}</span>}
       </div>
       {!list.length ? (
@@ -557,7 +563,7 @@ export function Decisions({ item, doc, clips, busy, onChanged }: { item: string;
                   <div>
                     <b>{decisionLabel(d)}</b>
                     {clipWords(d.item, clips) ? <span className="muted"> · {clipWords(d.item, clips)}</span> : null}
-                    {!d.asked && <> — {tk(w.key, w.params)}</>}
+                    {!d.asked && <> — {w.key === 'ap.d.drafted' && d.by !== 'ai' && DRAFT_KINDS.has(d.kind ?? '') ? t('ap.d.draftedPlain') : tk(w.key, w.params)}</>}
                   </div>
                   <div className="muted small">
                     {d.asked ? t('hub.asked') : [d.by === 'ai' ? (d.provider ? t('hub.by.ai', { provider: providerName(d.provider) }) : t('hub.by.aiPlain')) : t('hub.by.rules'), d.reason_code === 'ai' || d.by === 'ai' ? d.reason : null].filter(Boolean).join(' · ')}

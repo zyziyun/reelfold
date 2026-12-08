@@ -607,10 +607,6 @@ export class EngineClient {
       ...(opts.originItem ? { origin_item: bid(opts.originItem) } : {}),
     });
   }
-  /** a request's AI (planning: from its next AI call; once made, its projects') - null = the app's default */
-  setRequestAi(id: string, ai: ProjectAi | null) {
-    return this.req<{ ok: boolean; ai: ProjectAi | null }>('POST', `/api/intake/${pid(id)}/ai`, { ai });
-  }
   /** the group's AI (``video``: one video's) - the videos not made yet switch, running ones from their next step */
   setGoalAi(id: string, ai: ProjectAi | null, video?: string) {
     return this.req<Goal>('POST', `/api/goals/${pid(id)}/ai`, { ai, ...(video ? { video } : {}) });

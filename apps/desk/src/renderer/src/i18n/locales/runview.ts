@@ -18,7 +18,6 @@ export const runEn = {
   'lp.below': 'Dock below',
   'lp.side': 'Dock beside',
   'lp.hide': 'Hide the live view',
-  'lp.show': 'Show',
   'lp.loading': 'Loading…',
   'lp.waiting': 'Nothing yet. Lines appear here as soon as the engine or the AI writes them.',
   'lp.none': 'No output for this one.',
@@ -53,6 +52,13 @@ export const runEn = {
   'watch.close': 'Back to the page',
   'watch.title': '{n, plural, one {Watching # job} other {Watching # jobs}}',
   'watch.none': 'Nothing is running right now.',
+  'plain.video': 'Video',
+  'plain.videoN': '{title} {n}',
+  'run.details': 'Details',
+  'run.showLog': 'Show log',
+  'hub.decisionsPlain': 'Decisions',
+  'checkpoint.authorPlain': 'Check the draft',
+  'ap.d.draftedPlain': 'Used the draft',
 };
 
 export const runZh: Record<keyof typeof runEn, string> = {
@@ -71,7 +77,6 @@ export const runZh: Record<keyof typeof runEn, string> = {
   'lp.below': '放到下方',
   'lp.side': '放到右侧',
   'lp.hide': '收起实时窗口',
-  'lp.show': '展开',
   'lp.loading': '加载中…',
   'lp.waiting': '还没有输出。引擎或 AI 一写出来，这里就会显示。',
   'lp.none': '这一项没有输出。',
@@ -106,6 +111,13 @@ export const runZh: Record<keyof typeof runEn, string> = {
   'watch.close': '回到页面',
   'watch.title': '正在看 {n} 个任务',
   'watch.none': '现在没有进行中的任务。',
+  'plain.video': '视频',
+  'plain.videoN': '{title} {n}',
+  'run.details': '详情',
+  'run.showLog': '查看日志',
+  'hub.decisionsPlain': '做的选择',
+  'checkpoint.authorPlain': '确认草稿',
+  'ap.d.draftedPlain': '用了草稿',
 };
 
 export const runFr: Record<keyof typeof runEn, string> = {
@@ -124,7 +136,6 @@ export const runFr: Record<keyof typeof runEn, string> = {
   'lp.below': 'Placer en bas',
   'lp.side': 'Placer à côté',
   'lp.hide': 'Masquer le direct',
-  'lp.show': 'Afficher',
   'lp.loading': 'Chargement…',
   'lp.waiting': 'Rien pour l’instant. Les lignes s’affichent dès que le moteur ou l’IA les écrit.',
   'lp.none': 'Aucune sortie pour celui-ci.',
@@ -159,4 +170,11 @@ export const runFr: Record<keyof typeof runEn, string> = {
   'watch.close': 'Revenir à la page',
   'watch.title': '{n, plural, one {# tâche suivie} other {# tâches suivies}}',
   'watch.none': 'Rien ne tourne pour l’instant.',
+  'plain.video': 'Vidéo',
+  'plain.videoN': '{title} {n}',
+  'run.details': 'Détails',
+  'run.showLog': 'Afficher le journal',
+  'hub.decisionsPlain': 'Décisions',
+  'checkpoint.authorPlain': 'Vérifier le brouillon',
+  'ap.d.draftedPlain': 'Brouillon utilisé',
 };

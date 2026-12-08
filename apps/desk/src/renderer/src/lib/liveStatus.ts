@@ -76,6 +76,17 @@ export function liveStep(live: LiveStatus | null | undefined): string {
   return s ? t(`hub.step.${s}` as MessageKey) : '';
 }
 
+/** Seconds left, counted down from the run's last heartbeat (the engine's estimate is as old as that heartbeat), or
+ * null when there is none to trust: no estimate, a heartbeat older than STALE_S, or the estimate already used up -
+ * the page then says how long it has been going instead of a "1 min left" that never moves. */
+export function freshEta(eta: number | null | undefined, heartbeat: number | null | undefined, now = Date.now() / 1000): number | null {
+  if (eta == null || !isFinite(eta) || eta <= 0) return null;
+  const age = heartbeat ? Math.max(0, now - heartbeat) : 0;
+  if (age > STALE_S) return null;
+  const left = eta - age;
+  return left > 0 ? left : null;
+}
+
 /** The live line for a project, or null when there is nothing live to say (no message, step or progress). Waiting
  * shows no step / percentage / "no update for …" (nothing is stuck while it waits for her). */
 export function liveLine(live: LiveStatus | null | undefined, now = Date.now() / 1000): LiveLine | null {
