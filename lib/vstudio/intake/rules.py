@@ -18,34 +18,70 @@ from . import inventory as I
 # (recipe, phrases, weight). Longer / more specific phrases first; weights break ties between recipes.
 PHRASES = [
     ("learning-commentary", ["学习分享", "边学边讲", "边学习边介绍", "读书分享", "读书感想", "原片加讲解",
-        "访谈加口播", "播客加感想", "learn and share", "learning commentary", "book commentary", "reaction video"], 5),
+        "访谈加口播", "播客加感想", "learn and share", "learning commentary", "book commentary", "reaction video",
+        "book review video", "apprendre et partager", "commentaire de lecture", "vidéo de réaction",
+        "partage de lecture"], 5),
     ("ai-video", ["ai短剧", "ai 短剧", "aigc", "ai生成", "ai 生成", "可灵", "即梦", "seedance", "海螺", "定妆照", "分镜prompt",
-                  "积分", "连载", "ai skit", "ai-generated", "ai generated", "ai short", "text-to-video"], 3),
-    ("explainer", ["讲解视频", "讲解短视频", "讲解", "3b1b", "3blue1brown", "解释一个概念", "原理讲解", "科普", "explainer"], 2),
+                  "积分", "连载", "ai skit", "ai-generated", "ai generated", "ai short", "text-to-video", "ai series",
+                  "ai drama", "série ia", "court métrage ia", "généré par ia", "généré par l'ia", "généré par l’ia"], 3),
+    ("explainer", ["讲解视频", "讲解短视频", "讲解", "3b1b", "3blue1brown", "解释一个概念", "原理讲解", "科普", "explainer",
+                   "explain a concept", "explain how", "how it works", "concept breakdown", "vidéo explicative",
+                   "explique", "expliquer", "vulgarisation"], 2),
     ("lesson-clips", ["切成知识点", "按知识点", "知识点切片", "知识点", "教学点", "今日短语", "每日短语", "每个短语", "学习笔记",
                       "单词卡", "knowledge point", "knowledge-point", "teaching point", "today's phrase", "study notes",
-                      "phrase of the day", "vocab clips"], 3),
-    ("interview-qa", ["问答切片", "一问一答", "问答", "q&a", "q & a", "qa clips", "question and answer",
-                      "questions and answers", "提问和回答"], 3),
-    ("longform-course", ["剪成课程", "做成课程", "课程视频", "上课实录", "教学长视频", "完整课程", "剪成一节课"], 3),
-    ("longform-to-short", ["切片", "切成", "分几集", "分集", "竖屏切片", "长视频切", "拆成", "拆条", "剪成多条", "批量切"], 2),
-    ("call-clips", ["播客切", "访谈切", "对话切", "采访切", "podcast", "播客", "对话", "访谈", "采访", "嘉宾", "遮脸", "打码", "放个小猫", "三人同框", "zoom", "会议", "连麦"], 2),
-    ("photo-story", ["文艺片", "看展", "照片做成", "照片和视频", "胶片感", "双语字幕故事", "照片故事", "配旁白", "photo story"], 2),
-    ("vlog", ["vlog", "旅游", "旅行", "卡点", "快节奏", "无人机", "dji", "调色", "转场"], 2),
+                      "phrase of the day", "vocab clips", "clips par notion", "par notion", "fiche de révision",
+                      "expression du jour", "point de cours"], 3),
+    ("interview-qa", ["问答切片", "一问一答", "问答", "q&a", "q & a", "qa clips", "q&a clips", "question and answer",
+                      "questions and answers", "提问和回答", "questions-réponses", "questions réponses",
+                      "question-réponse", "questions et réponses"], 3),
+    ("longform-course", ["剪成课程", "做成课程", "课程视频", "上课实录", "教学长视频", "完整课程", "剪成一节课",
+                         "into a course", "course video", "full course", "course into a series", "cut a course",
+                         "class recording", "en un cours", "vidéo de cours", "cours complet", "cours en série",
+                         "cours en une série"], 3),
+    ("longform-to-short", ["切片", "切成", "分几集", "分集", "竖屏切片", "长视频切", "拆成", "拆条", "剪成多条", "批量切",
+                           "cut into", "into clips", "into short clips", "into short videos", "vertical clips",
+                           "short vertical", "clips from", "long recording", "long video", "split into", "chop",
+                           "repurpose", "slice into", "en clips", "clips courts", "clips verticaux", "long enregistrement",
+                           "longue vidéo", "découpe en", "découper en", "extraits courts"], 2),
+    ("call-clips", ["播客切", "访谈切", "对话切", "采访切", "podcast", "播客", "对话", "访谈", "采访", "嘉宾", "遮脸", "打码", "放个小猫",
+                    "三人同框", "zoom", "会议", "连麦", "interview", "conversation", "guest", "meeting", "video call",
+                    "entretien", "invité", "réunion", "visio", "appel vidéo"], 2),
+    ("photo-story", ["文艺片", "看展", "照片做成", "照片和视频", "胶片感", "双语字幕故事", "照片故事", "配旁白", "photo story",
+                     "photo essay", "photos into a video", "art film", "film look", "exhibition", "histoire en photos",
+                     "récit photo", "photos en vidéo", "film d'auteur", "exposition"], 2),
+    ("vlog", ["vlog", "旅游", "旅行", "卡点", "快节奏", "无人机", "dji", "调色", "转场", "travel", "trip", "drone", "beat sync",
+              "color grade", "colour grade", "voyage", "étalonnage", "rythmé"], 2),
     ("launch-kit", ["发布视频", "上线视频", "产品发布", "更新视频", "版本更新", "演示视频", "更新日志", "launch video",
                     "launch kit", "launch-kit", "product hunt", "release video", "changelog", "release notes",
-                    "demo video", "update video"], 3),
-    ("promo-recut", ["宣传", "左右分栏", "分屏", "截图放进去", "高亮这句", "定格", "插一段精选", "精选插片", "promo"], 2),
-    ("polish", ["收尾", "第一帧黑", "响度", "导出后", "descript", "capcut", "剪映导出"], 2),
-    ("cover", ["做封面", "封面", "缩略图", "thumbnail"], 1),
-    ("slides", ["幻灯片", "slides", "做ppt", "做 ppt"], 2),
-    ("preproduction", ["写稿", "口播稿", "写脚本", "脚本", "发音练习", "跟读", "shadowing", "口播脚本"], 2),
+                    "demo video", "update video", "vidéo de lancement", "lancement produit", "notes de version",
+                    "vidéo de démo", "vidéo de démonstration"], 3),
+    ("promo-recut", ["宣传", "左右分栏", "分屏", "截图放进去", "高亮这句", "定格", "插一段精选", "精选插片", "promo",
+                     "promotional", "split screen", "side by side", "freeze frame", "highlight this line",
+                     "publicité", "écran partagé", "arrêt sur image"], 2),
+    ("polish", ["收尾", "第一帧黑", "响度", "导出后", "descript", "capcut", "剪映导出", "final touches", "black first frame",
+                "loudness", "after export", "finitions", "première image noire", "volume sonore", "après l'export"], 2),
+    ("cover", ["做封面", "封面", "缩略图", "thumbnail", "make a cover", "new cover", "cover image", "cover", "couverture",
+               "miniature"], 1),
+    ("slides", ["幻灯片", "slides", "做ppt", "做 ppt", "slide deck", "powerpoint", "diapositives"], 2),
+    ("preproduction", ["写稿", "口播稿", "写脚本", "脚本", "发音练习", "跟读", "shadowing", "口播脚本", "write a script",
+                       "write the script", "draft a script", "script for", "teleprompter", "pronunciation",
+                       "écrire un script", "écris un script", "rédige un script", "scénario", "prononciation"], 2),
     ("talkinghead", ["口播", "复盘", "合并剪辑", "二次剪辑", "精剪", "剪干净", "去气口", "去嗯啊", "加 hook", "加hook", "高光预告",
-                     "快剪", "进度条", "气泡", "记笔记", "修图", "美颜", "瘦脸"], 1),
+                     "快剪", "进度条", "气泡", "记笔记", "修图", "美颜", "瘦脸", "talking-head", "talking head", "filler",
+                     "remove the pauses", "remove pauses", "cut the pauses", "and pauses", "clean up", "tighten",
+                     "add a hook", "progress bar", "retouch", "face caméra", "hésitations", "les pauses",
+                     "tics de langage", "resserre", "nettoie", "ajoute un hook", "barre de progression", "retouche"], 1),
 ]
-EXTRACT = re.compile(r"剪出来|截取|截出|挑出|摘出|单独(剪|发|拿)|有意思的(部分|片段|地方)|精彩(片段|部分)|高光片段|把.{1,30}(部分|片段|内容|那段|几段)")
+EXTRACT = re.compile(r"剪出来|截取|截出|挑出|摘出|单独(剪|发|拿)|有意思的(部分|片段|地方)|精彩(片段|部分)|高光片段|把.{1,30}(部分|片段|内容|那段|几段)|"
+                     r"\b(?:cut|pull|clip|take) out\b|\bextract\b|\bthe (?:part|parts|bit|bits|section|sections|moments?) "
+                     r"(?:where|about|on|when)\b|\b(?:best|interesting|funniest|key) (?:moments|parts|bits)\b|\bhighlight clips\b|"
+                     r"\bextrai(?:s|re|t)\b|meilleurs moments|moments forts|\bles passages?\b|\bla partie (?:où|sur)\b", re.I)
 POSITIONS = [("前面", (0.0, 0.4)), ("开头", (0.0, 0.3)), ("前半", (0.0, 0.5)), ("中间", (0.25, 0.75)),
-             ("后半", (0.5, 1.0)), ("后面", (0.55, 1.0)), ("最后", (0.7, 1.0)), ("结尾", (0.75, 1.0))]
+             ("后半", (0.5, 1.0)), ("后面", (0.55, 1.0)), ("最后", (0.7, 1.0)), ("结尾", (0.75, 1.0)),
+             ("at the beginning", (0.0, 0.3)), ("first half", (0.0, 0.5)), ("in the middle", (0.25, 0.75)),
+             ("second half", (0.5, 1.0)), ("at the end", (0.7, 1.0)), ("au début", (0.0, 0.3)),
+             ("première moitié", (0.0, 0.5)), ("au milieu", (0.25, 0.75)), ("seconde moitié", (0.5, 1.0)),
+             ("deuxième moitié", (0.5, 1.0)), ("à la fin", (0.7, 1.0))]
 PLATFORM_WORDS = [("小红书", "xiaohongshu"), ("红书", "xiaohongshu"), ("xhs", "xiaohongshu"), ("xiaohongshu", "xiaohongshu"),
                   ("rednote", "xiaohongshu"), ("抖音", "douyin"),
                   ("douyin", "douyin"), ("tiktok", "tiktok"), ("youtube shorts", "youtube-shorts"),
@@ -57,14 +93,83 @@ UNSUPPORTED_PLATFORMS = [("快手", "快手")]
 # short names that are only platform names as a whole token: "ins" / "ig" -> Instagram, "x" -> X (not "1.2x")
 TOKEN_PLATFORMS = {"ins": "instagram", "ig": "instagram", "insta": "instagram", "x": "x"}
 NUM = r"(\d+|[一二两三四五六七八九十百]+)"
+# number words of English / French requests ("three clips", "trois clips")
+WORD_NUMS = {w: k for k, ws in enumerate([
+    "", "one|a single|un|une", "two|a couple of|deux", "three|trois", "four|quatre", "five|cinq", "six", "seven|sept",
+    "eight|huit", "nine|neuf", "ten|dix", "eleven|onze", "twelve|douze", "thirteen|treize", "fourteen|quatorze",
+    "fifteen|quinze", "sixteen|seize", "seventeen|dix-sept", "eighteen|dix-huit", "nineteen|dix-neuf", "twenty|vingt"])
+    for w in ws.split("|") if w}
+WNUM = r"(\d+|" + "|".join(sorted(map(re.escape, WORD_NUMS), key=len, reverse=True)) + r")"
+# what a request counts: "3 short vertical clips", "five videos", "trois extraits" (up to 3 words in between)
+COUNT_NOUN = (r"clips?|videos?|shorts|reels|parts|segments?|pieces|posts|cuts|highlights|stories|"
+              r"vidéos?|extraits?|courts?|morceaux|parties|publications")
 
 
 def _num(s):
-    return D.cn_num(s)
+    s = (s or "").strip().lower()
+    return WORD_NUMS[s] if s in WORD_NUMS else D.cn_num(s)
+
+
+_SEC = r"(s|secs?|seconds?|secondes?|sec\.?|秒)"
+_MIN = r"(m|mins?|minutes?|分钟|分)"
+_UNIT = rf"(?:{_SEC}|{_MIN})(?![a-z])"
+_APPROX = (r"about|around|roughly|approximately|approx\.?|~|circa|environ|autour de|à peu près|vers|"
+           r"大约|大概|左右")
+_UPTO = (r"under|less than|at most|max(?:imum)?|up to|no (?:more|longer) than|not (?:more|longer) than|within|"
+         r"moins de|au maximum|au plus|pas plus de|maximum|jusqu'à|jusqu’à|不超过|以内|之内|以下|控制在")
+_EACH = (r"each|apiece|per (?:clip|video|short|part|segment|episode)|long|clips?|videos?|shorts?|segments?|"
+         r"chacun|chacune|par clip|par vidéo|par extrait|每条|每个|每集|单条")
+
+
+def durations_of(t):
+    """A clip length a request asks for, in en / zh / fr -> {target_s} ("about 45 seconds each", "45 秒左右",
+    "environ 45 secondes", "45-second clips", "30-60 s") or {max_s} ("under 60 seconds", "60 秒以内", "moins d'une
+    minute"); {} when the request names none. A bare number of seconds ("cut the first 2 s") is an edit, not a
+    length: it needs one of the words above."""
+    t = (t or "").lower().replace("moins d'une minute", "moins de 1 minute").replace("moins d’une minute",
+                                                                                   "moins de 1 minute")
+    t = re.sub(r"\b(?:a|one|une) (minute)\b", r"1 \1", t)
+    num = r"(\d+(?:[.,]\d+)?)"
+
+    def secs(v, unit_min):
+        v = float(v.replace(",", "."))
+        return int(round(v * 60)) if unit_min else int(round(v))
+    for m in re.finditer(rf"{num}\s*(?:-|–|to|à|~|到|至)\s*{num}\s*-?\s*{_UNIT}", t):
+        lo, hi = secs(m.group(1), bool(m.group(4))), secs(m.group(2), bool(m.group(4)))
+        if 3 <= lo < hi <= 3600:
+            return dict(target_s=int(round((lo + hi) / 2)), min_s=lo, max_s=hi)
+    for m in re.finditer(rf"{num}\s*-?\s*{_UNIT}", t):
+        v = secs(m.group(1), bool(m.group(3)))
+        if not 3 <= v <= 3600:
+            continue
+        before, after = t[max(0, m.start() - 24):m.start()], t[m.end():m.end() + 16]
+        if re.search(rf"(?:{_UPTO})\s*$", before) or re.match(r"\s*(?:or (?:less|shorter)|ou moins|max\b|以内|之内|以下)",
+                                                                after):
+            return dict(max_s=v)
+        if re.search(rf"(?:{_APPROX})\s*$", before) or re.search(rf"\b(?:{COUNT_NOUN})\s+(?:of|de|d'|d’)\s*$", before) or re.match(rf"\s*(?:{_EACH}|左右|chaque)", after) or \
+                re.search(r"(?:每条|每个|每集|单条|chaque|each)\s*$", before) or re.match(r"-(?:second|minute)", t[m.start(2) - 1:] if m.start(2) else ""):
+            return dict(target_s=v)
+        if re.search(r"(?:时长|长度|length|durée)\s*[:：]?\s*$", before):
+            return dict(target_s=v)
+    return {}
 
 
 def _norm(text):
     return re.sub(r"\s+", " ", (text or "").strip().lower())
+
+
+_WORDY = re.compile(r"^[a-z0-9].*[a-z0-9]$")
+_PHRASE_RX = {}
+
+
+def _hit(p, t):
+    """A latin phrase is whole words (a plural allowed): "cover" is not in "discover", "trip" not in "strip"."""
+    if not _WORDY.match(p):
+        return p in t
+    rx = _PHRASE_RX.get(p)
+    if rx is None:
+        rx = _PHRASE_RX[p] = re.compile(r"(?<![a-zà-ÿ])" + re.escape(p) + r"(?:s|es)?(?![a-zà-ÿ])")
+    return p in t and bool(rx.search(t))
 
 
 def recipe_scores(text):
@@ -72,7 +177,7 @@ def recipe_scores(text):
     t = _norm(text)
     out = {}
     for rid, phrases, w in PHRASES:
-        hits = [p for p in phrases if p in t]
+        hits = [p for p in phrases if _hit(p, t)]
         if hits:
             out[rid] = out.get(rid, 0) + w * (1 + 0.1 * max(len(h) for h in hits)) + 0.2 * (len(hits) - 1)
     return out
@@ -80,7 +185,8 @@ def recipe_scores(text):
 
 def clauses(text):
     """Split a request into clauses that may each name a deliverable ("…切成 20 条，另外用 PDF 做 5 条讲解")."""
-    parts = re.split(r"[；;。\n]|，?(?:另外|还有|再|同时|以及|然后|并且|plus|and also)(?=[^的]{2})", text or "")
+    parts = re.split(r"[；;。\n]|，?(?:另外|还有|再|同时|以及|然后|并且|plus|and also|et aussi|ainsi que)(?=[^的]{2})",
+                     text or "")
     return [p.strip(" ，,") for p in parts if p and p.strip(" ，,")]
 
 
@@ -88,7 +194,8 @@ def negations(text):
     """'不要讲解视频' / '别做封面' / 'no explainer' -> recipes excluded."""
     out = set()
     # "no" as a word only ("notion", "notes" and "nothing" are not negations)
-    for m in re.finditer(r"(?:不要|别做|不做|去掉|不需要|(?<![a-z])no(?![a-z]))\s*([^，,。；;]{1,12})", _norm(text)):
+    for m in re.finditer(r"(?:不要|别做|不做|去掉|不需要|(?<![a-z])no(?![a-z])|(?<![a-z])without(?![a-z])|don'?t make|"
+                         r"(?<![a-z])sans(?![a-z])|pas de|ne fais pas)\s*([^，,。；;]{1,14})", _norm(text)):
         frag = m.group(1)
         out |= set(recipe_scores(frag))
     return out
@@ -124,70 +231,73 @@ def parse_prompt(text):
     for c in clauses(text):
         intent["clauses"].append(dict(text=c, scores=recipe_scores(c), count=_count(c)))
     intent["count"] = _count(text)
-    m = re.search(rf"第?\s*{NUM}\s*季", text or "")
+    m = re.search(rf"第?\s*{NUM}\s*季", text or "") or re.search(rf"\b(?:season|saison)\s*{WNUM}\b", t)
     if m:
         intent["season"] = _num(m.group(1))
-    m = re.search(rf"{NUM}\s*集", text or "")
+    m = re.search(rf"{NUM}\s*集", text or "") or re.search(rf"\b{WNUM}\s+(?:\w+\s+)?(?:episodes|épisodes)\b", t)
     if m:
         intent["episodes"] = _num(m.group(1))
-    m = re.search(rf"(?:每条|每个|每集|单条)?\s*{NUM}\s*(秒|s|分钟|min)\s*(?:内|以内|之内|左右|以下)?", t)
-    if m and re.search(r"内|以内|之内|以下|不超过|左右|每条|每个|每集|时长|控制在", t):
-        v = _num(m.group(1))
-        if v:
-            sec = v * 60 if m.group(2) in ("分钟", "min") else v
-            if "左右" in t[m.start():m.end() + 2]:
-                intent["target_s"] = sec
-            else:
-                intent["max_s"] = sec
+    zh = re.search(rf"(?:每条|每个|每集|单条)?\s*{NUM}\s*(秒|分钟)\s*(?:内|以内|之内|左右|以下)?", t)
+    if zh and re.search(r"内|以内|之内|以下|不超过|左右|每条|每个|每集|时长|控制在", t) and _num(zh.group(1)):
+        v = _num(zh.group(1))
+        sec = v * 60 if zh.group(2) == "分钟" else v
+        intent["target_s" if "左右" in t[zh.start():zh.end() + 2] else "max_s"] = sec
+    else:
+        intent.update(durations_of(t))
     m = re.search(r"(\d(?:\.\d+)?)\s*(?:倍|x|×)", t)
     if m and 0.5 <= float(m.group(1)) <= 2.0:
         intent["speed"] = float(m.group(1))
-    elif re.search(r"不加速|原速|不要加速", t):
+    elif re.search(r"不加速|原速|不要加速|(?:don'?t|do not|no) speed(?: it)? up|original speed|normal speed|"
+                   r"vitesse (?:normale|d'origine)|sans accélérer", t):
         intent["speed"] = 1.0
-    if re.search(r"竖屏|竖版|9:16|3:4|vertical", t):
+    if re.search(r"竖屏|竖版|9:16|3:4|vertical|portrait|verticale?s?\b|verticaux", t):
         intent["orientation"] = "vertical"
-    elif re.search(r"横屏|横版|16:9|horizontal", t):
+    elif re.search(r"横屏|横版|16:9|horizontal|landscape|horizontale?s?\b|horizontaux|paysage", t):
         intent["orientation"] = "horizontal"
     if re.search(r"9:16|全屏|满屏", t):              # an explicit shape beats the persona's per-platform default
         intent["shape"] = "full"
     elif re.search(r"3:4|4:3竖", t):
         intent["shape"] = "vertical"
-    if re.search(r"保留(原|旧)?字幕|不(要)?(加|换|重做)字幕|字幕不(要)?动", t):
+    if re.search(r"保留(原|旧)?字幕|不(要)?(加|换|重做)字幕|字幕不(要)?动|keep (?:the )?(?:existing |original |old )?"
+                 r"(?:captions|subtitles)|(?:don'?t|do not|no need to) (?:add|change|redo) (?:the )?(?:captions|subtitles)|"
+                 r"garde(?:r)? les sous-titres|sans nouveaux sous-titres", t):
         intent["keep_captions"] = True
     sub = subtitles_of(t)
     if sub:
         intent.update(sub)
     tl = SUB_LANG_AFTER_RX.sub(" ", SUB_LANG_RX.sub(" ", t))   # "中英字幕" / "字幕用英文" name captions, not speech
-    if re.search(r"英文|英语|english", tl):
+    if re.search(r"英文|英语|english|\banglais\b", tl):
         intent["language"] = "en"
-    elif re.search(r"中文|普通话", tl):
+    elif re.search(r"中文|普通话|mandarin|\bchinese\b|\bchinois\b", tl):
         intent["language"] = "zh"
-    if re.search(r"剪干净|狠一点|去干净|tight|严格", t):
-        intent["cleanup"] = "tight" if re.search(r"狠|tight|严格", t) else "standard"
-    elif re.search(r"轻一点|轻度|保留口癖|gentle", t):
+    if re.search(r"剪干净|狠一点|去干净|tight|严格|clean (?:it )?up|resserr|nettoie|serré", t):
+        intent["cleanup"] = "tight" if re.search(r"狠|tight|严格|resserr|serré", t) else "standard"
+    elif re.search(r"轻一点|轻度|保留口癖|gentle|light(?:ly)? (?:edit|touch|cleanup)|léger|légère", t):
         intent["cleanup"] = "gentle"
-    if re.search(r"不(用|要)?遮脸|露脸也行|同意露脸|不打码|(?:don'?t|do not|no need to) (?:mask|hide|blur)|no (?:face )?masks?\b", t):
+    if re.search(r"不(用|要)?遮脸|露脸也行|同意露脸|不打码|(?:don'?t|do not|no need to) (?:mask|hide|blur)|no (?:face )?masks?\b|"
+                 r"ne (?:pas )?(?:masquer|flouter)|sans flou", t):
         intent["mask"] = False
-    elif re.search(r"遮脸|打码|放个小猫|挡住脸|遮一下|(?:mask|hide|blur)\b[^,.;，。]{0,24}\bfaces?\b", t):
+    elif re.search(r"遮脸|打码|放个小猫|挡住脸|遮一下|(?:mask|hide|blur)\b[^,.;，。]{0,24}\bfaces?\b|"
+                   r"(?:masque|masquer|floute|flouter)[^,.;]{0,24}visages?", t):
         intent["mask"] = True
-    if re.search(r"卡点|快节奏|燃|动感", t):
+    if re.search(r"卡点|快节奏|燃|动感|fast[- ]paced|upbeat|energetic|beat[- ]?sync|on the beat|dynamique|rythmé|énergique", t):
         intent["style"] = "fun"
-    elif re.search(r"舒缓|安静|慢节奏|治愈", t):
+    elif re.search(r"舒缓|安静|慢节奏|治愈|\bcalm\b|relaxing|slow[- ]paced|chill|\bcalme\b|apaisant|doux", t):
         intent["style"] = "calm"
-    if re.search(r"纯音乐|只要音乐|不要旁白|音乐卡点", t):
+    if re.search(r"纯音乐|只要音乐|不要旁白|音乐卡点|sans (?:narration|voix off)|musique seulement|que de la musique", t):
         intent["narration"] = False
-    elif re.search(r"旁白|配音|解说", t):
+    elif re.search(r"旁白|配音|解说|avec (?:une )?(?:narration|voix off)", t):
         intent["narration"] = True
     else:                                   # "no narration, just music" / "with a voice-over" (vstudio.narration)
         from vstudio import narration as NR
         w = NR.wants_voice(text)
         if w is not None:
             intent["narration"] = w
-    if re.search(r"不要\s*hook|不加\s*hook|不要开头预告", t):
+    if re.search(r"不要\s*hook|不加\s*hook|不要开头预告|no hooks?\b|without (?:a )?hook|no (?:cold open|teaser)|sans (?:hook|accroche)", t):
         intent["hook"] = False
-    elif re.search(r"加\s*hook|高光预告|冷开场", t):
+    elif re.search(r"加\s*hook|高光预告|冷开场|add (?:a )?hook|with (?:a )?hook|cold open|teaser|ajoute (?:un )?(?:hook|accroche)", t):
         intent["hook"] = True
-    if re.search(r"三人同框|三人", t):
+    if re.search(r"三人同框|三人|three (?:people|speakers|guests)|trois (?:personnes|invités)", t):
         intent["trio"] = True
     intent["focus"] = focus_of(text) if intent["extract"] else []
     intent["positions"] = [dict(word=w, span=s) for w, s in POSITIONS if w in (text or "")]
@@ -228,11 +338,14 @@ def cut_lengths(text):
 
 SUB_LANG_RX = re.compile(r"(?:中英(?:文)?|英中|中文和英文|英文和中文|双语|chinese\s*(?:and|&|/|\+)\s*english|"
                          r"english\s*(?:and|&|/|\+)\s*chinese|bilingual|中文|英文|chinese|english)\s*(?:双语)?"
-                         r"(?:的)?\s*(?:字幕|subtitles?|captions?|subs)", re.I)
+                         r"(?:的)?\s*(?:字幕|subtitles?|captions?|subs)|"
+                         r"sous-titr\w*\s*(?:en\s+)?(?:chinois|anglais|bilingues?|français)(?:\s+et\s+(?:chinois|anglais|français))?",
+                         re.I)
 
 
 SUB_LANG_AFTER_RX = re.compile(r"(?:字幕|subtitles?|captions?|subs)\s*(?:用|要|要用|是|in)\s*(?:中文|汉语|英文|英语|chinese|english)",
                                re.I)
+_FR_SUB = r"sous-titr\w*\s*(?:en\s+)?"
 
 
 def subtitles_of(t):
@@ -248,10 +361,13 @@ def subtitles_of(t):
             out["subtitle_lang"] = "en"
         return out
     if re.search(r"中英|英中|双语|bilingual|chinese\s*(?:and|&|/|\+)\s*english|english\s*(?:and|&|/|\+)\s*chinese|"
-                 r"中文和英文|英文和中文|两种语言", t):
+                 r"中文和英文|英文和中文|两种语言|" + _FR_SUB + r"(?:bilingues?|chinois et anglais|anglais et chinois)", t):
         return dict(subtitles="bilingual")
-    if re.search(r"不要翻译|不用翻译|只要原文字幕|no translation|source[- ]language only", t):
+    if re.search(r"不要翻译|不用翻译|只要原文字幕|no translation|source[- ]language only|sans traduction", t):
         return dict(subtitles="mono")
+    m = re.search(_FR_SUB + r"(chinois|anglais)\b", t)
+    if m:
+        return dict(subtitle_lang="zh" if m.group(1) == "chinois" else "en")
     # plain "加中文字幕" / "English captions": the language the captions are in (the speech may be another one -
     # the export translates then; same language = the transcript as it is)
     m = re.search(r"(中文|汉语|简体|chinese|英文|英语|english)\s*(?:的)?\s*(?:字幕|subtitles?|captions?|subs)\b", t) or \
@@ -263,7 +379,22 @@ def subtitles_of(t):
 
 def _count(text):
     m = re.search(rf"{NUM}\s*(条|个|段|支|篇|期)", text or "")
-    return _num(m.group(1)) if m else None
+    if m:
+        return _num(m.group(1))
+    t = _norm(text)
+    for m in re.finditer(rf"(?<![\w.]){WNUM}\s+((?:[\w'’-]+\s+){{0,3}}?)(?:{COUNT_NOUN})\b", t):
+        # "3 short vertical clips" is what she wants; "these 3 clips" / "avec ces clips" is what she gave
+        if re.search(r"(?:these|those|the|my|our|from|of|ces|mes|nos|les|de|des|du)\s*$", t[:m.start()]) or \
+                set(m.group(2).split()) & _NOT_COUNTED:
+            continue
+        v = _num(m.group(1))
+        if v and v <= 300:
+            return v
+    return None
+
+
+_NOT_COUNTED = {"these", "those", "the", "my", "our", "from", "of", "with", "and", "ces", "mes", "nos", "les", "avec",
+                "de", "des", "du", "et", "s", "sec", "seconds", "second", "min", "minutes", "minute", "secondes"}
 
 
 FOCUS_RX = [re.compile(r"(?:对于|关于|讲|聊|说)([^，,。；;、]{1,16}?)的(思考|想法|看法|观点|部分|内容|经验|感悟|故事|建议|分析|总结)"),
