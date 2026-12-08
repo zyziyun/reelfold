@@ -107,6 +107,23 @@ class StripTest(unittest.TestCase):
         self.assertEqual(m["peaks"], [])
         self.assertEqual(m["tile"], [170, 96])
 
+    def test_scene_cuts_of_a_montage(self):
+        # a vlog made of shots with no edit list: its timeline marks where each shot starts
+        f = os.path.join(self.root, "montage.mp4")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=d=2:s=320x180:r=30",
+                        "-f", "lavfi", "-i", "smptebars=d=2:s=320x180:r=30", "-f", "lavfi", "-i", "color=c=red:d=2:s=320x180:r=30",
+                        "-filter_complex", "[0][1][2]concat=n=3:v=1[v]", "-map", "[v]", "-c:v", "libx264", "-pix_fmt", "yuv420p", f],
+                       check=True)
+        m = self.s.build(f)
+        self.assertEqual([round(x) for x in m["scenes"]], [2, 4])
+        one = os.path.join(self.root, "one.mp4")
+        make_video(one, dur=3)
+        self.assertEqual(self.s.build(one)["scenes"], [])
+
+    def test_scene_times_keep_apart_and_off_the_ends(self):
+        log = "pts_time:0.2 x\npts_time:3.0 x\npts_time:3.3 x\npts_time:7.0 x\npts_time:9.7 x"
+        self.assertEqual(TL.scene_times(log, 10.0), [3.0, 7.0])
+
 
 class TranscribeTest(unittest.TestCase):
     def setUp(self):

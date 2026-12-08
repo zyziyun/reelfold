@@ -144,3 +144,4 @@
 .shot-pop .brain-whybox.gen b { display: flex; align-items: center; gap: 6px; }
 .shot-pop .brain-whybox.gen p { margin: 4px 0 6px; }
 .shot-pop .brain-take { font-size: var(--fs-12); margin-top: 2px; }
+.tl2 .ln.film .cutl { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--bg); box-shadow: 0 0 0 1px var(--border-strong); pointer-events: none; }

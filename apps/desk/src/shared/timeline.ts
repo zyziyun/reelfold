@@ -14,6 +14,8 @@ export interface StripInfo {
   peaks: number[];
   peaks_rate: number;
   has_audio: boolean;
+  /** where the picture cuts to another shot (scene changes), seconds; [] for one shot or a long file */
+  scenes?: number[];
   w?: number | null;
   h?: number | null;
 }

@@ -79,3 +79,6 @@
 
 .ci-render-wrap { display: inline-flex; flex-direction: column; gap: 5px; max-width: 300px; min-width: 0; }
 .ci-render-wrap small { white-space: normal; overflow-wrap: anywhere; }
+.ci-nospeech { display: flex; flex-direction: column; gap: 8px; }
+.ci-nospeech .ci-text { height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-14); outline: none; }
+.ci-nospeech .ci-text:focus { border-color: var(--accent-line); }

@@ -3,7 +3,7 @@ and cached in ``<DESK_DATA_DIR>/strips/<key>/``, never in the creator's folder),
 transcription of an output that has no transcript yet.
 
   GET  /api/outputs/<item>/<clip>/strip       -> {sprite, tile [w, h], cols, rows, n, interval, peaks, peaks_rate,
-                                                  duration, has_audio}  (blocks while it is made: seconds)
+                                                  duration, has_audio, scenes [t]}  (blocks while it is made: seconds)
   POST /api/outputs/<item>/<clip>/transcribe  -> {state: running | done, words?}; progress as ``output-transcribe``
   GET  /api/outputs/<item>/<clip>/transcribe  -> {state: idle | running | done | failed, error?, words?}
 
@@ -24,7 +24,9 @@ import time
 
 from .common import read_json, write_json
 
-VERSION = 3                 # 3: the last tile of a clip is never black (fps eof_action=pass)
+VERSION = 4                 # 3: the last tile of a clip is never black (fps eof_action=pass); 4: scene cuts
+SCENE_MAX_S = 1800          # longer files: no scene cuts (a second decode of a long talk is not worth it)
+SCENE_GAP = 0.8             # cuts closer than this (a flash, a fast pan) count once
 MAX_TILES = 240
 TILE_H = 96
 COLS = 12
@@ -78,6 +80,16 @@ def peaks_from_pcm(samples, rate, per_sec):
     return [round(min(1.0, (v / ref)) ** 0.7, 3) for v in out]
 
 
+def scene_times(log, duration, gap=SCENE_GAP):
+    """ffmpeg showinfo lines -> sorted cut times, at least ``gap`` s apart and away from both ends."""
+    out = []
+    for m in re.finditer(r"pts_time:([0-9.]+)", log):
+        t = float(m.group(1))
+        if gap <= t <= duration - gap and (not out or t - out[-1] >= gap):
+            out.append(round(t, 3))
+    return out
+
+
 class Strips:
     def __init__(self, data_dir, outputs, history, bus=None):
         self.data_dir, self.outputs, self.history, self.bus = data_dir, outputs, history, bus
@@ -127,14 +139,15 @@ class Strips:
             os.makedirs(d, exist_ok=True)
             res = {}
             th = [threading.Thread(target=lambda: res.__setitem__("sprite", self._sprite(path, d, p, duration)), daemon=True),
-                  threading.Thread(target=lambda: res.__setitem__("peaks", self._peaks(path, duration)), daemon=True)]
+                  threading.Thread(target=lambda: res.__setitem__("peaks", self._peaks(path, duration)), daemon=True),
+                  threading.Thread(target=lambda: res.__setitem__("scenes", self._scenes(path, duration)), daemon=True)]
             for t in th:
                 t.start()
             for t in th:
                 t.join()
             peaks, rate = res.get("peaks") or ([], 0)
             meta = dict(p, v=VERSION, sprite=res.get("sprite"), duration=round(duration, 3), peaks=peaks,
-                        peaks_rate=rate, has_audio=bool(peaks), w=w, h=h)
+                        peaks_rate=rate, has_audio=bool(peaks), w=w, h=h, scenes=res.get("scenes") or [])
             write_json(os.path.join(d, "strip.json"), meta)
             return meta
 
@@ -155,6 +168,20 @@ class Strips:
         except (OSError, subprocess.SubprocessError):
             return None
         return out if os.path.exists(out) else None
+
+    def _scenes(self, path, duration):
+        """Where the picture cuts to another shot (ffmpeg scene score): the boundaries of a montage / vlog with no
+        edit list, so its timeline shows its shots (dogfood 2026-12-08: a 5-clip vlog showed one grey bar)."""
+        ff = _ffmpeg()
+        if not ff or not duration or duration > SCENE_MAX_S:
+            return []
+        try:
+            r = subprocess.run([ff, "-v", "info", "-nostats", "-i", path, "-an", "-sn", "-dn", "-vf",
+                                "scale=160:-2,select='gt(scene,0.32)',showinfo", "-f", "null", "-"],
+                               capture_output=True, timeout=600, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.SubprocessError):
+            return []
+        return scene_times(r.stderr.decode("utf-8", "replace"), duration)
 
     def _peaks(self, path, duration):
         ff = _ffmpeg()

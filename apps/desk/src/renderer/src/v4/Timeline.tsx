@@ -248,7 +248,16 @@ export function Timeline(p: TimelineProps) {
     setAvail(el.clientHeight);
     return () => ro.disconnect();
   }, [p.fill]);
-  const shotsH = p.shots?.length ? H.shots : 0;
+  // no edit list (a vlog / montage the batch made): the picture's own cuts mark its shots, so a 5-clip vlog is not one
+  // grey bar (dogfood 2026-12-08)
+  const sceneShots = useMemo(() => {
+    const cuts = p.shots?.length ? [] : (strip?.scenes ?? []).filter((c) => c > 0 && c < D);
+    if (!cuts.length) return [];
+    const edges = [0, ...cuts, D];
+    return edges.slice(1).map((b, i) => ({ i, t0: edges[i], t1: b }));
+  }, [p.shots, strip?.scenes, D]);
+  const shotEdges = p.shots?.length ? p.shots.slice(1).map((s) => s.t0) : sceneShots.slice(1).map((s) => s.t0);
+  const shotsH = p.shots?.length || sceneShots.length ? H.shots : 0;
   const sc = p.fill && avail ? Math.min(2.4, Math.max(1, (avail - 64 - H.ruler - shotsH - fxH) / (H.film + H.wave + H.words))) : 1;
   const L = { film: Math.round(H.film * sc), wave: Math.round(H.wave * sc), words: Math.round(H.words * Math.min(sc, 1.5)) };
   const trimA = drag?.kind === 'trim' && drag.edge === 'l' ? drag.cur : (doc.trim?.start ?? 0);
@@ -362,11 +371,32 @@ export function Timeline(p: TimelineProps) {
                     </button>
                   );
                 })}
+                {sceneShots.map((s) => {
+                  const left = x(s.t0);
+                  const w = Math.max(3, x(s.t1) - left - 1);
+                  const label = t('xe.shot', { n: s.i + 1 });
+                  return (
+                    <button
+                      key={s.i}
+                      className="shb"
+                      style={{ left, width: w }}
+                      title={`${label} · ${s.t0.toFixed(1)}–${s.t1.toFixed(1)} s`}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() => onSeek(Math.max(0, s.t0 + 0.01))}
+                      data-testid="tl-scene"
+                    >
+                      {w >= 26 && <span className="nm">{fitText(label, w - 10)}</span>}
+                    </button>
+                  );
+                })}
               </div>
             )}
             {/* filmstrip */}
             <div className="ln film" style={{ top: lanesTop, height: L.film }} onPointerDown={seekDown} data-testid="tl-film" data-ready={strip?.sprite ? '1' : '0'}>
               <Film strip={strip ?? null} failed={!!p.stripFailed} pps={pps} W={W} from={scroll - OVERSCAN} to={scroll + width + OVERSCAN} h={L.film} />
+              {shotEdges.map((c) => (
+                <span key={c} className="cutl" style={{ left: x(c) }} data-testid="tl-shot-edge" />
+              ))}
             </div>
             {/* waveform */}
             <div className="ln wave" style={{ top: lanesTop + L.film, height: L.wave }} onPointerDown={seekDown} data-testid="tl-wave">

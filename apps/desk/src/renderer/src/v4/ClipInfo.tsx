@@ -101,12 +101,35 @@ export function lookOf(s: Record<string, unknown> | null | undefined): Look {
 }
 const POS = ['bottom', 'middle', 'top'] as const;
 
-export function CaptionLooks({ doc, edit }: { doc: OutputDoc; edit: EditFn }) {
+/** A video no one speaks in (a vlog, a photo story, silent footage): no captions to style, so text goes on instead -
+ * a title band over the whole video, or a stamp at the playhead (dogfood 2026-12-08: "No captions you can change
+ * here." with no way to add a title). */
+export function NoSpeechText({ doc, edit, time }: { doc: OutputDoc; edit: EditFn; time: number }) {
+  const [text, setText] = useState(doc.title_band?.text ?? doc.title ?? '');
+  const v = text.trim();
+  return (
+    <div className="ci-nospeech" data-testid="ci-caps-nospeech">
+      <span className="ci-note">{t('xe.noSpeech')}</span>
+      <input className="ci-text" value={text} onChange={(e) => setText(e.target.value)} maxLength={80} aria-label={t('xe.stampText')} placeholder={t('xe.stampText')} data-testid="ci-nospeech-text" />
+      <div className="ci-chips">
+        <button className="ci-chip" disabled={!v} onClick={() => void edit([{ op: 'title', text: v }])} data-testid="ci-add-title">
+          {t('xe.addTitle')}
+        </button>
+        <button className="ci-chip" disabled={!v} onClick={() => void edit([{ op: 'effect_add', effect: 'stacking-stamps', start: Math.round(time * 1000) / 1000, params: { text: v } }])} data-testid="ci-add-stamp">
+          {t('xe.addStamp')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function CaptionLooks({ doc, edit, noSpeech = false, time = 0 }: { doc: OutputDoc; edit: EditFn; noSpeech?: boolean; time?: number }) {
   const can = doc.caps.caption_style !== false && (!!doc.caps.captions_ours || doc.captions.some((c) => c.added));
   // Capability absence does not establish that source pixels contain burned captions. A clip with a transcript and
   // no captions yet (a recorded take) offers them, over the clean picture when nothing is burned in.
   if (!can) {
     const add = doc.caps.caption_add !== false && doc.caps.burned_captions !== true && doc.words.length > 0 && !doc.captions.length;
+    if (!add && noSpeech && !doc.captions.length) return <NoSpeechText doc={doc} edit={edit} time={time} />;
     if (!add) return <p className="ci-note" data-testid="ci-caps-burned">{t('ci.capsBurned')}</p>;
     const ops: EditOp[] = [{ op: 'caption_add', from_transcript: true }];
     if (doc.caps.burned_captions === false) ops.push({ op: 'caption_placement', mode: 'none' });
