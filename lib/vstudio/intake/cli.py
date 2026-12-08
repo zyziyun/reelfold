@@ -105,7 +105,7 @@ def cmd_plan(a):
     return _with_events(a, lambda ev: PL.make_plan(
         a.prompt, a.inputs, client=a.client, provider=a.provider, model=a.model, analysis=analysis, asr=a.asr,
         auto=[x for x in (a.auto or "").split(",") if x], echo=_echo(a), language=a.language, timeout=a.timeout,
-        on_event=ev, ui_lang=a.ui_lang, ignore_needs=a.ignore_needs, recipe=a.recipe), a.out)
+        on_event=ev, ui_lang=a.ui_lang, ignore_needs=a.ignore_needs, recipe=a.recipe, platforms=a.platforms), a.out)
 
 
 def cmd_revise(a):
@@ -243,6 +243,8 @@ def build_parser():
                                                                      "(default: the request's)")
     p.add_argument("--out", help="write the plan JSON here")
     p.add_argument("--recipe", help="the request's intent is fixed: plan this recipe by the rules (no model call)")
+    p.add_argument("--platforms", nargs="+", help="platform ids (e.g. youtube-shorts tiktok) when the request names none: "
+                   "the app's platform chip; a platform the request names wins")
     p.add_argument("--ignore-needs", action="store_true",
                    help="plan without what the request still needs from her (her Notion notes ...): no `needs`")
     p.add_argument("--json-events", action="store_true", help="progress events on stdout, then {event: done, plan}")

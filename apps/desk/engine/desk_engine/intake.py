@@ -45,7 +45,8 @@ AUDIO = {".wav", ".mp3", ".m4a", ".aac", ".flac"}
 IMAGE = {".jpg", ".jpeg", ".png", ".webp", ".heic"}
 TEXT = {".pdf", ".docx", ".pptx", ".md", ".txt", ".srt", ".vtt", ".ass", ".json"}
 
-# in display order (international first, then Chinese): the plan lists platforms in this order
+# platform words of a request (the desk's in-memory planner of the tests reads them); the real planner gets the
+# chip's platform ids (``--platforms``), never translated names
 PLATFORMS = [("tiktok", "tiktok", "TikTok"), ("youtube|油管", "youtube-shorts", "YouTube"),
              ("小红书|xiaohongshu|rednote", "xiaohongshu", "小红书"), ("抖音|douyin", "douyin", "抖音"),
              ("视频号|channels", "shipinhao", "视频号"), ("b站|B站|bilibili", "bilibili", "B 站")]
@@ -473,13 +474,12 @@ class Intake:
             self.bus.publish("batches")
         return dict(ok=True, id=pid, ai=ai, projects=done)
 
-    def _platform_hint(self, pid, prompt):
-        """The chip's platforms as words the planner reads, when the request itself names no platform."""
-        plats = (self.jobs.get(pid) or {}).get("platforms") or []
-        if not plats or any(re.search(pat, prompt, re.I) for pat, _p, _z in PLATFORMS):
-            return prompt
-        names = [next((zh for _pt, p2, zh in PLATFORMS if p2 == p.split(":")[0]), p.split(":")[0]) for p in plats]
-        return f"{prompt}\n（发布到：{'、'.join(dict.fromkeys(names))}）"
+    def _platform_args(self, pid):
+        """The chip's platforms as ids for the planner (``--platforms``; a platform the request names wins there).
+        Never words added to her request: "YouTube Shorts" read back as "YouTube" planned a 16:9 video, and a
+        Chinese hint leaked into English requests."""
+        plats = [p for p in (self.jobs.get(pid) or {}).get("platforms") or [] if isinstance(p, str)]
+        return ["--platforms", *dict.fromkeys(plats)] if plats else []
 
     def _plan(self, pid, prompt, inputs):
         try:
@@ -522,7 +522,7 @@ class Intake:
     def _engine_plan(self, pid, prompt, inputs):
         out = self._path(pid)
         os.makedirs(self.dir, exist_ok=True)
-        args = ["plan", "--prompt", self._platform_hint(pid, prompt), "--out", out, "--json"]
+        args = ["plan", "--prompt", prompt, "--out", out, "--json", *self._platform_args(pid)]
         auto = auto_checkpoints(prompt)
         if auto:
             args += ["--auto", ",".join(auto)]
@@ -537,7 +537,6 @@ class Intake:
         plan = self._run(pid, args, timeout=1800)
         plan["id"] = plan.get("id") or pid
         plan["desk_id"] = pid
-        # her own words: the projects echo these, never the platform hint the planner read (``_platform_hint``)
         plan["request"] = prompt
         write_json(out, plan)
         return plan

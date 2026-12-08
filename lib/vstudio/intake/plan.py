@@ -509,7 +509,7 @@ def normalize_project(raw, idx, analysis, intent, ctx, warn):
     if "platforms" in props:
         plats = params.get("platforms")
         if plats is None:
-            plats, sources["platforms"] = list(ctx["platforms"]), ctx["source"]
+            plats, sources["platforms"] = list(ctx["platforms"]), ctx.get("platforms_source") or ctx["source"]
         fixed = []
         shapes = dict(ctx.get("shapes") or {})
         if intent.get("shape"):                          # "9:16" / "3:4" in the request: every platform
@@ -1417,7 +1417,7 @@ def _plan_id(prompt):
 
 def make_plan(prompt, inputs=None, client=None, provider=None, model=None, analysis=None, asr="auto", auto=None,
               call=None, echo=None, language=None, timeout=None, on_event=None, ui_lang=None, ignore_needs=False,
-              http=None, recipe=None):
+              http=None, recipe=None, platforms=None):
     """-> plan dict. ``call(system, prompt) -> {json, model, cost_usd}`` replaces the model (tests). ``ui_lang``: the
     language the creator reads the plan card in (en | zh | fr; default: the request's), see ``reply_lang``. ``on_event``:
     progress, one dict per step - the inventory's (scan / probe / listen / faces / transcribe, see ``inventory``),
@@ -1446,6 +1446,12 @@ def make_plan(prompt, inputs=None, client=None, provider=None, model=None, analy
         needs.append(MSG.msg("intake.need.footage"))
     ctx = context(client)
     ctx["request_lang"] = _lang(dict(prompt=prompt))
+    chip = [str(x).strip().lower() for x in platforms or [] if str(x).strip()]
+    if chip:
+        # the app's platform chip: platform ids, never words in the request (a "YouTube Shorts" chip read back from
+        # the words "YouTube" planned a 16:9 video). A platform the request names still wins (``_apply_intent``).
+        from vstudio.platform import ordered
+        ctx["platforms"], ctx["platforms_source"] = ordered(list(dict.fromkeys(chip))), "chip"
     intent = R.parse_prompt(prompt)
     if recipe:
         # a request whose intent is fixed (the recorder's 「把我的录制做成口播」, Home's talking-head start): that recipe,
