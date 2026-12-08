@@ -59,6 +59,48 @@ describe('RenderQueue', () => {
     h.q.event({ job: 'j2', event: 'render-done' });
     expect(h.last().phase).toBe('done');
   });
+  it('Finish renders once: its own edit starts no background render while it runs, nor after it when up to date', async () => {
+    const timers: (() => void)[] = [];
+    const states: RenderState[] = [];
+    let jobs = 0;
+    let fresh = false; // the engine's renders after Finish: every version up to date
+    const q = new RenderQueue({
+      onState: (s) => states.push(s),
+      start: async () => (fresh ? null : { job: `j${++jobs}`, targets: 2 }),
+      setTimer: (f) => (timers.push(f), timers.length as unknown as ReturnType<typeof setTimeout>),
+      clearTimer: (t) => (timers[(t as unknown as number) - 1] = () => undefined),
+    });
+    const fire = async () => {
+      for (const f of timers.splice(0)) f();
+      await Promise.resolve();
+      await Promise.resolve();
+    };
+    q.request(); // the transcript's last cut, flushed just before Finish
+    let done!: (v: string) => void;
+    const finish = q.hold(new Promise<string>((r) => (done = r)));
+    q.request(); // Finish's own edit (captions, the 9:16 version) reaches the editor while it renders
+    await fire();
+    expect(jobs).toBe(0);
+    expect(states[states.length - 1].phase).toBe('idle'); // no "Updating the video" beside Finish
+    fresh = true;
+    done('ok');
+    expect(await finish).toBe('ok');
+    await fire(); // the held change is checked once: already in Finish's render, so nothing runs
+    expect(jobs).toBe(0);
+    expect(states[states.length - 1].phase).toBe('idle');
+  });
+  it('a change held by Finish that is not in its render still renders after it', async () => {
+    const h = harness();
+    let done!: () => void;
+    const finish = h.q.hold(new Promise<void>((r) => (done = r)));
+    h.q.request();
+    await h.fire();
+    expect(h.jobs()).toBe(0);
+    done();
+    await finish;
+    await h.fire();
+    expect(h.jobs()).toBe(1);
+  });
   it('a failed render says so', async () => {
     const h = harness();
     h.q.request();

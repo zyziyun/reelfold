@@ -63,6 +63,7 @@ export class RenderQueue {
   private job: string | null = null;
   private starting = false;
   private again = false;
+  private held = 0;
   private n = 1;
   private done = new Set<string>();
   private cur = 0;
@@ -87,8 +88,33 @@ export class RenderQueue {
     return this.job != null || this.starting;
   }
 
+  /** Another action renders every version itself (a recording's Finish): changes made meanwhile wait for it, and
+   * then render only if they are not in that render (the start step finds the clip up to date and does nothing). */
+  async hold<T>(p: Promise<T>): Promise<T> {
+    this.held++;
+    if (this.timer) {
+      (this.o.clearTimer ?? clearTimeout)(this.timer);
+      this.timer = null;
+      this.again = true;
+      this.set({ phase: 'idle', progress: 0 });
+    }
+    try {
+      return await p;
+    } finally {
+      this.held--;
+      if (!this.held && this.again && !this.busy) {
+        this.again = false;
+        this.request();
+      }
+    }
+  }
+
   /** a change: render after `delay` of quiet; while a render runs, once more after it */
   request() {
+    if (this.held) {
+      this.again = true;
+      return;
+    }
     if (this.busy) {
       this.again = true;
       return;
@@ -192,5 +218,6 @@ export function useAutoRender(item: string, clip: string, doc: OutputDoc | null,
     return () => window.clearTimeout(tm);
   }, [state.phase]);
   const now = useCallback(() => q.request(), [q]);
-  return { state, now };
+  const hold = useCallback(<T,>(p: Promise<T>) => q.hold(p), [q]);
+  return { state, now, hold };
 }

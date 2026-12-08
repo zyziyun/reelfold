@@ -83,7 +83,7 @@ export function TakesMenu({ doc }: { doc: OutputDoc }) {
 /** Finish: the take is already transcribed and cleaned, so it is finished in place (engine ``/finish``): captions from
  * its transcript, a version in each platform's shape (a landscape take gets its 9:16 for Shorts / TikTok / Reels), one
  * final render. No second project, nothing transcribed again; the clip is then Ready to post. */
-export function FinishButton({ item, clip, flush, primary, platforms, onDone }: { item: string; clip: string; flush: () => Promise<boolean>; primary: boolean; platforms: string[]; onDone?: () => void }) {
+export function FinishButton({ item, clip, flush, primary, platforms, onDone, hold }: { item: string; clip: string; flush: () => Promise<boolean>; primary: boolean; platforms: string[]; onDone?: () => void; hold?: <T>(p: Promise<T>) => Promise<T> }) {
   const { client } = useEngine();
   const ui = useUi();
   const hist = useHistory();
@@ -93,7 +93,9 @@ export function FinishButton({ item, clip, flush, primary, platforms, onDone }: 
     setBusy(true);
     try {
       if (!(await flush())) return; // the transcript's cuts belong in it
-      const r = await client.finishRecording(item, clip, platforms);
+      // Finish renders every version itself: the editor's background render does not start a second one for its edit
+      const call = client.finishRecording(item, clip, platforms);
+      const r = await (hold ? hold(call) : call);
       if (!r.targets.length) throw new Error(t('pk.finishFailed'));
       hist.reload();
       onDone?.();

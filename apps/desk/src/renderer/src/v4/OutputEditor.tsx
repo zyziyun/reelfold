@@ -1193,7 +1193,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
               <SlidersHorizontal className="ico" />
               <span className="lbl">{t('ce.precise')}</span>
             </button>
-            {finishing && <FinishButton item={id} clip={clip} flush={flushCuts} primary={!pinItem} platforms={postPfs} onDone={reload} />}
+            {finishing && <FinishButton item={id} clip={clip} flush={flushCuts} primary={!pinItem} platforms={postPfs} onDone={reload} hold={auto.hold} />}
             <button className="btn" onClick={() => (setAi((a) => ({ ...a, open: true, all: false })), window.setTimeout(() => chat.current?.openCard('export'), 30))} disabled={doc.caps.export === false} aria-label={t('st.exportFile')} data-tip={t('st.exportFile')} data-tip-below data-testid="editor-export">
               <Upload className="ico" />
               <span className="lbl">{t('st.exportFile')}</span>
@@ -1368,7 +1368,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
             <SlidersHorizontal className="ico" />
             {t('ce.precise')}
           </button>
-          {finishing && <FinishButton item={id} clip={clip} flush={flushCuts} primary={primary === 'export' && !pinItem} platforms={postPfs} onDone={reload} />}
+          {finishing && <FinishButton item={id} clip={clip} flush={flushCuts} primary={primary === 'export' && !pinItem} platforms={postPfs} onDone={reload} hold={auto.hold} />}
           <button className={`btn ${primary === 'export' && !finishing && !pinItem ? 'primary' : ''}`} onClick={() => (split.openChat(), chat.current?.openCard('export'))} disabled={doc.caps.export === false} data-testid="editor-export">
             <Upload className="ico" />
             {t('ce.export')}

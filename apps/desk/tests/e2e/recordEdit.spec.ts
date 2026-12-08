@@ -875,8 +875,12 @@ test.describe('record -> edit -> pickup', () => {
     await expect(page.getByTestId('editor')).toBeVisible({ timeout: 60000 });
     await expect(page.getByTestId('editor-finish')).toHaveClass(/primary/);
     const intake: string[] = [];
+    const exports: string[] = [];
     const capture = (request: import('@playwright/test').Request) => {
-      if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/intake') intake.push(request.url());
+      if (request.method() !== 'POST') return;
+      const p = new URL(request.url()).pathname;
+      if (p === '/api/intake') intake.push(request.url());
+      if (p.endsWith('/export')) exports.push(p); // the editor's background render
     };
     page.on('request', capture);
     try {
@@ -901,6 +905,10 @@ test.describe('record -> edit -> pickup', () => {
       expect(hist.items.filter((x) => x.id === match[1])).toHaveLength(1);
       expect(hist.items.find((x) => x.id === match[1])?.recording_source).toBe(false);
       expect(hist.items.length).toBe(before.items.length); // one recording, one row
+      // rendered once: Finish's own edit starts no background render, during it or after the auto-render's quiet
+      await page.waitForTimeout(4000);
+      expect(exports).toHaveLength(0);
+      await expect(page.getByTestId('editor')).not.toContainText(/Updating the video/);
       await shot(page, 'R4-finished-in-place');
     } finally {
       page.off('request', capture);
