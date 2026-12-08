@@ -205,6 +205,7 @@ def test_routing_store_build_uses_only_accepted_keys(home, monkeypatch):
     shot = ep["shots"][0]
     provs = {o["provider"] for o in routing.options(shot, connected=["veo"]) if o["kind"] in ("cloud", "mcp", "manual")}
     assert provs == {"veo"}
+    assert not [o for o in routing.options(shot, connected=["veo"]) if o["kind"] in ("plugin", "agent")]
     assert routing.rule_instruction(ep, routes, "all shots on Kling", connected=["veo"]) == []
     monkeypatch.delenv("VSTUDIO_STORE_KEYS")
     full = {o["provider"] for o in routing.options(shot, connected=["veo"]) if o["kind"] in ("cloud", "mcp", "manual")}

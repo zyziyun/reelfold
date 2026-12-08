@@ -171,7 +171,7 @@ function AiStep({ onKeys, onReady }: { onKeys: () => void; onReady: (ready: bool
       <div className="col" data-testid="fr-ai">
         <b style={{ fontSize: 16, fontWeight: 600 }}>{t('lite.aiTitle')}</b>
         <p className="small" style={{ margin: 0 }}>
-          {t('fr.aiWhy')}
+          {t('lite.aiWhy')}
         </p>
         <LiteAiNote />
         <KeysCard onChange={onKeys} />

@@ -188,6 +188,7 @@ export function VideoGenSection({ onSettings }: { onSettings?: (s: SettingsMsg) 
             </div>
           );
         })}
+        {EDITION_CAPS.cloudKeys === 'all' && (
         <div className="row">
           <span className="lg mute">
             <Plus className="ico" />
@@ -202,6 +203,7 @@ export function VideoGenSection({ onSettings }: { onSettings?: (s: SettingsMsg) 
             </button>
           </div>
         </div>
+        )}
       </div>
       {note && <div className="muted" style={{ marginTop: 10 }}>{note}</div>}
       {act.error && <div className="cr-err" style={{ marginTop: 10 }}>{act.error}</div>}
@@ -284,7 +286,8 @@ export function VideoGenSection({ onSettings }: { onSettings?: (s: SettingsMsg) 
         </div>
       </div>
       <div className="cr-lic">{t('create.set.licenses')}</div>
-      <PluginsCard />
+      {/* the store build runs no third-party plugins or agent runners (App Review 2.5.2 / 3.1.1) */}
+      {EDITION_CAPS.cloudKeys === 'all' && <PluginsCard />}
     </div>
   );
 }

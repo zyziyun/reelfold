@@ -220,7 +220,8 @@ def options(shot, connected=None, local=False):
                         label=(price or {}).get("label"), cny=(price or {}).get("cny"),
                         credits=(price or {}).get("native_units"), note=note,
                         connected=(r["provider"] in (connected or [])) if r["kind"] in ("cloud", "mcp") else True))
-    return out + [o for o in plugin_options(shot) if store_ok(o["provider"])]
+    # the store build runs no plugins or agent runners (VSTUDIO_STORE_KEYS: the Mac App Store edition)
+    return out + ([] if os.environ.get("VSTUDIO_STORE_KEYS") is not None else plugin_options(shot))
 
 
 def plugin_label(r):
