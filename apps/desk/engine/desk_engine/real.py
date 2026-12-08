@@ -6,7 +6,6 @@ Short operations call the batch modules in-process so the desk gets structured r
 plan.plan_batch, estimate.estimate, cli.status_rows, review.collect / apply_decisions, package.package.
 """
 import os
-import re
 import signal
 import subprocess
 import sys
@@ -23,6 +22,8 @@ class RealEngine:
 
     def __init__(self, data_dir, registry, bus, python=None, engine_path=None):
         import vstudio.batch  # noqa: F401  (fail fast -> the server reports the engine as not starting)
+        from .handshake import check
+        self.api_version = check()           # another engine API: the start fails with engine-mismatch
         self.data_dir = data_dir
         self.reg = registry
         self.bus = bus
@@ -63,13 +64,9 @@ class RealEngine:
             ffmpeg = media.ffmpeg_bin()
         except Exception as e:  # noqa: BLE001  (missing ffmpeg must not break health)
             ffmpeg = f"unavailable: {e}"
-        try:                     # the engine's one encoder setting (VSTUDIO_H264_ENCODER / persona), video-studio >= eedca6c
-            from vstudio import h264
-            enc, eff = h264.encoder(), h264.effective_encoder()
-        except Exception:  # noqa: BLE001  (older engine: only the desk-side variable existed)
-            enc = os.environ.get("VSTUDIO_H264_ENCODER") or os.environ.get("DESK_H264_ENCODER") or "libx264"
-            eff = None
-        return dict(mode=self.mode, engine_path=self.engine_path,
+        from vstudio import h264             # the engine's one encoder setting (VSTUDIO_H264_ENCODER / persona)
+        enc, eff = h264.encoder(), h264.effective_encoder()
+        return dict(mode=self.mode, engine_path=self.engine_path, api_version=self.api_version,
                     vstudio=getattr(vstudio, "__file__", None), python=self.python, ffmpeg=ffmpeg,
                     h264_encoder=enc, h264_effective=eff)
 
@@ -412,31 +409,9 @@ def _counts(jobs):
     return c
 
 
-_REPLY = re.compile(r"(全部确认|全确认|全删|all[- ]?confirm|approve[- ]?all|不删|保留|keep|不要删|确认|同意|删除|删|approve|cut|yes)"
-                    r"\s*[:：]?\s*([\d\s,，、\-–~]*)", re.I)
-
-
-def _parse_reply_local(text):
-    """Copy of vstudio.cleanup.parse_reply (mock mode has no vstudio; real mode prefers the engine's own)."""
-    res = dict(approve=set(), keep=set(), all_confirm=False)
-    for kw, nums in _REPLY.findall(text or ""):
-        k = kw.lower().replace(" ", "-")
-        if k in ("全部确认", "全确认", "全删", "all-confirm", "allconfirm", "approve-all", "approveall"):
-            res["all_confirm"] = True
-            continue
-        ids = set()
-        for a, b in re.findall(r"(\d+)\s*(?:[\-–~]\s*(\d+))?", nums):
-            ids |= set(range(int(a), int(b or a) + 1))
-        (res["keep"] if k in ("不删", "保留", "keep", "不要删") else res["approve"]).update(ids)
-    return res
-
-
 def _cleanup_view(cl, reply):
     """Cleanup EDLs of a job -> words + edits with their effective cut state under the current reply."""
-    try:
-        from vstudio.cleanup import parse_reply
-    except ImportError:
-        parse_reply = _parse_reply_local
+    from vstudio.cleanup import parse_reply
     r = parse_reply(reply) if reply else dict(approve=set(), keep=set(), all_confirm=False)
     parts = []
     for part in ("hook", "body"):
@@ -465,10 +440,7 @@ def verify_manifest(man):
     """Recompute the package confirmation code exactly as vstudio.batch.package does."""
     if not isinstance(man, dict) or "items" not in man:
         return dict(ok=False, reason="no manifest")
-    try:
-        from vstudio.batch.util import sha1_json as engine_sha1
-    except ImportError:                    # mock mode: same algorithm, local copy
-        engine_sha1 = sha1_json
+    from vstudio.batch.util import sha1_json as engine_sha1
     code = engine_sha1(dict(batch=man.get("batch"), schedule=man.get("schedule"), items=man.get("items")))[:12]
     ok = code == man.get("confirmation_code")
     return dict(ok=ok, code=code, stored=man.get("confirmation_code"), items=len(man.get("items") or []),

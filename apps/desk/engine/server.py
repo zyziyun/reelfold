@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from desk_engine.app import Api, serve  # noqa: E402
 from desk_engine.caps import Capabilities, CliRunner, runner_env  # noqa: E402
 from desk_engine.common import EventBus, Registry  # noqa: E402
+from desk_engine.handshake import EngineMismatch  # noqa: E402
 from desk_engine.studio import Studio  # noqa: E402
 
 
@@ -81,14 +82,6 @@ def preload(test_engine=False):
         import vstudio.project.outputs  # noqa: F401
     except Exception as e:  # noqa: BLE001  (the calls themselves report a broken engine)
         print(f"[engine] preload: {e}", file=sys.stderr, flush=True)
-
-
-def warm(api):
-    """Off the start-up path: probe the engine's output commands once, so the first editor open does not pay."""
-    try:
-        api.outputs.real()
-    except Exception as e:  # noqa: BLE001  (the calls themselves report a broken engine)
-        print(f"[engine] warm-up: {e}", file=sys.stderr, flush=True)
 
 
 def _noted(signum, _frame):
@@ -162,6 +155,9 @@ def main():
     bus = EventBus()
     try:
         engine, note = make_engine(data_dir, bus)
+    except EngineMismatch as e:
+        print(json.dumps(dict(ready=False, code=e.code, error=str(e))), flush=True)
+        return 3
     except ImportError as e:
         print(json.dumps(dict(ready=False, error=f"the video engine (vstudio) cannot be loaded: {e}")), flush=True)
         return 3
@@ -171,7 +167,6 @@ def main():
         caps = Capabilities(runner)
         threading.Thread(target=caps.probe, daemon=True).start()      # warm the cache off the start-up path
         api = Api(engine, bus, token, origins, studio=Studio(engine, data_dir, bus, caps, runner))
-        threading.Thread(target=warm, args=(api,), daemon=True).start()
     else:
         api = test_engine().make_api(engine, bus, token, origins)
     sock = os.environ.get("DESK_SOCKET") or None

@@ -17,7 +17,7 @@ import _isolate  # noqa: E402,F401  (VSTUDIO_HOME / DESK_DATA_DIR -> a temp fold
 from desk_engine.app import Api, serve, validate_create, validate_decisions  # noqa: E402
 from desk_engine.common import BadRequest, EventBus, Registry  # noqa: E402
 from desk_mock import MockEngine, make_api  # noqa: E402
-from desk_engine.real import _parse_reply_local, verify_manifest  # noqa: E402
+from desk_engine.real import verify_manifest  # noqa: E402
 
 TOKEN = "t" * 48
 ORIGIN = "app://desk"
@@ -129,12 +129,6 @@ class ServerTest(unittest.TestCase):
         edits = {e["id"]: e for e in j["cleanup"]["parts"][0]["edits"]}
         self.assertTrue(edits[1]["cut"])           # auto
         self.assertFalse(edits[2]["cut"])          # confirm, not approved yet
-
-    def test_parse_reply(self):
-        r = _parse_reply_local("确认 2,3 / 保留 1")
-        self.assertEqual(r["approve"], {2, 3})
-        self.assertEqual(r["keep"], {1})
-        self.assertTrue(_parse_reply_local("全部确认")["all_confirm"])
 
 
 class UnixConnection(http.client.HTTPConnection):

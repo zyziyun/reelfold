@@ -23,13 +23,30 @@ ENGINE = os.environ.get("VSTUDIO_ENGINE_PATH") or os.path.abspath(os.path.join(T
 HAVE = os.path.isdir(os.path.join(ENGINE, "lib", "vstudio", "project")) and shutil.which("ffmpeg")
 
 
-class ProbeTest(unittest.TestCase):
-    def test_has_word(self):
-        txt = "{list,show,edit,render,undo,redo,revert,ai,chat,effects}  [--context CONTEXT] [--chat-x]"
-        for w in ("show", "chat", "--context", "revert"):
-            self.assertTrue(OU._has_word(txt, w), w)
-        self.assertFalse(OU._has_word("[--contexts X] chat-x", "--context"))
-        self.assertFalse(OU._has_word("chat-x", "chat"))
+class HandshakeTest(unittest.TestCase):
+    """The sidecar refuses another engine API instead of answering with a reduced copy of the engine."""
+
+    def test_the_engine_of_this_commit_matches(self):
+        from desk_engine import handshake as HS
+        self.assertEqual(HS.check(), HS.ENGINE_API_VERSION)
+
+    def test_another_engine_api_fails_with_a_clear_code(self):
+        import vstudio.project as P
+        from desk_engine import handshake as HS
+        for found in (HS.ENGINE_API_VERSION + 1, None):
+            with mock.patch.object(P, "API_VERSION", found, create=True):
+                with self.assertRaises(HS.EngineMismatch) as cm:
+                    HS.check()
+            self.assertEqual(cm.exception.code, "engine-mismatch")
+            self.assertIn(f"API {HS.ENGINE_API_VERSION}", str(cm.exception))
+
+    def test_cli_reports_the_version(self):
+        env = dict(os.environ, PYTHONPATH=os.path.join(ENGINE, "lib"))
+        out = subprocess.run([sys.executable, "-m", "vstudio.project", "--version", "--json"], env=env,
+                             capture_output=True, text=True, timeout=120)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        from desk_engine import handshake as HS
+        self.assertEqual(json.loads(out.stdout)["api_version"], HS.ENGINE_API_VERSION)
 
 
 @unittest.skipUnless(HAVE, "engine repo or ffmpeg not found")
@@ -76,9 +93,8 @@ class RealChatTest(unittest.TestCase):
                     "llm.cli_argv = lambda exe, windows=None: [sys.executable, exe] if exe in _fakes.values() else _argv(exe, windows)\n")
         self.env["PYTHONPATH"] = hook + os.pathsep + self.env["PYTHONPATH"]
 
-    def test_probe_sees_the_extended_commands(self):
+    def test_the_runner_makes_it_real(self):
         self.assertTrue(self.o.real())
-        self.assertTrue(self.o._ext, "the engine has revert / chat / --context: the probe must see them")
 
     def test_ask_then_show_returns_the_new_turn(self):
         clip = self.o.clips(self.item)["clips"][0]["id"]

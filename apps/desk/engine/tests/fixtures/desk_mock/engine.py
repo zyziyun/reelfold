@@ -438,8 +438,8 @@ class MockEngine:
         b = self._b(bid)
         j = self._job(bid, jid)
         words, edits = _fake_cleanup(jid)
-        from desk_engine.real import _parse_reply_local
-        r = _parse_reply_local(j["params"].get("cleanup_reply") or "")
+        from vstudio.cleanup import parse_reply
+        r = parse_reply(j["params"].get("cleanup_reply") or "")
         for e in edits:
             if e["action"] == "auto":
                 e["cut"] = e["id"] not in r["keep"]
