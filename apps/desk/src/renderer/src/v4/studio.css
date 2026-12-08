@@ -11,20 +11,26 @@
 .st-head { display: flex; align-items: center; gap: 4px; padding: 12px 8px 8px 12px; }
 .st-head .st-fold { flex: none; color: var(--text-faint); }
 .st-head .st-fold:hover { color: var(--text); }
-.st-new { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; margin: 0; height: var(--h-lg); padding: 0 12px; border-radius: var(--r-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--text-muted); font: inherit; font-size: var(--fs-14); text-align: left; cursor: pointer; }
-.st-new:hover, .st-new.on { border-color: var(--accent-line); color: var(--text); }
+.st-new { flex: 1; min-width: 0; justify-content: flex-start; height: var(--h-md); padding: 0 10px; font-size: var(--fs-14); }
+.st-new.on { border-color: var(--accent-line); }
 .st-new .ico { width: 16px; height: 16px; color: var(--accent-ink); flex: none; }
-.st-new .tx { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.st-new .kbd { flex: none; }
+.st-new .tx { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-new .kbd { flex: none; font-family: var(--font-mono); font-size: var(--fs-12); color: var(--text-muted); }
 /* the composer scrolls on its own in a short window; its foot (Make it) stays in view while it does */
 .st-composer { flex: 0 1 auto; min-height: 0; max-height: 75%; overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 10px; }
 .st-composer .ux-composer { margin: 0; }
-.st-filters { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 12px 10px; }
-.st-f { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px; border-radius: 14px; border: 1px solid var(--border-strong); background: transparent; color: var(--text-muted); font: inherit; font-size: var(--fs-14); cursor: pointer; }
+/* the filters: one segmented track (Needs you, In progress, Ready, All) and More for the rest */
+.st-filters { display: flex; gap: 2px; margin: 2px 12px 10px; padding: 2px; border-radius: var(--r-md); background: var(--surface-3); }
+.st-filters2 { margin-top: -6px; background: transparent; padding: 0; gap: 4px; flex-wrap: wrap; }
+.st-f { flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 28px; padding: 0 6px; border-radius: 6px; border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: var(--fs-12); font-weight: 500; white-space: nowrap; cursor: pointer; }
 .st-f:hover { color: var(--text); }
-.st-f.on { border-color: var(--accent-line); background: var(--accent-soft); color: var(--text); }
+.st-f.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm), 0 0 0 1px var(--border); }
+.st-filters2 .st-f { flex: none; padding: 0 10px; border: 1px solid var(--border); }
+.st-fmore { flex: none; width: 28px; padding: 0; }
+.st-fmore .ico { width: 16px; height: 16px; }
+.st-fmore.sel { color: var(--accent-ink); }
 .st-f .n { font-weight: 600; font-variant-numeric: tabular-nums; }
-.st-f.you .n { color: var(--warn); }
+.st-f.you .n { color: var(--you); }
 /* the counts while the list is still loading: a quiet placeholder, never a number that changes a moment later */
 .st-f .n.wait { display: inline-block; width: 1.4em; height: 0.7em; border-radius: 4px; background: var(--text-muted); vertical-align: middle; animation: st-wait 1.2s ease-in-out infinite alternate; }
 @keyframes st-wait { from { opacity: 0.15; } to { opacity: 0.4; } }
@@ -89,7 +95,7 @@
   .cs-top { gap: 12px; }
 }
 .cs-body { position: relative; display: grid; grid-template-columns: var(--cs-player, 380px) 1px minmax(0, 1fr); min-height: 0; overflow: clip; }
-.cs-left { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; }
+.cs-left { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; padding-bottom: 48px; scrollbar-gutter: stable; }
 /* the smallest pages: the player column above the words, one scroll */
 @container cs (max-width: 700px) {
   .cs-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: max-content; align-content: start; overflow-x: hidden; overflow-y: auto; }

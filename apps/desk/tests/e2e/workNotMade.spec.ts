@@ -56,6 +56,7 @@ test('a just-edited folder with only a brief and clips is "Not made yet", never 
   const row = page.getByTestId('studio-row').filter({ hasText: 'promo-027-v2' });
   await expect(row).toHaveCount(1, { timeout: 30000 });
   await expect(row).toHaveAttribute('data-tone', 'off');
+  if (!(await page.getByTestId('studio-f-draft').isVisible())) await page.getByTestId('studio-f-more').click(); // behind More
   await expect(page.getByTestId('studio-f-draft')).toContainText('Ready to make');
   await expect(page.getByTestId('studio-f-run')).toHaveText('In progress');
   await expect(row).toContainText('Ready to make'); // the Studio's word for one nothing has started

@@ -64,6 +64,8 @@ function loadFolded(): StudioGroup[] {
 
 type ListFilter = StudioFilter | 'archived';
 const LIST_FILTERS: ListFilter[] = [...STUDIO_FILTERS, 'archived'];
+const PRIMARY_FILTERS: ListFilter[] = ['you', 'run', 'ready', 'all'];
+const SECONDARY_FILTERS: ListFilter[] = LIST_FILTERS.filter((f) => !PRIMARY_FILTERS.includes(f));
 
 export function targetOf(r: StudioRow): ActionTarget {
   return { key: r.key, kind: r.kind, title: r.title, r: r.r, i: r.i, clip: r.clip, video: r.video };
@@ -152,6 +154,7 @@ export function Studio({ id, clip }: { id?: string; clip?: string }) {
     return n;
   }, [goals]);
   const goalSel = !id && q.goal ? q.goal : null;
+  const [more, setMore] = useState(false);
   const [filter, setFilterS] = useState<ListFilter>(() => (LIST_FILTERS.includes(q.f as ListFilter) ? (q.f as ListFilter) : ((sessionStorage.getItem(FKEY) as ListFilter | null) ?? 'all')));
   useEffect(() => {
     const on = (e?: Event) => {
@@ -422,6 +425,14 @@ export function Studio({ id, clip }: { id?: string; clip?: string }) {
     if (composer && folded) pane.set({ size: pane.size, collapsed: false });
   }, [composer]); // eslint-disable-line react-hooks/exhaustive-deps
   const listTip = `${folded ? t('st.listShow') : t('st.listHide')} · ${keyHint('⌘B')}`;
+  // the list filters: four always in sight, the rest behind More (open while one of them is chosen)
+  const moreShown = more || SECONDARY_FILTERS.includes(filter);
+  const filterTab = (f: ListFilter) => (
+    <button key={f} role="tab" aria-selected={filter === f} className={`st-f ${filter === f ? 'on' : ''} ${f === 'you' && ready && count('you') ? 'you' : ''} ${f === 'archived' ? 'arch' : ''}`} onClick={() => setFilter(f)} data-testid={`studio-f-${f}`}>
+      {f === 'all' ? t('st.f.all') : f === 'archived' ? t('ra.f.archived') : f === 'ready' ? t('st.f.ready') : t(VIDEO_STATUS_KEY[f])}
+      {!ready && f !== 'archived' ? <b className="n wait" aria-hidden data-testid={`studio-n-wait-${f}`} /> : count(f) > 0 && <b className="n" data-testid={`studio-n-${f}`}>{count(f)}</b>}
+    </button>
+  );
   return (
     <div className={`studio ${folded ? 'list-folded' : ''}`} data-testid="studio" ref={boxRef} style={{ ['--st-list' as string]: `${pane.size}px` }}>
       {folded ? (
@@ -446,10 +457,10 @@ export function Studio({ id, clip }: { id?: string; clip?: string }) {
       ) : (
       <aside className="st-list" aria-label={t('st.list')} id="studio-list">
         <div className="st-head">
-          <button className={`st-new ${composer ? 'on' : ''}`} onClick={() => setComposer((v) => !v)} aria-expanded={composer} data-testid="studio-new">
+          <button className={`btn st-new ${composer ? 'on' : ''}`} onClick={() => setComposer((v) => !v)} aria-expanded={composer} title={t('st.newHint')} data-testid="studio-new">
             <Plus className="ico" />
-            <span className="tx">{composer ? t('st.new') : t('st.newHint')}</span>
-            <span className="kbd">{keyHint('⌘N')}</span>
+            <span className="tx">{t('st.new')}</span>
+            <kbd className="kbd">{keyHint('⌘N')}</kbd>
           </button>
           {watching.length > 0 && (
             <button className={`btn ghost icon st-watch ${watch ? 'on' : ''}`} onClick={() => setWatch(!watch)} aria-pressed={watch} aria-label={watchTip} data-tip={watchTip} data-testid="studio-watch">
@@ -470,13 +481,16 @@ export function Studio({ id, clip }: { id?: string; clip?: string }) {
         )}
         {!inArchive && <FindBar find={find} onChange={setFind} rows={allRows} posts={posts} />}
         <div className="st-filters" role="tablist" aria-label={t('st.filters')} aria-busy={!ready}>
-          {LIST_FILTERS.filter((f) => f !== 'archived' || nArchived > 0 || inArchive).map((f) => (
-            <button key={f} role="tab" aria-selected={filter === f} className={`st-f ${filter === f ? 'on' : ''} ${f === 'you' && ready && count('you') ? 'you' : ''} ${f === 'archived' ? 'arch' : ''}`} onClick={() => setFilter(f)} data-testid={`studio-f-${f}`}>
-              {f === 'all' ? t('st.f.all') : f === 'archived' ? t('ra.f.archived') : t(VIDEO_STATUS_KEY[f])}
-              {!ready && f !== 'archived' ? <b className="n wait" aria-hidden data-testid={`studio-n-wait-${f}`} /> : count(f) > 0 && <b className="n" data-testid={`studio-n-${f}`}>{count(f)}</b>}
-            </button>
-          ))}
+          {PRIMARY_FILTERS.map((f) => filterTab(f))}
+          <button className={`st-f st-fmore ${moreShown ? 'on' : ''} ${SECONDARY_FILTERS.includes(filter) ? 'sel' : ''}`} onClick={() => setMore((v) => !v)} aria-expanded={moreShown} aria-label={t('st.f.more')} data-tip={t('st.f.more')} data-testid="studio-f-more">
+            <MoreHorizontal className="ico" />
+          </button>
         </div>
+        {moreShown && (
+          <div className="st-filters st-filters2" role="tablist" aria-label={t('st.f.more')} data-testid="studio-f-more-row">
+            {SECONDARY_FILTERS.filter((f) => f !== 'archived' || nArchived > 0 || inArchive).map((f) => filterTab(f))}
+          </div>
+        )}
         <div className="st-rows" data-testid="studio-rows" ref={rowsEl}>
           {!inArchive && !allRows.length && !shownGoals.length && (!hist || !ready) && <ListSkeleton />}
           {!inArchive && !allRows.length && !shownGoals.length && hist && ready && <p className="st-empty muted">{t('st.emptyAll', { key: keyHint('⌘N') })}</p>}

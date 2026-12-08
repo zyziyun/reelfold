@@ -3,6 +3,8 @@
 
 export const tourEn = {
   's2.bg': 'Background',
+  'st.f.ready': 'Ready',
+  'st.f.more': 'More filters',
   's2.bgHint': 'A soft image behind Home, empty pages and the tour. Never behind lists or the editor.',
   's2.bg.off': 'Off',
   's2.bg.rotate': 'New each launch',
@@ -38,6 +40,8 @@ export const tourEn = {
 
 export const tourZh: Record<keyof typeof tourEn, string> = {
   's2.bg': '背景',
+  'st.f.ready': '可以发',
+  'st.f.more': '更多筛选',
   's2.bgHint': '在首页、空白页和导览后面放一张淡淡的图，列表和剪辑界面后面不放。',
   's2.bg.off': '关闭',
   's2.bg.rotate': '每次打开换一张',
@@ -73,6 +77,8 @@ export const tourZh: Record<keyof typeof tourEn, string> = {
 
 export const tourFr: Record<keyof typeof tourEn, string> = {
   's2.bg': 'Arrière-plan',
+  'st.f.ready': 'Prêtes',
+  'st.f.more': 'Plus de filtres',
   's2.bgHint': 'Une image douce derrière l’accueil, les pages vides et la visite. Jamais derrière les listes ou le montage.',
   's2.bg.off': 'Désactivé',
   's2.bg.rotate': 'Nouvelle à chaque lancement',

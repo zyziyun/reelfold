@@ -97,6 +97,7 @@ test('right-click: Archive with undo; ⌫ archives; the Archived filter restores
   await page.keyboard.press('Backspace');
   await expect(p).toHaveCount(0);
   const arch = page.getByTestId('studio-f-archived');
+  if (!(await arch.isVisible())) await page.getByTestId('studio-f-more').click(); // the less used filters sit behind More
   await expect(arch).toBeVisible();
   await expect(arch).toContainText('1');
   await arch.click();
@@ -260,6 +261,7 @@ test('Archived: Delete permanently needs a second, red step; the Reelfold-made f
   const dir = path.join(watch, 'travel-a');
   await rowNamed('travel-a').click({ button: 'right' }); // renamed video "Sunrise…", project travel-a
   await page.getByTestId('context-menu').getByTestId('row-archive').click();
+  if (!(await page.getByTestId('studio-f-archived').isVisible())) await page.getByTestId('studio-f-more').click();
   await page.getByTestId('studio-f-archived').click();
   const ar = page.getByTestId('studio-archived-row').filter({ hasText: 'travel-a' });
   await expect(ar).toBeVisible();
@@ -289,6 +291,7 @@ test('Archived bulk bar: pick several, Delete…, Move to Trash', async () => {
     await page.getByTestId('context-menu').getByTestId('row-archive').click();
     await expect(rowNamed(name)).toHaveCount(0);
   }
+  if (!(await page.getByTestId('studio-f-archived').isVisible())) await page.getByTestId('studio-f-more').click();
   await page.getByTestId('studio-f-archived').click();
   const rows = page.getByTestId('studio-archived-row');
   const b = rows.filter({ hasText: 'travel-b' });

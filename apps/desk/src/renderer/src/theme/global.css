@@ -12,7 +12,8 @@ input, textarea, select, button { font: inherit; color: inherit; }
 a { color: var(--accent-ink); }
 code, .mono { font-family: var(--font-mono); font-size: var(--fs-12); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; border: 2px solid var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--icon-faint); }
 
 .app { display: grid; grid-template-columns: 208px 1fr; height: 100%; }
 .side { background: var(--surface); border-right: 1px solid var(--border); padding: 40px 10px 12px; display: flex; flex-direction: column; gap: 2px; -webkit-app-region: drag; }
