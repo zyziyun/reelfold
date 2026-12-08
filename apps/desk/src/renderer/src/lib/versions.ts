@@ -14,7 +14,6 @@ export interface RenderRow {
   quality?: string;
   file: string;
   fresh?: boolean;
-  simulated?: boolean;
   key?: string | number | null;
   at?: string | null;
 }
@@ -40,7 +39,7 @@ function targetPlatform(target: string): string | null {
 export function editedFiles(renders: RenderRow[], originals: ClipFile[]): ClipFile[] {
   const best = new Map<string, RenderRow>();
   for (const r of renders) {
-    if (!r.fresh || r.simulated) continue;
+    if (!r.fresh) continue;
     const had = best.get(r.target);
     if (!had || (had.quality !== 'final' && r.quality === 'final')) best.set(r.target, r);
   }

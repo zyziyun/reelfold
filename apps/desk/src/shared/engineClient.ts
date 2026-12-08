@@ -507,7 +507,7 @@ export class EngineClient {
   }
   /** needs_rerender action: re-run these recipe items */
   regenerate(item: string, items: string[]) {
-    return this.req<{ ok: boolean; started: boolean; simulated?: boolean }>('POST', `/api/outputs/${bid(item)}/regenerate`, { items });
+    return this.req<{ ok: boolean; started: boolean }>('POST', `/api/outputs/${bid(item)}/regenerate`, { items });
   }
   /** cancel ONE earlier step; the later ones stay (refused with revert-conflict when a later step builds on it) */
   revertOutput(item: string, clip: string, step: string) {
@@ -562,7 +562,7 @@ export class EngineClient {
     return this.req<{ ok: boolean }>('POST', `/api/outputs/${bid(item)}/${clipId(clip)}/export-stop`, { job });
   }
   renderOutput(item: string, clip: string, opts: { quality?: 'preview' | 'final'; targets?: string; with_ops?: EditOp[] } = {}) {
-    return this.req<{ ok: boolean; targets: { target: string; file: string; cover?: string; cached?: boolean; duration?: number }[]; simulated?: boolean; compare?: boolean }>(
+    return this.req<{ ok: boolean; targets: { target: string; file: string; cover?: string; cached?: boolean; duration?: number }[]; compare?: boolean }>(
       'POST',
       `/api/outputs/${bid(item)}/${clipId(clip)}/render`,
       opts,

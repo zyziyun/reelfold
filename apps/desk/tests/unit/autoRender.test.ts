@@ -111,7 +111,7 @@ describe('RenderQueue', () => {
 });
 
 describe('what to render', () => {
-  const doc = { steps: [{ id: 's1', reverted: false, describe: [] }], undo: 1, redo: 0, exports: [{ target: 'douyin:vertical' }], renders: [] as { target: string; fresh?: boolean; quality?: string; file: string; simulated?: boolean }[] };
+  const doc = { steps: [{ id: 's1', reverted: false, describe: [] }], undo: 1, redo: 0, exports: [{ target: 'douyin:vertical' }], renders: [] as { target: string; fresh?: boolean; quality?: string; file: string }[] };
   it('every version of the clip', () => expect(renderTargets(doc)).toEqual(['primary', 'douyin:vertical']));
   it('any step (or undo) changes the edit key', () => {
     expect(editKey(doc)).not.toBe(editKey({ ...doc, undo: 0, redo: 1 }));

@@ -115,7 +115,6 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   pickupOn.current = !!pickup;
   const createOn = useCreateEnabled();
   useActiveTime(id, clip); // her active minutes on this clip, for Your numbers (kept on this Mac)
-  const [, setRendered] = useState<{ simulated?: boolean } | null>(null);
   const [drawer, setDrawer] = useState(() => sessionStorage.getItem('ce.drawer') === '1');
   const [info, setInfo] = useState(() => localStorage.getItem('ce.info') !== '0');
   // the Studio page's AI: one bar at the bottom; what it says opens the conversation over the right column
@@ -237,7 +236,6 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
       setBusy('edit');
       try {
         const r = await client.editOutput(id, clip, ops);
-        setRendered(null);
         reload();
         const w = r.warnings?.[0];
         if (w) ui.toast(emsg(w));
@@ -291,7 +289,6 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
       if (!client) return;
       try {
         await (redo ? client.redoOutput(id, clip, steps) : client.undoOutput(id, clip, steps));
-        setRendered(null);
         setSave((x) => (x.kind === 'saved' ? { kind: 'idle' } : x)); // "Cut saved · Undo" is about the step just undone / redone
         reload();
       } catch (e) {
@@ -364,7 +361,6 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
           done();
           ok(v);
           if (mounted.current && docRef.current.key === k) {
-            setRendered(null);
             setSave({ kind: 'saved', secs, step: r.step?.id ?? null });
             const w = r.warnings?.find((x) => x.code !== 'source-changed');
             if (w) ui.toast(emsg(w));
@@ -442,7 +438,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   const sched = useClipSchedule(id, clip, odoc?.targets);
   const [picking, setPicking] = useState(false);
   // the rendered "after" of a look: render the clip as it is now (once; an unchanged clip is a cache hit)
-  const wantsRender = !holdC && preview.compare && !!preview.before && !!preview.rendered && !!doc && !doc.renders.some((r) => r.fresh && !r.simulated);
+  const wantsRender = !holdC && preview.compare && !!preview.before && !!preview.rendered && !!doc && !doc.renders.some((r) => r.fresh);
   const renderRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     if (wantsRender && busy !== 'render') renderRef.current();
@@ -456,7 +452,6 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
       const last = doc?.steps[doc.steps.length - 1];
       if (last?.id === save.step) await client.undoOutput(id, clip, 1);
       else await client.revertOutput(id, clip, save.step);
-      setRendered(null);
       reload();
     } catch (e) {
       ui.toast(errText(e), { error: true });
@@ -480,7 +475,6 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
       if (!client || !indexes.length) return false;
       try {
         await client.editOutput(id, clip, restoreOps(indexes), null, { by: 'you', note: 'transcript' });
-        setRendered(null);
         reload();
         ui.toast(t('pk.auto.restored', { n: indexes.length }), {
           undo: async () => {
@@ -634,8 +628,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
     setBusy('render');
     if (!(await flushCuts())) return setBusy(null); // the transcript's cuts belong in this render
     try {
-      const r = await client.renderOutput(id, clip, { quality, targets });
-      setRendered({ simulated: r.simulated });
+      await client.renderOutput(id, clip, { quality, targets });
       reload();
     } catch (e) {
       ui.toast(errText(e), { error: true });
@@ -813,7 +806,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
       </div>
     );
 
-  const fresh = doc.renders.filter((r) => r.fresh && !r.simulated);
+  const fresh = doc.renders.filter((r) => r.fresh);
   const renderedAfter = renderedCmp && fresh.length > 0;
   // Transcript-only edits need source timestamps after retiming. A narration or sound edit keeps the original
   // timing, so its fresh render must remain audible even after comparison closes or the clip is reopened.
@@ -823,7 +816,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   // paused at its start the player shows the cover: the one she just picked (its frame and title), the render's own
   // once the clip is rendered with it, else the clip's cover - never a black first frame
   const coverEdit = odoc?.cover_edit;
-  const freshCover = doc.renders.find((r) => r.target === 'primary' && r.quality === 'final' && r.fresh && !r.simulated && r.cover);
+  const freshCover = doc.renders.find((r) => r.target === 'primary' && r.quality === 'final' && r.fresh && r.cover);
   const playingFile = files.find((f) => f.aspect === ver) ?? files[0];
   const onPrimary = !playingFile || playingFile.aspect === files[0]?.aspect;
   const coverPickNow = coverPick ?? (coverEdit?.t != null ? { t: coverEdit.t, text: coverEdit.text ?? odoc?.title, style: coverEdit.style } : null);
@@ -920,7 +913,6 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
           onDone={(r) => {
             setPickup(null);
             setDoc(r.doc as unknown as ChatDoc);
-            setRendered(null);
             reload();
             const pk = (r.doc.pickups ?? []).slice().sort((x, y) => y.start - x.start)[0];
             if (pk) window.setTimeout(() => pl.current?.seek(Math.max(0, pk.start - 1)), 150);
@@ -1098,7 +1090,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
       onClearFx={() => setFxSel(null)}
       seek={(x) => pl.current?.seek(x)}
       playRange={playRange}
-      reload={() => (setRendered(null), reload())}
+      reload={reload}
       onDrafts={setDrafts}
       onPreview={onPreview}
       onPrimary={setPrimary}

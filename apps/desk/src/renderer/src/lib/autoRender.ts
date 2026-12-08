@@ -25,7 +25,7 @@ export function editKey(d: Pick<OutputDoc, 'steps' | 'undo' | 'redo'>): string {
 
 /** Every target already has a final render of this edit: nothing to do. */
 export function upToDate(d: Pick<OutputDoc, 'renders' | 'exports'>): boolean {
-  const fresh = new Set((d.renders ?? []).filter((r) => r.fresh && !r.simulated && (r.quality ?? 'final') === 'final').map((r) => r.target));
+  const fresh = new Set((d.renders ?? []).filter((r) => r.fresh && (r.quality ?? 'final') === 'final').map((r) => r.target));
   return renderTargets(d).every((tg) => fresh.has(tg));
 }
 
@@ -36,7 +36,7 @@ export function unrendered(d: Pick<OutputDoc, 'renders' | 'exports' | 'steps'>):
   const steps = (d.steps ?? []).filter((x) => !x.reverted && x.at);
   if (!steps.length) return false;
   const last = steps.map((x) => String(x.at)).sort().pop()!;
-  const made = (d.renders ?? []).filter((r) => !r.simulated && (r.quality ?? 'final') === 'final' && r.at).map((r) => String(r.at)).sort().pop();
+  const made = (d.renders ?? []).filter((r) => (r.quality ?? 'final') === 'final' && r.at).map((r) => String(r.at)).sort().pop();
   return !made || last > made;
 }
 

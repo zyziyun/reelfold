@@ -600,7 +600,6 @@ export interface ExportRun {
   rows: Record<string, { stage: string; progress: number; done: boolean; file?: string }>;
   state: 'running' | 'done' | 'stopped' | 'failed';
   error?: string;
-  simulated?: boolean;
   started: number;
 }
 
@@ -659,7 +658,7 @@ export function ExportCard({ env, run, onStart, onStop, onCancel }: { env: CardE
         ) : run ? (
           <>
             <span className="muted" style={{ fontSize: 12, flex: 1 }} data-testid="export-state">
-              {run.state === 'done' ? (run.simulated ? t('ce.exp.simulated') : t('ce.exp.allDone')) : run.state === 'stopped' ? t('ce.exp.stopped') : t('ce.exp.failed', { why: run.error ?? '' })}
+              {run.state === 'done' ? t('ce.exp.allDone') : run.state === 'stopped' ? t('ce.exp.stopped') : t('ce.exp.failed', { why: run.error ?? '' })}
             </span>
             <button className="btn ghost" onClick={onCancel}>
               {t('ce.done')}

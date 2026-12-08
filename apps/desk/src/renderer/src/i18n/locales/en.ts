@@ -403,7 +403,6 @@ export const v04En = {
   'editor.render': 'Render',
   'editor.rendering': 'Rendering…',
   'editor.rendered': 'Version {v} is ready',
-  'editor.simulated': 'The engine can’t re-render this clip yet, so the video file is unchanged. Your edits are saved.',
   'editor.unrendered': '{n, plural, one {# edit not rendered yet} other {# edits not rendered yet}}',
   'editor.upToDate': 'Up to date',
   'editor.edits': 'Edits',

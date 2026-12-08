@@ -306,8 +306,8 @@ export function ProjectAIPanel({
       } else if ((a.kind === 'open-file' || a.kind === 'reveal') && a.file) {
         await window.desk.showItem(a.file);
       } else if (a.kind === 'regenerate' && client && a.items?.length) {
-        const r = await client.regenerate(item, a.items);
-        ui.toast(r.started ? t('pai.regenStarted', { n: a.items.length }) : t('pai.regenSimulated'));
+        await client.regenerate(item, a.items);
+        ui.toast(t('pai.regenStarted', { n: a.items.length }));
       }
     } catch (e) {
       ui.toast(errText(e), { error: true });

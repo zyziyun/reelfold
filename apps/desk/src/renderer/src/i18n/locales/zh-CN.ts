@@ -404,7 +404,6 @@ const v04Zh: Record<keyof typeof v04En, string> = {
   'editor.render': '重新导出',
   'editor.rendering': '正在导出…',
   'editor.rendered': '第 {v} 版好了',
-  'editor.simulated': '引擎还不能重新导出这条，视频文件没变；你的修改已经保存。',
   'editor.unrendered': '{n} 处修改还没导出',
   'editor.upToDate': '已是最新',
   'editor.edits': '修改',

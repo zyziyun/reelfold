@@ -220,7 +220,7 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
             const nx = order[order.indexOf(e.stage ?? '') + 1] ?? 'final';
             r.rows[e.target] = { ...(r.rows[e.target] ?? { done: false }), stage: nx, progress: e.progress ?? 0.5, done: false };
           } else if (e.event === 'target-done' && e.target) r.rows[e.target] = { stage: 'final', progress: 1, done: true, file: e.file };
-          else if (e.event === 'render-done') Object.assign(r, { state: 'done', simulated: e.simulated });
+          else if (e.event === 'render-done') r.state = 'done';
           else if (e.event === 'stopped') r.state = 'stopped';
           else if (e.event === 'failed') Object.assign(r, { state: 'failed', error: e.error });
           return { ...rs, [id]: r };
