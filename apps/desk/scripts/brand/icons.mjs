@@ -1,4 +1,4 @@
-// Reelfold app icons from the brand SVGs in packaging/brand (masters live in video-studio-app/brand/round3/reelfold).
+// Reelfold app icons from the brand SVGs in packaging/brand (brand D1 "Refold": Tailwind stone-800/900 + teal-400).
 //   node scripts/brand/icons.mjs
 // Writes (committed, so packaging needs no SVG tooling):
 //   packaging/resources/icon.icns        macOS (16/32 px slices from the simplified small mark, 64+ from the 1024 master)
@@ -6,6 +6,7 @@
 //   packaging/resources/icon.ico         Windows 16-256 (16-32 from a larger-glyph variant so the split stays visible)
 //   packaging/resources/icons/NxN.png    Linux set 16-512
 //   packaging/resources/icon.png         1024 master (dev dock icon, Linux fallback)
+//   packaging/resources/tray/trayTemplate.png  macOS menu-bar template image, 16 pt (+ @2x): black + alpha only
 //   packaging/resources/background.png   DMG window background (+ @2x)
 // Needs rsvg-convert (brew install librsvg) and, for the .icns / Assets.car, macOS iconutil + Xcode actool.
 import { execFileSync } from 'node:child_process';
@@ -21,9 +22,9 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'reelfold-icons-'));
 const MAC_MASTER = path.join(SRC, 'icon-macos-1024.svg');
 const MAC_SMALL = path.join(SRC, 'icon-macos-small.svg');
 const WIN = path.join(SRC, 'icon-windows-256.svg');
-// Windows / Linux at 16-32 px: same tile, glyph scaled up ~35% (the 256 layout leaves the split 1-2 px tall)
-const WIN_SMALL = path.join(tmp, 'icon-windows-small.svg');
-fs.writeFileSync(WIN_SMALL, fs.readFileSync(WIN, 'utf8').replace('scale(0.3029)', 'scale(0.41)'));
+// Windows / Linux at 16-32 px: same tile, larger glyph with wider gaps so the three cards stay apart
+const WIN_SMALL = path.join(SRC, 'icon-windows-small.svg');
+const TRAY = path.join(SRC, 'menubarTemplate.svg');
 
 function png(svg, size, out) {
   execFileSync('rsvg-convert', ['-w', String(size), '-h', String(size), '-o', out, svg]);
@@ -100,15 +101,24 @@ fs.writeFileSync(path.join(OUT, 'icon.ico'), Buffer.concat([header, ...entries.m
 // ---------------------------------------------------------------- Linux png set
 for (const s of [16, 24, 32, 48, 64, 128, 256, 512]) png(s <= 32 ? WIN_SMALL : WIN, s, path.join(OUT, 'icons', `${s}x${s}.png`));
 
+// ---------------------------------------------------------------- menu-bar template (16 pt, macOS tints it)
+fs.mkdirSync(path.join(OUT, 'tray'), { recursive: true });
+png(TRAY, 16, path.join(OUT, 'tray', 'trayTemplate.png'));
+png(TRAY, 32, path.join(OUT, 'tray', 'trayTemplate@2x.png'));
+
 // ---------------------------------------------------------------- DMG background (540x380 window, icons at 140/400 x 200)
-const word = fs.readFileSync(path.join(SRC, 'wordmark-on-dark.svg'), 'utf8').replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+const wordSvg = fs.readFileSync(path.join(SRC, 'wordmark-on-dark.svg'), 'utf8');
+const [, ww, wh] = wordSvg.match(/viewBox="0 0 (\d+) (\d+)"/);
+const word = wordSvg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+const wordW = 190;
+const wordH = Math.round((wordW * wh) / ww);
 const dmg = `<svg xmlns="http://www.w3.org/2000/svg" width="540" height="380" viewBox="0 0 540 380">
-<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22201D"/><stop offset="1" stop-color="#141311"/></linearGradient></defs>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#292524"/><stop offset="1" stop-color="#1c1917"/></linearGradient></defs>
 <rect width="540" height="380" fill="url(#bg)"/>
-<svg x="195" y="34" width="150" height="32" viewBox="0 0 1163 246" opacity=".95">${word}</svg>
-<g fill="none" stroke="#F2EDE6" stroke-opacity=".35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<svg x="${(540 - wordW) / 2}" y="34" width="${wordW}" height="${wordH}" viewBox="0 0 ${ww} ${wh}" opacity=".95">${word}</svg>
+<g fill="none" stroke="#f5f5f4" stroke-opacity=".35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 <path d="M232 200 H304"/><path d="M294 190 L306 200 L294 210"/></g>
-<text x="270" y="330" text-anchor="middle" font-family="-apple-system, Helvetica Neue, Arial" font-size="13" fill="#F2EDE6" fill-opacity=".55">Drag Reelfold to Applications · 拖到「应用程序」</text>
+<text x="270" y="330" text-anchor="middle" font-family="-apple-system, Helvetica Neue, Arial" font-size="13" fill="#f5f5f4" fill-opacity=".55">Drag Reelfold to Applications · 拖到「应用程序」</text>
 </svg>`;
 const dmgSvg = path.join(tmp, 'dmg.svg');
 fs.writeFileSync(dmgSvg, dmg);
@@ -116,4 +126,4 @@ execFileSync('rsvg-convert', ['-w', '540', '-h', '380', '-o', path.join(OUT, 'ba
 execFileSync('rsvg-convert', ['-w', '1080', '-h', '760', '-o', path.join(OUT, 'background@2x.png'), dmgSvg]);
 
 fs.rmSync(tmp, { recursive: true, force: true });
-console.log(`[icons] wrote ${path.relative(ROOT, OUT)}/{icon.icns,Assets.car,icon.ico,icon.png,icons/*,background*.png}`);
+console.log(`[icons] wrote ${path.relative(ROOT, OUT)}/{icon.icns,Assets.car,icon.ico,icon.png,icons/*,tray/*,background*.png}`);
