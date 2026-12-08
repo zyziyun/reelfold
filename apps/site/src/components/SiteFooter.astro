@@ -24,12 +24,11 @@ const cols: { h: string; items: [string, string][] }[] = [
   { h: f.compare, items: COMPARE.map((s) => [f.vs.replace('{name}', compare(s, lang).name), p(`compare/${s}`)] as [string, string]) },
   { h: f.project, items: [['GitHub', SITE.githubUrl], [f.discussions, discussionsUrl], [f.privacy, p('privacy')], [f.terms, p('terms')], [f.license, licenseUrl]] },
 ];
-const name = lang === 'zh' ? SITE.nameZh : SITE.name;
 ---
 <footer>
   <div class="wrap">
     <div class="fgrid">
-      <div><a class="logo" href={p('')}><Logo idPrefix="ft" />{name}</a><p class="ftag">{f.tag}</p></div>
+      <div><a class="logo" href={p('')} aria-label={`${SITE.name} ${SITE.nameZh}`}><Logo idPrefix="ft" /><span class="wm" lang="en">reelfold</span><span class="wm-zh" lang="zh-CN">{SITE.nameZh}</span></a><p class="ftag">{f.tag}</p></div>
       {cols.map((col, i) => (
         <nav aria-labelledby={`fcol-${i}`}>
           <h2 id={`fcol-${i}`}>{col.h}</h2>

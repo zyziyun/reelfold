@@ -42,6 +42,8 @@ const page = (lang, c) => {
 body{width:1200px;height:630px;overflow:hidden;background:#F4F0E8;color:#1C1A17;font-family:Inter,'PingFang SC',sans-serif;position:relative}
 .logo{position:absolute;left:72px;top:60px;display:flex;align-items:center;gap:12px;font:600 26px/1 Inter,'PingFang SC',sans-serif}
 .logo svg{width:44px;height:auto}
+.logo .zhn{display:flex;align-items:center;gap:12px;color:#78716c;font:600 23px/1 'PingFang SC',sans-serif;letter-spacing:.04em}
+.logo .zhn:before{content:"";width:1.5px;height:22px;background:currentColor;opacity:.55}
 .eyebrow{position:absolute;left:72px;top:150px;width:540px;font:500 13px/1.4 Inter,'PingFang SC';letter-spacing:.1em;text-transform:uppercase;color:#6B6359}
 h1{position:absolute;left:68px;top:188px;margin:0;width:540px;font:400 ${lang === 'en' ? 76 : 64}px/1 IS,serif;letter-spacing:-.025em}
 h1 em{font-style:italic}
@@ -57,7 +59,7 @@ h1 em{font-style:italic}
 .facts span{font:400 16px/1.35 Inter,'PingFang SC';color:#4F4943}
 .zh .facts b{font:600 38px/1 NS,'Songti SC',serif}
 </style></head><body class="${zhl ? 'zh' : ''}">
-<div class="logo">${symbol.replace(/<svg /, '<svg aria-hidden="true" ')}${zhl ? '千剪' : 'Reelfold'}</div>
+<div class="logo">${symbol.replace(/<svg /, '<svg aria-hidden="true" ')}<span style="letter-spacing:-.02em">reelfold</span><span class="zhn">千剪</span></div>
 <div class="eyebrow">${c.hero.eyebrow}</div>
 <h1>${zhl ? c.hero.h1a.split(/(?<=、)/).map((p) => `<span class="ph">${p}</span>`).join('') : c.hero.h1a}<br><em>${c.hero.h1b}</em></h1>
 <div class="fine"><b>MIT</b> · github.com/zyziyun/reelfold</div>

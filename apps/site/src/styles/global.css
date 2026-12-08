@@ -55,6 +55,10 @@ picture { display: block; }
 .nav .wrap { display: flex; align-items: center; height: 68px; gap: 36px; }
 .logo { display: flex; align-items: center; gap: 10px; font: 600 18px/1 var(--sans); letter-spacing: -.01em; white-space: nowrap; }
 .logo svg { width: 30px; height: auto; }
+/* brand D1 lockup: mark, "reelfold", hairline, 千剪 (Tailwind stone-500) */
+.logo .wm { letter-spacing: -.02em; }
+.logo .wm-zh { display: flex; align-items: center; gap: 9px; margin-left: -1px; color: #78716c; font: 600 16px/1 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; letter-spacing: .04em; }
+.logo .wm-zh::before { content: ""; width: 1px; height: 15px; background: currentColor; opacity: .55; }
 .links { display: flex; gap: 28px; font-size: 14.5px; color: var(--ink2); margin-left: auto; }
 .links a:hover, .right a:hover:not(.btn) { color: var(--ink); }
 .right { display: flex; align-items: center; gap: 22px; font-size: 14.5px; color: var(--ink2); }

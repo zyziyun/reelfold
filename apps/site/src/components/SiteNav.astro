@@ -8,7 +8,6 @@ interface Props { lang: Lang; page: string }
 const { lang, page } = Astro.props;
 const c = t(lang);
 const home = pathFor(lang);
-const name = lang === 'zh' ? SITE.nameZh : SITE.name;
 const anchors = [['how', c.nav.how], ['makes', c.nav.makes], ['batch', c.nav.batch], ['open-source', c.nav.oss], ['faq', c.nav.faq]] as const;
 // on the home page the anchors are local (#how); elsewhere they point to the home page of the same language
 const base = page === '' && Astro.url.pathname === home ? '' : home;
@@ -16,7 +15,7 @@ const base = page === '' && Astro.url.pathname === home ? '' : home;
 <a class="skip" href="#main">{c.nav.skip}</a>
 <header class="nav">
   <div class="wrap">
-    <a class="logo" href={home} aria-label={lang === 'zh' ? `${SITE.nameZh} ${SITE.name}` : SITE.name}><Logo idPrefix="nav" />{name}</a>
+    <a class="logo" href={home} aria-label={lang === 'zh' ? `${SITE.nameZh} ${SITE.name}` : SITE.name}><Logo idPrefix="nav" /><span class="wm" lang="en">reelfold</span><span class="wm-zh" lang="zh-CN">{SITE.nameZh}</span></a>
     <nav class="links" aria-label={c.nav.main}>
       {anchors.map(([id, label]) => <a href={`${base}#${id}`}>{label}</a>)}
       <a href={DOCS_PATH[lang]}>{c.nav.docs}</a>
