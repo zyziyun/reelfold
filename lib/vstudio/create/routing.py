@@ -78,6 +78,10 @@ def policy(series_doc, fmt):
     pol.update({k: v for k, v in (fmt.get("sources") or {}).items() if k in POLICY_KEYS})
     from . import store
     pol.update({k: v for k, v in (store.create_meta(series_doc).get("routing") or {}).items() if k in POLICY_KEYS})
+    for k in ("faces", "no_faces"):         # a service this build cannot use is never the plan (store build)
+        v = pol.get(k)
+        if isinstance(v, str) and v.startswith(("cloud:", "manual:")) and not store_ok(parse(v)["provider"]):
+            pol[k] = "cheapest"
     return pol
 
 
@@ -258,7 +262,7 @@ def plugin_options(shot):
 PROVIDER_WORDS = [
     (r"kling|可灵", "cloud:kling-mcp/kling-video-v3_0_omni"), (r"hailuo|海螺|minimax", "cloud:minimax/MiniMax-Hailuo-02"),
     (r"\bveo\b|google", "cloud:veo/veo-3.1-fast"), (r"即梦|jimeng|seedance", "manual:jimeng/seedance-2"),
-    (r"record|录|自己拍|myself", "record"), (r"text card|字卡|card", "card"),
+    (r"record|录|自己拍|myself|enregistr", "record"), (r"text card|字卡|card|carton", "card"),
 ]
 
 

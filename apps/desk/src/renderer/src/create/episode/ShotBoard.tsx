@@ -1,6 +1,7 @@
 // The shot board (C05): every shot's frame, action and line, and what makes it (the popover lists each way with its
 // price and why). The routing line sums up the policy; the ask bar changes routes in plain words (preview, then apply).
 import { useEffect, useRef, useState } from 'react';
+import { CAPS as EDITION_CAPS } from '../../../../shared/edition';
 import { Check, SlidersHorizontal, TriangleAlert } from 'lucide-react';
 import type { EpisodeView, Shot } from '../../../../shared/create';
 import { swatch } from '../../../../shared/create';
@@ -124,7 +125,7 @@ export function ShotBoard({ ep, onChanged, askRef }: { ep: EpisodeView; onChange
         </div>
       )}
       {(act.error || ask.error) && <div className="cr-err" style={{ marginTop: 10 }}>{act.error ?? ask.error}</div>}
-      <AskBar testId="create-board-ask" placeholder={t('create.board.ask')} busy={ask.busy} onAsk={(text) => void route(text)} />
+      <AskBar testId="create-board-ask" placeholder={t(EDITION_CAPS.cloudKeys === 'all' ? 'create.board.ask' : 'create.board.askStore')} busy={ask.busy} onAsk={(text) => void route(text)} />
     </div>
   );
 

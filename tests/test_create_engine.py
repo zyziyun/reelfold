@@ -207,6 +207,13 @@ def test_routing_store_build_uses_only_accepted_keys(home, monkeypatch):
     assert provs == {"veo"}
     assert not [o for o in routing.options(shot, connected=["veo"]) if o["kind"] in ("plugin", "agent")]
     assert routing.rule_instruction(ep, routes, "all shots on Kling", connected=["veo"]) == []
+    assert routing.policy(s, fmt)["faces"] == "cheapest"
+    # the store build's ask examples do what they say, in every language
+    for text, to in (("make every shot without faces a text card", "card"), ("07 record myself", "record"),
+                     ("所有无脸镜头都做成字卡", "card"), ("07 我自己录", "record"),
+                     ("tous les plans sans visage en carton de texte", "card"), ("07 je m’enregistre", "record")):
+        ch = routing.rule_instruction(ep, routes, text, connected=["veo"])
+        assert ch and all(c["to"] == to for c in ch), text
     monkeypatch.delenv("VSTUDIO_STORE_KEYS")
     full = {o["provider"] for o in routing.options(shot, connected=["veo"]) if o["kind"] in ("cloud", "mcp", "manual")}
     assert {"kling-mcp", "minimax", "jimeng", "veo"} <= full

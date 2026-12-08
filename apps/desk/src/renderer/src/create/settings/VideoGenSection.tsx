@@ -114,9 +114,11 @@ export function VideoGenSection({ onSettings }: { onSettings?: (s: SettingsMsg) 
 
       <div className="lbl">
         <span>{t('create.set.services')}</span>
-        <button className="link" onClick={() => setWhich(!which)}>
-          {t('create.set.which')}
-        </button>
+        {EDITION_CAPS.cloudKeys === 'all' && (
+          <button className="link" onClick={() => setWhich(!which)}>
+            {t('create.set.which')}
+          </button>
+        )}
       </div>
       {which && (
         <div className="muted" style={{ fontSize: 15, marginBottom: 10 }}>

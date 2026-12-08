@@ -2,6 +2,7 @@
 // month's spend, and on first run (no service connected) a calm notice + the sample series. Its starts (the formats,
 // write a script, record) and her series in progress are on Home (v4/HomeCreate) - Create lives under Home.
 import { useMemo, useRef, useState } from 'react';
+import { CAPS as EDITION_CAPS } from '../../../shared/edition';
 import { ChevronDown, Cloud, CircleDollarSign, Layers, Paperclip, Sparkles } from 'lucide-react';
 import type { Format, FormatId, Msg, SeriesDraft, SeriesSummary } from '../../../shared/create';
 import { yuan } from '../../../shared/create';
@@ -197,7 +198,7 @@ export function CreatePlan({ format }: { format?: FormatId }) {
             </span>
             <div style={{ minWidth: 0 }}>
               <div className="t1">{t('create.first.title')}</div>
-              <div className="t2">{t('create.first.body')}</div>
+              <div className="t2">{t(EDITION_CAPS.cloudKeys === 'all' ? 'create.first.body' : 'create.first.bodyStore')}</div>
             </div>
             <span className="sp" />
             <a className="btn" href={createHref({ screen: 'settings' })}>
