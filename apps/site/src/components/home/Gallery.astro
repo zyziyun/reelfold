@@ -1,0 +1,45 @@
+---
+// Finished-video gallery: muted 9:16 loops by category, each with the sentence that made it. Renders nothing until
+// content/gallery.ts has approved clips and GALLERY_ON is true (see the TODO list there).
+// Players stay user-started (controls, no autoplay, preload="none"), which is what check-site.mjs enforces.
+import { t, type Lang } from '../../i18n';
+import { heading } from '../../lib/zhHeading';
+import { GALLERY, GALLERY_TABS, galleryVisible } from '../../content/gallery';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const g = t(lang).gallery;
+const on = galleryVisible();
+const tabs = GALLERY_TABS.filter((tab) => GALLERY.some((x) => x.tab === tab));
+---
+{on && (
+  <section class="wrap gallery" id="gallery" aria-labelledby="gal-h">
+    <p class="kick">{g.k}</p>
+    <h2 id="gal-h" set:html={heading(g.t, lang)} />
+    <p class="lede">{g.l}</p>
+    {tabs.map((tab) => (
+      <div class="galrow">
+        <h3>{g.tabs[tab]}</h3>
+        <ul>
+          {GALLERY.filter((x) => x.tab === tab).map((x) => (
+            <li>
+              <video controls muted loop playsinline preload="none" poster={x.poster} width={x.width} height={x.height} aria-label={`${g.tabs[tab]}: ${x.request[lang] ?? x.request.en}`}>
+                <source src={x.src} type="video/mp4" />
+              </video>
+              <p><b>{g.asked}</b> “{x.request[lang] ?? x.request.en}”</p>
+              <p class="muted small">{[g.made, x.minutes ? `${x.minutes} min` : null, x.cost ?? null].filter(Boolean).join(' · ')}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </section>
+)}
+<style>
+  .gallery { padding-top: clamp(64px, 8vw, 112px); }
+  .galrow { margin-top: 40px; }
+  .galrow h3 { margin: 0 0 14px; font: 500 12.5px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink3); }
+  ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
+  video { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; background: var(--card); box-shadow: 0 0 0 1px var(--rule); }
+  li p { margin: 10px 0 0; font-size: 14px; color: var(--ink2); }
+  li p b { font-weight: 600; color: var(--ink); }
+</style>
