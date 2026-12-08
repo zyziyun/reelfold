@@ -131,6 +131,7 @@ export function GeneralSection({ settings: s, save }: SettingsCtx) {
       {sheet === 'privacy' && (
         <Sheet title={t('settings.privacy')} onClose={() => setSheet(null)}>
           <p className="s2-prose">{t('settings.privacyBody')}</p>
+          {IS_LITE && <p className="s2-prose">{t('settings.privacyLite')}</p>}
         </Sheet>
       )}
     </Page>

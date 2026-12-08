@@ -345,7 +345,8 @@ const legacyFr: Record<keyof typeof legacyEn, string> = {
   'settings.themeHint': 'Notebook Light est encore en chantier',
   'settings.privacy': 'Confidentialité et sécurité',
   'settings.privacyBody':
-    "La transcription et le rendu sont locaux par défaut. Le service IA choisi peut recevoir instructions, transcriptions et images de référence ; la transcription distante reçoit l’audio, les voix en ligne le texte, et la génération IA les instructions et médias de référence. L’édition Mac App Store demande votre accord par adresse et usage avant l’envoi. Révoquez les partages futurs dans Aide › Réinitialiser les autorisations IA. Les données envoyées sont traitées selon les conditions du fournisseur. La publication demande votre accord.",
+    "La transcription et le rendu se font sur cet ordinateur par défaut. L’IA choisie peut recevoir vos demandes, les transcriptions et des images fixes de vos rushes. L’audio n’est envoyé que si la transcription se fait en ligne. Les voix en ligne reçoivent le texte de la narration, et la génération vidéo IA reçoit vos prompts et images de référence. Chaque service traite ces données selon ses propres conditions. Rien n’est publié sans votre accord.",
+  'settings.privacyLite': "Cette édition demande avant d’envoyer quoi que ce soit à un nouveau service. Pour revenir dessus, utilisez Aide › Réinitialiser les autorisations IA.",
   'theme.studio-dark': 'Studio Dark',
   'theme.notebook-light': 'Notebook Light',
   'assets.title': 'Modèles, polices et outils',

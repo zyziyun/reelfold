@@ -18,7 +18,7 @@ import { LoginTerminal, type LoginReq } from '../v4/LoginTerminal';
 import { PlatformPicker } from './Clients';
 import { UsageFirstRunCard } from '../components/UsageConsent';
 import { LiteAiNote, LiteCard } from '../components/Lite';
-import { CAPS } from '../../../shared/edition';
+import { CAPS, IS_LITE } from '../../../shared/edition';
 
 // The order of the wizard (the usage-counts consent card sits on the welcome step).
 const ALL_STEPS = ['welcome', 'ai', 'platforms'] as const;
@@ -108,7 +108,10 @@ export function FirstRun({ settings, onDone }: { settings: SettingsMsg; onDone: 
                 </button>
               ))}
             </div>
-            <div className="muted small">{t('settings.privacyBody')}</div>
+            <div className="muted small" data-testid="fr-privacy">
+              {t('s2.privacyLine')}
+              {IS_LITE ? ` ${t('settings.privacyLite')}` : ''}
+            </div>
             <LiteCard />
             <UsageFirstRunCard settings={settings} />
           </div>

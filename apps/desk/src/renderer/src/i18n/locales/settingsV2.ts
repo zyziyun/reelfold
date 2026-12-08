@@ -40,7 +40,7 @@ export const settingsV2En = {
   's2.agencyHint': 'Adds clients to projects, delivery and numbers.',
   's2.clients': 'Clients',
   's2.numbers': 'Numbers',
-  's2.privacyLine': 'Your video files stay on this computer; only text is sent to the AI you choose.',
+  's2.privacyLine': "Your video files stay on this computer. The AI you choose gets text and a few still frames; audio leaves only if transcription runs in the cloud.",
   's2.privacyMore': 'How Reelfold keeps things private',
 
   's2.st.ready': 'Ready to work',
@@ -228,7 +228,7 @@ export const settingsV2Zh: Record<S2Key, string> = {
   's2.agencyHint': '给项目加上客户、交付和数据。',
   's2.clients': '客户管理',
   's2.numbers': '数据',
-  's2.privacyLine': '视频文件留在本机；只有文字会发给你选的 AI。',
+  's2.privacyLine': "视频文件留在本机。你选的 AI 会收到文字和少量静帧；只有用云端转写时才会发送音频。",
   's2.privacyMore': '了解千剪如何保护隐私',
 
   's2.st.ready': '可以开工了',
@@ -414,7 +414,7 @@ export const settingsV2Fr: Record<S2Key, string> = {
   's2.agencyHint': 'Ajoute les clients aux projets, à la livraison et aux chiffres.',
   's2.clients': 'Clients',
   's2.numbers': 'Chiffres',
-  's2.privacyLine': 'Vos fichiers vidéo restent sur cet ordinateur ; seul du texte est envoyé à l’IA que vous choisissez.',
+  's2.privacyLine': "Vos fichiers vidéo restent sur cet ordinateur. L’IA choisie reçoit du texte et quelques images fixes ; l’audio ne part que si la transcription se fait en ligne.",
   's2.privacyMore': 'Comment Reelfold protège votre vie privée',
 
   's2.st.ready': 'Prêt à travailler',
