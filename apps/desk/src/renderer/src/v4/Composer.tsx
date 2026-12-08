@@ -17,9 +17,8 @@ import { useCreateEnabled } from '../create/flag';
 import { useWeekPlan } from '../weekplan/useWeekPlan';
 import { PlatformChip } from './Home';
 import { ManyToggle } from './ManyToggle';
-import { AiPickChip } from './AiPick';
 import { useAi } from '../lib/ai';
-import { cleanAi, effectiveAi, type ProjectAi } from '../../../shared/projectAi';
+import { cleanAi, effectiveAi } from '../../../shared/projectAi';
 import { errText } from './msg';
 import { useUi } from './ui';
 import { useComposerSlash } from './ComposerSlash';
@@ -49,7 +48,7 @@ export function Composer({ compact = false, autoFocus = false, onSent, onClose }
   const wp = useWeekPlan();
   const draft = (() => {
     try {
-      return JSON.parse(sessionStorage.getItem(DRAFT) ?? '{}') as { prompt?: string; files?: string[]; ai?: unknown; reviewPlan?: boolean; originItem?: string };
+      return JSON.parse(sessionStorage.getItem(DRAFT) ?? '{}') as { prompt?: string; files?: string[]; reviewPlan?: boolean; originItem?: string };
     } catch {
       return {};
     }
@@ -63,10 +62,8 @@ export function Composer({ compact = false, autoFocus = false, onSent, onClose }
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
   const [many, setMany] = useState(false);
-  // this request's AI (null = her default from Settings › AI); back to the default after it is sent
-  const [ai, setAi] = useState<ProjectAi | null>(cleanAi(draft.ai));
   const ta = useRef<HTMLTextAreaElement | null>(null);
-  useEffect(() => sessionStorage.setItem(DRAFT, JSON.stringify({ prompt, files, reviewPlan, originItem, ...(ai ? { ai } : {}) })), [prompt, files, ai, reviewPlan, originItem]);
+  useEffect(() => sessionStorage.setItem(DRAFT, JSON.stringify({ prompt, files, reviewPlan, originItem })), [prompt, files, reviewPlan, originItem]);
   useEffect(() => {
     // her choice, else her accounts' platforms, else the international pair - international first (as on Home)
     void window.desk.getSettings().then((s) => {
@@ -112,7 +109,8 @@ export function Composer({ compact = false, autoFocus = false, onSent, onClose }
     try {
       const auto = (await window.desk.getSettings()).autopilot !== false && !reviewPlan;
       const chosenRoutes = aiRoutes ?? await window.desk.ai.routes();
-      const pickedAi = cleanAi(effectiveAi(ai, chosenRoutes.routes));
+      // the AI is chosen in Settings only: the request keeps the default it was sent with
+      const pickedAi = cleanAi(effectiveAi(null, chosenRoutes.routes));
       const r = await client.startIntake(p.prompt, p.files, platforms ?? undefined, getLang(), {
         mode: auto ? 'autopilot' : 'ask',
         sampleName: p.sample ? t('sample.projectName') : undefined,
@@ -128,7 +126,6 @@ export function Composer({ compact = false, autoFocus = false, onSent, onClose }
       setReviewPlan(false);
       setFiles([]);
       setMany(false);
-      setAi(null);
       reloadHist();
       const name = p.prompt.trim() ? p.prompt.trim().slice(0, 40) + (p.prompt.trim().length > 40 ? '…' : '') : base(p.files[0] ?? '');
       ui.toast(r.goal ? t('goal.sent') : t(auto ? 'home.sent' : 'home.sentAsk', { name }));
@@ -229,13 +226,12 @@ export function Composer({ compact = false, autoFocus = false, onSent, onClose }
           <Paperclip className="ico" />
         </button>
         {createOn && (
-          <a className="btn ghost sm ux-rec" href={href({ name: 'create', path: ['record'] })} data-tip={t('st.record')} data-testid="composer-record">
+          <a className="btn ghost sm ux-rec" href={href({ name: 'create', path: ['record'] })} data-tip={t('create.start.recordTip')} data-testid="composer-record">
             <Circle className="ico rec" />
             {t('st.record')}
           </a>
         )}
         <PlatformChip value={platforms} onChange={savePlatforms} saved={savedPf} onMakeDefault={makeDefault} />
-        <AiPickChip value={ai} onChange={setAi} testId="composer-ai" compact={compact} title={t('tai.composerTip')} />
         <ManyToggle on={many} onChange={setMany} compact={compact} />
         <button className="btn ghost icon sm" onClick={more} aria-label={t('st.more')} data-tip={t('st.more')} data-testid="composer-more">
           <MoreHorizontal className="ico" />

@@ -18,7 +18,6 @@ import type { EngineClient } from '../../../shared/engineClient';
 import { go } from '../lib/router';
 import { useUi } from './ui';
 import { AnsweredBy, FallbackNote } from './AiChip';
-import { ProjectAiChip } from './AiPick';
 import { AgentLog } from './chat/EditProgress';
 import { useLive } from '../lib/live';
 import './chat/chat.css';
@@ -334,7 +333,6 @@ export function ProjectAIPanel({
     <aside className="agent" data-testid={testId} data-scope="project">
       <div className="hd">
         <b style={{ whiteSpace: 'nowrap', flex: 'none' }}>{t('ai.title')}</b>
-        <ProjectAiChip item={item} testId="ai-provider-chip" orTask="edit" />
         <span className="sp" />
         {onFold && (
           <button className="btn ghost icon sm" onClick={onFold} aria-label={t('pc.fold')} data-tip={t('pc.fold')} data-testid="project-chat-fold">

@@ -170,14 +170,15 @@ test('switching the default provider is explicit and shows up where AI runs', as
   await page.getByTestId('project-card').filter({ hasText: 'aiwork' }).click();
   await expect(page.getByTestId('clip-card')).toHaveCount(1);
   if (!(await page.getByTestId('ai-panel').count())) await page.getByTestId('toggle-ai').click();
-  const chip = page.getByTestId('ai-provider-chip');
-  await expect(chip).toHaveAttribute('data-provider', 'codex');
-  await expect(chip).toContainText('Codex');
-  // quick switcher: this task only
-  await chip.click();
-  await page.getByTestId('chip-pick-claude-code').click();
-  await expect(chip).toHaveAttribute('data-provider', 'claude-code');
-  expect(JSON.parse(fs.readFileSync(path.join(tmp, 'profile', 'llm-routes.json'), 'utf8')).tasks.output_edit.provider).toBe('claude-code');
+  // the project's Ask AI panel names no model: where AI runs is chosen in Settings only
+  await expect(page.getByTestId('ai-input')).toBeVisible();
+  await expect(page.getByTestId('ai-provider-chip')).toHaveCount(0);
+  // the edit job on its own AI (Settings › AI › per job): this task only
+  await page.evaluate(async () => {
+    const doc = await window.desk.ai.routes();
+    await window.desk.ai.setRoutes({ ...doc.routes, tasks: { ...doc.routes.tasks, edit: { provider: 'claude-code', fallback: [] } } });
+  });
+  await expect.poll(() => JSON.parse(fs.readFileSync(path.join(tmp, 'profile', 'llm-routes.json'), 'utf8')).tasks.output_edit.provider).toBe('claude-code');
   await page.getByTestId('ai-input').fill('再紧凑一点');
   await page.getByTestId('ai-input').press('Enter');
   await expect(page.getByTestId('ai-answered-by').first()).toBeVisible({ timeout: 15000 });
