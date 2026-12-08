@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import _isolate  # noqa: E402,F401
 
 from desk_engine import outputs as OU  # noqa: E402
+import desk_mock.outputs_desk as OD  # noqa: E402
 
 
 class EffectsCatalogueCached(unittest.TestCase):
@@ -35,7 +36,8 @@ class EffectsCatalogueCached(unittest.TestCase):
     def test_a_failure_is_not_cached(self):
         o = OU.Outputs(tempfile.mkdtemp(), history=None)
         with mock.patch.object(o, "real", return_value=True), mock.patch.object(o, "_cli", side_effect=RuntimeError("x")):
-            self.assertEqual(o.effects()["engine"], "desk")
+            with self.assertRaises(RuntimeError):
+                o.effects()
         with mock.patch.object(o, "real", return_value=True), \
                 mock.patch.object(o, "_cli", return_value=dict(effects=[dict(id="a")])):
             self.assertEqual(o.effects()["engine"], "real")
@@ -338,17 +340,17 @@ class EnglishTranscriptWords(unittest.TestCase):
         ["Thanks", "for", "the", "posts.", "Hi", "everyone.", "So", "basically,", "the", "idea"])]
 
     def test_said_words_keep_their_spaces(self):
-        self.assertEqual(OU._join(self.W[3:9]), "posts. Hi everyone. So basically, the")
-        self.assertEqual(OU._join([dict(w="我们"), dict(w="讲"), dict(w="RAG"), dict(w="。")]), "我们讲RAG。")
-        cut = OU.word_cut(self.W, dict(words=[3, 5]))
+        self.assertEqual(OD._join(self.W[3:9]), "posts. Hi everyone. So basically, the")
+        self.assertEqual(OD._join([dict(w="我们"), dict(w="讲"), dict(w="RAG"), dict(w="。")]), "我们讲RAG。")
+        cut = OD.word_cut(self.W, dict(words=[3, 5]))
         self.assertEqual(cut["said"], "posts. Hi everyone.")
 
     def test_pop_word_and_quoted_phrase(self):
-        r = OU.propose(dict(words=self.W, duration=5.0), "pop", dict(range=[1.5, 2.9]))
+        r = OD.propose(dict(words=self.W, duration=5.0), "pop", dict(range=[1.5, 2.9]))
         self.assertEqual(r["proposals"][0]["op"]["params"]["text"], "posts. Hi")
-        self.assertEqual(OU._find_word(self.W, "So basically"), (3.0, 3.9))
+        self.assertEqual(OD._find_word(self.W, "So basically"), (3.0, 3.9))
         zh = [dict(w=x, t=i * 0.5, te=i * 0.5 + 0.4) for i, x in enumerate(["我们", "今天", "讲一下", "检索增强生成", "的", "原理"])]
-        r = OU.propose(dict(words=zh, duration=3.0), "弹", dict(range=[0.0, 2.9]))
+        r = OD.propose(dict(words=zh, duration=3.0), "弹", dict(range=[0.0, 2.9]))
         self.assertEqual(r["proposals"][0]["op"]["params"]["text"], "我们今天讲一下")
 
 

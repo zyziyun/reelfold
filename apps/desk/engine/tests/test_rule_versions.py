@@ -8,13 +8,13 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _isolate  # noqa: E402,F401
 
-from desk_engine import outputs as OU  # noqa: E402
+import desk_mock.outputs_desk as OD  # noqa: E402
 
 DOC = dict(words=[dict(w="hello", t=0.2, te=0.6), dict(w="world", t=0.7, te=1.1)], duration=4.0, caps={})
 
 
 def targets(prompt):
-    r = OU.propose(DOC, prompt)
+    r = OD.propose(DOC, prompt)
     return [x["op"]["target"] for x in r["proposals"] if x["op"]["op"] == "export_add"], r
 
 

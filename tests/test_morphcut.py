@@ -2,7 +2,6 @@
 wiring (cut.xfade_assemble morph joins, cleanup smooth, the talking-head default and the chat action) and, when the
 rife-mlx weights are on this machine (VSTUDIO_RIFE_MODEL), the real network on synthetic frames."""
 import json
-import os
 import shutil
 import subprocess
 
@@ -143,14 +142,6 @@ def test_chat_action_smooth_the_jump_cuts():
     assert FX.resolve("平滑跳剪") == "morph-cuts" and FX.resolve("smooth-cuts") == "morph-cuts"
     clean, _ = FX.validate("morph-cuts", {})
     assert clean["max_move"] == 0.06
-
-
-def test_desk_proposes_smoothing_the_jump_cuts():
-    import sys
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "apps", "desk", "engine"))
-    from desk_engine import outputs as DO
-    assert DO._wants_morph("平滑一下跳剪") and DO._wants_morph("smooth out the jump cuts")
-    assert "morph-cuts" in DO.EFFECT_BY_ID and DO.ALIASES["平滑跳剪"] == "morph-cuts"
 
 
 # ------------------------------------------------------------------ slow motion

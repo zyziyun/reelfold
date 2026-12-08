@@ -20,8 +20,10 @@ from desk_engine.autopilot import Autopilot
 from desk_engine.common import BadRequest, need, write_json
 from desk_engine.create import CreateApi, Refused
 from desk_engine.history import History
-from desk_engine.outputs import EngineMessage, Outputs
+from desk_engine.outputs import EngineMessage
 from desk_engine.timeline import Strips, parse_srt, tokens
+
+from .outputs_desk import DeskOutputs
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 6))
 
@@ -219,7 +221,7 @@ class MockAutopilot(Autopilot):
         return dict(ok=True, autopilot=dict(on=on), resumed=resumed)
 
 
-class MockOutputs(Outputs):
+class MockOutputs(DeskOutputs):
     def _propose_desk(self, item_id, clip_id, prompt, context, path):
         if path:
             from desk_engine.live import emit_engine

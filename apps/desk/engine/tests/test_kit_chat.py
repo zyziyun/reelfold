@@ -31,7 +31,6 @@ class FakePilot:
 class KitChatTest(unittest.TestCase):
     def setUp(self):
         self.o = OU.Outputs(tempfile.mkdtemp(), history=None)
-        self.o._ext = True
         self.calls = []
         self.o._cli = lambda args, timeout=600: self.calls.append(args) or {"ok": True, "backup": "/p/work/b.yaml"}
         self.o.autopilot = FakePilot()

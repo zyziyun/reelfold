@@ -17,6 +17,7 @@ import desk_mock as DM  # noqa: E402
 from desk_engine import inbox as IB  # noqa: E402
 from desk_engine import intake as IN  # noqa: E402
 from desk_engine import outputs as OU  # noqa: E402
+from desk_mock.outputs_desk import DeskOutputs  # noqa: E402
 from desk_engine import works as WK  # noqa: E402
 from desk_engine.common import BadRequest, Registry  # noqa: E402
 from desk_engine.history import History  # noqa: E402
@@ -124,7 +125,7 @@ class Fixture(unittest.TestCase):
         self.env.start()
         data = os.path.join(self.root, "desk")
         self.h = History(data, Registry(data))
-        self.o = OU.Outputs(data, self.h)
+        self.o = DeskOutputs(data, self.h)
         self.item = next(r["id"] for r in self.h.list()["items"] if r["dir"] == self.d)
 
     def tearDown(self):
@@ -155,12 +156,11 @@ class OutputsTest(Fixture):
         self.o.edit(self.item, "A_换圈子", [dict(op="effect_update", id=fx["id"], start=2.0, end=2.8)])
         self.assertEqual(self.o.show(self.item, "A_换圈子")["effects"][0]["start"], 2.0)
         rr = self.o.render(self.item, "A_换圈子")
-        self.assertTrue(rr["simulated"])
-        self.assertTrue(self.o.show(self.item, "A_换圈子")["renders"][0]["fresh"])
+        self.assertNotIn("simulated", rr)                                     # the test engine records no fake render
+        self.assertEqual(self.o.show(self.item, "A_换圈子")["renders"], [])
         self.o.undo(self.item, "A_换圈子")
         doc = self.o.show(self.item, "A_换圈子")
         self.assertEqual(doc["effects"][0]["start"], 2.8)
-        self.assertFalse(doc["renders"][0]["fresh"])
         self.o.undo(self.item, "A_换圈子", redo=True)
         self.assertEqual(self.o.show(self.item, "A_换圈子")["effects"][0]["start"], 2.0)
         self.o.undo(self.item, "A_换圈子", steps=2)
@@ -253,7 +253,7 @@ class ChatEditTest(Fixture):
         u = self.o.chat_add(self.item, self.C, dict(role="user", text="/trim", card="trim", junk=1))["turn"]
         self.assertNotIn("junk", u)
         # a fresh Outputs (an app restart) rebuilds the same conversation from the clip's edit doc
-        o2 = OU.Outputs(os.path.join(self.root, "desk"), self.h)
+        o2 = DeskOutputs(os.path.join(self.root, "desk"), self.h)
         chat = o2.show(self.item, self.C)["chat"]
         self.assertEqual([t["id"] for t in chat], [r["turn"], u["id"]])
         self.assertEqual(chat[0]["status"], "applied")
@@ -286,7 +286,7 @@ class ChatEditTest(Fixture):
         from desk_engine.common import EventBus
         bus = EventBus()
         q = bus.subscribe()
-        o = OU.Outputs(os.path.join(self.root, "desk"), self.h, bus=bus)
+        o = DeskOutputs(os.path.join(self.root, "desk"), self.h, bus=bus)
         with mock.patch.dict(os.environ, {"DESK_EXPORT_STEP": "0.01"}):
             job = o.export(self.item, self.C, ["primary", "douyin:vertical"])["job"]
             evs, t0 = [], time.time()
@@ -298,7 +298,7 @@ class ChatEditTest(Fixture):
         mine = [x for x in evs if x.get("type") == "output-render" and x.get("job") == job]
         self.assertEqual([x["target"] for x in mine if x["event"] == "target-done"], ["primary", "douyin:vertical"])
         self.assertEqual([x["stage"] for x in mine if x["event"] == "stage-done"][:4], ["canvas", "timeline", "audio", "final"])
-        self.assertTrue(o.show(self.item, self.C)["renders"])
+        self.assertEqual(o.show(self.item, self.C)["renders"], [])          # no fake render joins the versions
         with mock.patch.dict(os.environ, {"DESK_EXPORT_STEP": "2"}):
             job = o.export(self.item, self.C, ["primary"])["job"]
             o.export_stop(job)
@@ -317,7 +317,7 @@ class ChatEditTest(Fixture):
 
     def test_compare_render_applies_nothing(self):
         r = self.o.render(self.item, self.C, with_ops=[dict(op="speed", value=1.5)])
-        self.assertTrue(r["compare"] and r["simulated"])
+        self.assertTrue(r["compare"])
         doc = self.o.show(self.item, self.C)
         self.assertEqual((doc["undo"], doc["renders"]), (0, []))
         with self.assertRaises(OU.EngineMessage):
@@ -705,7 +705,7 @@ class MappedWordsTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"DESK_HISTORY_WATCH": ""}):
             h = History(data, Registry(data))
             item = h.open(b)["id"]
-            doc = OU.Outputs(data, h).show(item, "ep01")
+            doc = DeskOutputs(data, h).show(item, "ep01")
         self.assertEqual([w["w"] for w in doc["words"]], ["plan", "first"])
         self.assertAlmostEqual(doc["words"][1]["t"], 0.6, places=2)
         self.assertTrue(doc["words_sig"])

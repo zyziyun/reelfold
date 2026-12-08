@@ -16,6 +16,7 @@ import _isolate  # noqa: E402,F401
 from desk_engine import inbox as IB  # noqa: E402
 from desk_engine import inbox_labels as L  # noqa: E402
 from desk_engine import outputs as OU  # noqa: E402
+import desk_mock.outputs_desk as OD  # noqa: E402
 from desk_engine import works as WK  # noqa: E402
 from desk_engine.common import Registry  # noqa: E402
 from desk_engine.history import History  # noqa: E402
@@ -118,7 +119,7 @@ class TranscriptCutTest(Fixture):
 
     def test_show_has_sig_marks_and_caps(self):
         doc = self.o.show(self.item, "A_换圈子")
-        self.assertEqual(doc["words_sig"], OU.words_sig(doc["words"]))
+        self.assertEqual(doc["words_sig"], OD.words_sig(doc["words"]))
         self.assertEqual([(m["kind"], m["i0"], m["i1"]) for m in doc["marks"]], [("pause", 2, 3)])
         self.assertTrue(doc["caps"]["cut_words"])
         self.assertEqual(doc["caps"]["cut_strategy"], "hard")
@@ -162,14 +163,14 @@ class TranscriptCutTest(Fixture):
         self.assertEqual(pv["dropped"][0]["index"], 2)
         self.o.edit(self.item, "A_换圈子", ops[:2])
         doc = self.o.show(self.item, "A_换圈子")
-        st = dict(OU._new_state(), cuts=[dict(start=c["start"], end=c["end"]) for c in doc["cuts"]])
-        self.assertEqual(pv["keep"], OU.segments(st, doc["duration"]))
+        st = dict(OD._new_state(), cuts=[dict(start=c["start"], end=c["end"]) for c in doc["cuts"]])
+        self.assertEqual(pv["keep"], OD.segments(st, doc["duration"]))
         self.assertAlmostEqual(pv["duration"], sum(b - a for a, b in pv["keep"]), places=3)
         self.assertEqual(self.o.preview_edl(self.item, "A_换圈子", [])["keep"], pv["keep"])
 
     def test_marks_fillers_and_low_confidence(self):
         W = [dict(w="嗯", t=0.0, te=0.3), dict(w="那个", t=0.35, te=0.7, p=0.3), dict(w="好", t=1.6, te=1.9)]
-        m = OU.marks(W)
+        m = OD.marks(W)
         self.assertEqual([(x["kind"], x["i0"]) for x in m], [("filler", 0), ("filler", 1), ("lowconf", 1), ("pause", 1)])
         self.assertAlmostEqual(m[3]["save_s"], 0.65, delta=0.06)
 

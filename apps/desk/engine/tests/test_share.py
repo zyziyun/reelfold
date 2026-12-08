@@ -20,6 +20,7 @@ if LIB not in sys.path:
 import _isolate  # noqa: E402,F401
 
 from desk_engine import outputs as OU  # noqa: E402
+from desk_mock.outputs_desk import DeskOutputs  # noqa: E402
 from desk_engine.common import EventBus, Registry  # noqa: E402
 from desk_engine.history import History  # noqa: E402
 from desk_engine.inbox import Inbox  # noqa: E402
@@ -57,7 +58,7 @@ class ShareTest(unittest.TestCase):
         data = os.path.join(self.root, "desk")
         self.bus = EventBus()
         self.h = History(data, Registry(data))
-        self.o = OU.Outputs(data, self.h)
+        self.o = DeskOutputs(data, self.h)
         self.inbox = Inbox(data, self.h)
         self.s = Share(data, self.h, self.o, self.inbox, self.bus)
         self.item = next(r["id"] for r in self.h.list()["items"] if r["dir"] == self.d)
