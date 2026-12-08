@@ -161,11 +161,13 @@ def colorize(s, base=WHITE, hi=YEL + (255,)):
 _CAP_MAX = float((PROF.caption or {}).get('max_chars_zh') or 14)   # one caption line on this canvas (CJK 1, latin 0.5)
 def split_sub(text):
     """Chunks of one sentence: '|' / a space between CJK marks a chunk; an unmarked sentence longer than one caption
-    line is wrapped into balanced chunks (latin runs whole) so a batch run never burns an over-long caption."""
+    line is wrapped into balanced chunks at phrase boundaries (vsubs.balanced_wrap: latin runs whole, no break inside a
+    word, after 非常/一个/所以 or before 的/了) so a batch run never burns an over-long caption. Stray spaces inside
+    Chinese (a space left next to punctuation) are dropped."""
     out = []
     for part in text.split('|'): out += re.split(r'(?<=[一-鿿]) (?=[一-鿿])', part)
     res = []
-    for c in (c.strip() for c in out if c.strip()):
+    for c in (vsubs.tidy_spaces(c.strip()) for c in out if c.strip()):
         res += [x.strip() for x in vsubs.balanced_wrap(c, _CAP_MAX) if x.strip()] if vsubs.text_width(c) > _CAP_MAX else [c]
     return res
 def fit_layer(make, size, max_w, floor=0.6):

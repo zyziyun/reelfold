@@ -265,6 +265,31 @@ def _trim(toks):
 
 _PARTICLE_AFTER = set("的了着过吗呢吧啊呀哦么嘛啦")       # a break right after these reads naturally
 _BREAK_BEFORE = set("和与及或但而就都也还在是把被给让从到对向跟如")  # ... and right before these
+# Phrase glue for caption breaks (a word is a jieba token, see ``_word_bounds``). A line or cue should not END
+# with a word that leans on what follows (degree adverbs, negation, prepositions, conjunctions, demonstratives,
+# numeral + measure word: "非常|抑郁", "一个|项目", "所以|当") and should not START with a particle that leans on
+# what precedes ("样子|的", "大厂|的话", "做完|了").
+_ZH_NO_END = frozenset("""
+非常 特别 比较 十分 有点 稍微 相对 越来越 更加 尤其 格外 相当 那么 这么 多么 太 很 更 最 挺 超 蛮
+依然 仍然 总是 经常 立刻 马上 反正 其实 当然 只要 只有 如果说 所以说 就是说 但是说 去 来
+不 没 别 未 不是 没有 都 也 还 又 再 就 才 只 却 便 已经 正在 一直 可能 应该 必须 需要 能够 可以 会 要 想
+在 把 被 对 跟 和 与 及 或 给 让 从 到 向 往 当 为 比 由 于 以 按 将 对于 关于 通过 除了 作为 根据 按照 为了
+因为 所以 如果 但是 虽然 而且 并且 或者 还是 以及 还有 就是 然后 而 但 并 且 如 若 即使 不管 无论
+这 那 每 哪 某 第 这个 那个 这种 那种 这些 那些 这样 那样 哪个 某个 每个 每一 一个 一些 一种 一点 一段 一位
+我的 你的 他的 她的 它的 我们的 你们的 他们的
+""".split())
+_ZH_NO_START = frozenset("的 地 得 了 着 过 们 吗 呢 吧 啊 呀 么 嘛 啦 哦 呗 哈 的话 来说 之后 以后 时 似的 一样".split())
+_ZH_CLAUSE_START = frozenset("""
+所以 但是 因为 如果 然后 而且 其实 可是 不过 当然 虽然 因此 于是 另外 比如 比如说 就像 包括 以及 或者 甚至 只要
+只是 那么 并且 同时 后来 最后 首先 其次 我 你 他 她 我们 你们 他们 大家 这 那 就是 也 还 都
+""".split())
+_ZH_MEASURE = re.compile(r"^[一二两三四五六七八九十百千万几这那每哪某多半第]+[个些种位件条张次本只样段份家点项天年月周回遍场批套句步]$")
+_EN_NO_END = frozenset("""
+a an the to of in on at for with from by into onto about as and or but nor so than that this these those
+my your his her its our their very really just not no is are was were be been am will would can could should
+shall may might must do does did have has had i i'm we you they he she it's there's if because when while
+like than i've i'll you're we're they're
+""".split())
 
 
 def _cjk(ch):
@@ -289,9 +314,53 @@ def _word_bounds(plain):
         return None
 
 
+def seam_bonus(plain, k, bounds=None):
+    """Preference for a line / cue break at character offset ``k`` of ``plain`` (markup removed), in units of the
+    target width: negative = a natural place to break, positive = it splits a phrase. Closing punctuation is
+    scored by the callers. ``bounds``: ``_word_bounds(plain)`` (word ends; None = no dictionary).
+    Chinese: inside a word, after a word that leans forward (``_ZH_NO_END``: 非常|, 一个|, 所以|) and before a
+    particle that leans back (``_ZH_NO_START``: |的, |了, |的话) are penalised; after 的/了/吧..., before a
+    conjunction / preposition and before a clause opener (所以, 但是, 我觉得...) are preferred.
+    Latin: after an article, preposition, conjunction, auxiliary or possessive ("in|", "the|") is penalised."""
+    a, b = plain[:k].rstrip(), plain[k:].lstrip()
+    if not a or not b:
+        return 0.0
+    ca, cb = a[-1], b[0]
+    bonus = 0.0
+    if _cjk(ca) and _cjk(cb) and ca not in _CLOSE and cb not in NO_LINE_START:
+        if bounds is not None:
+            # a transliterated name after a middle dot is not in the dictionary (玛丽·安在: "安在" is no word)
+            if k not in bounds and not (k >= 2 and plain[k - 2] in "·・"):
+                return 3.0                                   # inside a word ("组|件", "副|业")
+            lo = max([x for x in bounds if x < k] or [0])
+            hi = min([x for x in bounds if x > k] or [len(plain)])
+            left, right = plain[lo:k], plain[k:hi]
+        else:
+            left, right = ca, cb
+        if left in _ZH_NO_END or _ZH_MEASURE.match(left):
+            bonus += 1.5
+        if right in _ZH_NO_START:
+            bonus += 1.5
+        if bonus:
+            return bonus
+        if ca in _PARTICLE_AFTER:
+            bonus -= 0.25
+        elif right in _ZH_CLAUSE_START and len(right) > 1:
+            bonus -= 0.4
+        elif cb in _BREAK_BEFORE or right in _ZH_CLAUSE_START:
+            bonus -= 0.15
+    elif _cjk(ca) != _cjk(cb) and not ca.isspace() and not cb.isspace():
+        bonus -= 0.15                                        # CJK <-> latin transition
+    elif not _cjk(ca) and not _cjk(cb) and (len(a) < k or len(b) < len(plain) - k):   # a space-delimited seam
+        last = re.findall(r"[A-Za-z']+$", a)
+        if last and last[0].lower() in _EN_NO_END and ca not in _CLOSE:
+            bonus += 1.5
+    return bonus
+
+
 def _break_bonus(toks, word_aware=True):
     """Per-boundary preference (index j = break before toks[j]) in units of the target width:
-    negative = a good place to break. Punctuation is handled by the caller."""
+    negative = a good place to break (``seam_bonus``). Punctuation is handled by the caller."""
     m = len(toks)
     bonus = [0.0] * (m + 1)
     if not word_aware or m < 2:
@@ -306,16 +375,7 @@ def _break_bonus(toks, word_aware=True):
         a, b = strip_markup(toks[j - 1][0]), strip_markup(toks[j][0])
         if not a or not b:
             continue
-        ca, cb = a[-1], b[0]
-        if _cjk(ca) and _cjk(cb):
-            if bounds is not None and offs[j - 1] not in bounds:
-                bonus[j] += 0.6                              # inside a word ("组|件")
-            if ca in _PARTICLE_AFTER:
-                bonus[j] -= 0.25
-            elif cb in _BREAK_BEFORE:
-                bonus[j] -= 0.15
-        elif _cjk(ca) != _cjk(cb) and not ca.isspace() and not cb.isspace():
-            bonus[j] -= 0.15                                 # CJK <-> latin transition
+        bonus[j] = seam_bonus(plain, offs[j - 1], bounds)
     return bonus
 
 
@@ -462,7 +522,7 @@ def balanced_wrap(text, max_width, measure=None, max_lines=None, word_aware=True
                     if j < m and last and last[-1] in _CLOSE:
                         c -= 0.5 * target * unit_scale      # break after punctuation
                     elif j < m and last and last[-1] in "·・":
-                        c += 0.5 * target * unit_scale      # inside a name (玛丽·安): keep it on one line
+                        c += 3.0 * target * unit_scale      # inside a name (玛丽·安): keep it on one line
                     elif j < m:
                         c += bonus[j] * target * unit_scale
                     if dp[L - 1][i] + c < dp[L][j]:
@@ -858,9 +918,128 @@ def _timed_phrase_units(ws, max_chars, max_gap, language):
     return units, stops
 
 
+_STRAY_SPACE = re.compile(r"(?<=[\u3400-\u9fff\u3040-\u30ff\uf900-\ufaff，。！？；：、）》」』】])[ \t\u3000\u00a0]+"
+                          r"(?=[\u3400-\u9fff\u3040-\u30ff\uf900-\ufaff，。！？；：、（《「『【])")
+
+
+def tidy_spaces(text):
+    """Drop spaces between Chinese / Japanese characters and their punctuation ("所以 当你" -> "所以当你", "舒服 ，" ->
+    "舒服，"); Latin words, Korean spacing and CJK<->Latin spacing are kept. Highlight markup is untouched."""
+    return _STRAY_SPACE.sub("", str(text or ""))
+
+
+PAUSE_BREAK_S = 0.2   # a pause this long inside a run is a natural cue break (shorter than the hard max_gap)
+
+
+def _phrase_cuts(run, max_chars):
+    """Cue spans [(a, b)] over one run of timed units [(text, t, te)] with no hard break inside: the FEWEST cues that
+    fit ``max_chars`` (``text_width``), with breaks chosen at phrase boundaries - after punctuation, at short pauses,
+    never inside a word or after a word that leans forward / before a particle (``seam_bonus``) - and similar cue
+    lengths. One more cue is used only when it removes a phrase-splitting break. Units are never split, so every cue
+    starts and ends on its own word clock."""
+    k = len(run)
+    if k <= 1:
+        return [(0, k)] if k else []
+    texts = [t for t, _, _ in run]
+    plain = strip_markup(join_caption(texts))
+    total = text_width(plain)
+    if total <= max_chars:
+        return [(0, k)]
+    width = {}
+
+    def lw(i, j):
+        if (i, j) not in width:
+            width[i, j] = text_width(strip_markup(join_caption(texts[i:j])))
+        return width[i, j]
+
+    ends, acc = [], ""
+    for t in texts:
+        acc = join_caption([acc, t])
+        ends.append(len(strip_markup(acc)))
+    bounds = _word_bounds(plain) if any(_cjk(c) for c in plain) else None
+    seam = [0.0] * (k + 1)                      # seam[j]: break before run[j]
+    for j in range(1, k):
+        last = strip_markup(texts[j - 1]).rstrip()
+        if last and last[-1] in _CLOSE:
+            seam[j] = -1.2 if last[-1] in "。！？!?.…" else -0.9
+        else:
+            seam[j] = seam_bonus(plain, ends[j - 1], bounds)
+        gap = run[j][1] - run[j - 1][2]
+        if gap >= PAUSE_BREAK_S:
+            seam[j] -= 0.5
+        elif gap >= PAUSE_BREAK_S / 2:
+            seam[j] -= 0.2
+
+    starts = {}                                 # j -> the i a cue ending before run[j] may start at
+
+    def options(j):
+        if j not in starts:
+            out, i = [j - 1], j - 2
+            while i >= 0 and lw(i, j) <= max_chars:
+                out.append(i); i -= 1
+            starts[j] = out
+        return starts[j]
+
+    orphans = {}
+
+    def orphan(i, j):
+        if (i, j) not in orphans:
+            t = strip_markup(join_caption(texts[i:j])).strip()
+            orphans[i, j] = _visible_len(t) == 1 and not _word(t.strip("".join(NO_LINE_START | NO_LINE_END)))
+        return orphans[i, j]
+
+    def solve(n):
+        target = total / n
+        INF = float("inf")
+        dp = [[INF] * (k + 1) for _ in range(n + 1)]
+        bk = [[-1] * (k + 1) for _ in range(n + 1)]
+        dp[0][0] = 0.0
+        for L in range(1, n + 1):
+            for j in range(L, k + 1):
+                for i in options(j):
+                    if i < L - 1 or dp[L - 1][i] == INF:
+                        continue
+                    w = lw(i, j)
+                    c = (w - target) ** 2
+                    if w > max_chars:
+                        c += 1e6 * (w - max_chars + 1)
+                    if orphan(i, j):
+                        c += 1e5
+                    if j < k:
+                        c += seam[j] * target
+                    if dp[L - 1][i] + c < dp[L][j]:
+                        dp[L][j], bk[L][j] = dp[L - 1][i] + c, i
+        if dp[n][k] == INF:
+            return None
+        cuts, j = [], k
+        for L in range(n, 0, -1):
+            i = bk[L][j]; cuts.append((i, j)); j = i
+        cuts.reverse()
+        fits = all(lw(i, j) <= max_chars for i, j in cuts)
+        worst = max((seam[j] for _, j in cuts[:-1]), default=0.0)
+        return cuts, fits, worst
+
+    n0 = max(2, math.ceil(total / max_chars))
+    best = None
+    for n in range(n0, min(k, n0 + 4) + 1):
+        got = solve(n)
+        if got is None:
+            continue
+        if best is None or (got[1] and not best[1]):
+            best = got
+        if got[1]:
+            break
+    if best and best[1] and best[2] >= 0.9 and len(best[0]) < k:
+        more = solve(len(best[0]) + 1)
+        if more and more[1] and more[2] < 0.9:
+            best = more
+    return best[0] if best else [(0, k)]
+
+
 def cues_from_words(words, max_chars=None, max_gap=0.45, linger=0.3, fixes=None, language=None):
-    """Draft cues from ASR words: a new cue at a gap > max_gap or when the line would exceed
-    max_chars (CJK width); spaced-script words keep a space between them (also after punctuation,
+    """Draft cues from ASR words: a new cue at every gap > max_gap; a run longer than max_chars (CJK width) is cut
+    into the fewest cues that fit, at phrase boundaries (``_phrase_cuts``: after punctuation or a short pause, never
+    inside a word, after 非常 / 一个 / "the" or before 的 / 了) with similar lengths; spaced-script words keep a space between them (also after punctuation,
     "everyone, welcome"; CJK punctuation and "3.5" / "1,000" stay tight); each cue lingers up to ``linger``
     s into the following pause. Declared English uses sentence/phrase boundaries
     without changing word timestamps; other languages retain gap/width splitting. fixes: passed to ``asr.apply_term_fixes`` (None = persona+generic,
@@ -876,21 +1055,24 @@ def cues_from_words(words, max_chars=None, max_gap=0.45, linger=0.3, fixes=None,
         else:
             ws.append(tuple(w))
     units, stops = _timed_phrase_units(ws, max_chars, max_gap, language)
-    cues, cur = [], []
-
-    def join(items):
-        return join_caption(t for t, _, _ in items)
-
+    runs, cur = [], []
     for i, w in enumerate(units):
-        if cur and (i - 1 in stops or w[1] - cur[-1][2] > max_gap or text_width(join(cur + [w])) > max_chars):
-            cues.append(Cue(cur[0][1], cur[-1][2], join(cur))); cur = []
+        if cur and (i - 1 in stops or w[1] - cur[-1][2] > max_gap):
+            runs.append(cur); cur = []
         cur.append(w)
     if cur:
-        cues.append(Cue(cur[0][1], cur[-1][2], join(cur)))
+        runs.append(cur)
+    cues = []
+    for run in runs:
+        for a, b in _phrase_cuts(run, max_chars):
+            part = run[a:b]
+            cues.append(Cue(part[0][1], part[-1][2], join_caption(t for t, _, _ in part)))
     if fixes is not False:
         from .asr import apply_term_fixes
         for c in cues:
             c.text = apply_term_fixes(c.text, fixes or None)
+    for c in cues:
+        c.text = tidy_spaces(c.text)
     for i, c in enumerate(cues[:-1]):
         c.end = min(cues[i + 1].start, c.end + linger)
     if language:
