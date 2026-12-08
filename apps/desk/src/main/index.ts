@@ -33,6 +33,7 @@ import { fillScheduledPost } from './publish/postFill';
 import { FillRuns } from './publish/fillControl';
 import { PublishScheduler, apiFailure, type ApiUpload } from './publish/scheduler';
 import { AppTray, applyLoginItem, startedHidden } from './tray';
+import { Splash, splashLang } from './splash';
 import { copyForPost, localDate, pickFile } from '../shared/publish/postNow';
 import { postAccount } from '../shared/publish/account';
 import { API_PLATFORMS, apiDeliveryState, postDelivered, apiOnly, BROWSER_UPLOAD_URL, type ApiStatusMsg, type PostPackageMsg } from '../shared/publish/apiPlatforms';
@@ -135,6 +136,8 @@ let scheduler: PublishScheduler | null = null;
 let vault: ApiVault;
 let youtube: YouTubeApi;
 let tray: AppTray | null = null;
+/** the start-up window, from launch until the first main window is ready to show */
+let splash: Splash | null = null;
 /** Lite (Mac App Store) build: the folders / files the user picked, kept as security-scoped bookmarks (main/access.ts) */
 let access: AccessStore;
 /** Lite build: HTML covers / slides rendered by this app's Chromium for the engine (no Chromium download) */
@@ -271,6 +274,7 @@ function startEngine(): Promise<EngineInfo> {
   engine = null;
   client = null;
   restartWhenIdle = false;
+  splash?.step('scan');
   // assets already on disk (CLI cache, Hugging Face cache) are found BEFORE the engine's env is computed, so the
   // first engine already has them - no restart at start-up
   const p = Promise.all([old ? old.stop() : Promise.resolve(), assets.scan()]).then(() => {
@@ -297,6 +301,7 @@ function startEngine(): Promise<EngineInfo> {
       ...withV02Env(engineEnv(cfg.runtime !== 'system')),
     });
     engine = next;
+    splash?.step('engine');
     assets.markEngineStarted();
     return next.start();
   });
@@ -568,6 +573,10 @@ function createWindow(route?: string, show = true) {
   // DESK_HIDE_WINDOW=1: automated tests drive the app without putting windows on the user's screen
   if (!testSwitch('DESK_HIDE_WINDOW') && show) win.once('ready-to-show', () => (plan.maximized ? win?.maximize() : win?.show()));
   trackWindowState(win, plan.zoom, hidden);
+  win.once('ready-to-show', () => {
+    splash?.done();
+    splash = null;
+  });
   const wc = win.webContents;
   wc.setWindowOpenHandler(({ url }) => {
     if (isSafeExternal(url)) void shell.openExternal(url);
@@ -600,14 +609,19 @@ function createWindow(route?: string, show = true) {
   // Load once the engine is up (or failed / is slow): the page's actions need its client, so it does not show a UI
   // whose buttons cannot work yet. The engine URL itself (app://desk/api) never changes.
   const url = (IS_DEV ? DEV_URL! : 'app://desk/index.html') + (route && /^#\/[A-Za-z0-9/_.%?=&-]{0,200}$/.test(route) ? route : '');
-  const engineSettled = currentEngine().then(() => {}, () => {});
-  void Promise.race([engineSettled, new Promise((r) => setTimeout(r, 15000))])
-    .then(() => win?.loadURL(url))
+  const engineSettled = currentEngine().then(() => 'ui' as const, () => 'failed' as const);
+  void Promise.race([engineSettled, new Promise<'ui'>((r) => setTimeout(() => r('ui'), 15000))])
+    .then((step) => {
+      splash?.step(step);
+      return win?.loadURL(url);
+    })
     .catch((e: unknown) => {
       if (/ERR_ABORTED/.test(String((e as Error)?.message ?? e))) return; // replaced by another navigation
       mainLog(`[main] first page load failed: ${String((e as Error)?.message ?? e)}`);
     });
   win.on('closed', () => {
+    splash?.close();
+    splash = null;
     fillRuns.cancel();
     browser?.destroy();
     browser = null;
@@ -1427,6 +1441,23 @@ if (!app.requestSingleInstanceLock()) {
       await htmlRender.start().catch((e) => mainLog(`[html] render service: ${(e as Error).message}`));
     }
     registerIpc();
+    // the start-up window while the engine boots (not when started hidden at login, nor in hidden test windows
+    // unless DESK_SPLASH=1 asks for it there, never shown)
+    if (!HIDDEN_START && (!testSwitch('DESK_HIDE_WINDOW') || testSwitch('DESK_SPLASH'))) {
+      let saved: string | undefined;
+      try {
+        saved = (JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'settings.json'), 'utf8')) as { lang?: string }).lang;
+      } catch {
+        /* first launch: the system language */
+      }
+      splash = new Splash({
+        dir: path.join(RES, 'packaging/splash'),
+        lang: splashLang(saved, app.getPreferredSystemLanguages()),
+        version: app.getVersion(),
+        show: !testSwitch('DESK_HIDE_WINDOW'),
+        log: mainLog,
+      });
+    }
     void startEngine().catch(() => undefined); // failures are reported through engine:status
     void primeAiRoutes?.primeRoutes().catch(() => undefined);
     createWindow(undefined, !HIDDEN_START);

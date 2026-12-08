@@ -88,6 +88,7 @@ module.exports = {
     { from: 'THIRD_PARTY_LICENSES.md', to: 'THIRD_PARTY_LICENSES.md' },
     { from: 'packaging/resources/icons', to: 'packaging/resources/icons' }, // About panel icon (Linux)
     { from: 'packaging/resources/tray', to: 'packaging/resources/tray' }, // menu-bar template image (macOS)
+    { from: 'packaging/splash', to: 'packaging/splash' }, // start-up window while the engine boots (src/main/splash.ts)
     // built by `npm run runtime` (scripts/runtime/bundle.mjs) for the target being packaged
     { from: 'build/runtime/${platform}-${arch}', to: 'runtime' },
   ],
