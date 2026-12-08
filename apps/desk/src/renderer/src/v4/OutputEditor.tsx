@@ -60,6 +60,7 @@ import '../theme/uxcore.css';
 import './transcript/transcript.css';
 import { keyHint } from '../lib/keys';
 import { useAutoRender } from '../lib/autoRender';
+import { plainProject } from '../lib/plainTitle';
 import { ClipImported } from './imports/ClipImported';
 import { CaptionLooks, ClipCopyRewrite, ClipCovers, ClipFill, ClipInfoPanel, ClipScheduleView, ClipVisualsRedo, ClipVoice, RenderPill, useClipSchedule } from './ClipInfo';
 import { ProjectAIPanel } from './ProjectAIPanel';
@@ -1160,7 +1161,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
               {/* where the clip lives: its collection (a goal's video), else its row in the list - by the exact project
                   id, never the old per-project page */}
               <a href={project?.goal ? goalHref(project.goal, project.goal_video ?? undefined) : selHref(id)} title={t('st.details')} data-testid="studio-details">
-                {place?.project ?? project?.name}
+                {place?.project ?? (project ? plainProject(project) : '')}
               </a>
               {place?.pos ? ` · ${place.pos[0]}/${place.pos[1]}` : ''}
               <span className="cs-len num" data-testid="editor-length">
@@ -1175,7 +1176,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
               </span>
             </span>
             <span className="cs-name">
-              <ClipTitle item={id} clip={clip} title={doc.title} custom={doc.title_custom} onSaved={reload} />
+              <ClipTitle item={id} clip={clip} title={doc.title} custom={doc.title_custom} onSaved={reload} project={project} pos={place?.pos} />
               {pinItem && <span className="cs-ask" data-testid="studio-ask-chip">{t('st.askChip')}</span>}
               <RenderPill s={auto.state} onRetry={auto.now} />
             </span>
@@ -1334,12 +1335,12 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
           </a>
           <nav className="ux-crumbs ce-crumbs" aria-label={t('nav.where')} data-testid="editor-breadcrumb">
             <a className="crumb" href={projectHref(id)} data-testid="crumb-project">
-              {project?.name ?? t('nav.projects')}
+              {project ? plainProject(project) : t('nav.projects')}
             </a>
             <ChevronRight className="ico sep" />
             <span className="crumb here">
               {doc.cover && <img src={media(doc.cover, doc.cover_v)} alt="" />}
-              <ClipTitle item={id} clip={clip} title={doc.title} custom={doc.title_custom} />
+              <ClipTitle item={id} clip={clip} title={doc.title} custom={doc.title_custom} project={project} pos={place?.pos} />
             </span>
           </nav>
           {doc.recording && <TakesMenu doc={odoc} />}

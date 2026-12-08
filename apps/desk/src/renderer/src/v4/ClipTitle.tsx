@@ -7,8 +7,20 @@ import { t } from '../i18n';
 import { useEngine } from '../lib/engine';
 import { errText } from './msg';
 import { useUi } from './ui';
+import { plainClip } from '../lib/plainTitle';
 
-export function ClipTitle({ item, clip, title, custom, onSaved }: { item: string; clip: string; title: string; custom?: boolean; onSaved?: () => void }) {
+/** The heading: an engine name ("main", "primary.final") reads as the kind of video ("Talking head", "Video 2");
+ * a name she (or the AI) gave is kept. */
+export function titleLabel(title: string, project?: { name?: string | null; type?: string | null } | null, pos?: [number, number] | null): string {
+  return plainClip(title, project ?? {}, pos);
+}
+
+/** Saving the field renames only when she typed something new: the plain heading left as it was is not a name. */
+export function isNewName(typed: string, stored: string, label: string): boolean {
+  return typed !== stored && typed !== label;
+}
+
+export function ClipTitle({ item, clip, title, custom, onSaved, project, pos }: { item: string; clip: string; title: string; custom?: boolean; onSaved?: () => void; project?: { name?: string | null; type?: string | null } | null; pos?: [number, number] | null }) {
   const { client } = useEngine();
   const ui = useUi();
   const [edit, setEdit] = useState(false);
@@ -17,13 +29,14 @@ export function ClipTitle({ item, clip, title, custom, onSaved }: { item: string
   const inp = useRef<HTMLInputElement>(null);
   const done = useRef(false);
   useEffect(() => setShown(title), [title]);
+  const label = titleLabel(shown, project, pos);
   useEffect(() => {
     if (edit) inp.current?.select();
   }, [edit]);
 
   const open = () => {
     done.current = false;
-    setV(shown);
+    setV(label);
     setEdit(true);
   };
   const save = async () => {
@@ -31,7 +44,7 @@ export function ClipTitle({ item, clip, title, custom, onSaved }: { item: string
     done.current = true;
     setEdit(false);
     const x = v.trim();
-    if (!client || x === shown) return;
+    if (!client || !isNewName(x, shown, label)) return;
     const before = shown;
     setShown(x || before);
     try {
@@ -76,8 +89,8 @@ export function ClipTitle({ item, clip, title, custom, onSaved }: { item: string
     );
   return (
     <>
-      <h1 className="clamp1" lang="zh-CN" data-testid="editor-title" data-custom={custom ? '1' : undefined} onDoubleClick={open} title={`${shown}\n${t('ct.hint')}`}>
-        {shown}
+      <h1 className="clamp1" lang="zh-CN" data-testid="editor-title" data-custom={custom ? '1' : undefined} onDoubleClick={open} title={`${label}\n${t('ct.hint')}`}>
+        {label}
       </h1>
       <button className="btn ghost icon sm ct-edit" onClick={open} aria-label={t('ct.label')} data-tip={t('ct.hint')} data-testid="editor-title-edit">
         <Pencil className="ico" />

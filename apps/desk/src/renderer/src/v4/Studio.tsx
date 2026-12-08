@@ -11,6 +11,7 @@ import { fmtDate, fmtLen, fmtMinutes, t, tk } from '../i18n';
 import { useHistory } from '../lib/history';
 import { useInbox } from '../lib/inbox';
 import { inboxTitle } from '../lib/inboxView';
+import { plainProject } from '../lib/plainTitle';
 import { keyHint } from '../lib/keys';
 import { reviewInRow } from '../lib/nav';
 import { href, routeQuery } from '../lib/router';
@@ -575,7 +576,7 @@ export function Studio({ id, clip }: { id?: string; clip?: string }) {
         ) : cur ? (
           <Page key={cur.key} r={cur} posts={posts} more={(e) => menuAt(e, targetOf(cur))} ra={ra} />
         ) : askItem && !askRow ? (
-          <AskPage key={askItem.key} x={askItem} where={t('st.projectAsk')} title={askItem.project.name ?? inboxTitle(askItem)} />
+          <AskPage key={askItem.key} x={askItem} where={t('st.projectAsk')} title={askItem.project.name ? plainProject(askItem.project) : inboxTitle(askItem)} />
         ) : recordingHandoff ? (
           <div role="status" data-testid="recording-handoff">
             <Empty title={t('rec.savedLocal')} hint={t(gaveUp === q.sel ? 'rec.requestDelayed' : 'rec.openGeneration')}
