@@ -61,8 +61,11 @@ export interface SettingsMsg {
   enginePath?: string;
   python?: string;
   lang: 'en' | 'zh-CN' | 'fr';
-  theme: 'studio-dark' | 'notebook-light';
+  /** light (default), dark, or follow the system appearance */
+  theme: 'studio-dark' | 'notebook-light' | 'system';
   accent?: 'teal' | 'red';
+  /** Settings › General › Background: off, a random image each launch (default) or one image id (art-01 ...) */
+  background?: string;
   accounts: Record<string, string[]>;
   resolved?: { enginePath?: string; python: string; dataDir: string; runtime?: string };
   /** a built app (engine path / Python are fixed, developer settings hidden) */
@@ -170,7 +173,7 @@ export interface DeskApi {
   openLogs(): Promise<void>;
   copyText(text: string): Promise<void>;
   getSettings(): Promise<SettingsMsg>;
-  setSettings(patch: Partial<Pick<SettingsMsg, 'enginePath' | 'python' | 'lang' | 'theme' | 'accent' | 'defaultPlatforms' | 'cleanupDays' | 'experimental' | 'askAiEdits' | 'autopilot' | 'createPage' | 'createLocalGen' | 'studio' | 'usagePings' | 'openAtLogin' | 'zhVoice' | 'zhLocal' | 'zhEngine' | 'systemZhVoice'>>): Promise<SettingsMsg>;
+  setSettings(patch: Partial<Pick<SettingsMsg, 'enginePath' | 'python' | 'lang' | 'theme' | 'accent' | 'background' | 'defaultPlatforms' | 'cleanupDays' | 'experimental' | 'askAiEdits' | 'autopilot' | 'createPage' | 'createLocalGen' | 'studio' | 'usagePings' | 'openAtLogin' | 'zhVoice' | 'zhLocal' | 'zhEngine' | 'systemZhVoice'>>): Promise<SettingsMsg>;
   openFiles(kind: 'video' | 'any'): Promise<string[]>;
   /** absolute path of a file dropped on the window (Electron webUtils; '' when unavailable) */
   pathForFile(file: File): string;

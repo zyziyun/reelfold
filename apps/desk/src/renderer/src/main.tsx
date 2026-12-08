@@ -6,7 +6,7 @@ import './theme/global.css';
 import './theme/v02.css';
 import './theme/app.css';
 
-applyTheme('studio-dark');
+applyTheme('notebook-light');
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

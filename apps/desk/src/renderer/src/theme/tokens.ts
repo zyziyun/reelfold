@@ -1,101 +1,147 @@
-// Design tokens (v0.4). Two themes x two accents. Warm neutral greys with three surface levels; ONE accent used for
-// the primary action, focus and the active nav only; status colours are desaturated and only appear on small dots
-// and pills; thumbnails and video are the most colourful thing on screen. Text pairs are WCAG AA (see tokens test).
+// Design tokens ("warm notebook", candidate C). The single place where colours are chosen: every role below is a
+// step of a Radix Colors scale (theme/radix.ts), written to CSS custom properties on <html> by applyTheme. CSS and
+// components use only var(--role); no literal colours outside theme/ (tests/unit/tokens.test.ts checks both).
+//
+// Sand neutrals (the warm grey closest to the logo's ink), Teal accent (Radix Teal 9 is 0.1 degrees from the logo
+// teal), Red for "needs you" and danger, Amber for warnings, Grass for success. Light first; dark from the Radix dark
+// scales. Text pairs are WCAG AA (contrast table in the tokens test).
+
+import { blackA, dark, light, whiteA, type ScaleName } from './radix';
 
 export type ThemeName = 'studio-dark' | 'notebook-light';
+/** what Settings stores: a theme, or follow the system appearance */
+export type ThemePref = ThemeName | 'system';
 export type AccentName = 'teal' | 'red';
 
 export interface Tokens {
   bg: string;
+  sidebar: string;
   surface: string;
   surface2: string;
   surface3: string;
+  surface4: string;
   border: string;
   borderStrong: string;
   text: string;
   textMuted: string;
+  /** disabled controls only (WCAG 1.4.3 exempt); readable labels use textMuted */
   textFaint: string;
+  iconFaint: string;
   accent: string;
+  accentHover: string;
+  /** text on the accent button */
   accentText: string;
+  /** accent-coloured text: links, the active nav item */
+  accentInk: string;
   accentSoft: string;
-  run: string;
-  you: string;
-  ok: string;
-  danger: string;
-  warn: string;
+  accentSoft2: string;
+  /** focus rings, progress fills, indicators (non-text, 3:1) */
+  accentLine: string;
   highlight: string;
+  /** running (text-safe) and its fill */
+  run: string;
+  runLine: string;
+  /** needs you (text-safe), its dot / fill, its pill background */
+  you: string;
+  youSolid: string;
+  youSoft: string;
+  danger: string;
+  dangerSolid: string;
+  dangerSoft: string;
+  ok: string;
+  okSolid: string;
+  okSoft: string;
+  warn: string;
+  warnSolid: string;
+  warnSoft: string;
+  /** the colour behind video and thumbnails, and text / icons drawn over video */
+  media: string;
+  onMedia: string;
+  scrimBase: string;
   scrim: string;
   radius: string;
   radiusLg: string;
   font: string;
+  fontDisplay: string;
   fontMono: string;
   shadow: string;
+  shadowSm: string;
 }
 
-const FONT = '"PingFang SC", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif';
+// UI: the system face (SF Pro on macOS), then the Chinese system faces. Display: the system serif (New York on macOS)
+// for page titles at 24 and 32 px only, Songti for Chinese. Both ship with the OS: no webfont, no network.
+const FONT = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif';
+const DISPLAY = 'ui-serif, "New York", "Iowan Old Style", "Songti SC", "Noto Serif SC", Georgia, "Times New Roman", serif';
 const MONO = '"SF Mono", ui-monospace, Menlo, Consolas, monospace';
 
-const base: Record<ThemeName, Omit<Tokens, 'accent' | 'accentText' | 'accentSoft' | 'highlight'>> = {
-  'studio-dark': {
-    bg: '#151413',
-    surface: '#1C1B19',
-    surface2: '#242220',
-    surface3: '#2E2B28',
-    border: 'rgba(255, 240, 220, 0.08)',
-    borderStrong: 'rgba(255, 240, 220, 0.16)',
-    text: '#EDE9E4',
-    textMuted: '#A39C94',
-    textFaint: '#7D766F',
-    run: '#7AA7D6',
-    you: '#D8A951',
-    ok: '#78BE92',
-    danger: '#E07A72',
-    warn: '#D8A951',
-    scrim: 'rgba(10, 9, 8, 0.72)',
-    radius: '8px',
-    radiusLg: '12px',
-    font: FONT,
-    fontMono: MONO,
-    shadow: '0 12px 32px rgba(0, 0, 0, 0.35)',
-  },
+type Step = [ScaleName, number];
+const pick = (scales: typeof light | typeof dark, [s, n]: Step) => scales[s][n - 1];
+
+// role -> [scale, step] per theme
+const neutral: Record<ThemeName, Record<string, Step>> = {
   'notebook-light': {
-    bg: '#F7F4EF',
-    surface: '#FFFFFF',
-    surface2: '#F1EDE6',
-    surface3: '#E8E2D9',
-    border: 'rgba(60, 40, 20, 0.10)',
-    borderStrong: 'rgba(60, 40, 20, 0.20)',
-    text: '#26221E',
-    textMuted: '#6B635A',
-    textFaint: '#8C8379',
-    run: '#2F6AA6',
-    you: '#8F620B',
-    ok: '#2C7A4B',
-    danger: '#B93A2F',
-    warn: '#8F620B',
-    scrim: 'rgba(38, 34, 30, 0.45)',
-    radius: '8px',
-    radiusLg: '12px',
-    font: FONT,
-    fontMono: MONO,
-    shadow: '0 10px 28px rgba(80, 60, 30, 0.12)',
+    bg: ['sand', 2], sidebar: ['sand', 3], surface: ['sand', 1], surface2: ['sand', 3], surface3: ['sand', 4], surface4: ['sand', 5],
+    border: ['sand', 6], borderStrong: ['sand', 7], text: ['sand', 12], textMuted: ['sand', 11], textFaint: ['sand', 10], iconFaint: ['sand', 9],
+    run: ['teal', 12], runLine: ['teal', 11],
+    you: ['red', 11], youSolid: ['red', 9], youSoft: ['red', 3],
+    danger: ['red', 11], dangerSolid: ['red', 9], dangerSoft: ['red', 3],
+    ok: ['grass', 11], okSolid: ['grass', 9], okSoft: ['grass', 3],
+    warn: ['amber', 12], warnSolid: ['amber', 9], warnSoft: ['amber', 3],
+  },
+  'studio-dark': {
+    bg: ['sand', 1], sidebar: ['sand', 2], surface: ['sand', 2], surface2: ['sand', 3], surface3: ['sand', 4], surface4: ['sand', 5],
+    border: ['sand', 6], borderStrong: ['sand', 7], text: ['sand', 12], textMuted: ['sand', 11], textFaint: ['sand', 10], iconFaint: ['sand', 9],
+    run: ['teal', 11], runLine: ['teal', 9],
+    you: ['red', 11], youSolid: ['red', 9], youSoft: ['red', 3],
+    danger: ['red', 11], dangerSolid: ['red', 9], dangerSoft: ['red', 3],
+    ok: ['grass', 11], okSolid: ['grass', 9], okSoft: ['grass', 3],
+    warn: ['amber', 11], warnSolid: ['amber', 9], warnSoft: ['amber', 3],
   },
 };
 
-const accents: Record<ThemeName, Record<AccentName, Pick<Tokens, 'accent' | 'accentText' | 'accentSoft' | 'highlight'>>> = {
-  'studio-dark': {
-    teal: { accent: '#4FBFAE', accentText: '#0B1F1C', accentSoft: 'rgba(79, 191, 174, 0.14)', highlight: 'rgba(79, 191, 174, 0.12)' },
-    red: { accent: '#F0435B', accentText: '#1F0508', accentSoft: 'rgba(240, 67, 91, 0.14)', highlight: 'rgba(240, 67, 91, 0.12)' },
-  },
+const accents: Record<ThemeName, Record<AccentName, Record<string, Step>>> = {
   'notebook-light': {
-    teal: { accent: '#0F7A6C', accentText: '#FFFFFF', accentSoft: 'rgba(15, 122, 108, 0.10)', highlight: 'rgba(15, 122, 108, 0.09)' },
-    red: { accent: '#D81E3A', accentText: '#FFFFFF', accentSoft: 'rgba(216, 30, 58, 0.09)', highlight: 'rgba(216, 30, 58, 0.08)' },
+    // dark text on Teal 9 (5.31:1) keeps the button the logo's own colour; white on Teal 9 is only 3.07:1
+    teal: { accent: ['teal', 9], accentHover: ['teal', 10], accentText: ['sand', 12], accentInk: ['teal', 12], accentSoft: ['teal', 3], accentSoft2: ['teal', 4], accentLine: ['teal', 11] },
+    red: { accent: ['red', 11], accentHover: ['red', 12], accentText: ['red', 1], accentInk: ['red', 11], accentSoft: ['red', 3], accentSoft2: ['red', 4], accentLine: ['red', 11] },
+  },
+  'studio-dark': {
+    teal: { accent: ['teal', 9], accentHover: ['teal', 10], accentText: ['sand', 1], accentInk: ['teal', 11], accentSoft: ['teal', 3], accentSoft2: ['teal', 4], accentLine: ['teal', 9] },
+    red: { accent: ['red', 9], accentHover: ['red', 10], accentText: ['sand', 1], accentInk: ['red', 11], accentSoft: ['red', 3], accentSoft2: ['red', 4], accentLine: ['red', 9] },
   },
 };
 
-export function tokens(theme: ThemeName = 'studio-dark', accent: AccentName = 'teal'): Tokens {
-  const th = base[theme] ? theme : 'studio-dark';
-  return { ...base[th], ...(accents[th][accent] ?? accents[th].teal) };
+// With the red accent, "needs you" moves to Amber so red never means two things.
+const redAccentYou: Record<ThemeName, Record<string, Step>> = {
+  'notebook-light': { you: ['amber', 12], youSolid: ['amber', 9], youSoft: ['amber', 3] },
+  'studio-dark': { you: ['amber', 11], youSolid: ['amber', 9], youSoft: ['amber', 3] },
+};
+
+const isTheme = (t: string): t is ThemeName => t === 'studio-dark' || t === 'notebook-light';
+
+export function tokens(theme: ThemeName = 'notebook-light', accent: AccentName = 'teal'): Tokens {
+  const th: ThemeName = isTheme(theme) ? theme : 'notebook-light';
+  const ac: AccentName = accent === 'red' ? 'red' : 'teal';
+  const S = th === 'studio-dark' ? dark : light;
+  const roles: Record<string, string> = {};
+  const map = { ...neutral[th], ...accents[th][ac], ...(ac === 'red' ? redAccentYou[th] : {}) };
+  for (const [k, v] of Object.entries(map)) roles[k] = pick(S, v);
+  const scrimBase = dark.sand[0];
+  return {
+    ...(roles as unknown as Tokens),
+    highlight: roles.accentSoft,
+    media: dark.sand[0],
+    onMedia: dark.sand[11],
+    scrimBase,
+    scrim: th === 'studio-dark' ? blackA[8] : blackA[5],
+    radius: '8px',
+    radiusLg: '12px',
+    font: FONT,
+    fontDisplay: DISPLAY,
+    fontMono: MONO,
+    shadow: th === 'studio-dark' ? `0 12px 32px ${blackA[5]}` : `0 8px 24px ${blackA[1]}`,
+    shadowSm: th === 'studio-dark' ? `0 1px 2px ${blackA[4]}` : `0 1px 2px ${blackA[1]}`,
+  };
 }
 
 /** Kept for older imports: the full token set per theme with the default accent. */
@@ -104,20 +150,53 @@ export const themes: Record<ThemeName, Tokens> = {
   'notebook-light': tokens('notebook-light'),
 };
 
+/** Fixed (theme-independent) colours: overlays on video, always-dark stages, category hues. */
+export function fixedVars(): Record<string, string> {
+  const v: Record<string, string> = {};
+  blackA.forEach((c, i) => (v[`--black-a${i + 1}`] = c));
+  whiteA.forEach((c, i) => (v[`--white-a${i + 1}`] = c));
+  // stages that stay dark in both themes (recorder, agent log, full-screen player)
+  v['--stage'] = dark.sand[0];
+  v['--stage-2'] = dark.sand[2];
+  v['--stage-3'] = dark.sand[4];
+  v['--stage-text'] = dark.sand[11];
+  v['--stage-muted'] = dark.sand[10];
+  v['--stage-faint'] = dark.sand[8];
+  v['--stage-line'] = whiteA[1];
+  // category hues: step 9 solids (same in both themes), step 11 on dark stages
+  for (const s of Object.keys(light) as ScaleName[]) {
+    v[`--hue-${s}`] = light[s][8];
+    v[`--hue-${s}-soft`] = light[s][4];
+    v[`--hue-${s}-dk`] = dark[s][10];
+  }
+  return v;
+}
+
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase()).replace(/(\d)/, '-$1');
 
-export function applyTheme(name: ThemeName, root: HTMLElement = document.documentElement, accent: AccentName = 'teal') {
-  const tk = tokens(name, accent);
+/** 'system' resolves to the current macOS appearance */
+export function resolveTheme(pref: string | undefined): ThemeName {
+  if (pref === 'studio-dark' || pref === 'notebook-light') return pref;
+  if (pref === 'system' && typeof window !== 'undefined' && window.matchMedia) return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'studio-dark' : 'notebook-light';
+  return 'notebook-light';
+}
+
+export function applyTheme(name: ThemePref, root: HTMLElement = document.documentElement, accent: AccentName = 'teal') {
+  const th = resolveTheme(name);
+  const tk = tokens(th, accent);
   for (const [k, v] of Object.entries(tk)) root.style.setProperty(`--${kebab(k)}`, v);
-  root.dataset.theme = name;
+  root.style.setProperty('--accent-on', tk.accentText);
+  for (const [k, v] of Object.entries(fixedVars())) root.style.setProperty(k, v);
+  root.dataset.theme = th;
+  root.dataset.themePref = name;
   root.dataset.accent = accent;
-  root.style.colorScheme = name === 'studio-dark' ? 'dark' : 'light';
+  root.style.colorScheme = th === 'studio-dark' ? 'dark' : 'light';
 }
 
 // ---------------------------------------------------------------- contrast (WCAG 2.x), used by the tokens test
 function lum(hex: string): number {
   const v = hex.replace('#', '');
-  const c = [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+  const c = [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 }
 

@@ -11,6 +11,7 @@ import { go, type Route } from '../lib/router';
 import { keyHint } from '../lib/keys';
 import { studioEnabled } from '../lib/studioFlag';
 import { rowHref, useStudioData } from '../lib/studioData';
+import { resolveTheme, type ThemePref } from '../theme/tokens';
 
 // ---------------------------------------------------------------- toasts
 interface Toast {
@@ -43,9 +44,9 @@ export interface Ui {
   prefillReview: boolean;
   prefillOrigin: string | null;
   setPrefill(s: string | null, review?: boolean, origin?: string): void;
-  setTheme(theme: 'studio-dark' | 'notebook-light'): void;
+  setTheme(theme: ThemePref): void;
   setLanguage(l: string): void;
-  theme: 'studio-dark' | 'notebook-light';
+  theme: ThemePref;
 }
 
 const UiCtx = createContext<Ui | null>(null);
@@ -65,8 +66,8 @@ export function UiProvider({
   onLang,
 }: {
   children: ReactNode;
-  theme: 'studio-dark' | 'notebook-light';
-  onTheme: (t: 'studio-dark' | 'notebook-light') => void;
+  theme: ThemePref;
+  onTheme: (t: ThemePref) => void;
   onLang: (l: string) => void;
 }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -360,7 +361,7 @@ interface Cmd {
   run: () => unknown;
 }
 
-function Palette({ onClose, openSheet, theme, onTheme, onLang }: { onClose: () => void; openSheet: () => void; theme: string; onTheme: (t: 'studio-dark' | 'notebook-light') => void; onLang: (l: string) => void }) {
+function Palette({ onClose, openSheet, theme, onTheme, onLang }: { onClose: () => void; openSheet: () => void; theme: string; onTheme: (t: ThemePref) => void; onLang: (l: string) => void }) {
   const [q, setQ] = useState('');
   const [i, setI] = useState(0);
   const { data } = useHistory();
@@ -379,7 +380,7 @@ function Palette({ onClose, openSheet, theme, onTheme, onLang }: { onClose: () =
   }, [client]);
   const cmds = useMemo<Cmd[]>(() => {
     const goC = (id: string, key: MessageKey, r: Route, icon: ReactNode, hint?: string): Cmd => ({ id, group: 'go', label: t(key), icon, run: () => go(r), hint });
-    const other = theme === 'studio-dark' ? 'notebook-light' : 'studio-dark';
+    const other = resolveTheme(theme) === 'studio-dark' ? 'notebook-light' : 'studio-dark';
     const list: Cmd[] = [
       goC('home', 'nav.home', { name: 'home' }, <Home className="ico" />, keyHint('⌘1')),
       goC('inbox', 'nav.inbox', { name: 'inbox' }, <Inbox className="ico" />, keyHint('⌘2')),

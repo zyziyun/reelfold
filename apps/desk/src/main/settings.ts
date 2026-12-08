@@ -10,7 +10,10 @@ export interface Settings {
   lang: 'en' | 'zh-CN' | 'fr';
   /** brand accent: calm teal (default) or 小红书 red */
   accent?: 'teal' | 'red';
-  theme: 'studio-dark' | 'notebook-light';
+  /** background art: 'off', 'rotate' (default, a random image each launch) or an image id */
+  background?: string;
+  /** light (default), dark, or follow the system appearance */
+  theme: 'studio-dark' | 'notebook-light' | 'system';
   /** adapterId -> account labels (only labels; sessions live in Electron partitions, never exported). */
   accounts: Record<string, string[]>;
   /** v0.2 first-run wizard */
@@ -57,7 +60,7 @@ export interface Settings {
   crashReportsAuto?: boolean;
 }
 
-const DEFAULTS: Settings = { lang: 'en', accent: 'teal', theme: 'studio-dark', accounts: {}, channels: {}, experimental: false, autopilot: true, createPage: true, createLocalGen: false, defaultPlatforms: ['tiktok', 'youtube-shorts'], cleanupDays: 0 };
+const DEFAULTS: Settings = { lang: 'en', accent: 'teal', theme: 'notebook-light', accounts: {}, channels: {}, experimental: false, autopilot: true, createPage: true, createLocalGen: false, defaultPlatforms: ['tiktok', 'youtube-shorts'], cleanupDays: 0 };
 
 export class SettingsStore {
   private file: string;

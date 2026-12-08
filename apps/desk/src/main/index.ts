@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Notification, protocol, safeStorage, screen, session, shell, type IpcMainInvokeEvent, type OpenDialogOptions } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, Notification, protocol, safeStorage, screen, session, shell, type IpcMainInvokeEvent, type OpenDialogOptions } from 'electron';
 import { ENGINE_BASE, EngineClient } from '../shared/engineClient';
 import { channelKey, listChannels } from '../shared/channels';
 import { partitionFor, validateIpc, type IpcChannel, type IpcPayload } from '../shared/ipc';
@@ -544,6 +544,13 @@ function trackWindowState(w: BrowserWindow, zoom: number, hidden: boolean) {
   w.on('close', save);
 }
 
+/** the window colour before the page paints: Radix Sand 2 (light) or Sand dark 1 (dark), as theme/tokens.ts */
+function windowBackground(): string {
+  const th = settings?.get().theme;
+  const darkUi = th === 'studio-dark' || (th === 'system' && nativeTheme.shouldUseDarkColors);
+  return darkUi ? '#111110' : '#f9f9f8';
+}
+
 function createWindow(route?: string, show = true) {
   const hidden = testSwitch('DESK_HIDE_WINDOW');
   const plan = planWindow(readWindowState(app.getPath('userData')), screen.getAllDisplays(), screen.getPrimaryDisplay());
@@ -551,7 +558,7 @@ function createWindow(route?: string, show = true) {
     ...plan.bounds,
     minWidth: MIN_WIDTH,
     minHeight: MIN_HEIGHT,
-    backgroundColor: '#0E1113',
+    backgroundColor: windowBackground(),
     title: APP_NAME,
     ...(process.platform !== 'darwin' && brandIcon(ICON_256) ? { icon: ICON_256 } : {}), // macOS: the bundle icon
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
@@ -1340,7 +1347,7 @@ async function reportMigratedProfile() {
 }
 
 function menu() {
-  installAppMenu({ onResetAiConsent: IS_LITE ? () => aiConsent?.reset() : undefined, onOpenMain: () => openRoute(), lang: settings?.get().lang ?? 'en', res: RES, win: () => win, iconPath: brandIcon(ICON_256), onFeedback: () => openFeedback(win), onImport: () => void importFinished() });
+  installAppMenu({ onResetAiConsent: IS_LITE ? () => aiConsent?.reset() : undefined, onOpenMain: () => openRoute(), lang: settings?.get().lang ?? 'en', res: RES, win: () => win, iconPath: brandIcon(ICON_256), onFeedback: () => openFeedback(win), onTour: () => openRoute('#/welcome'), onImport: () => void importFinished() });
 }
 
 /** File › Import Finished Video…: pick finished videos (files or folders) -> the renderer's import dialog. */
