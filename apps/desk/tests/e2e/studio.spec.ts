@@ -343,6 +343,6 @@ test('Schedule with no platform on opens the platform picker in place; picking o
   await page.getByTestId('ci-pick-schedule').click();
   await expect(pick).toBeHidden();
   await expect(page.getByTestId('studio-scheduled')).toBeVisible({ timeout: 15000 });
-  // the platform she picked joined her platforms
-  expect((await page.evaluate(() => window.desk.getSettings())).defaultPlatforms).toContain('tiktok');
+  // for this clip only: her platforms in Settings are unchanged
+  expect((await page.evaluate(() => window.desk.getSettings())).defaultPlatforms).toEqual(['bilibili']);
 });

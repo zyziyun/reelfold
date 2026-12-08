@@ -525,7 +525,7 @@ export function useClipSchedule(item: string, clip: string, targets?: string[] |
   const { data, actions, client, reload } = usePublishData();
   const { adapters, channels } = useChannels();
   const saved = useChosenPlatforms();
-  // platforms she picked here (the editor's Schedule with none on): they join her platforms at once
+  // platforms she picked here for this clip (the editor's Schedule with none on): this clip only, never her defaults
   const [picked, setPicked] = useState<string[] | null>(null);
   const chosen = picked ?? saved;
   const accounts = useAccounts(adapters, channels, chosen);
@@ -556,18 +556,11 @@ export function useClipSchedule(item: string, clip: string, targets?: string[] |
     setQueued(false);
     void scheduleNow();
   }, [queued, pfs]); // eslint-disable-line react-hooks/exhaustive-deps
-  /** the platforms she picks for this clip: those she posts to are turned on, the rest off; a platform she did not post
-   * to yet joins her platforms (Settings › General › Platforms) */
-  const choose = async (want: string[], thenSchedule = false) => {
+  /** the platforms she picks for this clip: those she posts to are turned on, the rest off; a platform she does not
+   * post to yet is offered for this clip only (Settings › General › Platforms stays as it is) */
+  const choose = (want: string[], thenSchedule = false) => {
     const all = orderPlatforms([...new Set([...accounts.connected, ...want])]);
-    if (all.some((pf) => !accounts.connected.includes(pf))) {
-      setPicked(all);
-      try {
-        await window.desk.setSettings({ defaultPlatforms: all });
-      } catch (e) {
-        ui.toast(errText(e), { error: true });
-      }
-    }
+    if (all.some((pf) => !accounts.connected.includes(pf))) setPicked(all);
     setOff(all.filter((pf) => !want.includes(pf)));
     if (thenSchedule && want.length) setQueued(true);
   };
@@ -611,15 +604,9 @@ function PfVersion({ pf, files, selected }: { pf: string; files?: ClipFile[]; se
  * free slot - never a dead, disabled button. */
 export function SchedulePicker({ s, onClose }: { s: ClipScheduleState; onClose: () => void }) {
   const [want, setWant] = useState<string[]>(s.pfs);
-  const [busy, setBusy] = useState(false);
-  const done = async () => {
-    setBusy(true);
-    try {
-      await s.choose(want, true);
-      onClose();
-    } finally {
-      setBusy(false);
-    }
+  const done = () => {
+    s.choose(want, true);
+    onClose();
   };
   return (
     <Modal title={t('ci.pick.title')} onClose={onClose}>
@@ -631,7 +618,7 @@ export function SchedulePicker({ s, onClose }: { s: ClipScheduleState; onClose: 
         <button className="btn" onClick={onClose} data-testid="ci-pick-cancel">
           {t('ci.pick.cancel')}
         </button>
-        <button className="btn primary" disabled={busy || !want.length} onClick={() => void done()} data-testid="ci-pick-schedule">
+        <button className="btn primary" disabled={!want.length} onClick={done} data-testid="ci-pick-schedule">
           <CalendarClock className="ico" />
           {t('st.schedule')}
         </button>
