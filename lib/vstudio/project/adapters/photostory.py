@@ -318,6 +318,21 @@ def draft_spec(ctx, cp, path, template=None, instruction=None, complete=None):
         return None
     if spec_error(text):
         raise ValueError("photo-story: invalid generated spec: " + spec_error(text))
+    reuse = source_reuse(text, by_id, target)
+    if reuse["needs_repair"] and not instruction:
+        # the same few seconds of one clip shown again and again (a 30 s company film cut from one 5 s span three
+        # times) while minutes of the supplied footage go unused: the planner gets the overlaps and the unused
+        # ranges once, and its answer is kept only when it is valid and repeats less
+        r4 = complete("planner", SYSTEM, body + f"\n\nYour current spec:\n{text}\n\n" + reuse_note(reuse),
+                      schema=True, max_tokens=16000, timeout=limit, cli_timeout=limit, retries=1, effort="medium")
+        j4 = r4.get("json") if isinstance(r4, dict) and isinstance(r4.get("json"), dict) else {}
+        c4 = j4.get("content")
+        if (isinstance(c4, str) and DR.data_module_ok(c4) and not spec_error(c4) and "SYNTHETIC" not in c4[:600]
+                and source_reuse(c4, by_id, target)["repeated"] < reuse["repeated"]):
+            frames = list(js.get("frames") or []) + list(j4.get("frames") or [])
+            js = dict(js, **j4)
+            js["frames"] = frames
+            text = c4
     length = None
     if vp.get("narrate") in ("zh", "en") and not instruction:
         # an AI script much shorter than its target (120 -> 80 s) is extended (up to two rounds), never shipped
@@ -701,6 +716,94 @@ def spec_error(text):
                                                any(not isinstance(p, dict) for p in cover["polaroids"])):
         return "COVER.polaroids must be a list of dicts with src"
     return None
+
+
+def _shot_spans(text, by_id, target):
+    """[(unit index, clip id, start s, end s)] for the video shots of a spec, in planned source seconds. A seconds
+    grid uses each weight as seconds (x MUSIC.per); otherwise the target length is shared by weight."""
+    script = _spec_value(text, "SCRIPT")
+    if not isinstance(script, (list, tuple)):
+        return []
+    music = _spec_value(text, "MUSIC") or {}
+    shots = [(i, sh) for i, u in enumerate(script) if isinstance(u, (list, tuple)) and len(u) == 3
+             for sh in (u[2] or []) if isinstance(sh, (list, tuple)) and len(sh) == 4]
+    weights = [float(sh[1]) for _, sh in shots if type(sh[1]) in (int, float) and sh[1] > 0]
+    total_w = sum(weights) or 1.0
+    per = float(music.get("per") or 1.0) if isinstance(music, dict) else 1.0
+    seconds_grid = isinstance(music, dict) and music.get("grid") == "seconds"
+    out = []
+    for i, (src, w, _motion, opts) in shots:
+        if not isinstance(src, str) or not src.startswith("v") or type(w) not in (int, float) or w <= 0:
+            continue
+        cid = _clip_id(src[1:], by_id)
+        if cid is None:
+            continue
+        opts = opts or {}
+        secs = w * per if seconds_grid else float(target) * w / total_w
+        try:
+            off, speed = float(opts.get("off") or 0), float(opts.get("speed") or 1.0)
+        except (TypeError, ValueError):
+            continue
+        dur = float(by_id[cid].get("dur") or 0)
+        a = max(0.0, min(off, dur))
+        b = min(dur, a + secs * max(speed, 0.01)) if dur else a + secs * max(speed, 0.01)
+        if b > a:
+            out.append((i, cid, a, b))
+    return out
+
+
+def _union(spans):
+    merged = []
+    for a, b in sorted(spans):
+        if merged and a <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    return merged
+
+
+def source_reuse(text, by_id, target):
+    """How much of a spec's footage repeats the same source seconds, and what supplied footage it leaves unused.
+    -> {repeated, shown, overlaps [(unit a, unit b, clip, start, end)], unused {clip: [[a, b]]}, needs_repair}."""
+    spans = _shot_spans(text, by_id, target)
+    shown = sum(b - a for _, _, a, b in spans)
+    repeated, overlaps, unused = 0.0, [], {}
+    for cid in dict.fromkeys(c for _, c, _, _ in spans):
+        mine = [(i, a, b) for i, c, a, b in spans if c == cid]
+        union = _union([(a, b) for _, a, b in mine])
+        repeated += sum(b - a for _, a, b in mine) - sum(b - a for a, b in union)
+        for x in range(len(mine)):
+            for y in range(x + 1, len(mine)):
+                lo, hi = max(mine[x][1], mine[y][1]), min(mine[x][2], mine[y][2])
+                if hi - lo >= 0.5:
+                    overlaps.append((mine[x][0], mine[y][0], cid, round(lo, 1), round(hi, 1)))
+    for cid, f in by_id.items():
+        dur = float(f.get("dur") or 0)
+        cuts, t = [], 0.0
+        for a, b in _union([(a, b) for _, c, a, b in spans if c == cid]):
+            if a - t >= 1.0:
+                cuts.append([round(t, 1), round(a, 1)])
+            t = b
+        if dur - t >= 1.0:
+            cuts.append([round(t, 1), round(dur, 1)])
+        if cuts:
+            unused[cid] = cuts
+    spare = sum(b - a for c in unused.values() for a, b in c)
+    needs = repeated >= max(3.0, 0.2 * shown) and spare >= repeated
+    return dict(repeated=round(repeated, 1), shown=round(shown, 1), overlaps=overlaps, unused=unused,
+                needs_repair=bool(needs))
+
+
+def reuse_note(reuse):
+    """The one repair request for a spec that repeats the same source seconds while footage goes unused."""
+    lines = [f"- SCRIPT[{a}] and SCRIPT[{b}] both show clip v{c} at {lo}-{hi} s" for a, b, c, lo, hi in
+             reuse["overlaps"][:12]]
+    free = [f"- v{c}: " + ", ".join(f"{a}-{b} s" for a, b in r) for c, r in reuse["unused"].items()]
+    return ("Your spec repeats the same source seconds: " + f"{reuse['repeated']} of {reuse['shown']} s of footage "
+            "are shown more than once.\n" + "\n".join(lines) + "\nSupplied footage not used yet:\n" + "\n".join(free) +
+            "\nRewrite the complete spec so each moment of footage appears once where possible: give repeated shots "
+            "unused ranges (another moment of the same clip, or another clip) that fit their line, keep the "
+            "message, order, timing and every other setting, and repeat a moment only as a deliberate callback.")
 
 
 def _repair_note(text):
