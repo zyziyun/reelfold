@@ -211,6 +211,7 @@
 .ux-pin-hd b { font-weight: 600; }
 .ux-pin-hd .muted { color: var(--text-muted); }
 .ux-pin-t { padding: 12px 14px 4px; font-weight: 600; font-size: var(--fs-16); }
+.ux-pin > p { margin: 0; padding: 4px 14px 0; }
 .ux-pin-opts { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 12px; }
 .ux-pin-opts .ux-opt { padding: 9px 12px; background: var(--surface-2); border-color: transparent; }
 .ux-pin-opts .ux-opt.act { background: var(--surface); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
