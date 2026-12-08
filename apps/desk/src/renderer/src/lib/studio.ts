@@ -65,7 +65,7 @@ export function clipOf(x: InboxItem): string | null {
   return x.jobs?.length === 1 ? x.jobs[0] : null;
 }
 
-function clipGroup(c: Clip, mine: CalendarPost[], ask: boolean, projectRunning: boolean): { group: StudioGroup; tone: StudioRow['tone']; post: CalendarPost | null; posted: boolean } {
+function clipGroup(c: Clip, mine: CalendarPost[], ask: boolean, projectRunning: boolean, halted: 'stopped' | 'failed' | null = null): { group: StudioGroup; tone: StudioRow['tone']; post: CalendarPost | null; posted: boolean } {
   const st = clipStatus(c);
   const made = c.files.length > 0 && c.state !== 'running' && c.state !== 'queued' && c.state !== 'planned';
   const on = mine.filter((p) => p.enabled !== false);
@@ -77,6 +77,10 @@ function clipGroup(c: Clip, mine: CalendarPost[], ask: boolean, projectRunning: 
   if (projectRunning && (st === 'you' || st === 'error') && !made) return { group: 'run', tone: 'run', post: null, posted: false };
   if (st === 'you') return { group: 'you', tone: 'you', post: next, posted: false };
   if (st === 'error') return { group: 'you', tone: 'error', post: null, posted: false };
+  // its project's run is over without making it (she stopped it, it failed or got stuck): never "In progress" - a
+  // stopped one waits to be made again (Try again), a failed one needs her
+  if (!made && halted === 'stopped') return { group: 'draft', tone: 'off', post: null, posted: false };
+  if (!made && halted === 'failed') return { group: 'you', tone: 'error', post: null, posted: false };
   if (!made) return { group: 'run', tone: c.state === 'running' || projectRunning ? 'run' : 'off', post: null, posted: false };
   if (next) return { group: 'scheduled', tone: 'done', post: next, posted: false };
   if (last) return { group: 'scheduled', tone: 'done', post: last, posted: true };
@@ -144,7 +148,7 @@ export function studioRows(
       thumb: null,
       video: null,
       duration: null,
-      group: you ? 'you' : 'run',
+      group: you ? 'you' : p.state === 'stopped' ? 'draft' : 'run', // stopped: out of In progress (Try again)
       tone: p.state === 'failed' ? 'error' : you ? 'you' : p.state === 'stopped' ? 'off' : 'run',
       p,
       ask: null,
@@ -174,7 +178,8 @@ export function studioRows(
       thumb: i.thumb ?? null,
       video: null,
       duration: null,
-      group: p.state === 'you' || p.state === 'failed' ? 'you' : p.state === 'run' || p.state === 'queued' || p.state === 'stopped' ? 'run' : p.state === 'idle' && !i.missing_outputs ? 'draft' : p.state === 'idle' ? 'you' : p.state === 'scheduled' || p.state === 'out' ? 'scheduled' : 'ready',
+      // stopped: out of In progress, waiting to be made again (Try again)
+      group: p.state === 'you' || p.state === 'failed' ? 'you' : p.state === 'run' || p.state === 'queued' ? 'run' : p.state === 'stopped' || (p.state === 'idle' && !i.missing_outputs) ? 'draft' : p.state === 'idle' ? 'you' : p.state === 'scheduled' || p.state === 'out' ? 'scheduled' : 'ready',
       tone: p.state === 'failed' ? 'error' : p.state === 'you' ? 'you' : p.state === 'run' ? 'run' : p.state === 'queued' || p.state === 'idle' || p.state === 'stopped' ? 'off' : 'done',
       p,
       ask: projAsks[0] ?? null,
@@ -198,7 +203,8 @@ export function studioRows(
       const ask = asksFor(inbox, i.id, c.id)[0] ?? (single ? projAsk : null);
       const mine = posts.filter((x) => x.item === i.id && x.clip === c.id);
       const missing = p.state === 'failed' && i.status === 'done' && !c.files.length && c.state !== 'failed';
-      const g = clipGroup(missing ? { ...c, state: 'failed' } : c, mine, !!ask, running);
+      const halted = p.state === 'stopped' ? 'stopped' : p.state === 'failed' && i.failure ? 'failed' : null;
+      const g = clipGroup(missing ? { ...c, state: 'failed' } : c, mine, !!ask, running, halted);
       if (i.recording_source && c.id === 'recording' && g.group === 'ready') {
         g.group = 'draft';
         g.tone = 'off';

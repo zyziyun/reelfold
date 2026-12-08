@@ -128,7 +128,7 @@ export function hubGroups(items: HistoryItem[], requests: OpenRequest[], posts: 
     const p = itemPipeline(i, posts, deciding.has(i.id));
     const row: HubRow = { kind: 'project', id: i.id, i, p, at: i.updated ?? i.created ?? 0 };
     const g: GroupId =
-      p.state === 'you' || p.state === 'failed'
+      p.state === 'you' || p.state === 'failed' || p.state === 'stopped'
         ? 'you'
         : p.state === 'run' || p.state === 'queued' || p.state === 'planning'
           ? 'run'

@@ -1,4 +1,4 @@
-// The Studio's row menu (archive / restore / delete / stop / try again / rename / show in Finder, multi-select, the
+// The Studio's row menu (archive / restore / delete / stop / try again, a stuck run / rename / show in Finder, multi-select, the
 // Archived filter) and a video with nothing in it. English, 简体中文, Français.
 
 export const rowActionsEn = {
@@ -24,6 +24,10 @@ export const rowActionsEn = {
   'st.emptyClip.short': 'This video is only {d} long. The recording may have been empty, with nothing to hear.',
   'st.emptyClip.keep': 'Keep it',
   'st.headN': '{n, plural, one {# video} other {# videos}}',
+  'hub.s.stuck': 'Stuck',
+  'inbox.failed.stalled': 'Stuck: no progress for too long',
+  'fail.reason.stalled': 'Stuck at “{stage}”: no progress for {minutes} min, so Reelfold stopped waiting. Try again; if it gets stuck again, send a report.',
+  'fail.reason.stalled.any': 'Stuck: no progress for {minutes} min, so Reelfold stopped waiting. Try again; if it gets stuck again, send a report.',
 };
 
 export const rowActionsZh: Record<keyof typeof rowActionsEn, string> = {
@@ -49,6 +53,10 @@ export const rowActionsZh: Record<keyof typeof rowActionsEn, string> = {
   'st.emptyClip.short': '这条视频只有 {d}，可能是录了一段空白，听不到内容。',
   'st.emptyClip.keep': '留着',
   'st.headN': '{n} 条视频',
+  'hub.s.stuck': '卡住了',
+  'inbox.failed.stalled': '卡住了：太久没有进展',
+  'fail.reason.stalled': '卡在「{stage}」：{minutes} 分钟没有进展，Reelfold 不再等它。再试一次；还卡住就发个报告。',
+  'fail.reason.stalled.any': '卡住了：{minutes} 分钟没有进展，Reelfold 不再等它。再试一次；还卡住就发个报告。',
 };
 
 export const rowActionsFr: Record<keyof typeof rowActionsEn, string> = {
@@ -74,4 +82,8 @@ export const rowActionsFr: Record<keyof typeof rowActionsEn, string> = {
   'st.emptyClip.short': 'Cette vidéo ne dure que {d}. L’enregistrement était peut-être vide, sans rien à entendre.',
   'st.emptyClip.keep': 'La garder',
   'st.headN': '{n, plural, one {# vidéo} other {# vidéos}}',
+  'hub.s.stuck': 'Bloqué',
+  'inbox.failed.stalled': 'Bloqué : aucune avancée depuis trop longtemps',
+  'fail.reason.stalled': 'Bloqué à « {stage} » : aucune avancée depuis {minutes} min, Reelfold a cessé d’attendre. Réessayez ; si cela se bloque encore, envoyez un rapport.',
+  'fail.reason.stalled.any': 'Bloqué : aucune avancée depuis {minutes} min, Reelfold a cessé d’attendre. Réessayez ; si cela se bloque encore, envoyez un rapport.',
 };

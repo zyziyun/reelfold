@@ -38,6 +38,8 @@ export function failureReason(f: PilotFailure): string {
   const step = stepOfStage(f.stage);
   // the step in her words (「转写」), never the engine's stage id (「asr」)
   if (f.code === 'stage') reason = step ? tk(key, { stage: t(`hub.step.${step}` as MessageKey) }) : tk('fail.reason.unknown');
+  // a run that showed no progress (the desk's watchdog): the step it sat at and for how long - Try again ends it first
+  else if (f.code === 'stalled') reason = step ? tk(key, { stage: t(`hub.step.${step}` as MessageKey), minutes: Number(p.minutes ?? 0) }) : tk('fail.reason.stalled.any', { minutes: Number(p.minutes ?? 0) });
   else if ((f.code === 'tool-missing' || f.code === 'tool-broken') && !tool) reason = tk('fail.reason.unknown');
   // a file that couldn't be read is named (and its drive when that isn't connected); without a name: the general words
   else if (f.code === 'media-unmounted' && !(p.file && p.volume)) reason = tk(p.file ? 'fail.reason.media-unreadable' : 'fail.reason.media', { file: String(p.file ?? '') });

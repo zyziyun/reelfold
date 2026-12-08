@@ -7,8 +7,10 @@ import { deleteTitle, fmtSize, okItems, refusedItems } from '../../src/renderer/
 import { requestPipeline, itemPipeline } from '../../src/renderer/src/lib/pipeline';
 import { studioRows } from '../../src/renderer/src/lib/studio';
 import { fmtLen } from '../../src/renderer/src/i18n';
-import type { HistoryItem } from '../../src/shared/v02';
-import type { OpenRequest } from '../../src/shared/v04';
+import type { HistoryItem, PilotFailure } from '../../src/shared/v02';
+import type { Clip, OpenRequest } from '../../src/shared/v04';
+import { stateLine } from '../../src/renderer/src/v4/Hub';
+import { failureReason } from '../../src/renderer/src/v4/Failure';
 
 vi.mock('electron', () => ({ dialog: {}, shell: {} }));
 
@@ -122,14 +124,30 @@ describe('row actions', () => {
     expect(fmtLen(65)).toBe('1:05');
   });
 
-  it('stopped: a request and a run she stopped read Stopped (in progress, grey), never Not started or Needs you', () => {
+  it('stopped: a request and a run she stopped read Stopped (grey, Ready to make), never In progress or Needs you', () => {
+    // dogfood 2026-12-08 F3: stopped runs sat under In progress forever
     expect(requestPipeline(req('a', { state: 'stopped' })).state).toBe('stopped');
     expect(itemPipeline(item('a', { stopped: NOW, status: 'in-progress' })).state).toBe('stopped');
     const rows = studioRows([item('bbbbbbbbbbbb', { stopped: NOW, status: 'in-progress' })], [req('cccccccccccc', { state: 'stopped' })], {}, [], [], NOW);
     expect(rows.map((r) => [r.kind, r.group, r.tone])).toEqual([
-      ['request', 'run', 'off'],
-      ['project', 'run', 'off'],
+      ['request', 'draft', 'off'],
+      ['project', 'draft', 'off'],
     ]);
+    expect(rowActions(rows[1] as unknown as ActionTarget)).toContain('retry');
+  });
+
+  it('a stopped or stuck project: its videos not made yet leave In progress too', () => {
+    const clip = { id: 'main', title: 'main', state: 'running', files: [], cover: null, duration: null } as unknown as Clip;
+    const stopped = studioRows([item('dddddddddddd', { stopped: NOW, status: 'in-progress' })], [], { dddddddddddd: [clip] }, [], [], NOW);
+    expect(stopped.map((r) => [r.kind, r.group, r.p.state])).toEqual([['clip', 'draft', 'stopped']]);
+    const failure = { state: 'failed', code: 'stalled', stage: 's001:cut', params: { minutes: 9 } } as unknown as PilotFailure;
+    const stuck = item('eeeeeeeeeeee', { status: 'failed', failure });
+    expect(itemPipeline(stuck).state).toBe('failed');
+    const rows = studioRows([stuck], [], { eeeeeeeeeeee: [clip] }, [], [], NOW);
+    expect(rows.map((r) => [r.kind, r.group, r.tone])).toEqual([['clip', 'you', 'error']]);
+    expect(stateLine(itemPipeline(stuck), stuck)).toBe('Stuck');
+    expect(failureReason(failure)).toMatch(/^Stuck at “Cut”: no progress for 9 min/);
+    expect(rowActions({ kind: 'project', i: stuck } as unknown as ActionTarget)).toContain('retry');
   });
 });
 

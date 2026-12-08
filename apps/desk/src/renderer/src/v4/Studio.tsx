@@ -626,11 +626,13 @@ function lineOf(r: StudioRow): string {
   if (r.kind === 'request') return stateLine(r.p, undefined, r.r);
   if (r.i?.missing_outputs && r.p.state === 'idle') return stateLine(r.p, r.i);
   if (r.ask) return inboxTitle(r.ask);
+  if (r.p.state === 'stopped') return stateLine(r.p, r.i); // "Stopped by you": Try again in its menu and page
   if (r.group === 'draft') return t(r.i?.recording_source ? 'rec.sourceTake' : 'vs.draft');
+  if (r.group === 'you' && r.i?.failure?.code === 'stalled') return t('hub.s.stuck');
   if (r.group === 'you') return r.tone === 'error' ? t('hub.s.failed') : t('hub.s.you');
   if (r.group === 'run') {
     // not in the run line (no queue place): it has simply not been started - never "waiting its turn"
-    if (r.tone === 'off' && !r.i?.queued && r.p.state !== 'stopped') return t('st.r.notStarted');
+    if (r.tone === 'off' && !r.i?.queued) return t('st.r.notStarted');
     return stateLine(r.p, r.i);
   }
   if (r.group === 'scheduled' && r.post) {

@@ -173,6 +173,9 @@ export function stateLine(p: Pipeline, i?: HistoryItem, r?: OpenRequest): string
     }
     case 'idle':
       return i && workNotMade(i) ? t('hub.s.workIdle') : t('hub.s.idle');
+    case 'failed':
+      // the watchdog: alive but no progress for too long - Stuck, never a frozen "about 10 min left"
+      return i?.failure?.code === 'stalled' ? t('hub.s.stuck') : t('hub.s.failed');
     case 'stopped':
       // who stopped it: she did, or the app did (a goal's planning that showed no progress) - never "by you" for that
       return r?.stopped_by === 'stall' ? t('hub.s.stoppedStall') : r?.stopped_by === 'goal' ? t('hub.s.stoppedGoal') : t('hub.s.stopped');
@@ -381,6 +384,26 @@ export function ProjectDetail({ i, p: initialPipeline, posts }: { i: HistoryItem
           </div>
         )}
         {p.state === 'you' && <p className="muted small">{t('hub.youLong')}</p>}
+        {p.state === 'stopped' && !i.failure && (
+          <div className="hub-fail" data-testid="hub-stopped">
+            <button
+              className="btn primary sm"
+              data-testid="hub-retry"
+              onClick={async () => {
+                if (!client) return;
+                try {
+                  await client.resumeHistory(i.id);
+                  ui.toast(t('ra.retrying'));
+                  reloadHist();
+                } catch (e) {
+                  ui.toast(errText(e), { error: true });
+                }
+              }}
+            >
+              {t('ra.retry')}
+            </button>
+          </div>
+        )}
         {i.failure && (
           <div className="hub-fail" role="alert">
             <span className="muted">{failureReason(i.failure)}</span>
