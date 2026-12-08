@@ -10,7 +10,7 @@ Reelfold pour Mac, c’est l’app de bureau : l’[Accueil](/docs/fr/app/home/)
 ## Configuration requise
 
 - Un Mac équipé d’Apple Silicon (M1 ou plus récent). Windows arrivera plus tard.
-- De l’espace disque pour l’app, le modèle de reconnaissance vocale (environ 1,6 Go) et vos rendus.
+- De l’espace disque pour l’app, environ 1,2 Go de modèles, polices et musiques téléchargés au premier lancement, et vos rendus.
 - Un modèle d’IA auquel vous avez déjà accès. N’importe lequel convient : un compte Claude Code ou Codex, une clé d’API ou un modèle local. Vous pouvez aussi démarrer sans IA ; la planification se rabat alors sur des règles simples.
 
 ## Obtenir l’app
@@ -64,8 +64,10 @@ Une courte configuration de premier lancement passe en revue l’IA, les téléc
 
 | Téléchargement | Taille | Sert à |
 |---|---|---|
-| Polices et modèles de visage MediaPipe | environ 62 Mo | Sous-titres, couvertures, suivi du visage, retouche |
-| Whisper large-v3-turbo | environ 1,6 Go | Transcription |
+| Polices, modèles de visage MediaPipe et détecteurs de plans et de temps | environ 210 Mo | Sous-titres, couvertures, suivi du visage, retouche, coupes sur le temps |
+| Whisper large-v3-turbo, MLX 4 bits | environ 460 Mo | Transcription |
+| Modèles de détourage, d’agrandissement et d’interpolation | environ 250 Mo | Détourage des couvertures, couvertures plus nettes, ralentis fluides |
+| Bibliothèque musicale (52 morceaux CC0) | environ 290 Mo | Musique de fond |
 | Voix gratuite (Kokoro) | environ 330 Mo | Narration sans clé OpenAI ; téléchargée la première fois qu’une vidéo en a besoin |
 | Chromium (facultatif) | 100 à 120 Mo | Couvertures HTML, diapositives et workflows basés sur HyperFrames |
 

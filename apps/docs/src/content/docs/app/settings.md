@@ -63,8 +63,9 @@ You rarely need these.
 
   | Download | Size | Needed for |
   |---|---|---|
-  | Fonts and face models | about 62 MB | Captions, covers, face tracking, retouch |
-  | Speech recognition (Whisper large-v3-turbo) | about 1.6 GB | Transcription |
+  | Fonts, face models, shot and beat detectors | about 210 MB | Captions, covers, face tracking, retouch |
+  | Speech recognition (Whisper large-v3-turbo) | about 460 MB on Apple silicon, 1.6 GB on Intel and Windows | Transcription |
+  | Cut-out, upscale and frame-blend models | about 250 MB | Cover cut-outs, sharper covers, smooth slow motion |
   | Free voice (Kokoro, Apple silicon) | about 330 MB | English narration without an OpenAI key. See [Voices](/docs/guides/voices/) |
   | Chinese voice (Qwen3-TTS, offline; optional, Apple silicon) | about 3 GB | Chinese narration. Downloaded from Settings › Voice |
   | Music library (CC0, 52 tracks) | about 290 MB | Background music. See Settings › Music |

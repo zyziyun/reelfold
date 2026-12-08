@@ -10,7 +10,7 @@ Reelfold for Mac is the desktop app: [Home](/docs/app/home/) to start and follow
 ## Requirements
 
 - A Mac with Apple Silicon (M1 or later). Windows is in preview: see [Install on Windows](/docs/start/install-windows/).
-- Disk space for the app, the speech model (about 1.6 GB) and your renders.
+- Disk space for the app, about 1.2 GB of models, fonts and music the app downloads on first launch, and your renders.
 - An AI model you already have access to. Any one of these works: a Claude Code or Codex login, an API key, or a local model. You can also start with none; planning then falls back to simple rules.
 
 ## Get the app
@@ -64,12 +64,14 @@ A short first-run setup walks through AI, downloads and your platforms (you can 
 
 | Download | Size | Needed for |
 |---|---|---|
-| Fonts and MediaPipe face models | about 62 MB | Captions, covers, face tracking, retouch |
-| Whisper large-v3-turbo | about 1.6 GB | Transcription |
+| Fonts, MediaPipe face models and the shot and beat detectors | about 210 MB | Captions, covers, face tracking, retouch, cuts on the beat |
+| Whisper large-v3-turbo, 4-bit MLX | about 460 MB | Transcription |
+| Cut-out, upscale and frame-blend models | about 250 MB | Cover cut-outs, sharper covers, smooth slow motion |
+| Music library (52 CC0 tracks) | about 290 MB | Background music |
 | Free voice (Kokoro) | about 330 MB | Narration without an OpenAI key; downloaded when a video first needs it |
 | Chromium (optional) | 100–120 MB | HTML covers, slides and HyperFrames-based workflows |
 
-Downloads resume if interrupted and are checked before they are installed. In a source build, `install.sh` has already fetched the fonts and face models, and the engine downloads a Whisper model on the first transcription if none is installed.
+Together the required downloads are about 1.2 GB. Downloads resume if interrupted and are checked before they are installed. In a source build, `install.sh` has already fetched the fonts and face models, and the engine downloads a Whisper model on the first transcription if none is installed.
 
 ## Connect your AI
 
