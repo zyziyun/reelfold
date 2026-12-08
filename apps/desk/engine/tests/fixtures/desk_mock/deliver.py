@@ -10,7 +10,8 @@ Layout (``<batch>/delivery/<client>-<batch>-<YYYYMMDD>/``)::
     manifest.json                 every file with sha256 + bytes (and the package confirmation code)
   + <same name>.zip               when zip=True
 
-Used when the engine has no ``deliver`` command (and by mock mode). Files are hard-linked when possible.
+The test engine's copy of the engine's ``deliver`` layout (mock mode has no batch folder). Files are hard-linked when
+possible. Tests only.
 """
 import csv
 import datetime as dt

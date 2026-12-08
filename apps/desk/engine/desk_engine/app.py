@@ -513,7 +513,7 @@ def validate_package(b):
 
 class Api:
     def __init__(self, engine, bus, token, origins, studio=None, kinds=None):
-        """``kinds``: {History | Intake | Strips | CreateApi: class} replacing the built-in part (the test engine in
+        """``kinds``: {History | Intake | Strips | CreateApi | Autopilot | Outputs | ProjectAsk: class} replacing the built-in part (the test engine in
         engine/tests/fixtures passes its in-memory versions; the product never does)."""
         self.engine, self.bus, self.token, self.origins = engine, bus, token, set(origins)
         if studio is None:
@@ -528,16 +528,16 @@ class Api:
         from .timeline import Strips
         from .autopilot import Autopilot
         from .outputs import Outputs
+        from .projask import ProjectAsk
         K = {**dict(History=History, Intake=Intake, Strips=Strips, CreateApi=CreateApi, Autopilot=Autopilot,
-                    Outputs=Outputs), **(kinds or {})}
+                    Outputs=Outputs, ProjectAsk=ProjectAsk), **(kinds or {})}
         self.history = K["History"](engine.data_dir, getattr(engine, "reg", None) or Registry(engine.data_dir), engine)
         from .inbox import Inbox
         from .outputs import probe
         runner = getattr(studio, "runner", None)
         real = engine.mode == "real"
         self.outputs = K["Outputs"](engine.data_dir, self.history, runner if real else None, bus)
-        from .projask import ProjectAsk
-        self.project_ask = ProjectAsk(self.outputs, bus)
+        self.project_ask = K["ProjectAsk"](self.outputs, bus)
         self.strips = K["Strips"](engine.data_dir, self.outputs, self.history, bus)
         from .history import vstudio_home
         from .sample import Sample

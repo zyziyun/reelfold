@@ -29,10 +29,9 @@ import secrets
 import threading
 import time
 
-from . import deliver as D
 from . import metrics as M
 from . import planning as P
-from .common import BadRequest, need, read_json
+from .common import BadRequest, Gone, need, read_json
 from .v02store import CLIENT_RE, V02Store, dump_yaml, load_yaml, write_text
 
 # ops -> first stage to re-run (everything downstream re-runs too). Mirrors the real DAG (vstudio.batch.stages).
@@ -564,34 +563,7 @@ class Studio:
         own = not client or client in OWN_CLIENTS
         if own:
             days = 0
-        if self.has("deliver"):
-            args = ["deliver", "--batch", self.e.dir_of(bid), "--json"]
-            if client:
-                args += ["--client", self.client_dir(client)]
-            if body.get("zip", True):
-                args.append("--zip")
-            if days is not None:
-                args += ["--cleanup-days", str(days)]
-            r = self.runner.json(args, timeout=3600)
-            if not isinstance(r.get("manifest"), dict):
-                r["manifest"] = r.get("manifest_data") or {}
-        else:
-            m = self.e.manifest(bid)
-            if not m.get("manifest") or not (m.get("verify") or {}).get("ok"):
-                self.e.package(bid, {})
-                m = self.e.manifest(bid)
-            need(m.get("manifest") and m["manifest"].get("items"), "nothing to deliver: approve and package first")
-            jobs = {j["id"]: dict(qc=j.get("qc"), qc_warn=j.get("qc_warn") or []) for j in st["jobs"]}
-            copies = {}
-            for jid, ent in self._edits(bid).items():
-                if any(h["op"] == "copy" for h in ent.get("history") or []):
-                    try:
-                        copies[jid] = self.job_detail(bid, jid)["edit"]["copy"]
-                    except KeyError:
-                        pass
-            r = D.build(m["dir"], m["manifest"], os.path.join(st["meta"]["dir"], "delivery"), cname,
-                        st["meta"]["name"], jobs=jobs, make_zip=body.get("zip", True), cleanup_days=days,
-                        copy_overrides=copies)
+        r = self._make_delivery(bid, body, client, cname, days, st)
         rec = dict(batch=bid, client=client, at=time.time(), cleanup_note="own workspace: sources are never cleaned up"
                    if own and body.get("cleanup_days") else None, date=dt.date.today().isoformat(), dir=r.get("dir"),
                    zip=r.get("zip"), items=r.get("items") or len((r.get("manifest") or {}).get("items") or []),
@@ -605,6 +577,23 @@ class Studio:
             self.set_crm(client, dict(stage="delivered"))
         self.bus.publish("batches")
         return rec
+
+    def _make_delivery(self, bid, body, client, cname, days, st):
+        """The package itself: the engine's ``deliver`` (per-platform folders, 文案.md, 排期表, zip, manifest)."""
+        if not self.has("deliver"):
+            raise Gone(dict(code="deliver-unavailable", message="client delivery needs the video engine's deliver command",
+                            message_zh="客户交付需要视频引擎的 deliver 命令", params={}))
+        args = ["deliver", "--batch", self.e.dir_of(bid), "--json"]
+        if client:
+            args += ["--client", self.client_dir(client)]
+        if body.get("zip", True):
+            args.append("--zip")
+        if days is not None:
+            args += ["--cleanup-days", str(days)]
+        r = self.runner.json(args, timeout=3600)
+        if not isinstance(r.get("manifest"), dict):
+            r["manifest"] = r.get("manifest_data") or {}
+        return r
 
     def delivery(self, bid):
         return (self.store.get("deliveries", {}) or {}).get(bid)

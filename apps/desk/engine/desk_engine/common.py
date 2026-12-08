@@ -141,6 +141,15 @@ class BadRequest(ValueError):
     pass
 
 
+class Gone(BadRequest):
+    """A route whose work the engine no longer offers here (410); ``doc``: {code, message, message_zh, params}."""
+    status = 410
+
+    def __init__(self, doc):
+        super().__init__(doc.get("message") or doc.get("code"))
+        self.doc = doc
+
+
 def need(cond, msg):
     if not cond:
         raise BadRequest(msg)

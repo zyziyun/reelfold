@@ -1,5 +1,5 @@
 """The desk's test engine: an in-memory engine (fake batches, stage-by-stage runs), a rule planner with simulated
-pilots, the desk's own v0.2 edits, .srt "transcription" and Create with fake services and a fake AI.
+pilots, the desk's own v0.2 edits and clip editor, .srt "transcription" and Create with fake services and a fake AI.
 
 Tests only. The desk's e2e harness starts it with DESK_ENGINE_MOCK=1 in a dev build (engine/server.py loads this
 package from engine/tests/fixtures); a packaged app never passes that variable and does not ship engine/tests.
@@ -11,13 +11,15 @@ from desk_engine.caps import Capabilities
 from .engine import MockEngine
 from .intake import MockIntake, record_pilot, rule_plan, rule_revise
 from .parts import MockAutopilot, MockCreateApi, MockHistory, MockOutputs, MockStrips
+from .projask_desk import MockProjectAsk
 from .studio import MockStudio
 from .transcript import fake_transcript
 
 KINDS = dict(History=MockHistory, Intake=MockIntake, Strips=MockStrips, CreateApi=MockCreateApi,
-             Autopilot=MockAutopilot, Outputs=MockOutputs)
+             Autopilot=MockAutopilot, Outputs=MockOutputs, ProjectAsk=MockProjectAsk)
 
-__all__ = ["KINDS", "MockAutopilot", "MockCreateApi", "MockEngine", "MockHistory", "MockIntake", "MockOutputs", "MockStrips", "MockStudio", "make_api",
+__all__ = ["KINDS", "MockAutopilot", "MockCreateApi", "MockEngine", "MockHistory", "MockIntake", "MockOutputs",
+           "MockProjectAsk", "MockStrips", "MockStudio", "make_api",
            "fake_transcript", "record_pilot", "rule_plan", "rule_revise"]
 
 

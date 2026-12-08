@@ -4,9 +4,11 @@ import os
 import time
 
 from desk_engine import planning as P
+from desk_engine.common import need
 from desk_engine.studio import DEFAULT_CLIENT, Studio
 from desk_engine.v02store import dump_yaml, write_text
 
+from . import deliver as D
 from .transcript import fake_transcript
 
 
@@ -56,3 +58,23 @@ class MockStudio(Studio):
 
     def _rerun(self, bid, jid, stages):
         return self.e.rerun_job(bid, jid, stages)
+
+    def _make_delivery(self, bid, body, client, cname, days, st):
+        """The delivery folder from the in-memory batch's publish package (deliver.py: the engine's layout)."""
+        m = self.e.manifest(bid)
+        if not m.get("manifest") or not (m.get("verify") or {}).get("ok"):
+            self.e.package(bid, {})
+            m = self.e.manifest(bid)
+        need(m.get("manifest") and m["manifest"].get("items"), "nothing to deliver: approve and package first")
+        jobs = {j["id"]: dict(qc=j.get("qc"), qc_warn=j.get("qc_warn") or []) for j in st["jobs"]}
+        copies = {}
+        for jid, ent in self._edits(bid).items():
+            if any(h["op"] == "copy" for h in ent.get("history") or []):
+                try:
+                    copies[jid] = self.job_detail(bid, jid)["edit"]["copy"]
+                except KeyError:
+                    pass
+        r = D.build(m["dir"], m["manifest"], os.path.join(st["meta"]["dir"], "delivery"), cname,
+                    st["meta"]["name"], jobs=jobs, make_zip=body.get("zip", True), cleanup_days=days,
+                    copy_overrides=copies)
+        return r

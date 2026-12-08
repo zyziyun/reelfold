@@ -14,7 +14,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import _isolate  # noqa: E402,F401
 
-from desk_engine import outputs as OU  # noqa: E402
+import desk_mock.projask_desk as PD  # noqa: E402
+from desk_mock.outputs_desk import DeskOutputs  # noqa: E402
 from desk_engine import projask as PA  # noqa: E402
 from desk_engine.common import BadRequest, EventBus, Registry  # noqa: E402
 from desk_engine.history import History  # noqa: E402
@@ -56,8 +57,8 @@ class ProjectAskTest(unittest.TestCase):
         data = os.path.join(self.root, "desk")
         self.h = History(data, Registry(data))
         self.bus = EventBus()
-        self.o = OU.Outputs(data, self.h, bus=self.bus)
-        self.pa = PA.ProjectAsk(self.o, self.bus)
+        self.o = DeskOutputs(data, self.h, bus=self.bus)
+        self.pa = PD.MockProjectAsk(self.o, self.bus)
         self.item = next(r["id"] for r in self.h.list()["items"] if r["dir"] == self.d)
 
     def tearDown(self):
@@ -67,11 +68,11 @@ class ProjectAskTest(unittest.TestCase):
         return _wait(lambda: (lambda j: j if j["state"] != "running" else None)(self.pa.get(job)))
 
     def test_classifier(self):
-        c = PA.classify("把副业复盘01，02，03都去掉，这不是一组视频，是单独放的")
+        c = PD.classify("把副业复盘01，02，03都去掉，这不是一组视频，是单独放的")
         self.assertEqual((c["kind"], c["stems"]), ("text-remove", ["副业复盘"]))
-        self.assertEqual(PA.classify("字幕再大一点")["kind"], "caption-restyle")
+        self.assertEqual(PD.classify("字幕再大一点")["kind"], "caption-restyle")
         for t in ("去掉开头3秒", "把停顿都去掉", "再紧凑一点", "1.2倍速"):
-            self.assertIsNone(PA.classify(t)["kind"], t)
+            self.assertIsNone(PD.classify(t)["kind"], t)
 
     def test_burned_text_on_every_clip_needs_rerender_fast(self):
         t0 = time.time()
@@ -104,7 +105,7 @@ class ProjectAskTest(unittest.TestCase):
 
     def _fake_engine(self, body):
         """The real-engine path with a scripted engine process (no vstudio needed)."""
-        self.pa._engine_ai = True
+        self.pa.engine_has_ai = lambda: True
         script = os.path.join(self.root, "fake_engine.py")
         with open(script, "w") as f:
             f.write(textwrap.dedent(body))
