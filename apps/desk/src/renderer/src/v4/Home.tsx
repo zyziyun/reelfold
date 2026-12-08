@@ -1,6 +1,8 @@
 // Home (ux/home-redesign A1-A6, ux/autopilot A1): say what to make, then what needs doing next, in that order.
-//   start from - Create's starts under the composer (a format, write a script, record), then her series in progress
-//               ("Keep creating") - the Create page lives under Home (v4/HomeCreate; only with the Create flag)
+//   start from - four starts under the composer (talking head, long recording to clips, vlog, promo / product) that
+//               fill in the request, then her series in progress ("Keep creating"); the AI-generated series formats
+//               join the row only with Settings › Advanced › Experimental (v4/HomeCreate). Thinner kinds (a lesson
+//               into knowledge points, an interview into Q&A, a sketch) are chosen by the planner from the sentence.
 //   composer  - the whole card is a drop target; files become chips; the platform chip is editable; ⌘↵ sends it:
 //               the request becomes a project in All projects at once (planned and run there, on autopilot unless
 //               Settings says "Ask me first") and the box is free for the next one (where AI runs lives in Settings)
@@ -8,10 +10,10 @@
 //   Inbox     - the top 3 with their own button each, "n more" in one line (same count as the sidebar badge)
 //   Running   - only while something runs
 //   Going out today - a thin strip of today's posts
-//   quiet     - "All clear" + Continue tiles; first run - six starting points
+//   quiet     - "All clear" + Continue tiles; first run - the sample
 // Every project / clip / post on the page is the same link as everywhere else (lib/nav).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, CalendarDays, Check, ChevronDown, Circle, Clapperboard, File as FileIcon, FileText, Film, Folder, FolderOpen, GraduationCap, Image as ImageIcon, Lightbulb, MessageSquare, MessagesSquare, Mic, Music, Paperclip, Play, Plus, Repeat, Sparkles, Video, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, ChevronDown, Circle, Clapperboard, File as FileIcon, FileText, Film, Folder, FolderOpen, Image as ImageIcon, Music, Paperclip, Play, Plus, Sparkles, Video, X } from 'lucide-react';
 import type { HistoryItem } from '../../../shared/v02';
 import type { CalendarPost } from '../../../shared/v04';
 import { fmtAgo, fmtClock, fmtTime, getLang, t, tk, type MessageKey } from '../i18n';
@@ -42,34 +44,20 @@ import '../theme/uxcore.css';
 import './homeDash.css';
 import { homePlatforms, orderPlatforms } from '../../../shared/platforms';
 import { errText } from './msg';
-import { useComposerSlash } from './ComposerSlash';
 import { IS_LITE } from '../../../shared/edition';
 import { LiveCardLine } from './LiveLine';
 import { liveStep, liveText } from '../lib/liveStatus';
 import { itemPipeline } from '../lib/pipeline';
 import { keyHint } from '../lib/keys';
 import { goalHref, goalWorking, useGoals } from '../lib/goals';
-import { AiTag } from './AiPick';
 import { useAi } from '../lib/ai';
 import { cleanAi, effectiveAi } from '../../../shared/projectAi';
 import { ManyToggle } from './ManyToggle';
-import { useCreateEnabled } from '../create/flag';
+import { useCreateEnabled, useExperimental } from '../create/flag';
 import { HomeKeepCreating, HomeStartFrom } from './HomeCreate';
 
 /** Starting points whose request is a fixed intent (sent as written: the talking-head recipe, planned by the rules). */
 const FIXED_STARTS: MessageKey[] = ['home.idea2Prompt', 'sample.prompt'];
-
-/** First run: the starting points (title, what it does, the request it fills in). */
-const STARTS: { icon: typeof Film; title: MessageKey; sub: MessageKey; prompt: MessageKey }[] = [
-  { icon: Film, title: 'home.start.clips', sub: 'home.start.clipsSub', prompt: 'home.idea1Prompt' },
-  { icon: Mic, title: 'home.start.talking', sub: 'home.start.talkingSub', prompt: 'home.idea2Prompt' },
-  { icon: MessageSquare, title: 'home.start.course', sub: 'home.start.courseSub', prompt: 'home.idea3Prompt' },
-  { icon: GraduationCap, title: 'home.start.lesson', sub: 'home.start.lessonSub', prompt: 'home.start.lessonPrompt' },
-  { icon: MessagesSquare, title: 'home.start.qa', sub: 'home.start.qaSub', prompt: 'home.start.qaPrompt' },
-  { icon: Lightbulb, title: 'home.start.explainer', sub: 'home.start.explainerSub', prompt: 'home.idea4Prompt' },
-  { icon: Repeat, title: 'home.start.series', sub: 'home.start.seriesSub', prompt: 'home.idea5Prompt' },
-  { icon: Folder, title: 'home.start.folder', sub: 'home.start.folderSub', prompt: 'home.start.folderPrompt' },
-];
 
 export { platformName };
 
@@ -109,6 +97,7 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
   }, [client]);
   const ui = useUi();
   const createOn = useCreateEnabled();
+  const experimental = useExperimental();
   const { data: hist, reload: reloadHist, requests: openReqs } = useHistory();
   const draft = useMemo(() => {
     try {
@@ -176,9 +165,7 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
       setFiles([]);
     }
   };
-  const slash = useComposerSlash(prompt, setPrompt, ta, files.length > 0);
   const submit = async (req?: { prompt: string; files: string[]; sample: boolean }) => {
-    if (!req && slash.submit()) return; // a /command, never a request
     const p = req ?? { prompt: prompt.trim(), files, sample: false };
     if (!client || busy || !(p.prompt || p.files.length)) return;
     if (!req && files.length && WEEK_WORDS.test(prompt)) return void startWeek();
@@ -310,13 +297,12 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                 e.preventDefault();
-                if (!slash.submit()) void submit();
-              } else slash.onKey(e);
+                void submit();
+              }
             }}
             rows={2}
             data-testid="composer-input"
           />
-          {slash.menu}
           {files.length > 0 && (
             <div className="files" data-testid="composer-files">
               {files.map((f) => (
@@ -352,7 +338,7 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
                     { label: t('home.addFolder'), icon: <FolderOpen className="ico" />, run: () => addFiles('folder'), testId: 'add-folder' },
                     { label: t('im.menu'), icon: <Film className="ico" />, run: () => void pickImport(), testId: 'composer-import-menu' },
                     // write a script / episodes (Create), the recorder opens from its lines
-                    ...(createOn ? [{ label: t('create.start.script'), icon: <Clapperboard className="ico" />, run: () => (location.hash = href({ name: 'create', path: ['new'] })), testId: 'composer-create' }] : []),
+                    ...(experimental ? [{ label: t('create.start.script'), icon: <Clapperboard className="ico" />, run: () => (location.hash = href({ name: 'create', path: ['new'] })), testId: 'composer-create' }] : []),
                     // the built-in recording, to see the whole way once (first run has its own card)
                     ...(firstRun ? [] : [{ label: t('sample.try'), icon: <Play className="ico" />, run: () => void trySample(), testId: 'idea-sample' }]),
                   ]);
@@ -381,7 +367,7 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
             </div>
           )}
         </div>
-        <HomeStartFrom scrollTo={startFrom} />
+        <HomeStartFrom scrollTo={startFrom} onPick={fill} />
         {!planning && files.length > 0 && !wp.plan && (
           <div className="ux-weekrow">
             <button className="ux-weekchip" onClick={() => void startWeek()} disabled={wp.busy} title={t('wp.makeHint')} data-testid="home-week">
@@ -409,7 +395,7 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
           </div>
         )}
         <HomeKeepCreating />
-        {!planning && !waitDl && (firstRun ? <FirstRunStarts onPick={(p) => fill(p)} onSample={() => void trySample()} starts={!createOn} /> : <Below fill={fill} addFile={(f) => setFiles((x) => [...new Set([...x, f])])} />)}
+        {!planning && !waitDl && (firstRun ? <FirstRunSample onSample={() => void trySample()} /> : <Below fill={fill} addFile={(f) => setFiles((x) => [...new Set([...x, f])])} />)}
       </div>
     </div>
   );
@@ -476,36 +462,20 @@ function samePlatforms(a: string[], b: string[]): boolean {
 }
 
 // ---------------------------------------------------------------- first run
-/** ``starts``: the eight starting points too - only without the Create flag (with it, the Start from row under the
- * composer is Home's one row of starts and a second grid would repeat it). */
-function FirstRunStarts({ onPick, onSample, starts }: { onPick: (prompt: string) => void; onSample: () => void; starts: boolean }) {
+/** First run: the built-in recording, to see the whole way once (the four starts sit under the composer). */
+function FirstRunSample({ onSample }: { onSample: () => void }) {
   return (
-    <>
-      <button className="card ux-start ux-sample" onClick={onSample} data-testid="home-sample">
-        <span className="ic">
-          <Play className="ico lg" />
-        </span>
-        <span>
-          <b>{t('sample.tryTitle')}</b>
-          <span className="muted">{t('sample.trySub')}</span>
-        </span>
-        <span className="sp" />
-        <span className="btn primary">{t('sample.try')}</span>
-      </button>
-    {starts && <div className="ux-starts" data-testid="home-starts">
-      {STARTS.map((s) => (
-        <button key={s.title} className="card ux-start" onClick={() => onPick(t(s.prompt))} data-testid="home-start">
-          <span className="ic">
-            <s.icon className="ico lg" />
-          </span>
-          <span>
-            <b>{t(s.title)}</b>
-            <span className="muted">{t(s.sub)}</span>
-          </span>
-        </button>
-      ))}
-    </div>}
-    </>
+    <button className="card ux-start ux-sample" onClick={onSample} data-testid="home-sample">
+      <span className="ic">
+        <Play className="ico lg" />
+      </span>
+      <span>
+        <b>{t('sample.tryTitle')}</b>
+        <span className="muted">{t('sample.trySub')}</span>
+      </span>
+      <span className="sp" />
+      <span className="btn primary">{t('sample.try')}</span>
+    </button>
   );
 }
 
@@ -728,7 +698,6 @@ export function ProjectTile({ i, onContext, note, posts }: { i: HistoryItem; onC
         <StatusPill s={s} label={label} />
       </div>
       <LiveCardLine live={i.live} />
-      <AiTag ai={i.ai} testId="project-card-ai" />
       <ArrowRight className="sr" />
     </a>
   );

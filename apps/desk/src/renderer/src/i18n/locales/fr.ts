@@ -11,6 +11,7 @@ import { agentsFr } from './agents';
 import { nleFr } from './nle';
 import { updateFr } from './update';
 import { usageFr } from './usage';
+import { pruneFr } from './prune';
 import { shareFr } from './share';
 import { qaFr } from './qa';
 import { createFr } from './create';
@@ -1518,9 +1519,9 @@ const chatEditFr: Record<keyof typeof chatEditEn, string> = {
   'ce.sug.cover': 'Choisir une meilleure image de couverture',
   'ce.sug.coverSub': 'la couverture est encore la première image',
   'ce.sug.coverPrompt': 'Choisis une nouvelle couverture',
-  'ce.placeholder': 'Dites ce qu’il faut changer, ou tapez / pour les outils',
+  'ce.placeholder': 'Dites ce qu’il faut changer',
   'ce.placeholderFx': 'Ou dites-le : « plus grand, un peu plus tard »',
-  'ce.placeholderOffline': 'Tapez / pour les outils, sans modèle',
+  'ce.placeholderOffline': 'Aucune IA connectée. Les outils marchent quand même.',
   'ce.send': 'Envoyer',
   'ce.stop': 'Arrêter',
   'ce.thinking': 'J’examine le clip…',
@@ -2041,4 +2042,4 @@ const learningStrings = {
   "learning.takeAdded": "Commentaire ajouté. Préparez la séquence quand vous le souhaitez.",
 };
 
-export const fr: Record<MessageKey, string> = { ...takeReviewFr, ...learningStrings, ...legacyFr, ...legacyFrV02, ...v04Fr, ...aiaccFr, ...publishPlatformsFr, ...chatEditFr, ...channelsFr, ...projectAiFr, ...aboutFr, ...releaseFr, ...publishBoardFr, ...publishLoopFr, ...ytApiFr, ...settingsV2Fr, ...createFr, ...pluginsFr, ...uxCoreFr, ...usageFr, ...weekPlanFr, ...shareFr, ...qaFr, ...firstRunFr, ...liteFr, ...sessionFixesFr, ...watermarkFr, ...musicFr, ...platformLengthsFr, ...voiceFr, ...archiveFr, ...autopilotFr, ...recordFr, ...fewerStepsFr, ...pickupsFr, ...studioFr, ...layoutFr, ...runFr, ...draftsFr, ...updateFr, ...composerFilesFr, ...rowActionsFr, ...purgeFr, ...projectPageFr, ...homeDashFr, ...checksFr, ...modelsFr, ...importsFr, ...goalFr, ...goalFlowFr, ...goalEditFr, ...brainFr, ...agentsFr, ...nleFr, ...taskAiFr };
+export const fr: Record<MessageKey, string> = { ...takeReviewFr, ...learningStrings, ...legacyFr, ...legacyFrV02, ...v04Fr, ...aiaccFr, ...publishPlatformsFr, ...chatEditFr, ...channelsFr, ...projectAiFr, ...aboutFr, ...releaseFr, ...publishBoardFr, ...publishLoopFr, ...ytApiFr, ...settingsV2Fr, ...createFr, ...pluginsFr, ...uxCoreFr, ...usageFr, ...weekPlanFr, ...shareFr, ...qaFr, ...firstRunFr, ...liteFr, ...sessionFixesFr, ...watermarkFr, ...musicFr, ...platformLengthsFr, ...voiceFr, ...archiveFr, ...autopilotFr, ...recordFr, ...fewerStepsFr, ...pickupsFr, ...studioFr, ...layoutFr, ...runFr, ...draftsFr, ...updateFr, ...composerFilesFr, ...rowActionsFr, ...purgeFr, ...projectPageFr, ...homeDashFr, ...checksFr, ...modelsFr, ...importsFr, ...goalFr, ...goalFlowFr, ...goalEditFr, ...brainFr, ...agentsFr, ...nleFr, ...taskAiFr, ...pruneFr };

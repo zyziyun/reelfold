@@ -6,6 +6,7 @@ import { agentsZh } from './agents';
 import { nleZh } from './nle';
 import { updateZh } from './update';
 import { usageZh } from './usage';
+import { pruneZh } from './prune';
 import { shareZh } from './share';
 import { qaZh } from './qa';
 import { createZh } from './create';
@@ -751,4 +752,4 @@ const learningStrings = {
   "learning.takeAdded": "口播已添加，可以开始整理原片与讲解顺序。",
 };
 
-export const zhCN: Record<MessageKey, string> = { ...takeReviewZh, ...learningStrings, ...legacyZh, ...legacyZhV02, ...v04Zh, ...aiaccZh, ...publishPlatformsZh, ...chatEditZh, ...channelsZh, ...projectAiZh, ...aboutZh, ...releaseZh, ...publishBoardZh, ...publishLoopZh, ...ytApiZh, ...settingsV2Zh, ...createZh, ...pluginsZh, ...uxCoreZh, ...usageZh, ...weekPlanZh, ...shareZh, ...qaZh, ...firstRunZh, ...liteZh, ...sessionFixesZh, ...watermarkZh, ...musicZh, ...platformLengthsZh, ...voiceZh, ...archiveZh, ...autopilotZh, ...recordZh, ...fewerStepsZh, ...pickupsZh, ...studioZh, ...layoutZh, ...runZh, ...draftsZh, ...updateZh, ...composerFilesZh, ...rowActionsZh, ...purgeZh, ...projectPageZh, ...homeDashZh, ...checksZh, ...modelsZh, ...importsZh, ...goalZh, ...goalFlowZh, ...goalEditZh, ...brainZh, ...agentsZh, ...nleZh, ...taskAiZh };
+export const zhCN: Record<MessageKey, string> = { ...takeReviewZh, ...learningStrings, ...legacyZh, ...legacyZhV02, ...v04Zh, ...aiaccZh, ...publishPlatformsZh, ...chatEditZh, ...channelsZh, ...projectAiZh, ...aboutZh, ...releaseZh, ...publishBoardZh, ...publishLoopZh, ...ytApiZh, ...settingsV2Zh, ...createZh, ...pluginsZh, ...uxCoreZh, ...usageZh, ...weekPlanZh, ...shareZh, ...qaZh, ...firstRunZh, ...liteZh, ...sessionFixesZh, ...watermarkZh, ...musicZh, ...platformLengthsZh, ...voiceZh, ...archiveZh, ...autopilotZh, ...recordZh, ...fewerStepsZh, ...pickupsZh, ...studioZh, ...layoutZh, ...runZh, ...draftsZh, ...updateZh, ...composerFilesZh, ...rowActionsZh, ...purgeZh, ...projectPageZh, ...homeDashZh, ...checksZh, ...modelsZh, ...importsZh, ...goalZh, ...goalFlowZh, ...goalEditZh, ...brainZh, ...agentsZh, ...nleZh, ...taskAiZh, ...pruneZh };

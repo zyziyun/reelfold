@@ -13,7 +13,7 @@ import { useEngine } from '../lib/engine';
 import { useHistory } from '../lib/history';
 import { keyHint } from '../lib/keys';
 import { href } from '../lib/router';
-import { useCreateEnabled } from '../create/flag';
+import { useCreateEnabled, useExperimental } from '../create/flag';
 import { useWeekPlan } from '../weekplan/useWeekPlan';
 import { PlatformChip } from './Home';
 import { ManyToggle } from './ManyToggle';
@@ -21,7 +21,6 @@ import { useAi } from '../lib/ai';
 import { cleanAi, effectiveAi } from '../../../shared/projectAi';
 import { errText } from './msg';
 import { useUi } from './ui';
-import { useComposerSlash } from './ComposerSlash';
 import { openImport, pickImport, useImportHint } from './imports/Import';
 
 const base = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
@@ -45,6 +44,7 @@ export function Composer({ compact = false, autoFocus = false, onSent, onClose }
   const ui = useUi();
   const { reload: reloadHist } = useHistory();
   const createOn = useCreateEnabled();
+  const experimental = useExperimental();
   const wp = useWeekPlan();
   const draft = (() => {
     try {
@@ -136,9 +136,7 @@ export function Composer({ compact = false, autoFocus = false, onSent, onClose }
       setBusy(false);
     }
   };
-  const slash = useComposerSlash(prompt, setPrompt, ta, files.length > 0);
   const submit = () => {
-    if (slash.submit()) return;
     void send({ prompt: prompt.trim(), files });
   };
   const sample = async () => {
@@ -176,7 +174,7 @@ export function Composer({ compact = false, autoFocus = false, onSent, onClose }
       { label: t('home.addFolder'), icon: <FolderOpen className="ico" />, run: () => addFiles('folder'), testId: 'add-folder' },
       { label: t('im.menu'), icon: <Film className="ico" />, run: () => void pickImport(), testId: 'composer-import-menu' },
       ...(files.length ? [{ label: t('wp.make'), icon: <CalendarDays className="ico" />, run: () => void wp.actions.start(files, prompt.trim()).then((ok) => ok && (setPrompt(''), setFiles([]))), testId: 'composer-week' }] : []),
-      ...(createOn ? [{ label: t('create.start.script'), icon: <Clapperboard className="ico" />, run: () => (location.hash = href({ name: 'create', path: ['new'] })), testId: 'composer-create' }] : []),
+      ...(experimental ? [{ label: t('create.start.script'), icon: <Clapperboard className="ico" />, run: () => (location.hash = href({ name: 'create', path: ['new'] })), testId: 'composer-create' }] : []),
       { label: t('sample.try'), icon: <Play className="ico" />, run: () => void sample(), testId: 'composer-sample' },
     ]);
   };
@@ -201,7 +199,7 @@ export function Composer({ compact = false, autoFocus = false, onSent, onClose }
           if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
             e.preventDefault();
             submit();
-          } else slash.onKey(e);
+          }
           if (e.key === 'Escape' && onClose) {
             e.stopPropagation();
             onClose();
@@ -210,7 +208,6 @@ export function Composer({ compact = false, autoFocus = false, onSent, onClose }
         rows={2}
         data-testid="composer-input"
       />
-      {slash.menu}
       {files.length > 0 && <AttachedFiles files={files} onChange={setFiles} />}
       {importHint && (
         <div className="ux-import-hint" data-testid="composer-import-hint">
