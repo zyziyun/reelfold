@@ -251,6 +251,8 @@ def run_prep(ctx):
     env = {"PLATFORM": (list(p.get("platforms") or ["xiaohongshu:full"])[0]).split(":")[0]}
     if o.get("prompt"):
         env["PROMPT"] = str(o["prompt"])
+    if o.get("language"):                       # the plan's language: never the persona default of the ASR
+        env["LANGUAGE"] = str(o["language"])
     if _th(ctx.spec).get("orient"):
         env["ORIENT"] = _th(ctx.spec)["orient"]
     _run(_py("prep_sources.py", ctx.dir, p["source"]), ctx.dir, "prep_sources.log", env)

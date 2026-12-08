@@ -533,6 +533,16 @@ def speech_end(wav, frame_s=0.03, win_s=0.6, floor=0.01):
     return round(float((idx[-1] + m) * frame_s), 2) if len(idx) else None
 
 
+def _heard(segs, dur):
+    """The segments that stay once whisper's inventions are dropped (``drop_hallucinations``): a forced wrong
+    language can "cover" a take to its end with invented text that the filter removes afterwards."""
+    try:
+        return drop_hallucinations(dict(segments=json.loads(json.dumps(segs)), text="", words=[]),
+                                   duration=dur)["segments"]
+    except Exception:  # noqa: BLE001 - a hint only
+        return segs
+
+
 def coverage(segs, end):
     """How much of the sounding audio a transcript covers -> {speech_end, transcribed_end, missing_s}: missing_s > 0
     when the last words end more than max(5 s, 10 %) before the sound does (a dropped tail)."""
@@ -786,7 +796,7 @@ def transcribe(path, language=None, prompt=None, word_timestamps=True, model=Non
                 alt = _RUN[be](wav, language, prompt, word_timestamps, model, hst, greedy=True)
                 if loop_score(alt) < loop_score(segs):
                     segs = alt
-            cover = coverage(segs, speech_end(wav))
+            cover = coverage(_heard(segs, dur), speech_end(wav))
             if forced and cover["missing_s"] > 0:
                 # A forced language that is not the one spoken: whisper translates into it, invents text and stops
                 # early (an English take forced to zh lost its last 28 s). Hear the language and decode again.
@@ -794,7 +804,7 @@ def transcribe(path, language=None, prompt=None, word_timestamps=True, model=Non
                 if heard and heard != language:
                     _PROGRESS = None
                     alt = _RUN[be](wav, heard, prompt, word_timestamps, model, hst)
-                    alt_cover = coverage(alt, cover["speech_end"])
+                    alt_cover = coverage(_heard(alt, dur), cover["speech_end"])
                     if alt_cover["missing_s"] < cover["missing_s"]:
                         cover = dict(alt_cover, forced=language, heard=heard)
                         segs, language = alt, heard

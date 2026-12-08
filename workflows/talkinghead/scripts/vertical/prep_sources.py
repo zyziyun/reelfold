@@ -93,11 +93,13 @@ def main(argv):
     work, clips = argv[0], argv[1:]
     os.makedirs(work, exist_ok=True)
     prompt = os.environ.get("PROMPT")
+    language = os.environ.get("LANGUAGE")
     for i, src in enumerate(clips, 1):
         sdr, wav = os.path.join(work, f"sdr{i}.mp4"), os.path.join(work, f"a{i}.wav")
         prep(src, sdr, wav, os.environ.get("TONEMAP") or "auto")
         subprocess.run([sys.executable, os.path.join(HERE, "..", "asr.py"), wav, os.path.join(work, f"a{i}.json"),
-                        *(["--prompt", prompt] if prompt else [])], check=True)
+                        *(["--prompt", prompt] if prompt else []), *(["--language", language] if language else [])],
+                       check=True)
     return 0
 
 
