@@ -138,7 +138,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   // every other split of the page: the player column, the AI conversation's width, the editor's info above the chat
   const [bodyRef, body] = useBox<HTMLDivElement>();
   const [rightRef, rightBox] = useBox<HTMLDivElement>();
-  const playerPane = usePane('studio.player', body.w ? body.w - 1 - RIGHT_MIN : undefined);
+  const playerPane = usePane('studio.player', body.w ? body.w - 1 - RIGHT_MIN : undefined, body.w || undefined);
   const aiPane = usePane('studio.ai', body.w ? body.w - 160 : undefined);
   const infoPane = usePane('editor.info', rightBox.h ? rightBox.h - 220 : undefined);
   const leftCol = useRef<HTMLElement | null>(null);

@@ -1,7 +1,7 @@
 // Every split can be resized (studio-polish): sizes stay inside min / max and the room the window leaves, a drag far
 // past the min folds a pane that can fold, the keyboard steps on a focused divider, the sizes saved on this Mac.
 import { describe, expect, it } from 'vitest';
-import { BIG_STEP, FOLD_PAST, PANES, STEP, clampSize, dragTo, keyTo, loadPane, loadPanes, savePane, type PaneSpec } from '../../src/renderer/src/lib/panes';
+import { BIG_STEP, FOLD_PAST, PANES, STEP, clampSize, defaultSize, dragTo, forgetPane, keyTo, loadPane, loadPanes, savePane, type PaneSpec } from '../../src/renderer/src/lib/panes';
 
 const spec: PaneSpec = { def: 300, min: 232, max: 480, collapsible: true };
 const fixed: PaneSpec = { def: 380, min: 280, max: 720 };
@@ -86,5 +86,24 @@ describe('saved sizes', () => {
     expect(loadPane('studio.ai', bad)).toEqual({ size: 400, collapsed: false });
     const s = store({ 'ui.panes': JSON.stringify({ 'studio.list': { size: 99999 }, 'studio.player': { size: 10, collapsed: true }, junk: { size: 1 } }) });
     expect(loadPanes(s)).toEqual({ 'studio.list': { size: 480, collapsed: false }, 'studio.player': { size: 280, collapsed: false } });
+  });
+});
+
+describe('window-relative defaults (UX judge r2)', () => {
+  it('the player column: max(380, 32 % of the page body), up to 900', () => {
+    const p = PANES['studio.player'];
+    expect(defaultSize(p)).toBe(380);
+    expect(defaultSize(p, 1000)).toBe(380);
+    expect(defaultSize(p, 1484)).toBe(475);
+    expect(clampSize(defaultSize(p, 3500), p)).toBe(900);
+    expect(defaultSize(PANES['studio.list'], 2000)).toBe(300); // no share: its fixed default
+  });
+  it('the project chat starts folded; a size she chose is forgotten on reset', () => {
+    expect(loadPane('project.chat', store())).toEqual({ size: 380, collapsed: true });
+    const s = store();
+    savePane('studio.player', { size: 520, collapsed: false }, s);
+    savePane('studio.list', { size: 320, collapsed: false }, s);
+    forgetPane('studio.player', s);
+    expect(loadPanes(s)).toEqual({ 'studio.list': { size: 320, collapsed: false } });
   });
 });

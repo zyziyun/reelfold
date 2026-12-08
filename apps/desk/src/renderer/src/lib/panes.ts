@@ -13,6 +13,8 @@ export interface PaneSpec {
   collapsible?: boolean;
   /** starts folded until she opens it (the run page's engine log: details, not the page) */
   folded?: boolean;
+  /** the size when nothing was chosen grows with the room it sits in: max(def, share x that width) */
+  share?: number;
 }
 
 export interface PaneState {
@@ -31,7 +33,7 @@ export const PANES = {
   /** the Studio's list of every video (left) */
   'studio.list': { def: 300, min: 232, max: 480, collapsible: true },
   /** the clip page's player / cover / captions / versions column */
-  'studio.player': { def: 380, min: 280, max: 720 },
+  'studio.player': { def: 380, min: 280, max: 900, share: 0.32 },
   /** the AI conversation over the clip page's right side */
   'studio.ai': { def: 440, min: 320, max: 760 },
   /** the editor's clip info above the chat (its height) */
@@ -41,7 +43,7 @@ export const PANES = {
   /** the run page's live pane beside the story (its width) */
   'run.side': { def: 560, min: 360, max: 1400, collapsible: true, folded: true },
   /** the project chat beside a project's page (running, ready, details) */
-  'project.chat': { def: 380, min: 300, max: 680, collapsible: true },
+  'project.chat': { def: 380, min: 300, max: 680, collapsible: true, folded: true },
 } satisfies Record<string, PaneSpec>;
 export type PaneId = keyof typeof PANES;
 
@@ -50,6 +52,11 @@ export function clampSize(v: number, spec: Pick<PaneSpec, 'min' | 'max'>, room?:
   const hi = Math.max(spec.min, Math.min(spec.max, room ?? Infinity));
   const x = Number.isFinite(v) ? v : spec.min;
   return Math.min(hi, Math.max(spec.min, x)); // not rounded: the editor's split is a share of its height
+}
+
+/** the size when she has not chosen one: `def`, or a share of `basis` (the width the pane sits in) when larger */
+export function defaultSize(spec: PaneSpec, basis?: number): number {
+  return spec.share && basis && basis > 0 ? Math.max(spec.def, Math.round(spec.share * basis)) : spec.def;
 }
 
 /** where a drag lands: `start` + how far the pointer moved (signed: +1 when moving right / down grows the pane).
@@ -113,28 +120,53 @@ export function savePane(id: PaneId, st: PaneState, store: Store = localStorage)
   store.setItem(KEY, JSON.stringify(all));
 }
 
-/** one pane's size + folded state, saved as it changes; `room` caps the size to what the window leaves */
-export function usePane(id: PaneId, room?: number) {
+export function forgetPane(id: PaneId, store: Store = localStorage) {
+  try {
+    const v: unknown = JSON.parse(store.getItem(KEY) ?? '{}');
+    if (!v || typeof v !== 'object' || Array.isArray(v) || !(id in v)) return;
+    const all = { ...(v as Record<string, PaneState>) };
+    delete all[id];
+    store.setItem(KEY, JSON.stringify(all));
+  } catch {
+    /* nothing saved */
+  }
+}
+
+/** one pane's size + folded state, saved as it changes; `room` caps the size to what the window leaves; `basis` (the
+ * width the pane sits in) sizes a pane with a `share` until she drags it (her size is kept; double-click forgets it) */
+export function usePane(id: PaneId, room?: number, basis?: number) {
   const spec: PaneSpec = PANES[id];
-  const [st, setSt] = useState<PaneState>(() => loadPane(id));
+  // `chosen`: she sized it (saved); otherwise the default follows the window
+  const [st, setSt] = useState<PaneState & { chosen: boolean }>(() => {
+    const saved = loadPanes()[id];
+    return saved ? { ...saved, chosen: true } : { ...loadPane(id), chosen: false };
+  });
   const first = useRef(true);
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
-    savePane(id, st);
+    if (st.chosen) savePane(id, st);
+    else forgetPane(id);
   }, [id, st]);
   // another window / tab of the same profile changed it
   useEffect(() => {
-    const on = (e: StorageEvent) => e.key === KEY && setSt(loadPane(id));
+    const on = (e: StorageEvent) => {
+      if (e.key !== KEY) return;
+      const saved = loadPanes()[id];
+      setSt(saved ? { ...saved, chosen: true } : { ...loadPane(id), chosen: false });
+    };
     window.addEventListener('storage', on);
     return () => window.removeEventListener('storage', on);
   }, [id]);
-  const set = useCallback((n: PaneState) => setSt((o) => (o.size === n.size && o.collapsed === n.collapsed ? o : n)), []);
-  const reset = useCallback(() => setSt({ size: spec.def, collapsed: false }), [spec.def]);
-  const toggle = useCallback(() => setSt((o) => ({ ...o, collapsed: !o.collapsed })), []);
-  return { spec, size: clampSize(st.size, spec, room), saved: st.size, collapsed: !!spec.collapsible && st.collapsed, set, reset, toggle };
+  const def = defaultSize(spec, basis);
+  const size = st.chosen ? st.size : def;
+  const set = useCallback((n: PaneState) => setSt((o) => (o.chosen && o.size === n.size && o.collapsed === n.collapsed ? o : { ...n, chosen: true })), []);
+  const reset = useCallback(() => setSt({ size: spec.def, collapsed: false, chosen: false }), [spec.def]);
+  // folding / opening is her choice (kept); the size stays what it showed
+  const toggle = useCallback(() => setSt((o) => ({ size: o.chosen ? o.size : def, collapsed: !o.collapsed, chosen: true })), [def]);
+  return { spec, size: clampSize(size, spec, room), saved: size, collapsed: !!spec.collapsible && st.collapsed, set, reset, toggle };
 }
 
 /** an element's live size (ResizeObserver) */

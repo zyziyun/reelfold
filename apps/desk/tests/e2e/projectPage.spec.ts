@@ -120,7 +120,10 @@ test('the details page: Ready to post, 1 clip, the chat beside it; a version ope
   const card = page.locator('[data-testid=clip-card][data-clip=main]');
   await expect(card).toHaveAttribute('data-state', 'done');
   await expect(card.locator('img')).toBeVisible();
-  // the chat is back on Details
+  // the chat is on Details, folded to its edge until she opens it (UX judge r2: the page gets the room)
+  await expect(page.getByTestId('project-chat-open')).toBeVisible();
+  await expect(page.locator(CHAT)).toHaveCount(0);
+  await page.getByTestId('project-chat-open').click();
   await expect(page.locator(CHAT)).toBeVisible();
   await expect(page.getByTestId('project-chat-split')).toBeVisible();
   // "how it was made": the pieces, folded once it is done
@@ -151,7 +154,10 @@ test('while a vlog is made its pieces show up as they appear; the chat pauses it
   await expect(pr).toHaveAttribute('data-group', 'run', { timeout: 60000 });
   await expect(pr).toContainText('Not started');
   await pr.click();
-  await expect(page.locator(CHAT)).toBeVisible({ timeout: 30000 }); // not started yet: the chat is there
+  // not started yet: the chat is there (opened on Details above, which is kept; folded by default)
+  await expect(page.locator(`${CHAT}, [data-testid=project-chat-open]`).first()).toBeVisible({ timeout: 30000 });
+  if (await page.getByTestId('project-chat-open').count()) await page.getByTestId('project-chat-open').click();
+  await expect(page.locator(CHAT)).toBeVisible();
   await api(`/api/history/item/${fresh}/resume`, {});
   // the run page: its pieces in recipe order, updating while it runs
   const run = page.locator('[data-testid=hub-project][data-run=project]');
