@@ -3,7 +3,7 @@
 
 export const uxCoreEn = {
   // ---------------------------------------------------------------- Home
-  'home.placeholderDrop': 'Describe it, or drop videos, recordings, slides — even a whole folder.',
+  'home.placeholderDrop': 'Describe it, or drop videos, recordings, slides, even a whole folder.',
   'home.titleFirst': 'What do you want to make?',
   'home.firstLead': 'Describe it in a sentence. Reelfold plans it, runs it, and only asks you when something needs a human.',
   'home.placeholderFirst': "Describe what you want, e.g. “Cut this 1-hour talk into 5 TikTok clips, about a minute each.”",
@@ -188,7 +188,7 @@ export const uxCoreEn = {
 };
 
 export const uxCoreZh: Record<keyof typeof uxCoreEn, string> = {
-  'home.placeholderDrop': '说说想做什么，或者把视频、录音、幻灯片拖进来——整个文件夹也行。',
+  'home.placeholderDrop': '说说想做什么，或者把视频、录音、幻灯片拖进来，整个文件夹也行。',
   'home.titleFirst': '你想做什么？',
   'home.firstLead': '用一句话说清楚。千剪来规划、来跑，只有需要人决定时才来问你。',
   'home.placeholderFirst': "说说你想要什么，比如「把这段 1 小时的分享剪成 5 条小红书，每条一分钟左右」",
@@ -370,7 +370,7 @@ export const uxCoreZh: Record<keyof typeof uxCoreEn, string> = {
 };
 
 export const uxCoreFr: Record<keyof typeof uxCoreEn, string> = {
-  'home.placeholderDrop': 'Décrivez-le, ou déposez vidéos, enregistrements, diapos — même un dossier entier.',
+  'home.placeholderDrop': 'Décrivez-le, ou déposez vidéos, enregistrements, diapos, même un dossier entier.',
   'home.titleFirst': 'Que voulez-vous créer ?',
   'home.firstLead': 'Décrivez-le en une phrase. Reelfold planifie, exécute et ne vous sollicite que quand une décision humaine est nécessaire.',
   'home.placeholderFirst': "Décrivez ce que vous voulez, p. ex. « Découpe cette conférence d’une heure en 5 clips TikTok d’environ une minute. »",

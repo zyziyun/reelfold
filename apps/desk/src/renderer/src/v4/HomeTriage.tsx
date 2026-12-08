@@ -411,10 +411,10 @@ export function HomeRunning({ cards, waiting, goals = [] }: { cards: RunCardMode
         <HomeGoal key={g.id} g={g} />
       ))}
       {cards.length > 0 && (
-        <div className="ux-runs">
-          {cards.slice(0, 3).map((c) => (
+        <div className="ux-runs ux-tilegrid">
+          {cards.slice(0, 6).map((c) => (
             <a key={c.key} className="card ux-run" href={c.href} data-testid="live-row" data-key={c.key}>
-              <Thumb src={c.thumb} className="ux-runth" />
+              <Thumb src={c.thumb} ratio="9/16" className="ux-runth" />
               <div className="tx">
                 <div className="row1">
                   <b className="clamp1">{c.title}</b>

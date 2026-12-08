@@ -361,10 +361,12 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
               <PlatformChip value={platforms} onChange={savePlatforms} saved={savedPf} onMakeDefault={makeDefault} />
               <ManyToggle on={many} onChange={setMany} />
               <span className="sp" />
-              <span className="ux-kbdhint" aria-hidden>{keyHint('⌘↵')}</span>
               <button className={`btn lg ux-make ${ready ? 'primary' : ''}`} disabled={busy || !ready || !!waitDl} onClick={() => void submit()} data-testid="make-plan">
                 <Sparkles className="ico" />
                 {auto ? t('home.submitAuto') : t('home.submit')}
+                <kbd className="ux-kbdin" aria-hidden>
+                  {keyHint('⌘↵')}
+                </kbd>
               </button>
             </div>
           )}
@@ -606,14 +608,14 @@ function HomeReady({ tiles, studio }: { tiles: ReadyTileModel[]; studio: boolean
           {t('home.readyAll')} <ArrowRight className="ico" />
         </a>
       </div>
-      <div className="ux-runs">
-        {tiles.slice(0, 3).map((x) => (
+      <div className="ux-runs ux-tilegrid">
+        {tiles.slice(0, 6).map((x) => (
           <a key={x.key} className="card ux-run" href={x.href} data-testid="home-ready-tile" data-key={x.key}>
-            <Thumb src={x.thumb} className="ux-runth" />
+            <Thumb src={x.thumb} ratio="9/16" className="ux-runth" />
             <div className="tx">
               <b className="clamp1">{x.title}</b>
               <span className="muted clamp1">{[x.duration ? fmtClock(x.duration) : null, t('home.readyLine')].filter(Boolean).join(' · ')}</span>
-              <span className={`btn sm ${x.publish ? 'primary' : ''} ux-readygo`} data-testid="home-ready-action" data-action={x.publish ? 'publish' : 'review'}>
+              <span className={`btn ${x.publish ? 'primary' : ''} ux-readygo`} data-testid="home-ready-action" data-action={x.publish ? 'publish' : 'review'}>
                 {t(x.publish ? 'home.readyPublish' : 'home.readyReview')}
               </span>
             </div>

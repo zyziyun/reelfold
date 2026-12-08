@@ -484,3 +484,20 @@ a.pb-cliplink:hover { text-decoration: underline; }
 .ux-home > .pg { position: relative; z-index: 1; }
 .empty { position: relative; overflow: hidden; isolation: isolate; }
 .empty > :not(.art-band) { position: relative; z-index: 1; }
+
+/* ---------------------------------------------------------------- Home (warm notebook): wide column, tile grids */
+.ux-home .pg { max-width: min(1200px, 72vw); }
+.ux-startfrom { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.ux-startfrom::-webkit-scrollbar { display: none; }
+/* composer toolbar: one size for every control in the row */
+.ux-composer .foot .btn.sm, .ux-composer .foot .ux-pfchip { height: var(--h-md); padding: 0 12px; border-radius: var(--r-md); font-size: var(--fs-14); }
+.ux-composer .foot .ux-pfchip { padding-left: 8px; }
+.ux-make .ux-kbdin { margin-left: 4px; padding: 0 6px; border-radius: var(--r-sm); background: var(--black-a3); color: inherit; font-family: var(--font-mono); font-size: var(--fs-12); line-height: 20px; opacity: 0.8; }
+.ux-make:disabled .ux-kbdin { background: transparent; }
+/* Ready to post / Running: 9:16 thumbnails, more columns as the window grows */
+.ux-runs.ux-tilegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(152px, 1fr)); gap: 16px; }
+.ux-tilegrid .ux-run { flex-direction: column; align-items: stretch; gap: 0; padding: 0; overflow: hidden; }
+.ux-tilegrid .ux-runth { width: 100% !important; border-radius: 0; }
+.ux-tilegrid .ux-run .tx { padding: 12px; gap: 6px; }
+.ux-tilegrid .ux-run .ux-readygo { align-self: stretch; justify-content: center; margin-top: 4px; }
+.ux-tilegrid .ux-run .row1.muted { flex-wrap: wrap; row-gap: 4px; }
