@@ -40,7 +40,7 @@ type Doc = { files: { path: string; aspect: string }[]; exports: { target: strin
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async () => {
-  test.setTimeout(300000);
+  test.setTimeout(900000); // two real vlogs are made first: minutes on a busy machine
   const env: NodeJS.ProcessEnv = { ...process.env, ...engineEnv, PYTHONPATH: path.join(REPO, 'lib') };
   for (const k of ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'VSTUDIO_PERSONA']) delete env[k];
   const out = execFileSync(process.env.DESK_PYTHON || 'python3', [path.join(import.meta.dirname, 'fixture/vlog_lang_pair.py'), tmp, path.join(tmp, 'profile', 'engine-data')], { env, encoding: 'utf8' });
