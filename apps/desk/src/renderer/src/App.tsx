@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Calendar, Home as HomeIcon, LayoutGrid, Settings as SettingsIcon } from 'lucide-react';
+import { BarChart3, Calendar, Home as HomeIcon, LayoutGrid, Settings as SettingsIcon } from 'lucide-react';
 import type { SettingsMsg } from '../../shared/deskApi';
 import { AssetsBanner } from './components/assets';
 import { UpdatePill, UpdateProvider } from './components/update';
@@ -8,21 +8,13 @@ import { getLang, normalizeLang, setLang, t, type MessageKey } from './i18n';
 import { EngineProvider, useEngine } from './lib/engine';
 import { HistoryProvider, useHistory } from './lib/history';
 import { InboxProvider, useInbox } from './lib/inbox';
-import { agencyMode, setPrefs } from './lib/prefs';
+import { setPrefs } from './lib/prefs';
 import { trackUsage } from './lib/usage';
 import { href, useRoute, type Route } from './lib/router';
 import { PostNow } from './publish/PostNow';
-import { Board } from './screens/Board';
-import { ClientDetail } from './screens/ClientDetail';
-import { Clients } from './screens/Clients';
-import { Deliver } from './screens/Deliver';
 import { FirstRun } from './screens/FirstRun';
 import { UsageAsk } from './components/UsageConsent';
-import { JobDetail } from './screens/JobDetail';
-import { Metrics } from './screens/Metrics';
-import { NewBatch } from './screens/NewBatch';
 import { Publish } from './screens/Publish';
-import { Review } from './screens/Review';
 import { rememberNonSettings, SettingsShell } from './settings/SettingsShell';
 import { applyTheme, type AccentName, type ThemeName } from './theme/tokens';
 import { CalendarScreen } from './v4/Calendar';
@@ -33,6 +25,7 @@ import { InboxScreen } from './v4/Inbox';
 import { OutputEditor } from './v4/OutputEditor';
 import { Project } from './v4/Project';
 import { Projects } from './v4/Projects';
+import { Numbers } from './v4/Numbers';
 import { UiProvider } from './v4/ui';
 import { SupportLayer } from './support/Support';
 import { ImportHost } from './v4/imports/Import';
@@ -98,13 +91,13 @@ function Shell({ onSettings }: { onSettings: (s: SettingsMsg) => void }) {
   const running = live.filter((i) => i.live?.state === 'running').length;
   const nIn = inbox.items.length;
   useEffect(() => rememberNonSettings(location.hash), [r]);
-  const inProject = r.name === 'project' || r.name === 'clip' || r.name === 'board' || r.name === 'job' || r.name === 'deliver' || r.name === 'review';
+  const inProject = r.name === 'project' || r.name === 'clip';
   const nav = (to: Route, key: MessageKey, on: boolean, icon: React.ReactNode, testId: string, count?: React.ReactNode) => (
     <NavLink to={to} on={on} icon={icon} label={t(key)} count={count} testId={testId} />
   );
   if (r.name === 'focus') return <Focus key={r.id} id={r.id} />;
   // Settings has its own sub-nav in place of the app sidebar
-  if (r.name === 'settings' || r.name === 'aiAccounts' || ((r.name === 'clients' || r.name === 'client') && !agencyMode()))
+  if (r.name === 'settings' || r.name === 'aiAccounts')
     return <SettingsShell section={r.name === 'aiAccounts' ? 'ai' : r.name === 'settings' ? r.section ?? 'general' : 'general'} sub={r.name === 'aiAccounts' ? r.focus : r.name === 'settings' ? r.sub : undefined} onChange={onSettings} />;
   return (
     <div className={`v4 app ${r.name === 'clip' || r.name === 'studio' ? 'rail' : ''}`}>
@@ -120,7 +113,7 @@ function Shell({ onSettings }: { onSettings: (s: SettingsMsg) => void }) {
             pages (#/create/...) live under it. One list for every video: it opens on Needs you while something
             waits for her (the badge says how many), else on everything (the Inbox is that list's filter; without the
             Studio the item opens All projects and #/inbox stays the Inbox page) */}
-        {nav({ name: 'home' }, 'nav.home', r.name === 'home' || r.name === 'new' || r.name === 'create', <HomeIcon className="ico" />, 'nav-home')}
+        {nav({ name: 'home' }, 'nav.home', r.name === 'home' || r.name === 'create', <HomeIcon className="ico" />, 'nav-home')}
         {nav(
           studioOn && nIn > 0 ? { name: 'inbox' } : { name: 'projects' },
           'nav.projects',
@@ -129,10 +122,11 @@ function Shell({ onSettings }: { onSettings: (s: SettingsMsg) => void }) {
           'nav-projects',
           nIn > 0 ? <span className="count you" data-testid="inbox-badge">{nIn}</span> : running > 0 ? <span className="count run" data-testid="running-badge">{running}</span> : null,
         )}
-        {nav({ name: 'calendar' }, 'nav.publishTop', r.name === 'calendar' || r.name === 'publish' || r.name === 'metrics' || r.name === 'channels' || r.name === 'postNow', <Calendar className="ico" />, 'nav-publish')}
+        {nav({ name: 'calendar' }, 'nav.publishTop', r.name === 'calendar' || r.name === 'publish' || r.name === 'channels' || r.name === 'postNow', <Calendar className="ico" />, 'nav-publish')}
+        {nav({ name: 'numbers' }, 'nav.numbers', r.name === 'numbers', <BarChart3 className="ico" />, 'nav-numbers')}
         <div className="grow" />
         <UpdatePill />
-        {nav({ name: 'settings' }, 'nav.settings', r.name === 'clients' || r.name === 'client', <SettingsIcon className="ico" />, 'nav-settings')}
+        {nav({ name: 'settings' }, 'nav.settings', false, <SettingsIcon className="ico" />, 'nav-settings')}
         <div className="eng" data-testid="engine-status" data-mode={error ? 'down' : (info?.mode ?? 'starting')}>
           {error ? (
             <>
@@ -190,28 +184,14 @@ function Screen({ r, onSettings }: { r: Route; onSettings: (s: SettingsMsg) => v
       return <OutputEditor key={r.id + r.clip} id={r.id} clip={r.clip} />;
     case 'calendar':
       return <CalendarScreen />;
-    case 'new':
-      return <NewBatch />;
-    case 'board':
-      return <Board key={r.batch} batch={r.batch} />;
-    case 'review':
-      return <Review key={r.batch} batch={r.batch} />;
-    case 'job':
-      return <JobDetail key={r.batch + r.job} batch={r.batch} job={r.job} />;
     case 'publish':
       return <Publish key={r.batch} batch={r.batch} />;
-    case 'deliver':
-      return <Deliver key={r.batch} batch={r.batch} />;
-    case 'clients':
-      return <Clients />;
-    case 'client':
-      return <ClientDetail key={r.slug} slug={r.slug} />;
     case 'channels':
       return <Channels />;
     case 'postNow':
       return <PostNow key={r.id} id={r.id} />;
-    case 'metrics':
-      return <Metrics />;
+    case 'numbers':
+      return <Numbers />;
     case 'welcome':
       return <WelcomeAgain onDone={onSettings} />;
     case 'create':

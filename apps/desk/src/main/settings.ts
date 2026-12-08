@@ -26,8 +26,9 @@ export interface Settings {
   aiRoutes?: AiRoutes;
   /** publishing accounts: "<adapterId>/<label>" -> display name, default post times, last seen login state */
   channels?: Record<string, ChannelPrefs>;
-  /** 「我在帮别人做视频」: shows clients (filter in 全部项目, client field, delivery). Off: everything is her own. */
-  agencyMode?: boolean;
+  /** Settings › Advanced › Experimental: the AI-generated series formats on Home (off by default). The old
+   * 「我在帮别人做视频」 agencyMode key is dropped on load: the client screens are gone, client data stays in the engine. */
+  experimental?: boolean;
   /** the clip editor's chat: AI edits wait for her Apply (default off: they apply at once, with Undo) */
   askAiEdits?: boolean;
   /** new projects from Home run on autopilot (the engine plans, decides and finishes them; default) - false: the
@@ -56,7 +57,7 @@ export interface Settings {
   crashReportsAuto?: boolean;
 }
 
-const DEFAULTS: Settings = { lang: 'en', accent: 'teal', theme: 'studio-dark', accounts: {}, channels: {}, agencyMode: false, autopilot: true, createPage: true, createLocalGen: false, defaultPlatforms: ['tiktok', 'youtube-shorts'], cleanupDays: 0 };
+const DEFAULTS: Settings = { lang: 'en', accent: 'teal', theme: 'studio-dark', accounts: {}, channels: {}, experimental: false, autopilot: true, createPage: true, createLocalGen: false, defaultPlatforms: ['tiktok', 'youtube-shorts'], cleanupDays: 0 };
 
 export class SettingsStore {
   private file: string;
@@ -68,6 +69,7 @@ export class SettingsStore {
     try {
       const raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
       if (raw && typeof raw === 'object') this.data = { ...DEFAULTS, ...raw, accounts: { ...(raw.accounts ?? {}) }, channels: { ...(raw.channels ?? {}) } };
+      delete (this.data as { agencyMode?: boolean }).agencyMode; // retired with the client screens
       if ((this.data.lang as string) === 'zh') this.data.lang = 'zh-CN'; // pre-v0.4 code
       if (/^fr([-_]|$)/.test(this.data.lang as string)) this.data.lang = 'fr';
       if (!['en', 'zh-CN', 'fr'].includes(this.data.lang)) this.data.lang = 'en';

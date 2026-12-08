@@ -1,7 +1,6 @@
 // Project page (adapts to the type): title -> one line -> the clips (one card per clip: cover, length, size
 // versions, caption) -> tabs 成片 / (审片 / 交付) / 修改记录 / 素材和文件 -> details folded. Right: 「让 AI 改」.
 // Plain work folders show their in-progress clips and refresh live (fs watch + a 5 s timer while running).
-import { ProjectAiChip } from './AiPick';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArchiveRestore, ArrowLeft, CalendarPlus, Clapperboard, Copy, FolderOpen, Maximize2, Play, Share2, Undo2, Wand2 } from 'lucide-react';
 import type { HistoryDetail } from '../../../shared/v02';
@@ -32,6 +31,7 @@ import { ShareButton, ShareDialog } from './ShareDialog';
 import { NleDialog } from './NleDialog';
 import { emsg, errText } from './msg';
 import { useUi, type Ui } from './ui';
+import { trackUsage } from '../lib/usage';
 
 export function nextSlots(n: number, taken: string[], hour = '19:00', from = new Date()): string[] {
   const out: string[] = [];
@@ -188,7 +188,7 @@ export function Project({ id, tab: asked }: { id: string; tab: ProjectTab }) {
   const tabs: [ProjectTab, string, number | null][] = [
     ['clips', t('project.tab.clips'), clips.length || null],
     ...(isBatch && item?.openable ? ([['review', t('project.tab.review'), (review ? Number(review.params.n) : 0) + others.length || null]] as [ProjectTab, string, number | null][]) : []),
-    // the delivery package screen is batch-only ("unknown batch" for a project): projects go out from Publish
+    // the delivery package (folders, copy, schedule, zip) is batch-only: projects go out from Publish
     ...(item?.kind === 'batch' && item?.openable ? ([['deliver', t('project.tab.deliver'), null]] as [ProjectTab, string, number | null][]) : []),
     ['history', t('project.tab.history'), null],
     ['files', t('project.tab.files'), null],
@@ -259,7 +259,6 @@ export function Project({ id, tab: asked }: { id: string; tab: ProjectTab }) {
                   </button>
                 </>
               )}
-              {item?.kind === 'project' && <ProjectAiChip item={id} seed={item.ai ?? null} testId="project-ai" />}
               <StatusPill s={s} label={failure ? t('status.failed') : undefined} />
               {!failure && done.length > 0 && <ShareButton item={id} />}
               {/* an explainer whose scenes came out plain: every scene drawn again by the AI, the voice kept */}
@@ -400,15 +399,13 @@ export function Project({ id, tab: asked }: { id: string; tab: ProjectTab }) {
                   <WorkPieces item={id} running={s === 'run'} open={s === 'run' || !done.length} onPaused={reloadHist} />
                 </section>
               )}
-              <Details id={id} kind={item?.kind} running={s === 'run'} />
+              <Details id={id} running={s === 'run'} />
             </>
           )}
           {tab === 'review' && <ReviewTab id={id} n={review ? Number(review.params.n) : 0} pending={others} />}
           {tab === 'deliver' && (
             <div className="row">
-              <a className="btn" href={href({ name: 'deliver', batch: id })}>
-                {t('project.tab.deliver')}
-              </a>
+              <PackageButton id={id} />
               {done.length > 0 && <ShareButton item={id} testId="deliver-share" />}
               {done.length > 0 && (
                 <button className="btn ghost" onClick={() => setNle({ clip: null })} data-testid="deliver-nle">
@@ -504,17 +501,17 @@ function ClipCard({ c, on, aspect, onAspect, onPick, onPlay, onEdit, onContext, 
   );
 }
 
-function Details({ id, kind, running }: { id: string; kind?: string; running: boolean }) {
+function Details({ id, running }: { id: string; running: boolean }) {
   const { client } = useEngine();
   const [d, setD] = useState<HistoryDetail | null>(null);
   return (
     <More summary={running ? t('project.detailsRun') : t('project.details')} testId="project-details">
-      <DetailBody id={id} kind={kind} d={d} load={() => client?.historyItem(id).then(setD)} />
+      <DetailBody id={id} d={d} load={() => client?.historyItem(id).then(setD)} />
     </More>
   );
 }
 
-function DetailBody({ id, kind, d, load }: { id: string; kind?: string; d: HistoryDetail | null; load: () => unknown }) {
+function DetailBody({ id, d, load }: { id: string; d: HistoryDetail | null; load: () => unknown }) {
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -544,11 +541,6 @@ function DetailBody({ id, kind, d, load }: { id: string; kind?: string; d: Histo
           <FolderOpen className="ico" />
           {t('c.reveal')}
         </button>
-        {kind !== 'work' && d.openable && (
-          <a className="btn ghost" href={href({ name: 'board', batch: id })}>
-            {t('project.openBoard')}
-          </a>
-        )}
       </div>
       {d.log && (
         <>
@@ -562,6 +554,34 @@ function DetailBody({ id, kind, d, load }: { id: string; kind?: string; d: Histo
   );
 }
 
+/** A batch's delivery package (per-platform folders, covers, post copy, schedule, a zip) made in one click, then
+ * shown in Finder. Nothing is deleted: source cleanup stays off. */
+function PackageButton({ id }: { id: string }) {
+  const { client } = useEngine();
+  const ui = useUi();
+  const [busy, setBusy] = useState(false);
+  const make = async () => {
+    if (!client) return;
+    setBusy(true);
+    try {
+      const rec = await client.deliver(id, { zip: true, cleanup_days: 0 });
+      trackUsage('export_done', { count: rec?.items ?? 0 });
+      ui.toast(t('prune.packageDone', { n: rec?.items ?? 0 }));
+      if (rec?.dir) void window.desk.showItem(rec.dir);
+    } catch (e) {
+      ui.toast(errText(e), { error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button className="btn" onClick={() => void make()} disabled={busy || !client} data-testid="deliver-package">
+      <FolderOpen className="ico" />
+      {busy ? t('prune.packageBusy') : t('prune.package')}
+    </button>
+  );
+}
+
 function ReviewTab({ id, n, pending }: { id: string; n: number; pending: InboxItem[] }) {
   return (
     <div className="col" style={{ gap: 16 }}>
@@ -570,22 +590,10 @@ function ReviewTab({ id, n, pending }: { id: string; n: number; pending: InboxIt
           <a className="btn primary" href={href({ name: 'focus', id })}>
             {t('inbox.startReview', { m: fmtMinutes(Math.max(1, n * 1.2)) })}
           </a>
-          <a className="btn ghost" href={href({ name: 'review', batch: id })}>
-            {t('project.tab.review')}
-          </a>
         </div>
       )}
       <PendingList items={pending} />
-      {!n && !pending.length && (
-        <div className="col" style={{ gap: 8 }}>
-          <p className="muted">{t('project.review.nothing')}</p>
-          <div className="row">
-            <a className="btn ghost" href={href({ name: 'review', batch: id })}>
-              {t('project.tab.review')}
-            </a>
-          </div>
-        </div>
-      )}
+      {!n && !pending.length && <p className="muted">{t('project.review.nothing')}</p>}
     </div>
   );
 }
@@ -694,7 +702,7 @@ function FilesTab({ id, extras }: { id: string; extras: Clip[] }) {
         </section>
       )}
       <section>
-        <DetailBody id={id} kind={undefined} d={d} load={() => client?.historyItem(id).then(setD)} />
+        <DetailBody id={id} d={d} load={() => client?.historyItem(id).then(setD)} />
       </section>
       {(d?.detail?.sources ?? []).length > 0 && (
         <section>

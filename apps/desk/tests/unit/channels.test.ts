@@ -1,12 +1,12 @@
 // Publishing accounts: the login state the built-in browser reads from a page (URL + what the page shows - never
-// a cookie), the account list, labels, the cleaned user agent, the agency-mode preference.
+// a cookie), the account list, labels, the cleaned user agent, the editor preference.
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { channelKey, listChannels, loginState, nextAccountLabel } from '../../src/shared/channels';
 import { parseAdapter, type Adapter } from '../../src/shared/publish/adapterSchema';
 import { cleanUserAgent } from '../../src/main/publish/ua';
-import { agencyMode, setPrefs } from '../../src/renderer/src/lib/prefs';
+import { askAiEdits, setPrefs } from '../../src/renderer/src/lib/prefs';
 
 const adapters: Record<string, Adapter> = {};
 for (const f of fs.readdirSync(path.resolve(import.meta.dirname, '../../adapters'))) {
@@ -63,12 +63,12 @@ describe('user agent of the built-in publish browser', () => {
   });
 });
 
-describe('agency mode preference', () => {
-  it('is off by default and follows settings', () => {
-    expect(agencyMode()).toBe(false);
-    setPrefs({ agencyMode: true });
-    expect(agencyMode()).toBe(true);
+describe('editor preferences', () => {
+  it('ask-before-apply is off by default and follows settings', () => {
+    expect(askAiEdits()).toBe(false);
+    setPrefs({ askAiEdits: true });
+    expect(askAiEdits()).toBe(true);
     setPrefs({});
-    expect(agencyMode()).toBe(false);
+    expect(askAiEdits()).toBe(false);
   });
 });

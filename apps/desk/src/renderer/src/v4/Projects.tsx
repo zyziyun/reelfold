@@ -2,10 +2,8 @@
 // type, multi-select with bulk actions (归档 / 恢复), inline rename, right-click menu, and the watched folders folded at
 // the bottom. Archiving never deletes anything; archived projects are dimmed under 已归档 and still open.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, CheckSquare, Copy, Eye, FolderOpen, FolderPlus, Pencil, Plus, Square, Trash2, Users } from 'lucide-react';
+import { Archive, ArchiveRestore, CheckSquare, Copy, Eye, FolderOpen, FolderPlus, Pencil, Plus, Square, Trash2 } from 'lucide-react';
 
-import { PromptModal } from '../components/ui';
-import { useAgencyMode } from '../lib/prefs';
 import type { HistoryItem } from '../../../shared/v02';
 import { t, tk } from '../i18n';
 import { useEngine, useLoad } from '../lib/engine';
@@ -22,7 +20,6 @@ import { useUi } from './ui';
 import { keyHint } from '../lib/keys';
 
 type F = ProjectsFilter;
-const OWN = '\u0000own';
 const TYPES = ['talkinghead', 'slices', 'explainer', 'photo-story', 'vlog', 'podcast', 'aigc', 'script', 'batch', 'promo', 'slides', 'other'];
 
 type View = 'live' | 'grid';
@@ -73,10 +70,6 @@ function ProjectsGrid({ viewSeg }: { viewSeg: React.ReactNode }) {
   const [selecting, setSelecting] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [renaming, setRenaming] = useState<string | null>(null);
-  // agency mode only (Settings -> 「我在帮别人做视频」): filter by client, set a project's client
-  const agency = useAgencyMode();
-  const [clientF, setClientF] = useState(''); // '' all · OWN her own · else the client name
-  const [clientFor, setClientFor] = useState<HistoryItem | null>(null);
   useEffect(() => sessionStorage.setItem('v4.pf', f), [f]);
   useEffect(() => {
     if (f === 'archived') wantArchived();
@@ -101,17 +94,8 @@ function ProjectsGrid({ viewSeg }: { viewSeg: React.ReactNode }) {
     }
     return c;
   }, [items, deciding]);
-  const clientNames = useMemo(() => [...new Set(items.map((i) => i.client).filter((c): c is string => !!c))].sort(), [items]);
-  const clientOk = (i: HistoryItem) => !agency || !clientF || (clientF === OWN ? !i.client : i.client === clientF);
-  const shown = shownProjects(items, archivedItems, { f, q, type, bucketOf, clientOk, searchClient: agency });
+  const shown = shownProjects(items, archivedItems, { f, q, type, bucketOf });
   const pool = inArchive ? archivedItems : items;
-  const saveClient = async (i: HistoryItem, name: string) => {
-    setClientFor(null);
-    if (!client) return;
-    await client.setHistoryClient(i.dir, name.trim());
-    reload();
-    ui.toast(t('editor.saved'));
-  };
 
   const archive = async (list: HistoryItem[]) => {
     if (!client || !list.length) return;
@@ -151,7 +135,6 @@ function ProjectsGrid({ viewSeg }: { viewSeg: React.ReactNode }) {
       { label: t('c.open'), icon: <Eye className="ico" />, run: () => go({ name: 'project', id: i.id }) },
       { label: t('c.rename'), icon: <Pencil className="ico" />, run: () => setRenaming(i.id), testId: 'menu-rename' },
       { label: t('projects.again'), icon: <Copy className="ico" />, run: () => again(i) },
-      ...(agency ? [{ label: t('projects.setClient'), icon: <Users className="ico" />, run: () => setClientFor(i), testId: 'menu-client' }] : []),
       { label: t('c.reveal'), icon: <FolderOpen className="ico" />, run: () => window.desk.showItem(i.dir) },
       { label: '', sep: true, run: () => undefined },
       i.archived
@@ -193,17 +176,6 @@ function ProjectsGrid({ viewSeg }: { viewSeg: React.ReactNode }) {
           />
           <span className="sp" />
           <input className="inp" data-search value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('projects.search')} aria-label={t('c.search')} data-testid="projects-search" />
-          {agency && (
-            <select className="inp" value={clientF} onChange={(e) => setClientF(e.target.value)} aria-label={t('projects.client')} data-testid="projects-client">
-              <option value="">{t('projects.clientAll')}</option>
-              <option value={OWN}>{t('projects.clientOwn')}</option>
-              {clientNames.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          )}
           <select className="inp" value={type} onChange={(e) => setType(e.target.value)} aria-label={t('projects.type')} data-testid="projects-type">
             <option value="">{t('projects.anyType')}</option>
             {TYPES.map((ty) => (
@@ -292,9 +264,6 @@ function ProjectsGrid({ viewSeg }: { viewSeg: React.ReactNode }) {
         <Watched />
       </div>
       {del.modal}
-      {clientFor && (
-        <PromptModal title={t('projects.setClientTitle', { name: clientFor.name })} placeholder={clientFor.client || t('projects.setClientNone')} okLabel={t('ch.save')} onOk={(v) => void saveClient(clientFor, v)} onCancel={() => setClientFor(null)} />
-      )}
     </div>
   );
 }

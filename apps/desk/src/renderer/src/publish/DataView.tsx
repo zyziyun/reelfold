@@ -3,8 +3,6 @@
 import { useState } from 'react';
 import type { CalendarPost } from '../../../shared/v04';
 import { fmtDate, fmtNumber, t } from '../i18n';
-import { useAgencyMode } from '../lib/prefs';
-import { go } from '../lib/router';
 import { platformName } from '../v4/Home';
 import { PlatformIcon } from '../v4/PlatformIcon';
 import { ClipThumbLink, PostLink } from '../v4/kit';
@@ -41,7 +39,6 @@ function Num({ value, onSave, testId }: { value: number | null; onSave: (n: numb
 }
 
 export function DataView({ posts, actions }: { posts: CalendarPost[]; actions: Actions }) {
-  const agency = useAgencyMode();
   const [pf, setPf] = useState<string>('all');
   const now = new Date();
   const d30 = iso(new Date(now.getTime() - 30 * 86400000));
@@ -112,11 +109,6 @@ export function DataView({ posts, actions }: { posts: CalendarPost[]; actions: A
         <div className="pb-thead">
           <h3>{t('pb.data.recent')}</h3>
           <span className="sp" />
-          {agency && (
-            <button className="pb-link" onClick={() => go({ name: 'metrics' })}>
-              {t('pb.data.clientNumbers')}
-            </button>
-          )}
           <div className="pb-filter">
             <button className={pf === 'all' ? 'on' : ''} onClick={() => setPf('all')}>
               {t('pb.all')}

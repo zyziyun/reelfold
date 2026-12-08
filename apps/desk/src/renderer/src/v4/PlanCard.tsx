@@ -8,7 +8,7 @@ import { nameAsSample, planSentence } from '../lib/firstRun';
 import { planProgressView, type PlanProgressView } from '../lib/planProgress';
 import { useEngine } from '../lib/engine';
 import { useHistory } from '../lib/history';
-import { go, href } from '../lib/router';
+import { go } from '../lib/router';
 import { platformName } from './Home';
 import { Elapsed, More, Sk } from './kit';
 import { failureReason } from './Failure';
@@ -390,14 +390,7 @@ export function PlanCard({ job, jobId, onRevise, onRetry, onReset, onStarted, on
         </button>
       </PlanRevision>
       <More summary={t('plan.advanced')} testId="plan-advanced">
-        <p className="muted">{t('plan.advancedHint')}</p>
         <div className="row">
-          <a className="btn" href={href({ name: 'new' })}>
-            {t('plan.formBatch')}
-          </a>
-          <a className="btn" href={href({ name: 'new', mode: 'recording' })}>
-            {t('plan.formRecording')}
-          </a>
           <span className="sp" />
           <button className="btn ghost" onClick={onReset}>
             <RotateCcw className="ico" />

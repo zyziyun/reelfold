@@ -40,7 +40,7 @@ describe('chips and lists built from Chinese-first input render international fi
   });
   it('first run and Publish onboarding ask about the same platforms', async () => {
     const { OB_INTL, OB_ZH } = await import('../../src/renderer/src/publish/Onboarding');
-    const { PLATFORM_CHOICES } = await import('../../src/renderer/src/screens/NewBatch');
+    const { PLATFORM_CHOICES } = await import('../../src/renderer/src/settings/platformChoices');
     const { STARTER_PLATFORMS } = await import('../../src/shared/platforms');
     const { has } = await import('../../src/renderer/src/i18n');
     expect([...OB_INTL, ...OB_ZH].sort()).toEqual([...STARTER_PLATFORMS].sort());

@@ -15,7 +15,7 @@ import { getLang, LANGS, LOCALES, setLang, t, tk } from '../i18n';
 import { refreshStatus, rowOf, useAi } from '../lib/ai';
 import { defaultPlatformsFor } from '../lib/firstRun';
 import { LoginTerminal, type LoginReq } from '../v4/LoginTerminal';
-import { PlatformPicker } from './Clients';
+import { PlatformToggles } from '../settings/platformChoices';
 import { UsageFirstRunCard } from '../components/UsageConsent';
 import { LiteAiNote, LiteCard } from '../components/Lite';
 import { CAPS, IS_LITE } from '../../../shared/edition';
@@ -131,7 +131,7 @@ export function FirstRun({ settings, onDone }: { settings: SettingsMsg; onDone: 
             <p className="small" style={{ margin: 0 }}>
               {t('fr.platformsWhy')}
             </p>
-            <PlatformPicker
+            <PlatformToggles
               value={platforms}
               onChange={(v) => {
                 setTouched(true);

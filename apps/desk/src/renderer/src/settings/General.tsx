@@ -1,20 +1,18 @@
 // Settings › General: one status line with one action, Appearance (language, theme, accent), How you work
-// (new projects, platforms, watched folders, AI edits in the editor), Updates, and the privacy line. Tidy-up and
-// 「我在帮别人做视频」 live in Settings › Advanced (WorkflowGroup below).
+// (new projects, platforms, watched folders, AI edits in the editor), Updates, and the privacy line. Tidy-up lives in
+// Settings › Advanced (WorkflowGroup below).
 import { useState } from 'react';
 import { AlertTriangle, Check, Lock, XCircle } from 'lucide-react';
 import { LANGS, LOCALES, fmtList, t, tk } from '../i18n';
 import { platformName } from '../lib/platformName';
 import { useEngine } from '../lib/engine';
-import { href } from '../lib/router';
 import { useHistory } from '../lib/history';
 import { WatchFoldersField } from '../components/WatchFolders';
 import { UsageSettingsGroup } from '../components/UsageConsent';
 import { LiteCard } from '../components/Lite';
 import { UpdateSettingsGroup } from '../components/update';
 import { IS_LITE } from '../../../shared/edition';
-import { PlatformPicker } from '../screens/Clients';
-import { PLATFORM_CHOICES } from '../screens/NewBatch';
+import { PLATFORM_CHOICES, PlatformToggles } from './platformChoices';
 import { Group, Page, Row, Segmented, Sheet, Swatches, Toggle } from './kit';
 import type { SettingsCtx } from './registry';
 import { useStatus } from './status';
@@ -118,7 +116,7 @@ export function GeneralSection({ settings: s, save }: SettingsCtx) {
       </p>
       {sheet === 'platforms' && (
         <Sheet title={t('s2.platformsNew')} onClose={() => setSheet(null)} footer={<button className="btn primary" onClick={() => setSheet(null)}>{t('s2.done')}</button>}>
-          <PlatformPicker value={s.defaultPlatforms ?? []} onChange={(v) => v.length && void save({ defaultPlatforms: v })} />
+          <PlatformToggles value={s.defaultPlatforms ?? []} onChange={(v) => v.length && void save({ defaultPlatforms: v })} />
         </Sheet>
       )}
       {sheet === 'watch' && (
@@ -140,7 +138,7 @@ export function GeneralSection({ settings: s, save }: SettingsCtx) {
 
 const TIDY = [0, 7, 30, 90];
 
-/** Settings › Advanced › Workflow: tidy up raw footage after delivery, and 「我在帮别人做视频」 (clients). */
+/** Settings › Advanced › Workflow: tidy up raw footage after delivery. */
 export function WorkflowGroup({ settings: s, save }: Pick<SettingsCtx, 'settings' | 'save'>) {
   const [custom, setCustom] = useState(false);
   const days = s.cleanupDays ?? 0;
@@ -182,24 +180,6 @@ export function WorkflowGroup({ settings: s, save }: Pick<SettingsCtx, 'settings
           ))}
           <option value="custom">{t('s2.tidy.custom')}</option>
         </select>
-      </Row>
-      <Row
-        label={t('s2.agency')}
-        hint={
-          <>
-            {t('s2.agencyHint')}
-            {s.agencyMode && (
-              <span className="s2-sublinks">
-                <a href={href({ name: 'clients' })} data-testid="open-clients">
-                  {t('s2.clients')}
-                </a>
-                <a href={href({ name: 'metrics' })}>{t('s2.numbers')}</a>
-              </span>
-            )}
-          </>
-        }
-      >
-        <Toggle checked={!!s.agencyMode} onChange={(v) => void save({ agencyMode: v })} label={t('s2.agency')} testId="agency-toggle" />
       </Row>
     </Group>
   );
