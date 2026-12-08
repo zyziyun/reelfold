@@ -79,6 +79,8 @@ const RES = app.isPackaged ? process.resourcesPath : app.getAppPath();
 /** Reelfold brand icons (scripts/brand/icons.mjs): 256 px for windows / About on Windows + Linux, 1024 px for the dev Dock. */
 const ICON_256 = path.join(RES, 'packaging/resources/icons/256x256.png');
 const ICON_DOCK = path.join(RES, 'packaging/resources/icon.png');
+// menu bar (macOS): template image, tinted by the system (scripts/brand/icons.mjs)
+const ICON_TRAY = process.platform === 'darwin' ? path.join(RES, 'packaging/resources/tray/trayTemplate.png') : ICON_256;
 const brandIcon = (f: string) => (fs.existsSync(f) ? f : undefined);
 
 // Reelfold name + profile folder (an old Daycut / video-studio desk profile is copied over once) + the keychain key
@@ -1432,7 +1434,7 @@ if (!app.requestSingleInstanceLock()) {
     startScheduler();
     if (!testSwitch('DESK_HIDE_WINDOW')) {
       tray = new AppTray(
-        brandIcon(ICON_256),
+        brandIcon(ICON_TRAY),
         () => {
           const c = mainCopy();
           return { open: c.open, quit: c.quit, nothingDue: c.none, due: c.due, item: (p: CalendarPost) => `${p.at.slice(11, 16)} ${p.title} → ${pfLabel(p.platform)}` };

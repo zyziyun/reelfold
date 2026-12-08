@@ -87,6 +87,7 @@ module.exports = {
     { from: 'packaging/sample', to: 'packaging/sample', filter: ['reelfold-sample.mp4', 'script.json', 'LICENSE.txt'] },
     { from: 'THIRD_PARTY_LICENSES.md', to: 'THIRD_PARTY_LICENSES.md' },
     { from: 'packaging/resources/icons', to: 'packaging/resources/icons' }, // About panel icon (Linux)
+    { from: 'packaging/resources/tray', to: 'packaging/resources/tray' }, // menu-bar template image (macOS)
     // built by `npm run runtime` (scripts/runtime/bundle.mjs) for the target being packaged
     { from: 'build/runtime/${platform}-${arch}', to: 'runtime' },
   ],

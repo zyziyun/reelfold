@@ -20,6 +20,19 @@ export function applyLoginItem(on: boolean) {
   app.setLoginItemSettings({ openAtLogin: on, args: on ? [HIDDEN_ARG] : [] });
 }
 
+/** macOS: a black + alpha template (trayTemplate.png + @2x, 16 pt) that the menu bar tints for light, dark and
+ * highlighted states. Elsewhere: the colour app icon scaled to the tray size. */
+export function trayImage(file: string | undefined, platform = process.platform): Electron.NativeImage {
+  if (!file) return nativeImage.createEmpty();
+  const img = nativeImage.createFromPath(file); // also loads the @2x file next to it
+  if (img.isEmpty()) return img;
+  if (platform === 'darwin' && /Template\.png$/.test(file)) {
+    img.setTemplateImage(true);
+    return img;
+  }
+  return img.resize({ width: 18, height: 18 });
+}
+
 export interface TrayCopy {
   open: string;
   quit: string;
@@ -40,8 +53,7 @@ export class AppTray {
 
   set(on: boolean) {
     if (on && !this.tray) {
-      let img = this.icon ? nativeImage.createFromPath(this.icon) : nativeImage.createEmpty();
-      if (!img.isEmpty()) img = img.resize({ width: 18, height: 18 });
+      const img = trayImage(this.icon);
       this.tray = new Tray(img);
       this.tray.setToolTip(app.getName());
       if (img.isEmpty()) this.tray.setTitle?.(app.getName());
