@@ -587,11 +587,14 @@ def test_inventory_cache_keeps_languages_apart(tmp_path, monkeypatch):
     x, _truth, dur = H.synth_speech([("hello", .4), ("everyone", .5), ("today", .4)])
     H.make_video(str(tmp_path / "talk.mp4"), x, 48000, dur)
     calls = []
+    monkeypatch.delenv("VSTUDIO_ASR_LANGUAGE", raising=False)
     monkeypatch.setattr(I, "TRANSCRIBE", lambda wav, lang: calls.append(lang) or dict(
-        language=lang or "zh", segments=[dict(start=0, end=1, text="hello everyone today")], words=[{}] * 3))
+        language=lang if lang not in (None, "auto") else "zh",          # "auto": what whisper detects
+        segments=[dict(start=0, end=1, text="hello everyone today")], words=[{}] * 3))
     monkeypatch.setattr(I, "FACES", lambda img: [0.05])
     src = [str(tmp_path / "talk.mp4")]
     assert I.analyze(src)["files"][0]["language"] == "zh"
+    assert calls[0] == "auto"                     # heard, never the persona's default
     n = len(calls)
     en = I.analyze(src, language="en")["files"][0]
     assert len(calls) > n and en["language"] == "en" and not en["cached"]

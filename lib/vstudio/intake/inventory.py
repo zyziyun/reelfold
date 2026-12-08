@@ -326,6 +326,11 @@ def _share_transcript(src, tr, language=None):
         pass
 
 
+def t_has_speech(tr):
+    """A sample transcript with words in it (a detection on music or silence is not worth reusing)."""
+    return len(re.sub(r"\W", "", "".join((s.get("text") or "") for s in tr.get("segments") or []))) >= 6
+
+
 def _rms_speechiness(wav):
     """No ASR available: share of 30 ms frames above a voice-ish RMS floor (0..1), as a weak hint."""
     import wave
@@ -399,7 +404,8 @@ def speech_facts(src, dur, has_audio, mode, cache_root, key, language=None, on_e
                 st = max(0.0, dur * fr - ln / 2) if dur > ln else 0.0
                 wav = _wav_sample(src, os.path.join(tmp, f"s{k}.wav"), st, ln)
                 tr = _transcribe(wav, language, words=False)
-                language = language or tr.get("language")          # detected once, then reused for the next samples
+                if language in (None, "auto") and tr.get("language") and t_has_speech(tr):
+                    language = tr["language"]                      # detected once, then reused for the next samples
                 t = "".join((s.get("text") or "") for s in tr.get("segments") or []).strip()
                 words += len(tr.get("words") or []) or len(t)
                 if t:
@@ -546,8 +552,11 @@ def analyze(inputs, asr="sample", use_cache=True, language=None, max_files=MAX_F
     t0 = time.time()
     asr = "sample" if asr in (None, "auto") else asr
     if language is None and asr != "off":
-        from vstudio.asr import default_language
-        language = default_language()
+        # what is spoken is heard, never assumed: the persona's language is a default for her own takes, not a fact
+        # about these files (an English take planned as Chinese was transcribed as invented Chinese). Only an
+        # explicit setting ($VSTUDIO_ASR_LANGUAGE) or the caller's ``language`` forces one.
+        from vstudio.asr import explicit_language
+        language = explicit_language() or "auto"
     root = cache_root()
     emit(on_event, stage="scan", inputs=len(inputs))
     files, notes = walk(inputs, max_files=max_files)

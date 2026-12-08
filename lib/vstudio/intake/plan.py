@@ -83,7 +83,9 @@ def context(client=None):
                 speed=float((P.get("speed") or {}).get("body") or 1.1),
                 cleanup=(eff.get("cleanup_profile") or (P.get("cleanup") or {}).get("profile") or "standard"),
                 cleanup_client=bool(eff.get("cleanup_profile")),
-                language=eff.get("language") or (P.get("creator") or {}).get("language") or "zh",
+                # a client's own language is a setting she made; the persona's is only a default for her takes and
+                # never decides what a recording is in (``spoken_language``)
+                language=eff.get("language") or None,
                 style=eff.get("style") or "", source="client" if client else "persona",
                 tts_engine=(P.get("tts") or {}).get("engine") or None)
 
@@ -746,9 +748,9 @@ def _apply_ctx_defaults(m, params, sources, ctx, ins, analysis):
             params["note_cards"], sources["note_cards"] = False, "material"
             params["hook_speed"], sources["hook_speed"] = 1.0, "material"
     if "language" in props and "language" not in params:
-        lang = (src or {}).get("language") or ctx["language"]
-        if lang in (props["language"].get("enum") or [lang]):
-            params["language"], sources["language"] = lang, "material" if (src or {}).get("language") else ctx["source"]
+        lang, why = spoken_language(src, ctx)
+        if lang and lang in (props["language"].get("enum") or [lang]):
+            params["language"], sources["language"] = lang, why
     if "tts_engine" in props and "tts_engine" not in params and ctx.get("tts_engine") not in (None, "", "auto"):
         params["tts_engine"], sources["tts_engine"] = ctx["tts_engine"], ctx["source"]   # her voice (persona tts.engine)
     if params.get("tts_engine") not in (None, "", "auto"):
@@ -766,6 +768,27 @@ def _apply_ctx_defaults(m, params, sources, ctx, ins, analysis):
             params["captions"], sources["captions"] = False, "material"
             if "preserve_source_aspect" not in params:
                 params["preserve_source_aspect"], sources["preserve_source_aspect"] = True, "material"
+
+
+def spoken_language(src, ctx):
+    """The language a recording is spoken in -> (code, source): what the inventory heard (``material``), else
+    Whisper's detection on its first 30 s (``material``), else the client's setting (``client``), else the request's
+    language (``request``). Never the persona's default: an English take forced to Chinese comes back as invented
+    Chinese with its ending dropped."""
+    lang = (src or {}).get("language")
+    if not lang and src and src.get("kind") in ("video", "audio") and src.get("has_audio") is not False \
+            and src.get("speech") is not False and src.get("path") and os.path.exists(src["path"]):
+        from vstudio import asr
+        lang = asr.detect_language(src["path"])
+        if lang:
+            src["language"] = lang
+    if lang:
+        return str(lang).lower().split("-")[0], "material"
+    if ctx.get("language"):
+        return ctx["language"], ctx["source"]
+    if ctx.get("request_lang"):
+        return ctx["request_lang"], "request"
+    return None, None
 
 
 def zh_voice_line(ctx=None):
@@ -1422,6 +1445,7 @@ def make_plan(prompt, inputs=None, client=None, provider=None, model=None, analy
     if not media and not ignore_needs and _wants_footage(prompt, analysis):
         needs.append(MSG.msg("intake.need.footage"))
     ctx = context(client)
+    ctx["request_lang"] = _lang(dict(prompt=prompt))
     intent = R.parse_prompt(prompt)
     if recipe:
         # a request whose intent is fixed (the recorder's 「把我的录制做成口播」, Home's talking-head start): that recipe,
@@ -1616,6 +1640,7 @@ def revise(plan, instruction, provider=None, model=None, call=None, client=None,
                                                    for x in plan["materials"])]
         analysis = _upgrade_transcripts(analysis, fs, echo=echo, on_event=on_event)
     ctx = context(client or plan.get("client"))
+    ctx["request_lang"] = _lang(plan)
     ctx["ui_lang"] = plan["ui_lang"]
     intent = R.parse_prompt(plan["prompt"] + "\n" + instruction)
     follow = R.parse_prompt(instruction)

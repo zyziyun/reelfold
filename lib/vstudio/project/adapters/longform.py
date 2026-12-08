@@ -82,6 +82,8 @@ def plan_items(project, provider=None, count=None, min_s=None, max_s=None):
             cmd += [flag, str(v)]
     if P.get("platforms"):
         cmd += ["--platforms", ",".join(P["platforms"])]
+    if P.get("language"):              # the language the plan heard: never the persona default of the ASR
+        cmd += ["--language", str(P["language"])]
     if project.data.get("client"):
         cmd += ["--client", project.data["client"]]
     e = dict(os.environ)

@@ -504,6 +504,13 @@ def _persona_language():
         return "zh"
 
 
+def explicit_language():
+    """The ASR language set explicitly for this machine ($VSTUDIO_ASR_LANGUAGE, e.g. "en"), else None ("auto" or
+    unset: detect it from the audio). Planning hears the material's language instead of assuming the persona's."""
+    env = (os.environ.get("VSTUDIO_ASR_LANGUAGE") or "").strip().lower()
+    return env if env and env != "auto" else None
+
+
 def default_language():
     """The language ``transcribe(language=None)`` uses: $VSTUDIO_ASR_LANGUAGE (e.g. "auto" = detect per file, what
     the desk app sets for a creator without a persona), else persona ``creator.language``, else "zh"."""
