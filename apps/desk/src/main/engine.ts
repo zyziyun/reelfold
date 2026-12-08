@@ -110,9 +110,19 @@ export function utf8Env(platform: NodeJS.Platform = process.platform): Record<st
   return platform === 'win32' ? { PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' } : {};
 }
 
+/** One BLAS thread for the engine and every child it starts (same rule as `vstudio.forksafe`): OpenBLAS's fork handler
+ * joins its worker threads, so a stage that starts ffmpeg while another stage multiplies matrices froze the whole run
+ * (0% CPU, Stop ignored). `VSTUDIO_BLAS_THREADS=<n>` opts back in. Holds in the sandboxed build too: the env is ours. */
+export function forkSafeEnv(env: NodeJS.ProcessEnv = process.env): Record<string, string> {
+  const want = String(env.VSTUDIO_BLAS_THREADS ?? '').trim();
+  const n = /^[1-9][0-9]*$/.test(want) ? want : '1';
+  return { OPENBLAS_NUM_THREADS: n, GOTO_NUM_THREADS: n };
+}
+
 /** The environment of a Python process that imports vstudio (the sidecar, or a one-off `python -m vstudio.llm`). */
 export function engineProcessEnv(cfg: Pick<EngineConfig, 'env' | 'path' | 'pythonPath' | 'isolatePython' | 'enginePath'>, extra: Record<string, string> = {}): NodeJS.ProcessEnv {
   let env: NodeJS.ProcessEnv = { ...process.env, ...utf8Env(), ...cfg.env, ...extra, PYTHONUNBUFFERED: '1' };
+  Object.assign(env, forkSafeEnv(env));
   if (cfg.isolatePython) {
     delete env.PYTHONPATH;
     delete env.PYTHONHOME;

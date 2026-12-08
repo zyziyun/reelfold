@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { defaultEnginePath, engineProcessEnv, extraBinDirs, utf8Env } from '../../src/main/engine';
+import { defaultEnginePath, engineProcessEnv, extraBinDirs, forkSafeEnv, utf8Env } from '../../src/main/engine';
 
 describe('defaultEnginePath (monorepo)', () => {
   it('dev: apps/desk finds the engine at the repo root (../..)', () => {
@@ -54,5 +54,21 @@ describe('Windows engine environment', () => {
     const env = engineProcessEnv({ env: { PYTHONUTF8: '0' } });
     expect(env.PYTHONUNBUFFERED).toBe('1');
     expect(env.PYTHONUTF8).toBe('0'); // an explicit setting wins
+  });
+});
+
+describe('fork-safe engine environment', () => {
+  it('runs the engine with one OpenBLAS thread, whatever the shell or settings said', () => {
+    // OpenBLAS's fork handler joins its worker threads: a stage starting ffmpeg while another multiplied matrices froze
+    // the vlog run at "Cut 15%" for 31 min (dogfood 2026-12-08)
+    const env = engineProcessEnv({ env: { OPENBLAS_NUM_THREADS: '8' } });
+    expect(env.OPENBLAS_NUM_THREADS).toBe('1');
+    expect(env.GOTO_NUM_THREADS).toBe('1');
+  });
+
+  it('VSTUDIO_BLAS_THREADS opts back in; junk falls back to 1', () => {
+    expect(forkSafeEnv({ VSTUDIO_BLAS_THREADS: '4' })).toEqual({ OPENBLAS_NUM_THREADS: '4', GOTO_NUM_THREADS: '4' });
+    expect(forkSafeEnv({ VSTUDIO_BLAS_THREADS: '0' }).OPENBLAS_NUM_THREADS).toBe('1');
+    expect(forkSafeEnv({ VSTUDIO_BLAS_THREADS: 'lots' }).OPENBLAS_NUM_THREADS).toBe('1');
   });
 });
