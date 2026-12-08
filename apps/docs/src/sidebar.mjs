@@ -38,6 +38,7 @@ export const sidebar = [
   ]),
   g('Guides', '使用指南', 'Guides', 'Guías', [
     'guides/recording',
+    'guides/learning-commentary',
     'guides/several-videos',
     'guides/voiceover',
     'guides/talking-head',
@@ -49,6 +50,8 @@ export const sidebar = [
     'guides/course-slicing',
     'guides/promo-recut',
     'guides/launch-videos',
+    'guides/product-video',
+    'guides/company-film',
     'guides/photo-story',
     'guides/vlog',
     'guides/explainer',
