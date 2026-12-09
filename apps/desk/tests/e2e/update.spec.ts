@@ -23,7 +23,8 @@ test.skip(process.platform !== 'darwin', 'macOS update feed (latest-mac.yml / Sq
 test.describe.configure({ mode: 'serial' });
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
-const NEXT = '0.2.99';
+const [MAJOR, MINOR] = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version.split('.').map(Number);
+const NEXT = `${MAJOR}.${MINOR + 1}.0`; // always newer than the app under test
 const SHOTS = process.env.UPDATE_SHOTS; // folder for the screenshots (ux/update)
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vsdesk-update-'));
 const watch = path.join(tmp, 'work');
@@ -31,7 +32,7 @@ const statusFile = path.join(watch, 'clip-run', '.vstudio', 'status.json');
 const ZIP = `Reelfold-${NEXT}-${process.arch === 'arm64' ? 'arm64-' : ''}mac.zip`;
 const zipBytes = crypto.randomBytes(3 * 1024 * 1024);
 const sha512 = crypto.createHash('sha512').update(zipBytes).digest('base64');
-const NOTES = '## Reelfold 0.2.99\n\n- **Update prompt**: restart to update in one click\n- Fixes: the engine keeps running when another app pokes it\n';
+const NOTES = `## Reelfold ${NEXT}\n\n- **Update prompt**: restart to update in one click\n- Fixes: the engine keeps running when another app pokes it\n`;
 
 let server: http.Server;
 let feed = '';
