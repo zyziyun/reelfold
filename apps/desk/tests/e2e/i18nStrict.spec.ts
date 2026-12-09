@@ -90,6 +90,7 @@ const NAMES = [
   'AI', 'Claude', 'Code', 'Codex', 'ChatGPT', 'OpenAI', 'Gemini', 'Ollama', 'API', 'Whisper', 'MLX', 'ffmpeg', 'Node', 'macOS', 'Mac', 'Windows', 'GitHub', 'MIT',
   'mp4', 'mov', 'jpg', 'png', 'srt', 'vtt', 'zip', 'JSON', 'CSV', 'Markdown', 'XML', 'EDL', 'OTIO', 'Premiere', 'Final', 'Cut', 'Pro', 'HyperFrames', 'Veo', 'Seedance', 'MiniMax', 'DeepSeek', 'Kimi', 'Anthropic',
   'Esc', 'Enter', 'Tab', 'Shift', 'Cmd', 'Ctrl', 'Alt', 'Delete', 'Backspace', 'Space', 'OK', 'URL', 'LUFS', 'HDR', 'CC0', 'Max', 'Plus',
+  'vlog', 'Vlog', // a loanword Chinese UI copy uses as is (「做 vlog」, 「旅行 vlog」)
 ];
 
 async function scan(lang: string, content: string[]) {

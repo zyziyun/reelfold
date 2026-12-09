@@ -97,7 +97,18 @@ test('the clip page: ⤢ is system full screen; Space, ←/→, volume, Esc back
   const vp = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
   expect(box!.height).toBeGreaterThan(vp.h * 0.75);
   expect(Math.abs(box!.x + box!.width / 2 - vp.w / 2)).toBeLessThan(4);
-  expect(await player.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(0, 0, 0)');
+  // letterboxed on the media colour (the theme's near-black --media, not a lighter surface)
+  const bg = await player.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const media = await player.evaluate((el) => {
+    const probe = document.createElement('div');
+    probe.style.background = 'var(--media)';
+    el.appendChild(probe);
+    const c = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return c;
+  });
+  expect(bg).toBe(media);
+  expect(Math.max(...(bg.match(/\d+/g) ?? ['255']).slice(0, 3).map(Number))).toBeLessThan(32);
   if (SHOOT) {
     await page.waitForTimeout(800); // the first frame painted
     await page.screenshot({ path: path.join(SHOTS, 'clip-page-fullscreen.png') });
