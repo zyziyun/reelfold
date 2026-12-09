@@ -304,11 +304,13 @@ def detail(d, max_text=40000):
                 return f.read(max_text)
         except OSError:
             return ""
-    return dict(outputs=[os.path.join(d, p) for p in found["outputs"]],
-                covers=[os.path.join(d, p) for p in found["covers"]],
-                sheets=[os.path.join(d, p) for p in found["sheets"]],
-                posts=[dict(path=os.path.join(d, p), text=text(p)) for p in found["posts"][:10]],
-                notes=[dict(path=os.path.join(d, p), text=text(p)) for p in found["notes"]],
+    def full(rel):                                            # rel ids use "/": an absolute path of this OS
+        return os.path.normpath(os.path.join(d, rel))
+    return dict(outputs=[full(p) for p in found["outputs"]],
+                covers=[full(p) for p in found["covers"]],
+                sheets=[full(p) for p in found["sheets"]],
+                posts=[dict(path=full(p), text=text(p)) for p in found["posts"][:10]],
+                notes=[dict(path=full(p), text=text(p)) for p in found["notes"]],
                 sources=found["sources"], record=rec if isinstance(rec, dict) else None)
 
 
