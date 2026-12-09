@@ -10,6 +10,7 @@ App releases are tagged `v*`; engine-only releases are tagged `engine-v*`.
 
 ### Added
 
+- **Phone companion**: pair a phone from Settings › Phone by scanning a QR code, then follow runs, answer what needs you, watch small previews of finished clips and stop or retry a run from anywhere. The computer does the work; messages are end-to-end encrypted through remote.reelfold.com.
 - **A new Home**: one row of starting points under the request box, then what needs you, what is running (a request shows the moment you send it), up to three videos ready to post with one Review or Publish button each, and what goes out today.
 - **Finish a recording in place**: press Finish in the recorder and the take is cut, captioned and made into a version for each platform you post to, without typing a request.
 - **Cine vlog style**: film looks (clean, night, Super 8, paper, black and white), a letterbox title card, a Super 8 gate, a 35mm photo strip and a slide projector for travel vlogs.

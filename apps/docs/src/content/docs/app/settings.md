@@ -15,6 +15,10 @@ Open Settings with ⌘, (Ctrl+, on Windows). The status line at the top says whe
 - **I make videos for other people**: adds clients to projects, delivery and numbers.
 - The version and **Check for updates** (the App Store edition updates through the App Store). Optional usage counts are off unless you turn them on; see [Privacy: what Reelfold sends](/docs/concepts/usage-counts/).
 
+## Phone
+
+Pair a phone to watch runs, answer questions, play finished videos and stop or restart a run from anywhere. See [Use Reelfold from your phone](/docs/app/phone/).
+
 ## AI
 
 The AI that plans and edits with you: your default, whether it is working, when it was last checked, and **Switch AI…**. Pick another AI for one request with the AI chip in the composer, or switch a project's AI on its page.
