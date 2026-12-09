@@ -30,8 +30,11 @@ clips = []
 for i in range(2):
     p = os.path.join(foot, f"DJI_2026101018555{i}_000{i}_D.MP4")
     # a red disk crossing a green, textured ground (16:9): something to follow
-    vf = (f"geq=r='40+30*random(1)':g='{90 + 20 * i}+30*random(1)':b='40+20*random(1)',"
-          f"drawbox=x='40+t*90':y=150:w=40:h=40:color=red@1:t=fill")
+    # the box is drawn by geq (T = time): drawbox with a time expression fails to configure on newer ffmpeg
+    # ("Position, size or thickness out of range")
+    box = "between(X,40+T*90,80+T*90)*between(Y,150,190)"
+    vf = (f"geq=r='if({box},255,40+30*random(1))':g='if({box},0,{90 + 20 * i}+30*random(1))':"
+          f"b='if({box},0,40+20*random(1))'")
     subprocess.run([media.ffmpeg_bin(), "-loglevel", "error", "-y", "-f", "lavfi", "-i",
                     "color=c=black:size=480x270:rate=30:duration=4", "-vf", vf, "-c:v", "libx264", "-pix_fmt", "yuv420p",
                     p], check=True)
