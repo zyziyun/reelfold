@@ -58,6 +58,10 @@ export interface Settings {
   zhLocal?: boolean;
   /** Help: send redacted crash reports automatically (default off; only with a crash-report endpoint) */
   crashReportsAuto?: boolean;
+  /** Settings › Phone: keep a connection to the phone relay so paired phones can watch and control runs (off) */
+  phone?: boolean;
+  /** Settings › Phone › Advanced: a self-hosted relay instead of https://remote.reelfold.com */
+  relayUrl?: string;
 }
 
 const DEFAULTS: Settings = { lang: 'en', accent: 'teal', theme: 'notebook-light', accounts: {}, channels: {}, experimental: false, autopilot: true, createPage: true, createLocalGen: false, defaultPlatforms: ['tiktok', 'youtube-shorts'], cleanupDays: 0 };

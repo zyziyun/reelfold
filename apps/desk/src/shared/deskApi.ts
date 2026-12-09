@@ -8,6 +8,7 @@ import type { Adapter } from './publish/adapterSchema';
 import type { ApiStatusMsg, PostPackageMsg, YtResumeInfo, YtPublishReq, YtPublishResult } from './publish/apiPlatforms';
 import type { EmbedBlock } from './publish/embedBlock';
 import type { Confirmation } from './publish/gating';
+import type { CompanionStatus } from './companion/types';
 import type { EngineInfo } from './types';
 import type { UpdateStateMsg } from './update';
 import type { ScreensReply, TakeInfo } from './recIpc';
@@ -271,7 +272,15 @@ export interface DeskApi {
     /** quit, install the downloaded update and relaunch; -> the state (error, in plain words, when it cannot) */
     install(): Promise<UpdateStateMsg>;
   };
-  on(event: 'publish:state' | 'publish:fillStep' | 'engine:status' | 'assets:progress' | 'update:state' | 'history:changed' | 'notify:open' | 'term:data' | 'term:exit' | 'ai:routes' | 'publish:due' | 'publish:posted' | 'publish:channels' | 'publish:ytProgress' | 'support:problem' | 'support:open' | 'import:open', cb: (data: unknown) => void): () => void;
+  on(event: 'publish:state' | 'publish:fillStep' | 'engine:status' | 'assets:progress' | 'update:state' | 'history:changed' | 'notify:open' | 'term:data' | 'term:exit' | 'ai:routes' | 'publish:due' | 'publish:posted' | 'publish:channels' | 'publish:ytProgress' | 'support:problem' | 'support:open' | 'import:open' | 'phone:status', cb: (data: unknown) => void): () => void;
+  /** Settings › Phone: use Reelfold from your phone (main/companion) */
+  phone: {
+    status(): Promise<CompanionStatus>;
+    set(on: boolean, relayUrl?: string): Promise<CompanionStatus>;
+    pair(): Promise<CompanionStatus>;
+    cancelPair(): Promise<CompanionStatus>;
+    remove(id: string): Promise<CompanionStatus>;
+  };
   /** watch these folders for live job changes ('history:changed' events); -> the folders watched */
   watchHistory(roots: string[]): Promise<string[]>;
   /** Lite (Mac App Store) build: ask once to keep reading dropped files after a relaunch (no-op elsewhere) */

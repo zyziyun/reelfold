@@ -19,7 +19,7 @@ import { APP_MIME, resolveAppFile } from './appProtocol';
 import { installAppMenu } from './appMenu';
 import { autoZoom, MIN_HEIGHT, MIN_WIDTH, planWindow, readWindowState, remember, writeWindowState } from './windowState';
 import { defaultEnginePath, describeExit, EngineProcess, engineProcessEnv, findPython } from './engine';
-import { engineFetch, engineSocketPath, forwardToEngine } from './engineTransport';
+import { engineFetch, engineRequest, engineSocketPath, forwardToEngine } from './engineTransport';
 import { allowedMedia, mediaMime, parseRange, pathFromMediaUrl } from './media';
 import { saveExportCopy } from './exportCopy';
 import { loadAdapters } from './publish/adapters';
@@ -58,6 +58,10 @@ import { AccessStore, commonFolder } from './access';
 import { HtmlRenderService } from './htmlRender';
 import { AiConsentService, AI_DATA } from './aiConsent';
 import { CAPS, EDITION, IS_LITE } from '../shared/edition';
+import { CompanionStore } from './companion/store';
+import { CompanionService, DEFAULT_RELAY, type CompanionStatus } from './companion/service';
+import { CompanionFiles } from './companion/files';
+import { engineEvents } from './companion/engineEvents';
 import { STORE_KEY_NAMES } from '../shared/aiRoutes';
 
 protocol.registerSchemesAsPrivileged([
@@ -131,6 +135,9 @@ let settings: SettingsStore;
 let pstore: PublishStore;
 let adapters: { adapters: Adapter[]; errors: { file: string; error: string }[] } = { adapters: [], errors: [] };
 let enginePromise: Promise<EngineInfo> | null = null;
+/** the running engine's bearer token (main's own calls for the phone companion) */
+let engineToken: string | null = null;
+let companion: CompanionService | null = null;
 let runtime: BundledRuntime | null = null;
 let assets: AssetManager;
 let recorder: Recorder | null = null;
@@ -315,6 +322,7 @@ function startEngine(): Promise<EngineInfo> {
     const t = owner?.target;
     mainLog(`[engine] ready (${info.mode}) on ${t ? ('socketPath' in t ? t.socketPath : `127.0.0.1:${t.port}`) : '?'}`);
     client = new EngineClient(ENGINE_BASE, info.token, engineFetch(() => owner?.target ?? null));
+    engineToken = info.token;
     rootsCache = { at: 0, roots: [] };
     win?.webContents.send('engine:status', { ok: true, mode: info.mode, note: info.note });
     return info;
@@ -637,6 +645,74 @@ function createWindow(route?: string, show = true) {
     browser = null;
     win = null;
   });
+}
+
+// ---------------------------------------------------------------- phone companion
+// A paired phone watches and controls this app through an outbound connection to the relay (main/companion/*):
+// nothing listens on a port. The engine calls it may make are on shared/companion/allow.ts.
+async function engineJson(method: 'GET' | 'POST', p: string, body?: unknown): Promise<{ status: number; body: unknown }> {
+  const t = engine?.target;
+  if (!t || !engineToken) throw new Error('engine not running');
+  const headers: Record<string, string> = { authorization: `Bearer ${engineToken}`, accept: 'application/json' };
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  const r = await engineRequest(t, p, { method, headers, body: body === undefined ? null : JSON.stringify(body) });
+  const text = await r.text();
+  try {
+    return { status: r.status, body: JSON.parse(text) };
+  } catch {
+    return { status: r.status, body: { error: text.slice(0, 300) } };
+  }
+}
+
+const PHONE_SAYS: Record<'en' | 'zh-CN' | 'fr', Record<'stop' | 'resume' | 'answer' | 'undo' | 'paired', string>> = {
+  en: { stop: 'Stopped a run', resume: 'Started a run again', answer: 'Answered a question', undo: 'Undid an answer', paired: 'Paired' },
+  'zh-CN': { stop: '停止了一个项目', resume: '重新开始了一个项目', answer: '回答了一个问题', undo: '撤销了一个回答', paired: '已配对' },
+  fr: { stop: 'A arrêté un projet', resume: 'A relancé un projet', answer: 'A répondu à une question', undo: 'A annulé une réponse', paired: 'Associé' },
+};
+
+function phoneStatus(): CompanionStatus {
+  const off: CompanionStatus = { on: false, available: true, relay: 'off', error: null, relayUrl: settings.get().relayUrl || DEFAULT_RELAY, phones: [], pairing: null };
+  if (!companion) {
+    // never used: nothing to read (and no computer id made just by opening Settings)
+    if (!fs.existsSync(path.join(app.getPath('userData'), 'companion.json'))) return off;
+    const store = new CompanionStore(app.getPath('userData'), safeStorage);
+    return { ...off, phones: store.phones().map((p) => ({ ...p, online: false })) };
+  }
+  return companion.status();
+}
+
+function phone(): CompanionService {
+  if (companion) return companion;
+  const ud = app.getPath('userData');
+  const exe = process.platform === 'win32' ? '.exe' : '';
+  const files = new CompanionFiles({
+    engine: (m, p) => engineJson(m, p),
+    cacheDir: path.join(ud, 'companion-previews'),
+    ffmpeg: () => (runtime ? path.join(runtime.ffmpegBin, `ffmpeg${exe}`) : 'ffmpeg'),
+    encoders: () => [process.env.VSTUDIO_H264_ENCODER ?? '', runtime?.manifest.h264Encoder ?? '', process.platform === 'darwin' ? 'h264_videotoolbox' : '', process.platform === 'win32' ? 'h264_mf' : '', 'libx264'],
+    log: mainLog,
+  });
+  companion = new CompanionService({
+    store: new CompanionStore(ud, safeStorage),
+    relayUrl: () => devOnly('REELFOLD_RELAY') || settings.get().relayUrl || DEFAULT_RELAY,
+    engine: engineJson,
+    events: (on) =>
+      engineEvents(async (signal) => {
+        const t = engine?.target;
+        if (!t || !engineToken) return null;
+        return engineRequest(t, '/api/stream', { headers: { authorization: `Bearer ${engineToken}`, accept: 'text/event-stream' }, signal });
+      }, on),
+    file: (item, clip, kind) => files.get(item, clip, kind),
+    info: () => ({ name: os.hostname().replace(/\.local$/, '').slice(0, 60) || APP_NAME, lang: settings.get().lang, accent: settings.get().accent ?? 'teal' }),
+    onStatus: (s) => win?.webContents.send('phone:status', s),
+    onAction: (a) => {
+      const lang = settings.get().lang;
+      const what = PHONE_SAYS[lang]?.[a.kind] ?? PHONE_SAYS.en[a.kind];
+      if (Notification.isSupported()) new Notification({ title: `${APP_NAME} · ${a.phone}`, body: what, silent: true }).show();
+    },
+    log: mainLog,
+  });
+  return companion;
 }
 
 // ---------------------------------------------------------------- IPC
@@ -997,6 +1073,30 @@ function registerIpc() {
     }
     // engine path / Python apply on the next engine start: Settings shows "Restart to apply" (one click)
     return { ...settingsMsg(), ...next, createPage: createOn(), experimental: experimentalOn(), studio: studioOn(), firstRunDone: settingsMsg().firstRunDone, resolved: resolvedConfig(), packaged: app.isPackaged, platform: process.platform };
+  });
+
+  // ---------------- phone companion (main/companion)
+  handle('phone:status', async () => phoneStatus());
+  handle('phone:set', async (p) => {
+    const relayChanged = p.relayUrl !== undefined && (p.relayUrl || undefined) !== settings.get().relayUrl;
+    settings.set({ phone: p.on, ...(p.relayUrl !== undefined ? { relayUrl: p.relayUrl || undefined } : {}) });
+    if (relayChanged) companion?.stop();
+    if (p.on) await phone().start();
+    else companion?.stop();
+    return phoneStatus();
+  });
+  handle('phone:pair', async () => {
+    if (!settings.get().phone) settings.set({ phone: true });
+    await phone().pair();
+    return phoneStatus();
+  });
+  handle('phone:cancelPair', async () => {
+    companion?.cancelPairing();
+    return phoneStatus();
+  });
+  handle('phone:remove', async (p) => {
+    phone().remove(p.id);
+    return phoneStatus();
   });
 
   // ---------------- publish
@@ -1457,6 +1557,7 @@ if (!app.requestSingleInstanceLock()) {
       await htmlRender.start().catch((e) => mainLog(`[html] render service: ${(e as Error).message}`));
     }
     registerIpc();
+    if (settings.get().phone) void phone().start().catch((e) => mainLog(`[companion] ${(e as Error).message}`));
     // the start-up window while the engine boots (not when started hidden at login, nor in hidden test windows
     // unless DESK_SPLASH=1 asks for it there, never shown)
     if (!HIDDEN_START && (!testSwitch('DESK_HIDE_WINDOW') || testSwitch('DESK_SPLASH'))) {
@@ -1537,6 +1638,7 @@ if (!app.requestSingleInstanceLock()) {
     scheduler?.stop();
     htmlRender?.stop();
     aiConsent?.stop();
+    companion?.stop();
     void engine?.stop()?.finally(() => access?.stopAll());
   });
 }

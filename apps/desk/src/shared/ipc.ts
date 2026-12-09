@@ -243,6 +243,12 @@ export const ipcSchemas = {
   'app:badge': z.strictObject({ n: z.number().int().min(0).max(9999) }),
   // Create recorder (refused in main while the Create flag is off)
   ...recIpcSchemas,
+  // Settings › Phone: the phone companion (main/companion)
+  'phone:status': z.undefined(),
+  'phone:set': z.strictObject({ on: z.boolean(), relayUrl: z.union([httpsUrl, z.literal('')]).optional() }),
+  'phone:pair': z.undefined(),
+  'phone:cancelPair': z.undefined(),
+  'phone:remove': z.strictObject({ id: z.string().regex(/^[A-Za-z0-9_-]{22}$/) }),
   // feedback + problem reports (main/support.ts)
   ...supportIpcSchemas,
 } as const;

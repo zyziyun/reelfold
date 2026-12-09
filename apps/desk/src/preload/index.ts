@@ -3,7 +3,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { DeskApi } from '../shared/deskApi';
 
-const EVENTS = new Set(['publish:state', 'publish:fillStep', 'engine:status', 'assets:progress', 'update:state', 'history:changed', 'notify:open', 'term:data', 'term:exit', 'ai:routes', 'publish:due', 'publish:posted', 'publish:channels', 'publish:ytProgress', 'support:problem', 'support:open', 'import:open']);
+const EVENTS = new Set(['publish:state', 'publish:fillStep', 'engine:status', 'assets:progress', 'update:state', 'history:changed', 'notify:open', 'term:data', 'term:exit', 'ai:routes', 'publish:due', 'publish:posted', 'publish:channels', 'publish:ytProgress', 'support:problem', 'support:open', 'import:open', 'phone:status']);
 
 const call = (channel: string, payload?: unknown) => ipcRenderer.invoke(channel, payload);
 
@@ -141,6 +141,13 @@ const api: DeskApi = {
     routes: () => call('ai:routes'),
     setRoutes: (routes) => call('ai:setRoutes', { routes }),
     models: (opts) => call('ai:models', opts ?? {}),
+  },
+  phone: {
+    status: () => call('phone:status'),
+    set: (on, relayUrl) => call('phone:set', relayUrl === undefined ? { on } : { on, relayUrl }),
+    pair: () => call('phone:pair'),
+    cancelPair: () => call('phone:cancelPair'),
+    remove: (id) => call('phone:remove', { id }),
   },
   confirmCleanup: (batchId) => call('cleanup:confirm', { batchId }),
   trashPending: (id) => call('delete:trash', { id }),
