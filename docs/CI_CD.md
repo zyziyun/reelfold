@@ -10,6 +10,7 @@ Everything ships from GitHub Actions; nobody deploys or builds a release by hand
 | `desk-ci.yml` (Desk CI) | PRs; pushes to `main`, `release/**`; tags `v*`; nightly; manual (`tier`: full / quick) | Parallel jobs. `changes` decides whether desk files changed (if not, every job is skipped and `test` passes as a no-op) and, in the quick tier, which tests the change can affect (below). macOS: `checks` (lint + typecheck always; the picked unit, sidecar engine and scripts tests) and `e2e (i/n)` (the picked Electron e2e specs, 1-4 shards; the whole suite in 4 in the full tier), then the aggregator **`test`** (green only when all of them passed; the required check, and the release automation waits on this name). `e2e report (merged)` uploads one HTML report (`desk-e2e-report`). Windows: `Windows checks` on every run; the **full tier** adds the engine pytest on Windows and `Windows e2e (i/4)`; all rolled up in **`Windows`**, which fails the run but is not part of `test`. |
 | `engine.yml` (Engine) | PRs; pushes to `main`, `release/**`; tags `v*`; nightly; manual (`tier`) | `changes` (with the picked test files, below), then `pytest`: `check_skill`, then the picked tests in parallel (`pytest -n auto`, pytest-xdist, slowest tests listed at the end), then the aggregator **`test`** (no-op when no engine file changed). A normal push / PR skips the tests marked `slow` (long real renders); the full tier runs them. |
 | `deploy-telemetry.yml` (Deploy telemetry) | PRs and pushes to `main` touching `apps/telemetry`; manual | Unit tests + typecheck. On `main`: finds or creates the D1 database `reelfold-usage`, applies `apps/telemetry/migrations`, deploys the Worker `reelfold-telemetry` on `t.reelfold.com`, sets `STATS_TOKEN`, smoke-tests `/api/v1/health`. |
+| `deploy-relay.yml` (Deploy relay) | PRs and pushes to `main` touching `apps/relay`, `apps/desk/src/remote` or `apps/desk/src/shared/companion`; manual | Relay unit tests + typecheck, the phone web app builds. On `main`: builds the web app into `apps/desk/out/remote` and deploys the Worker `reelfold-relay` (Durable Object `Computer`) on `remote.reelfold.com`, then smoke-tests `/v1/health`, the app page and the manifest. |
 | `metrics-weekly.yml` (Weekly metrics) | Mondays 02:00 UTC; manual | `scripts/metrics/github_stats.py` + `scripts/metrics/usage.py` into the run summary, one CSV row each into the `metrics-history` artifact. Totals only. |
 
 **Tiers.** A normal push or PR runs the quick tier: **only the tests the change can affect** (next section), and never
@@ -147,6 +148,23 @@ The Worker keeps no IP addresses (Workers Logs are off in `wrangler.jsonc`), dro
 address (in memory) and per install (200 events a day), and a daily cron deletes raw rows after 13 months while
 keeping per-day totals without ids. By hand (rarely needed): `cd apps/telemetry && npx wrangler d1 migrations apply
 reelfold-usage --remote && npx wrangler deploy` with the database id in `wrangler.jsonc`.
+
+### 4b. Phone companion relay (`apps/relay`)
+
+Settings › Phone in the desk app keeps one outbound WebSocket to the Worker `reelfold-relay` on
+`https://remote.reelfold.com`; paired phones open the phone web app on the same host (built from
+`apps/desk/src/remote`, served as the Worker's static assets) and connect to the same Durable Object, one per computer.
+Messages are end-to-end encrypted (`apps/desk/src/shared/companion/protocol.ts`): the relay only passes sealed strings,
+keeps no message and no request log (Workers Logs are off in `wrangler.jsonc`) and counts bytes per computer per day.
+
+- **Deploy:** automatic on push to `main` (*Deploy relay*), with the same `CLOUDFLARE_API_TOKEN` /
+  `CLOUDFLARE_ACCOUNT_ID` as telemetry. The first deploy creates the custom domain `remote.reelfold.com` and the
+  SQLite-backed Durable Object class (free plan). By hand: `npm run build:remote -w apps/desk && npm run deploy -w apps/relay`.
+- **Local:** `npm run build:remote -w apps/desk && npm run dev -w apps/relay` (wrangler dev on :8787), then start the
+  desk with `REELFOLD_RELAY=http://127.0.0.1:8787` (dev builds only). `apps/desk/tests/e2e/phoneCompanion.spec.ts`
+  does exactly that against the real engine sidecar (`COMPANION_E2E=1` in CI).
+- **No entitlement change:** the desktop only connects out, so the Mac App Store build needs no
+  `network.server`; `scripts/appstore/appstore_lint.py` still fails any build that adds it.
 
 ### 5. Site visits and GitHub traffic (no code in the app)
 

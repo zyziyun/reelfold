@@ -1,0 +1,94 @@
+# Phone companion relay (apps/relay) + the phone web app (apps/desk/src/remote) -> the Cloudflare Worker
+# "reelfold-relay" on https://remote.reelfold.com with its Durable Object "Computer".
+#   pull_request              relay unit tests + typecheck, the web app builds
+#   push to main              the same, then: build the web app into apps/desk/out/remote, deploy, smoke-test
+#                             /v1/health and the app page
+#   workflow_dispatch         manual redeploy (main only)
+# Needs CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID (the same as Deploy telemetry; docs/CI_CD.md § Phone relay).
+name: Deploy relay
+on:
+  pull_request:
+    paths:
+      - 'apps/relay/**'
+      - 'apps/desk/src/remote/**'
+      - 'apps/desk/src/shared/companion/**'
+      - 'apps/desk/vite.remote.config.ts'
+      - '.github/workflows/deploy-relay.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/relay/**'
+      - 'apps/desk/src/remote/**'
+      - 'apps/desk/src/shared/companion/**'
+      - 'apps/desk/vite.remote.config.ts'
+      - '.github/workflows/deploy-relay.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy-relay-${{ github.event_name == 'pull_request' && github.ref || 'production' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npm test -w apps/relay
+      - run: npm run typecheck -w apps/relay
+      - run: npm run build:remote -w apps/desk
+
+  deploy:
+    name: Deploy to Cloudflare
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - name: Cloudflare secrets present?
+        id: secrets
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning title=Deploy skipped::missing CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID (docs/CI_CD.md)"
+            echo "### Relay deploy skipped: missing Cloudflare secrets" >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - run: npm ci --ignore-scripts
+        if: steps.secrets.outputs.ready == 'true'
+      - name: Build the phone web app
+        if: steps.secrets.outputs.ready == 'true'
+        run: npm run build:remote -w apps/desk
+      - name: wrangler deploy
+        if: steps.secrets.outputs.ready == 'true'
+        working-directory: apps/relay
+        run: npx -y wrangler@4 deploy
+      - name: Smoke test remote.reelfold.com
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          ok=0
+          for i in $(seq 1 12); do
+            code=$(curl -sS -o health.txt -w '%{http_code}' https://remote.reelfold.com/v1/health || echo 000)
+            if [ "$code" = "200" ] && [ "$(cat health.txt)" = "ok" ]; then ok=1; break; fi
+            echo "try $i: HTTP $code (a new custom domain can take a minute or two)"; sleep 15
+          done
+          [ "$ok" = 1 ] || { echo "::error title=Smoke test failed::https://remote.reelfold.com/v1/health"; exit 1; }
+          echo "ok  /v1/health"
+          curl -sSf https://remote.reelfold.com/ | grep -q '<div id="root">' || { echo "::error title=App page::the phone web app is not served"; exit 1; }
+          echo "ok  / (phone web app)"
+          curl -sSf https://remote.reelfold.com/manifest.webmanifest | grep -q '"Reelfold"' || { echo "::error title=Manifest::missing"; exit 1; }
+          echo "ok  /manifest.webmanifest"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' https://remote.reelfold.com/v1/desk/not-an-id)
+          [ "$code" = "404" ] || { echo "::error title=Routing::/v1/desk/<bad id> answered $code"; exit 1; }
+          echo "ok  bad ids refused"
