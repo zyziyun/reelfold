@@ -132,6 +132,9 @@ class TryAgainRealEngineTest(unittest.TestCase):
             self.env.pop(k, None)
         self.runner = CliRunner(sys.executable, self.env)
         self.it = IN.Intake(os.path.join(self.tmp, "desk"), None, self.runner, "real")
+        # a run queue of its own: a run another test left going must not hold the only slot of a small CI runner
+        saved, P.QUEUE = P.QUEUE, P.RunQueue()
+        self.addCleanup(setattr, P, "QUEUE", saved)
 
     def new(self, name, autopilot):
         d = os.path.join(self.tmp, name)
