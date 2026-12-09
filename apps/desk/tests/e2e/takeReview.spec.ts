@@ -51,7 +51,9 @@ test.beforeAll(async () => {
     window.desk={mediaUrl:p=>'/media/'+p};
     const root=createRoot(document.getElementById('root'));
     window.showReview=(x,lang='en')=>{setLang(lang);root.render(<TakeReview key={JSON.stringify(x)+lang} x={x} onDone={a=>window.answer=a} onSkip={()=>{}} onRefresh={async()=>{window.refreshCount=(window.refreshCount||0)+1;}}/>)};
-  `, resolveDir: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), loader: 'tsx' }, bundle: true, write: false, outdir: 'unused', jsx: 'automatic' });
+  `, resolveDir: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), loader: 'tsx' }, bundle: true, write: false, outdir: 'unused', jsx: 'automatic',
+    // Vite's import.meta.glob (lib/art.ts, the background art) has no esbuild equivalent: no art in this harness
+    define: { 'import.meta.glob': '__noGlob' }, banner: { js: 'var __noGlob = () => ({});' } });
   server = createServer((req,res) => {
     const ext=req.url==='/bundle.js'?'js':req.url==='/style.css'?'css':null;
     if(ext) {res.setHeader('Content-Type',ext==='js'?'text/javascript':'text/css');res.end(bundle.outputFiles.find(f=>f.path.endsWith('.'+ext))?.text??'');}
