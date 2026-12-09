@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import _isolate  # noqa: E402,F401
 
 from desk_engine import pilot as PI  # noqa: E402
+from desk_engine import proc as PR  # noqa: E402
 from desk_engine import watchdog as WD  # noqa: E402
 from desk_engine.common import Registry, read_json, write_json  # noqa: E402
 from desk_engine.history import History  # noqa: E402
@@ -71,6 +72,8 @@ def wait_for(cond, timeout=10.0):
 
 
 def alive(pid):
+    if os.name == "nt":        # os.kill(pid, 0) would END the process on Windows
+        return PR.pid_alive(pid)
     try:
         os.kill(pid, 0)
     except OSError:
@@ -80,6 +83,17 @@ def alive(pid):
         return bool(out) and not out.startswith("Z")
     except OSError:
         return True
+
+
+def kill_group(pid):
+    """SIGKILL the run and what it started: its process group on POSIX, ``taskkill /T /F`` on Windows."""
+    if hasattr(os, "killpg"):
+        try:
+            os.killpg(pid, 9)
+        except OSError:
+            pass
+    else:
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
 
 
 class WatchdogTest(unittest.TestCase):
@@ -172,15 +186,16 @@ class _Runs(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.d = project(self.tmp)
         self.procs = []
+        # a run queue of its own: runs of other test modules (and a 1-slot limit on a small CI runner) must not put
+        # this test's run in line
+        q = mock.patch.object(PI, "QUEUE", PI.RunQueue())
+        q.start()
+        self.addCleanup(q.stop)
 
     def tearDown(self):
         for pid in self.procs:                             # only what this test started
-            if not pid:
-                continue
-            try:
-                os.killpg(pid, 9)
-            except OSError:
-                pass
+            if pid:
+                kill_group(pid)
 
     def start(self, code):
         rec = PI._start(PY, dict(os.environ), self.d, args=[PY, "-c", code])
@@ -218,7 +233,7 @@ class StopTest(_Runs):
     def test_a_run_killed_without_a_word_is_failed(self):
         rec = self.start("import time; print('working', flush=True); time.sleep(600)")
         self.assertTrue(wait_for(lambda: os.path.getsize(os.path.join(self.d, PI.LOG)) > 0))
-        os.killpg(rec["pid"], 9)                           # a crash / kill -9 / the OS ending it
+        kill_group(rec["pid"])                             # a crash / kill -9 / the OS ending it
         self.assertTrue(wait_for(lambda: PI.running(self.d) is None))
         f = PI.failure(self.d)
         self.assertIsNotNone(f)
