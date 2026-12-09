@@ -2,7 +2,7 @@
 // Advanced with status dots, the version at the bottom), each section a short page of macOS-style rows. Every control
 // applies at once; nothing has a Save button.
 import { useCallback, useEffect, useState } from 'react';
-import { AudioLines, Clapperboard, Music, Send, Settings2, Sparkles, Stamp, Wrench } from 'lucide-react';
+import { AudioLines, Clapperboard, Music, Send, Settings2, Smartphone, Sparkles, Stamp, Wrench } from 'lucide-react';
 import { useExperimental } from '../create';
 import { VideoGenSection } from '../create/settings/VideoGenSection';
 import type { SettingsMsg } from '../../../shared/deskApi';
@@ -14,6 +14,7 @@ import { AiSection } from './Ai';
 import { GeneralSection } from './General';
 import { Dot } from './kit';
 import { MusicSection } from './Music';
+import { PhoneSection } from './Phone';
 import { PublishingSection } from './Publishing';
 import { VoiceSection } from './Voice';
 import { WatermarkSection } from './Watermark';
@@ -33,6 +34,8 @@ registerSettingsSection({ id: 'watermark', order: 27, label: () => t('wm.nav'), 
 // the CC0 music library: listen, favourite, never use (engine: vstudio.music)
 registerSettingsSection({ id: 'music', order: 28, label: () => t('mu.nav'), icon: Music, render: () => <MusicSection />, testId: 'snav-music' });
 registerSettingsSection({ id: 'accounts', order: 30, label: () => t('s2.nav.accounts'), icon: Send, render: (c) => <PublishingSection {...c} />, useDot: useAccountsDot, testId: 'snav-accounts' });
+// the phone companion: watch and control runs from a paired phone (main/companion)
+registerSettingsSection({ id: 'phone', order: 35, label: () => t('ph.nav'), icon: Smartphone, render: () => <PhoneSection />, testId: 'snav-phone' });
 registerSettingsSection({ id: 'advanced', order: 90, label: () => t('s2.nav.advanced'), icon: Wrench, render: (c) => <AdvancedSection {...c} />, useDot: useAdvancedDot, testId: 'snav-advanced' });
 
 const BACK = 'set.back';

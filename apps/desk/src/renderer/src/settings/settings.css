@@ -191,3 +191,9 @@
 .s2-bg-grid button { padding: 0; border: 0; border-radius: var(--r-md); overflow: hidden; aspect-ratio: 16 / 9; background: var(--surface-3); box-shadow: 0 0 0 1px var(--border); cursor: pointer; }
 .s2-bg-grid button img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .s2-bg-grid button.on { box-shadow: 0 0 0 2px var(--accent-line); }
+/* Settings › Phone: the pairing QR code stays dark-on-light in both themes (phone cameras need it) */
+.ph-pair { display: flex; gap: 24px; align-items: center; padding: 20px; }
+.ph-qr { --qr-dark: var(--stage); --qr-light: var(--stage-text); width: 200px; height: 200px; flex: none; border-radius: var(--r-md); }
+.ph-pair-text { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ph-pair-title { font-family: var(--font-display); font-size: var(--fs-24); margin: 0; }
+.ph-pair-text p { margin: 0; }

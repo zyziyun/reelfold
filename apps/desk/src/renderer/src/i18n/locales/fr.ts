@@ -43,6 +43,7 @@ import { settingsV2Fr } from './settingsV2';
 import { watermarkFr } from './watermark';
 import { exportEditorFr } from './exportEditor';
 import { musicFr } from './music';
+import { phoneFr } from './phone';
 import { platformLengthsFr } from './platformLengths';
 import { voiceFr } from './voice';
 import { archiveFr } from './archive';
@@ -2042,4 +2043,4 @@ const learningStrings = {
   "learning.takeAdded": "Commentaire ajouté. Préparez la séquence quand vous le souhaitez.",
 };
 
-export const fr: Record<MessageKey, string> = { ...takeReviewFr, ...learningStrings, ...legacyFr, ...legacyFrV02, ...v04Fr, ...aiaccFr, ...publishPlatformsFr, ...chatEditFr, ...channelsFr, ...projectAiFr, ...aboutFr, ...releaseFr, ...publishBoardFr, ...publishLoopFr, ...ytApiFr, ...settingsV2Fr, ...createFr, ...pluginsFr, ...uxCoreFr, ...usageFr, ...weekPlanFr, ...shareFr, ...qaFr, ...firstRunFr, ...liteFr, ...sessionFixesFr, ...watermarkFr, ...musicFr, ...platformLengthsFr, ...voiceFr, ...archiveFr, ...autopilotFr, ...recordFr, ...fewerStepsFr, ...pickupsFr, ...studioFr, ...layoutFr, ...runFr, ...draftsFr, ...updateFr, ...composerFilesFr, ...rowActionsFr, ...purgeFr, ...projectPageFr, ...homeDashFr, ...checksFr, ...modelsFr, ...importsFr, ...goalFr, ...goalFlowFr, ...goalEditFr, ...brainFr, ...agentsFr, ...nleFr, ...taskAiFr, ...pruneFr, ...tourFr, ...exportEditorFr };
+export const fr: Record<MessageKey, string> = { ...takeReviewFr, ...learningStrings, ...legacyFr, ...legacyFrV02, ...v04Fr, ...aiaccFr, ...publishPlatformsFr, ...chatEditFr, ...channelsFr, ...projectAiFr, ...aboutFr, ...releaseFr, ...publishBoardFr, ...publishLoopFr, ...ytApiFr, ...settingsV2Fr, ...createFr, ...pluginsFr, ...uxCoreFr, ...usageFr, ...weekPlanFr, ...shareFr, ...qaFr, ...firstRunFr, ...liteFr, ...sessionFixesFr, ...watermarkFr, ...musicFr, ...platformLengthsFr, ...voiceFr, ...archiveFr, ...autopilotFr, ...recordFr, ...fewerStepsFr, ...pickupsFr, ...studioFr, ...layoutFr, ...runFr, ...draftsFr, ...updateFr, ...composerFilesFr, ...rowActionsFr, ...purgeFr, ...projectPageFr, ...homeDashFr, ...checksFr, ...modelsFr, ...importsFr, ...goalFr, ...goalFlowFr, ...goalEditFr, ...brainFr, ...agentsFr, ...nleFr, ...taskAiFr, ...pruneFr, ...tourFr, ...exportEditorFr, ...phoneFr };

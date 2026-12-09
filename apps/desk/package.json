@@ -29,7 +29,8 @@
     "runtime": "node scripts/runtime/bundle.mjs",
     "runtime:lock": "node scripts/runtime/lock.mjs && node scripts/runtime/assets-lock.mjs",
     "test:packaged": "playwright test -c playwright.packaged.config.ts",
-    "postinstall": "node scripts/fixPty.mjs"
+    "postinstall": "node scripts/fixPty.mjs",
+    "build:remote": "vite build --config vite.remote.config.ts"
   },
   "license": "MIT",
   "devDependencies": {
@@ -46,6 +47,7 @@
     "eslint": "^10.12.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.13.0",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "typescript": "^6.0.3",
