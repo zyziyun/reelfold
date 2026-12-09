@@ -1,0 +1,19 @@
+{
+  "name": "reelfold-relay",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "Phone companion relay for the Reelfold desktop app: a Cloudflare Worker + Durable Objects (remote.reelfold.com) that passes end-to-end encrypted messages between a computer and its paired phones, and serves the phone web app.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zyziyun/reelfold.git",
+    "directory": "apps/relay"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "npx -y wrangler@4 dev --port 8787",
+    "deploy": "npx -y wrangler@4 deploy"
+  }
+}
