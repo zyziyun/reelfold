@@ -70,7 +70,7 @@ export function PhoneSection() {
 
   if (!st) return <Page title={t('ph.nav')} lead={t('ph.lead')} testId="settings-phone" children={null} />;
   const pairing = st.pairing && st.pairing.expires > now ? st.pairing : null;
-  const mins = pairing ? Math.max(1, Math.ceil((pairing.expires - now) / 60_000)) : 0;
+  const mins = pairing ? Math.max(1, Math.ceil((pairing.expires - Date.now()) / 60_000)) : 0;
   const tone = !st.on ? 'off' : st.relay === 'online' ? 'ok' : st.relay === 'offline' ? 'error' : 'warn';
   const state = !st.on ? null : st.relay === 'online' ? t('ph.relay.online') : st.relay === 'offline' ? t('ph.relay.offline', { why: st.error ?? '' }) : t('ph.relay.connecting');
 
