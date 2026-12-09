@@ -18,7 +18,7 @@ let app: ElectronApplication;
 let page: Page;
 let browser: Browser;
 let phone: Page;
-let relay: ChildProcess;
+let relay: ChildProcess | undefined;
 let fx: { a: string; b: string; c: string; d: string; watch: string };
 const ids: Record<'a' | 'b' | 'c' | 'd', string> = { a: '', b: '', c: '', d: '' };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vsdesk-phone-'));
@@ -26,7 +26,9 @@ const profile = path.join(tmp, 'profile');
 const DESK = path.resolve(import.meta.dirname, '../..');
 const REPO = path.resolve(DESK, '../..');
 const PORT = 8000 + Math.floor(Math.random() * 900);
-const RELAY = `http://127.0.0.1:${PORT}`;
+/** COMPANION_RELAY=https://remote.reelfold.com runs the same test against the deployed relay instead of wrangler dev */
+const LIVE = process.env.COMPANION_RELAY?.replace(/\/+$/, '');
+const RELAY = LIVE || `http://127.0.0.1:${PORT}`;
 const SHOTS = process.env.PHONE_SHOTS_DIR ?? path.resolve(DESK, 'test-results/phone');
 
 async function waitFor(url: string, ms: number) {
@@ -45,12 +47,14 @@ async function waitFor(url: string, ms: number) {
 test.beforeAll(async () => {
   test.setTimeout(600_000);
   fs.mkdirSync(SHOTS, { recursive: true });
-  execFileSync('npm', ['run', 'build:remote'], { cwd: DESK, stdio: 'ignore', timeout: 180_000 });
-  relay = spawn('npx', ['-y', 'wrangler@4', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--persist-to', path.join(tmp, 'wrangler')], {
-    cwd: path.join(REPO, 'apps/relay'),
-    stdio: 'ignore',
-    env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' },
-  });
+  if (!LIVE) {
+    execFileSync('npm', ['run', 'build:remote'], { cwd: DESK, stdio: 'ignore', timeout: 180_000 });
+    relay = spawn('npx', ['-y', 'wrangler@4', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--persist-to', path.join(tmp, 'wrangler')], {
+      cwd: path.join(REPO, 'apps/relay'),
+      stdio: 'ignore',
+      env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' },
+    });
+  }
   await waitFor(`${RELAY}/v1/health`, 180_000);
 
   const engineEnv = {
