@@ -81,7 +81,8 @@ function walk(dir: string): string[] {
 }
 
 describe('renderer styles', () => {
-  const files = walk(SRC).filter((f) => /\.(css|tsx?)$/.test(f) && !f.includes(`${path.sep}theme${path.sep}`) && !f.includes(`${path.sep}i18n${path.sep}`));
+  // the phone web app (src/remote) follows the same rules: colours only from the tokens, the same type scale
+  const files = [...walk(SRC), ...walk(path.resolve(SRC, '../../remote'))].filter((f) => /\.(css|tsx?)$/.test(f) && !f.includes(`${path.sep}theme${path.sep}`) && !f.includes(`${path.sep}i18n${path.sep}`));
   it('use colour tokens, never literal colours', () => {
     const bad: string[] = [];
     for (const f of files) {
