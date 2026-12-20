@@ -66,6 +66,10 @@ AGENTS = {
                        alt_args=[["--experimental-acp"]], login=[], china="no", account="Google account",
                        install=dict(url="https://github.com/google-gemini/gemini-cli",
                                     command="npm install -g @google/gemini-cli")),
+    "antigravity": dict(label="Antigravity", maker="Google", exe=("agy",), args=["acp", "--sandbox"],
+                        login=["acp", "--login"], china="no", account="Google account", dirs=("~/.local/bin",),
+                        install=dict(url="https://antigravity.google/docs/cli/acp/",
+                                     command="curl -fsSL https://antigravity.google/cli/install.sh | bash")),
     "cursor-agent": dict(label="Cursor CLI", maker="Cursor", exe=("cursor-agent",), args=["acp"], login=["login"],
                          authenticate="cursor_login", china="partly", account="Cursor account",
                          install=dict(url="https://cursor.com/cli", command="curl https://cursor.com/install -fsS | bash")),
@@ -84,10 +88,10 @@ AGENTS = {
                                    command="npm install -g @zed-industries/codex-acp")),
 }
 # international first, then the agents made in China (the order every list shows)
-IDS = ("gemini-cli", "cursor-agent", "copilot", "opencode", "claude-acp", "codex-acp", "qwen-code", "kimi-cli",
+IDS = ("gemini-cli", "antigravity", "cursor-agent", "copilot", "opencode", "claude-acp", "codex-acp", "qwen-code", "kimi-cli",
        "codebuddy", "iflow")
 AGENTS = {k: AGENTS[k] for k in IDS}
-ALIASES = {"gemini-acp": "gemini-cli", "qwen-cli": "qwen-code", "qwencode": "qwen-code", "kimi-code": "kimi-cli",
+ALIASES = {"agy": "antigravity", "gemini-acp": "gemini-cli", "qwen-cli": "qwen-code", "qwencode": "qwen-code", "kimi-code": "kimi-cli",
            "kimi-acp": "kimi-cli", "cursor": "cursor-agent", "cursor-cli": "cursor-agent", "github-copilot": "copilot",
            "copilot-cli": "copilot", "tencent-codebuddy": "codebuddy", "iflow-cli": "iflow",
            "claude-agent-acp": "claude-acp", "claude-code-acp": "claude-acp"}

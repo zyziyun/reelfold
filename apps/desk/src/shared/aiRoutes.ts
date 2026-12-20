@@ -8,6 +8,7 @@ export const PROVIDER_IDS = [
   'codex',
   // coding agents over the Agent Client Protocol (vstudio.acp): international first, the ones made in China after
   'gemini-cli',
+  'antigravity',
   'cursor-agent',
   'copilot',
   'opencode',
@@ -49,6 +50,7 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
   'claude-code': { kind: 'subscription-cli', name: 'Claude Code', maker: 'Anthropic', china: 'no' },
   codex: { kind: 'subscription-cli', name: 'Codex', maker: 'OpenAI', china: 'no' },
   'gemini-cli': { kind: 'subscription-cli', name: 'Gemini CLI', acp: true, maker: 'Google', china: 'no' },
+  antigravity: { kind: 'subscription-cli', name: 'Antigravity', acp: true, maker: 'Google', china: 'no' },
   'cursor-agent': { kind: 'subscription-cli', name: 'Cursor CLI', acp: true, maker: 'Cursor', china: 'partly' },
   copilot: { kind: 'subscription-cli', name: 'GitHub Copilot CLI', acp: true, maker: 'GitHub', china: 'partly' },
   opencode: { kind: 'subscription-cli', name: 'OpenCode', acp: true, maker: 'SST', china: 'yes' },
@@ -80,7 +82,7 @@ export function isAcp(p: string | null | undefined): boolean {
   return Boolean(p && PROVIDERS[p as ProviderId]?.acp);
 }
 
-/** Worth offering in a picker: anything but an ACP agent not known to be installed here (ten of them, most absent;
+/** Worth offering in a picker: anything but an ACP agent not known to be installed here (most are absent;
  * before the status is checked none is offered); the current choice always. */
 export function offerable(p: ProviderId, row: { state?: string } | null | undefined, current?: string | null): boolean {
   return p === current || !isAcp(p) || (!!row && row.state !== 'not-installed');

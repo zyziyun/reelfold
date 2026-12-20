@@ -22,7 +22,7 @@ import { withModel, withProviderModel } from '../../src/shared/aiModels';
 import { validateIpc } from '../../src/shared/ipc';
 import { LANGS, LOCALES } from '../../src/renderer/src/i18n';
 
-const ACP = ['gemini-cli', 'cursor-agent', 'copilot', 'opencode', 'claude-acp', 'codex-acp', 'qwen-code', 'kimi-cli', 'codebuddy', 'iflow'];
+const ACP = ['gemini-cli', 'antigravity', 'cursor-agent', 'copilot', 'opencode', 'claude-acp', 'codex-acp', 'qwen-code', 'kimi-cli', 'codebuddy', 'iflow'];
 
 describe('providers', () => {
   it('every ACP agent of the engine (vstudio.acp.IDS), international first, then the ones made in China', () => {

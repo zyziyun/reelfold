@@ -40,6 +40,7 @@ test.beforeAll(async () => {
         row('claude-code', 'not-installed'),
         row('codex', 'not-installed'),
         agent('gemini-cli', 'error', 'no', { code: 'region-blocked', message: { code: 'agent-region', message: 'Not available in your region: User location is not supported', message_zh: '你所在的地区用不了：User location is not supported' } }),
+        agent('antigravity', 'installed', 'no'),
         agent('cursor-agent', 'not-installed', 'partly'),
         // installed but too old to speak ACP: one calm line + how to update, never the raw error
         agent('copilot', 'error', 'partly', { code: 'not-acp', issue: 'update', detail: 'GitHub Copilot CLI did not start in ACP mode: ✘ unknown flag: --acp', message: { code: 'agent-not-acp', message: 'Update GitHub Copilot CLI to use it here', message_zh: '更新 GitHub Copilot CLI 后就能在这里用' } }),
@@ -115,6 +116,7 @@ test('detection: installed agents as rows, the absent ones folded with their ins
   await expect(card('kimi-cli').getByTestId('provider-pill')).toHaveText('Needs sign-in');
   await expect(card('kimi-cli').getByTestId('agent-msg-kimi-cli')).toHaveText('Sign in to Kimi CLI to use it here');
   await expect(card('kimi-cli').getByTestId('login-kimi-cli')).toBeVisible();
+  await expect(card('antigravity').getByTestId('provider-pill')).toHaveAttribute('data-state', 'installed');
   await expect(card('kimi-cli').getByTestId('agent-test-kimi-cli')).toHaveCount(0); // nothing to test until signed in
   await expect(card('gemini-cli').getByTestId('provider-pill')).toHaveText('Not available in your region');
   await expect(card('gemini-cli').getByTestId('agent-msg-gemini-cli')).toHaveText('Gemini CLI isn’t available in your region');

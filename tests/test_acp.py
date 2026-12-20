@@ -250,3 +250,11 @@ def test_crash_retains_stderr_when_its_reader_finishes_after_stdout(agents, monk
             release.set()
         with pytest.raises(llm.LLMError, match="something broke"):
             result.result(timeout=3)
+
+
+def test_antigravity_uses_sandbox_and_google_login(agents):
+    agents.install("agy", "ok")
+    assert llm.canonical("agy") == "antigravity"
+    assert llm_auth.command("antigravity")["command"][-2:] == ["acp", "--login"]
+    assert llm.complete("copy", "s", "hi", provider="antigravity")["text"] == "hello from fake-small"
+    assert next(x for x in agents.log() if x["method"] == "session/new")["argv"] == ["acp", "--sandbox"]
