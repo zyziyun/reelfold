@@ -706,6 +706,11 @@ test('first run: no projects yet -> one row of starts and the sample', async () 
     await expect(p2.getByTestId('home-sample')).toBeVisible({ timeout: 30000 });
     await p2.getByTestId('sample-preview').click();
     await expect.poll(() => p2.locator('video').first().evaluate(v => (v as HTMLVideoElement).readyState)).toBeGreaterThan(1);
+    await p2.getByTestId('practice-next').click();
+    await p2.getByTestId('practice-next').click();
+    await expect(p2.locator('.practice-word')).toBeVisible();
+    await p2.getByTestId('practice-undo').click();
+    await expect(p2.getByTestId('practice-next')).toBeVisible();
     await expect(p2.getByTestId('home-start-from')).toBeVisible();
     await expect(p2.getByTestId('home-starts')).toHaveCount(0);
     await expect(p2.locator('.ux-hello h1')).toHaveText('What do you want to make?');

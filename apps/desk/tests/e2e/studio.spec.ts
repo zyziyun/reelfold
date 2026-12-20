@@ -172,6 +172,13 @@ test('a clip opens as one page: title, player, cover, captions, versions, transc
   await expect(page.getByTestId('studio-where')).toContainText('fuye');
   // where it lives: its row in the list by the exact project id, never the old per-project page
   await expect(page.getByTestId('studio-details')).toHaveAttribute('href', `#/studio?f=all&sel=${fuyeId}`);
+  await page.getByTestId('style-open').click();
+  const dialog = page.locator('.style-dialog');
+  await expect(dialog.locator('.style-choices button')).toHaveCount(6);
+  await dialog.locator('.style-choices button').nth(1).click();
+  await dialog.locator('.lab-line input').first().uncheck();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
   await expect(page.getByTestId('ci-covers')).toBeVisible();
   await expect(page.getByTestId('ci-versions')).toBeVisible();
   await expect(page.locator('[data-testid=transcript-body] .w').first()).toHaveText('你在');

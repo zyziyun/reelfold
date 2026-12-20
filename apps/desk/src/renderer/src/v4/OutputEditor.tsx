@@ -1,3 +1,5 @@
+import { useAskAiEdits } from '../lib/prefs';
+import { StyleStudio } from './StyleStudio';
 // 二次编辑, chat-first (ux/CHAT_EDIT.md direction C) + text-based editing (ux/text-edit): the video on top, the lower
 // pane under it - Transcript (Descript mode: select words, Delete = cut, effective at once: the preview skips it and a
 // burst of deletes is saved as one step by itself a moment later, with Undo - ux/fewer-steps) or Timeline - with a
@@ -120,6 +122,10 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   const [drawer, setDrawer] = useState(() => sessionStorage.getItem('ce.drawer') === '1');
   const [info, setInfo] = useState(() => localStorage.getItem('ce.info') !== '0');
   // the Studio page's AI: one bar at the bottom; what it says opens the conversation over the right column
+  const alwaysReview = useAskAiEdits();
+  const [reviewKey,setReviewKey] = useState('');
+  const review = reviewKey === JSON.stringify([id,clip]);
+  const setReview = (on:boolean) => setReviewKey(on ? JSON.stringify([id,clip]) : '');
   const [ai, setAi] = useState<{ open: boolean; all: boolean; text: string }>({ open: false, all: false, text: '' });
   const [effects, setEffects] = useState<EffectDef[]>([]);
   const [flash, setFlash] = useState<{ secs: number; n: number } | null>(null);
@@ -548,6 +554,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   // hold C original, E precise edit (fix text while words are selected), / the chat, Esc
   const keysRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keysRef.current = (e: KeyboardEvent) => {
+    if (e.target instanceof Element && e.target.closest('dialog[open]')) return;
     if (pickupOn.current) return; // the pickup recorder has the keys (Space, Esc)
     const mod = e.metaKey || e.ctrlKey;
     const k = e.key.toLowerCase();
@@ -1086,7 +1093,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
     </>
   );
   const chatEl = (
-    <ChatPanel
+    <ChatPanel review={review} setReview={setReview} alwaysReview={alwaysReview}
       ref={chat}
       item={id}
       clip={clip}
@@ -1227,6 +1234,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
           <section className="cs-left" ref={leftCol} aria-label={t('st.playerCol')}>
             {stageEl}
             <div className="ci cs-media">
+              {!other && onPrimary && odoc.files[0] && odoc.caps.effects && <StyleStudio pause={() => pl.current?.pause()} key={JSON.stringify([id,clip,odoc.files[0].path])} doc={odoc} edit={edit} disabled={!!busy || pending || !!preview.ops?.length} />}
               <div className="ci-sec">
                 <span className="ci-lbl">{t('st.coverHint')}</span>
                 <ClipCovers doc={odoc} strip={strip} time={time} edit={editV} />
@@ -1319,6 +1327,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
             aria-label={t('st.ai.placeholder')}
             data-testid="studio-ai-input"
           />
+          <label className="lab-actions" title={t('lab.review')}><input type="checkbox" checked={alwaysReview || review} disabled={alwaysReview} onChange={e=>setReview(e.target.checked)}/>{t('lab.first')}</label>
           <button className="btn sm" onClick={() => say(t('st.ai.tighterPrompt'))} data-testid="studio-ai-tighter">
             {t('st.ai.tighter')}
           </button>

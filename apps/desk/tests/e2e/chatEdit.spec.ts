@@ -134,8 +134,11 @@ for (const [lang, clip] of [['en', 'A_换圈子'], ['zh-CN', 'B_底气']] as con
     await noMissingKeys();
 
     // Settings › Ask before applying AI edits: the change waits as a draft card (adjust, compare, apply)
-    await page.evaluate(() => window.desk.setSettings({ askAiEdits: true }));
-    await openEditor(lang, clip);
+    if (lang === 'en') await page.getByTestId('review-edits').check();
+    else {
+      await page.evaluate(() => window.desk.setSettings({ askAiEdits: true }));
+      await openEditor(lang, clip);
+    }
     await say(s.pop);
     const draft = page.getByTestId('change-card');
     await expect(draft).toBeVisible({ timeout: 15000 });

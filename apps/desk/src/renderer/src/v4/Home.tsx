@@ -1,3 +1,4 @@
+import { FirstCut } from './FirstCut';
 // Home (ux/home-redesign A1-A6, ux/autopilot A1): say what to make, then what needs doing next, in that order.
 //   start from - four starts under the composer (talking head, long recording to clips, vlog, promo / product) that
 //               fill in the request, then her series in progress ("Keep creating"); the AI-generated series formats
@@ -128,6 +129,7 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
   // a goal being read or made, or a request being planned (not a project yet), is work under way: not the first-run
   // page - Home shows it under Running at once
   const { goals: homeGoals } = useGoals();
+  const [practice, setPractice] = useState(false);
   const firstRun = !!hist && hist.items.length === 0 && !homeGoals.length && !openReqs.length;
   const wp = useWeekPlan();
 
@@ -342,7 +344,7 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
                     // write a script / episodes (Create), the recorder opens from its lines
                     ...(experimental ? [{ label: t('create.start.script'), icon: <Clapperboard className="ico" />, run: () => (location.hash = href({ name: 'create', path: ['new'] })), testId: 'composer-create' }] : []),
                     // the built-in recording, to see the whole way once (first run has its own card)
-                    ...(firstRun ? [] : [{ label: t('sample.try'), icon: <Play className="ico" />, run: () => void trySample(), testId: 'idea-sample' }]),
+                    ...(firstRun ? [] : [{ label: t('sample.try'), icon: <Play className="ico" />, run: () => void trySample(), testId: 'idea-sample' }, { label: t('lab.lesson'), icon: <Play className="ico" />, run: () => setPractice(true) }]),
                   ]);
                 }}
                 aria-label={t('home.attach')}
@@ -399,7 +401,7 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
           </div>
         )}
         <HomeKeepCreating />
-        {!planning && !waitDl && (firstRun ? <FirstRunSample onSample={() => void trySample()} /> : <Below fill={fill} addFile={(f) => setFiles((x) => [...new Set([...x, f])])} />)}
+        {!planning && !waitDl && (firstRun || practice ? <FirstRunSample expanded={practice} close={() => setPractice(false)} onOwn={() => { setPractice(false); ta.current?.focus(); void pickImport(); }} onSample={() => void trySample()} /> : <Below fill={fill} addFile={(f) => setFiles((x) => [...new Set([...x, f])])} />)}
       </div>
     </div>
   );
@@ -467,7 +469,7 @@ function samePlatforms(a: string[], b: string[]): boolean {
 
 // ---------------------------------------------------------------- first run
 /** First run: the built-in recording, to see the whole way once (the four starts sit under the composer). */
-function FirstRunSample({ onSample }: { onSample: () => void }) {
+function FirstRunSample({ onSample, onOwn, expanded, close }: { expanded: boolean; close: () => void; onOwn: () => void; onSample: () => void }) {
   const { client } = useEngine();
   const [source, setSource] = useState('');
   const [failed, setFailed] = useState(false);
@@ -478,7 +480,11 @@ function FirstRunSample({ onSample }: { onSample: () => void }) {
       setSource(window.desk.mediaUrl(sample.path));
     } catch { setFailed(true); }
   };
+  useEffect(() => {
+    if (expanded && client) void preview();
+  }, [expanded, client]); // eslint-disable-line react-hooks/exhaustive-deps
   return (<div>
+    {expanded && <button className="btn ghost" onClick={close}>{t('lab.close')}</button>}
     <button className="card ux-start ux-sample" onClick={onSample} data-testid="home-sample">
       <span className="ic">
         <Play className="ico lg" />
@@ -491,9 +497,9 @@ function FirstRunSample({ onSample }: { onSample: () => void }) {
       <span className="btn primary">{t('sample.try')}</span>
     </button>
     {failed ? <span role="alert">{t('sample.unavailable')}</span> : source ?
-      <video controls playsInline src={source} style={{maxWidth:'100%', maxHeight:260}} onError={() => setFailed(true)} /> :
+      <FirstCut source={source} onOwn={() => { setSource(''); onOwn(); }} onError={() => setFailed(true)} /> :
       <button type="button" className="btn ghost sm" onClick={() => void preview()} data-testid="sample-preview">
-        <Play className="ico" />{t('sample.previewSource')}
+        <Play className="ico" />{t('lab.lesson')}
       </button>}
     </div>
   );

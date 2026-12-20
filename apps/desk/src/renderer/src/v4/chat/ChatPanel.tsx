@@ -15,7 +15,6 @@ import { labelOf, useProjectAi } from '../../lib/projectAi';
 import { currentLine } from '../../lib/modelCmd';
 import { effectiveAi } from '../../../../shared/projectAi';
 import { aiState } from '../../lib/ai';
-import { useAskAiEdits } from '../../lib/prefs';
 import { ledgerReady } from '../../lib/ledger';
 import { useEngine } from '../../lib/engine';
 import { go } from '../../lib/router';
@@ -47,6 +46,9 @@ export interface ChatApi {
 }
 
 interface Props {
+  review: boolean;
+  alwaysReview: boolean;
+  setReview: (on: boolean) => void;
   item: string;
   clip: string;
   doc: ChatDoc;
@@ -126,7 +128,8 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
   const [cmp, setCmp] = useState<{ turn: string; ops: EditOp[]; before?: ChatDoc; rendered?: boolean } | null>(null);
   // the clip as it was before each change applied in this session (its Before / after)
   const [befores, setBefores] = useState<Record<string, ChatDoc>>({});
-  const askAi = useAskAiEdits();
+  const { review, setReview, alwaysReview } = p;
+  const askAi = alwaysReview || review;
   const [conflict, setConflict] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [errs, setErrs] = useState<Record<string, string>>({});
@@ -207,8 +210,9 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
   const dkey = JSON.stringify(drafts);
   useEffect(() => onDrafts(drafts), [dkey]); // eslint-disable-line react-hooks/exhaustive-deps
   const latestDraftOps = drafts.length ? drafts[drafts.length - 1].ops : null;
-  const pkey = JSON.stringify([cmp, latestDraftOps]);
-  useEffect(() => onPreview(cmp ? (cmp.before ? { ops: null, compare: true, before: cmp.before, rendered: cmp.rendered } : { ops: cmp.ops, compare: true }) : { ops: latestDraftOps, compare: false }), [pkey, cmp?.before, cmp?.rendered]); // eslint-disable-line react-hooks/exhaustive-deps
+  const compared = drafts.find(d => d.turn === cmp?.turn)?.ops ?? cmp?.ops;
+  const pkey = JSON.stringify([cmp, compared, latestDraftOps]);
+  useEffect(() => onPreview(cmp ? (cmp.before ? { ops: null, compare: true, before: cmp.before, rendered: cmp.rendered } : { ops: compared ?? null, compare: true }) : { ops: latestDraftOps, compare: false }), [pkey, cmp?.before, cmp?.rendered]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // export progress (output-render events of this job)
   useEffect(
@@ -551,7 +555,7 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
           {lt && <span className="mono" data-testid="change-length">{lt}</span>}
         </div>
         <div className="cbd" style={{ gap: 6 }}>
-          {groups(l.ops).map((g) => {
+          {(askAi ? l.ops.map((_,i) => [i]) : groups(l.ops)).map((g) => {
             const i = g[0];
             const op = l.ops[i];
             const pr = x.proposals[i];
@@ -599,7 +603,7 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
             className={`btn ${cmp?.turn === x.id ? 'toggle on' : ''}`}
             onClick={() => setCmp(cmp?.turn === x.id ? null : { turn: x.id, ops: on })}
             aria-pressed={cmp?.turn === x.id}
-            disabled={!on.length}
+            disabled={!on.length && cmp?.turn !== x.id}
             data-testid="change-compare"
           >
             {t('ce.compare')}
@@ -1076,6 +1080,7 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
               )}
             </div>
           )}
+          <label className="lab-actions muted"><input type="checkbox" data-testid="review-edits" checked={askAi} disabled={!!pending || alwaysReview} onChange={e => setReview(e.target.checked)} />{t('lab.review')}</label>
           <textarea
             ref={ta}
             rows={1}
