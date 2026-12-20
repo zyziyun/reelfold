@@ -8,6 +8,12 @@ App releases are tagged `v*`; engine-only releases are tagged `engine-v*`.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-19
+
+### Fixed
+
+- The export card waits for each file to reach the selected folder and keeps copy errors visible. Opt-in counts record a successful export only after every selected file is ready.
+
 ## [0.3.0] - 2026-12-08
 
 ### Added
@@ -619,7 +625,8 @@ in the commit log (formerly `video-studio` and `Daycut`).
 - API keys in the OS keychain; every IPC call validated; the local engine needs a per-session token.
 - No silent mock engine or demo mode in the product: a packaged app always runs the real engine.
 
-[Unreleased]: https://github.com/zyziyun/reelfold/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/zyziyun/reelfold/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/zyziyun/reelfold/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/zyziyun/reelfold/compare/v0.2.9...v0.3.0
 [0.2.9]: https://github.com/zyziyun/reelfold/compare/v0.2.8...v0.2.9
 [0.2.8]: https://github.com/zyziyun/reelfold/compare/v0.2.7...v0.2.8
