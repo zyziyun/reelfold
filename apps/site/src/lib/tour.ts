@@ -1,0 +1,43 @@
+export const tour = {
+  en: {
+    title: 'Explore Reelfold', full: 'Watch all 30 seconds', fail: 'Preview unavailable. Try the full demo.',
+    note: 'Recorded in Reelfold 0.3.1 with sample projects, simulated jobs and a mobile browser viewport.',
+    scenes: [
+      ['Parallel projects', 'Follow two cuts at once. Switch projects to see which clips are rendering and what comes next.', 'Both jobs', 'Six clips', 'Three clips'],
+      ['Review from your phone', 'Approve a cut on your phone, then play a preview. Your Mac keeps running the edit.', 'Projects', 'Approve cut', 'Play preview'],
+      ['One cut, three formats', 'Choose your platforms together. Compare the framing for YouTube, TikTok and Xiaohongshu before export.', 'Landscape', 'Vertical', '3:4', 'Export'],
+    ],
+  },
+  zh: {
+    title: '体验千剪', full: '看完整演示 · 30 秒', fail: '预览暂时无法播放，请打开完整演示。',
+    note: '使用千剪 0.3.1 录制，含示例项目、模拟并行任务和手机尺寸的浏览器。',
+    scenes: [
+      ['多项目并行', '两组视频同时剪。切换项目，看看哪条正在渲染、下一步要做什么。', '查看任务', '六条切片', '三条切片'],
+      ['手机远程审片', '电脑继续剪，手机上确认要不要删掉口头禅，再点开成片预览。', '项目列表', '确认剪辑', '播放预览'],
+      ['多平台画幅', '一次选好平台，导出前切换 YouTube 横屏、TikTok 竖屏和小红书 3:4，检查每个版本的构图。', '横屏', '竖屏', '3:4', '导出'],
+    ],
+  },
+  fr: {
+    title: 'Découvrir Reelfold', full: 'Voir les 30 secondes', fail: 'Aperçu indisponible. Essayez la démo complète.',
+    note: 'Enregistré avec Reelfold 0.3.1, des exemples, des tâches simulées et un navigateur au format mobile.',
+    scenes: [
+      ['Projets en parallèle', 'Passez d’un montage à l’autre pour suivre le rendu des deux séries.', 'En cours', 'Six clips', 'Trois clips'],
+      ['Révision sur téléphone', 'Validez une coupe et regardez un aperçu sur votre téléphone pendant que le Mac travaille.', 'Projets', 'Valider', 'Aperçu'],
+      ['Un montage, trois formats', 'Choisissez vos plateformes et vérifiez le cadrage pour YouTube, TikTok et Xiaohongshu.', 'Paysage', 'Portrait', '3:4', 'Export'],
+    ],
+  },
+  es: {
+    title: 'Explora Reelfold', full: 'Ver los 30 segundos', fail: 'Vista previa no disponible. Prueba la demo completa.',
+    note: 'Grabado con Reelfold 0.3.1, proyectos de ejemplo, tareas simuladas y un navegador de tamaño móvil.',
+    scenes: [
+      ['Proyectos en paralelo', 'Cambia de proyecto para ver cómo avanza el montaje de las dos series.', 'En curso', 'Seis clips', 'Tres clips'],
+      ['Revisa desde el móvil', 'Aprueba un corte y mira el resultado desde el móvil mientras el Mac sigue trabajando.', 'Proyectos', 'Aprobar', 'Reproducir'],
+      ['Un vídeo, tres formatos', 'Elige las plataformas y comprueba el encuadre para YouTube, TikTok y Xiaohongshu.', 'Horizontal', 'Vertical', '3:4', 'Exportar'],
+    ],
+  },
+};
+export const scenes = [
+  { id: 'jobs', seconds: 8, cues: [0, 1.7, 4.7] },
+  { id: 'mobile', seconds: 12, cues: [0, 1.7, 8.2] },
+  { id: 'formats', seconds: 10, cues: [0, 1.7, 3.6, 9] },
+];
