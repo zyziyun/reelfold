@@ -789,3 +789,34 @@ class RenderQueueTest(Fixture):
         first = order[0]
         self.assertEqual(order[:2], [first, first])               # one starts and finishes before the other starts
         self.assertEqual(set(order), {a, b})
+
+
+class RecordingRetryTest(unittest.TestCase):
+    def test_restarted_take_reuses_request_and_groups_versions(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(IN.threading, "Thread"):
+            open(os.path.join(d, "session.json"), "w").close()
+            file = os.path.join(d, "assembled.mp4")
+            def begin():
+                return IN.Intake(d, None).start("edit", [file], mode="autopilot")
+            first = begin()
+            self.assertEqual(begin(), first)
+            i = IN.Intake(d, None)
+            rows = [dict(dir=d), dict(dir=d+"/en"), dict(dir=d+"/zh")]
+            i._set(first["id"], applied=rows[1:])
+            i.link_recordings(rows)
+            self.assertEqual(len({r["series"] for r in rows}), 1)
+
+
+class ReviewSyncTest(unittest.TestCase):
+    def test_revision_isolation_and_idempotent_offline_delivery(self):
+        from desk_engine.app import Api
+        with tempfile.TemporaryDirectory() as d:
+            api = mock.Mock()
+            api.engine.data_dir = d
+            def send(**kw):
+                return Api.route_v04(api, "POST", ["review", "a"*12], {}, kw)
+            data = dict(variant="one", at=2, note="move title", id="unique-id")
+            send(**data)
+            self.assertEqual(len(send(**data)["notes"]), 1)
+            self.assertEqual(send(variant="two")["notes"], [])
+            self.assertEqual(send(variant="one")["at"], 2)

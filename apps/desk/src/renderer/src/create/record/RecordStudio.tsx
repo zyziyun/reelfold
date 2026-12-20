@@ -416,6 +416,7 @@ export function RecordStudio({ sid, eid, shot }: { sid?: string; eid?: string; s
           if (!r.targets.length) throw new Error(t('pk.finishFailed'));
           history.reload();
           if (signal?.aborted) return;
+          if (localStorage.getItem(recoveryKey) === group) localStorage.removeItem(recoveryKey);
           ui.toast(t('pk.finished'));
           location.hash = href({ name: 'clip', id: ed.item, clip: ed.clip });
           return;
@@ -446,6 +447,7 @@ export function RecordStudio({ sid, eid, shot }: { sid?: string; eid?: string; s
         const r = await client.startIntake(ask.trim() || t('rec.finishPrompt'), [res.assembled], plats, getLang(), { mode: auto ? 'autopilot' : 'ask', recipe: ask.trim() ? undefined : 'talkinghead' });
         history.reload();
         if (signal?.aborted) return;
+        if (localStorage.getItem(recoveryKey) === group) localStorage.removeItem(recoveryKey);
         const to = selHref(r.id, true);
         ui.toast(t(auto ? 'rec.sent' : 'rec.sentAsk'), { action: { label: t('rec.open'), href: to }, ms: 8000 });
         location.hash = to;

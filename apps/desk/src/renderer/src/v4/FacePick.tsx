@@ -27,6 +27,7 @@ export function FacePick({
   const [busy, setBusy] = useState(false);
   const [mark, setMark] = useState<{ point: number[]; start: number; max: number } | null>(null);
   const [end, setEnd] = useState(0);
+  const [follow,setFollow] = useState(false);
   const [style, setStyle] = useState('mosaic');
   const [note, setNote] = useState('');
   const styles = [t('fp.note'), t('fp.mosaic'), t('fp.blur'), t('fp.cat'), t('fp.dog')];
@@ -135,6 +136,7 @@ export function FacePick({
                     {styles[i]}
                   </button>
                 ))}
+                {style === 'callout' && <label><input type="checkbox" checked={follow} onChange={e=>setFollow(e.target.checked)} /> {t('fp.follow')}</label>}
                 {style === 'callout' && (
                   <input
                     data-testid="point-note"
@@ -169,7 +171,7 @@ export function FacePick({
                                 effect: 'callout-bubble',
                                 start: mark.start,
                                 end,
-                                params: { text: note.trim(), arrow_x, arrow_y, y: arrow_y < 0.5 ? 0.75 : 0.25 },
+                                params: { text: note.trim(), arrow_x, arrow_y, ...(follow ? {follow:'motion'} : {}), y: arrow_y < 0.5 ? 0.75 : 0.25 },
                               }
                             : { op: 'effect_add', effect: 'privacy-sticker', start: mark.start, end, params: { point: mark.point.join(','), style } },
                         ],

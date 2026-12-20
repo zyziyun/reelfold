@@ -1100,6 +1100,11 @@ def _frame_pass(src, out, audio_wav, vis, tg, fps, quality, final_encode, beat):
         L = FX.make_layer(inst, W if not FX.LAYERS[e["effect"]].camera else sw,
                           H if not FX.LAYERS[e["effect"]].camera else sh, safe if not FX.LAYERS[e["effect"]].camera else None)
         if L:
+            if isinstance(L, FX.Callout) and L.p.get("follow") == "motion":
+                try:
+                    L.prepare_motion(src, e["a"], e["b"])
+                except (ValueError, TypeError) as error:
+                    raise OUT.OutputError("point-tracking-failed", str(error), "跟踪点丢失，请缩短区间或改用固定箭头。") from error
             if isinstance(L, FX.FaceMask):
                 try:
                     L.prepare(src, e["a"], e["b"])

@@ -115,6 +115,10 @@ export class EngineClient {
     if (baseUrl !== ENGINE_BASE) throw new EngineError(0, `engine must be on ${ENGINE_BASE}`);
   }
 
+  syncReview(item: string, variant: string, at?: number) {
+    return this.req<{at:number;notes:{id:string;at:number;note:string}[]}>('POST', '/api/review/'+bid(item), {variant,at});
+  }
+
   private async req<T>(method: 'GET' | 'POST', path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
     const headers: Record<string, string> = { Authorization: `Bearer ${this.token}` };
     if (body !== undefined) headers['Content-Type'] = 'application/json';

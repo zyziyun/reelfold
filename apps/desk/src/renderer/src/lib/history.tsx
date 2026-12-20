@@ -48,7 +48,7 @@ export function stampChanged(prev: string | null, next: string | null | undefine
 }
 
 export function HistoryProvider({ children }: { children: ReactNode }) {
-  const { subscribe, client } = useEngine();
+  const { subscribe, client, connected } = useEngine();
   const { data, error, reload: reloadMain } = useLoad((c) => c.history(), []);
   // the archived list is read only once the Archived tab / an archived project page asks for it, then kept fresh with
   // the main list
@@ -77,11 +77,19 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
   // a project registered / re-registered by another process (an agent's `vstudio.project register` / `touch`) shows
   // up without navigating away and back: a cheap registry stamp is polled while the window is visible, and the list
   // reloads when the window comes back to the front
+  useEffect(() => {
+    if (connected) reload();
+  }, [connected, reload]);
   const stampRef = useRef<string | null>(null);
   useEffect(() => {
     if (!client) return;
     let alive = true;
+    let lastCheck = Date.now();
     const check = () => {
+      const now = Date.now();
+      const woke = now - lastCheck > STAMP_POLL_MS * 2;
+      lastCheck = now;
+      if (woke) reload();
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       client
         .historyStamp?.()
@@ -97,11 +105,13 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
     const onShow = () => {
       if (document.visibilityState !== 'hidden') reload();
     };
+    window.addEventListener('online', onShow);
     window.addEventListener('focus', onShow);
     document.addEventListener('visibilitychange', onShow);
     return () => {
       alive = false;
       window.clearInterval(tm);
+      window.removeEventListener('online', onShow);
       window.removeEventListener('focus', onShow);
       document.removeEventListener('visibilitychange', onShow);
     };

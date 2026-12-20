@@ -340,3 +340,12 @@ it('serves only the requested current version to a paired phone', async () => {
   await expect(get('/b.mp4', 2)).rejects.toThrow('chosen');
   expect(render).toHaveBeenCalledWith('/b.mp4');
 });
+
+it('limits review writes to a version, timestamp and bounded note', () => {
+  const call = (body:unknown) => allowed('POST', '/api/review/abcdef012345',body);
+  expect(call({variant:'one',at:1})).toBe(true);
+  expect(call({variant:'one',at:1,id:'note_0001',note:'trim here'})).toBe(true);
+  expect(call({variant:'one',at:-1})).toBe(false);
+  expect(call({variant:'one',at:1,extra:true})).toBe(false);
+  expect(call({variant:'one',at:1,id:'note_0001',note:'a'.repeat(501)})).toBe(false);
+});

@@ -142,3 +142,26 @@ class SurfaceTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RecoveryTest(unittest.TestCase):
+    def test_only_dead_recent_autopilot_recovers_once(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(PI, "spawn") as start, mock.patch.object(PI, "_alive", return_value=False) as alive:
+            runner = mock.Mock(python="python")
+            cli = runner.sibling.return_value
+            cli.json.return_value = {"state": "interrupted"}
+            rec = dict(pid=999999, started=time.time(), args=PI.run_args("python", d, True, "zh")[1:])
+            for change in [dict(stopped=True), dict(exit=1), dict(started=1), dict(args=["-c", "unexpected"]),
+                           dict(args=PI.run_args("python", d, True, retry=True)[1:])]:
+                write_json(os.path.join(d, PI.REC), dict(rec, **change))
+                self.assertFalse(PI.recover_interrupted(runner, d))
+            write_json(os.path.join(d, PI.REC), rec)
+            alive.return_value = True
+            self.assertFalse(PI.recover_interrupted(runner, d))
+            alive.return_value = False
+            cli.json.return_value = {"state": "paused"}
+            self.assertFalse(PI.recover_interrupted(runner, d))
+            cli.json.return_value = {"state": "interrupted"}
+            self.assertTrue(PI.recover_interrupted(runner, d))
+            self.assertEqual(start.call_count, 1)
+            self.assertIn("--resume", start.call_args.kwargs["args"])

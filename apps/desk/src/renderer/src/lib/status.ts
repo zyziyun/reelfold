@@ -17,8 +17,8 @@ export function itemStatus(i: Pick<HistoryItem, 'live' | 'status' | 'counts' | '
     if (l.state === 'failed') return 'error';
     if (l.state === 'interrupted') return now - (l.heartbeat ?? 0) < 86400 ? 'error' : null;
   }
+  if (i.pilot) return 'run';
   if (i.missing_outputs) return 'error';
-  if (i.pilot) return 'run'; // the pilot the desk started is going (before its first heartbeat)
   const c = i.counts;
   switch (i.status) {
     case 'failed':

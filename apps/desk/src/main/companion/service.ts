@@ -244,7 +244,7 @@ export class CompanionService {
   private async handle(device: string, key: CryptoKey, m: PhoneMsg) {
     if (m.op === 'hello') {
       const i = this.d.info();
-      return this.reply(device, key, { op: 'hi', variants: true, name: i.name, lang: i.lang, accent: i.accent, v: PROTOCOL });
+      return this.reply(device, key, { op: 'hi', reviews: true, variants: true, name: i.name, lang: i.lang, accent: i.accent, v: PROTOCOL });
     }
     if (m.op === 'req') {
       if (typeof m.id !== 'number' || typeof m.p !== 'string' || (m.m !== 'GET' && m.m !== 'POST')) return;

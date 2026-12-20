@@ -173,6 +173,14 @@ test('pair a phone from Settings and watch, answer, play and stop from it', asyn
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState), { timeout: 30_000 }).toBeGreaterThanOrEqual(1);
   expect(await video.evaluate((v: HTMLVideoElement) => Math.min(v.videoWidth, v.videoHeight))).toBeLessThanOrEqual(540); // the short side
   if (!LIVE) {
+    await video.evaluate((el: HTMLVideoElement) => { el.pause(); el.currentTime = 1; });
+    await phone.getByTestId('review-note').first().fill('Check the cut');
+    await phone.context().setOffline(true);
+    await phone.getByTestId('review-save').first().click();
+    await expect(phone.getByText('Waiting to sync').first()).toBeVisible();
+    await phone.context().setOffline(false);
+    await expect(phone.getByText(/1.0s · Check the cut/).first()).toBeVisible({ timeout: 30000 });
+    await expect(phone.getByText(/1.0s · Check the cut/)).toHaveCount(1);
     const version = phone.getByTestId('rm-versions').first();
     await expect(version).toBeVisible();
     const orientation = () => video.evaluate((el: HTMLVideoElement) => Math.sign(el.videoWidth - el.videoHeight));

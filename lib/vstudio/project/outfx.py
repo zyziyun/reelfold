@@ -107,7 +107,7 @@ SPECS = {
         zh="标注气泡 / 箭头", en="Callout (+ arrow)", kind="overlay", stage="frame", default_dur=2.5, anim="slide",
         what_zh="说明气泡，可加一根指向画面某点的箭头",
         params=dict(text=_str("", "文字", True), arrow_x=_num(None, 0.0, 1.0, "箭头指向 x (空 = 无箭头)"),
-                    arrow_y=_num(None, 0.0, 1.0, "箭头指向 y"), theme=THEME, anim=ANIM, **_pos(0.5, 0.3)),
+                    arrow_y=_num(None, 0.0, 1.0, "箭头指向 y"), follow=_str("fixed", "跟随目标", enum=("fixed", "motion")), theme=THEME, anim=ANIM, **_pos(0.5, 0.3)),
         sample=dict(text="这里是关键", arrow_x=0.75, arrow_y=0.55)),
     "chapter-card": dict(
         zh="章节卡", en="Chapter card", kind="fullframe", stage="frame", default_dur=1.6, anim="fade",
@@ -672,6 +672,10 @@ class QuoteCard(ImageLayer):
 class Callout(ImageLayer):
     anim_default = "slide"
 
+    def prepare_motion(self, src, start, end):
+        from vstudio.face_privacy import track_point
+        self.path, self.rate = track_point(src, start, end, self.p["arrow_x"], self.p["arrow_y"])
+
     def image(self):
         return O.callout(str(self.p["text"]), theme=self.p.get("theme"), scale=self.oscale)
 
@@ -679,6 +683,8 @@ class Callout(ImageLayer):
         if not hasattr(self, "rgba"):
             self.setup()
         ax, ay = self.p.get("arrow_x"), self.p.get("arrow_y")
+        if hasattr(self, "path"):
+            ax, ay = self.path[min(len(self.path)-1, max(0, int(t*self.rate+1e-6)))]
         if ax is not None and ay is not None:
             _, op, _ = anim_state("fade", t, dur)
             if op > 0.01:
@@ -989,8 +995,8 @@ class FaceMask(Layer):
         index = int(math.floor((self.start + t - self.track["start"]) * self.track["fps"] + 1e-6))
         if not 0 <= index < len(self.track["boxes"]):
             raise ValueError("Face track does not cover this frame")
-        FP.cover(img, self.track["boxes"][index], self.p.get("style", "mosaic"),
-                 float(self.p.get("margin", 1.65)))
+        for box in [self.track["boxes"][index], *self.track.get("secondary", {}).get(str(index), [])]:
+            FP.cover(img, box, self.p.get("style", "mosaic"), float(self.p.get("margin", 1.65)))
         return img
 
 

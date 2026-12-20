@@ -511,6 +511,9 @@ def validate_package(b):
     return out
 
 
+_REVIEW_LOCK = threading.Lock()
+
+
 class Api:
     def __init__(self, engine, bus, token, origins, studio=None, kinds=None):
         """``kinds``: {History | Intake | Strips | CreateApi | Autopilot | Outputs | ProjectAsk: class} replacing the built-in part (the test engine in
@@ -561,8 +564,15 @@ class Api:
             def requeue():
                 from . import pilot
                 try:
-                    dirs = [r["dir"] for r in self.history.list()["items"] if r.get("kind") in ("project", "work")]
+                    rows = self.history.list()["items"]
+                    dirs = [r["dir"] for r in rows if r.get("kind") in ("project", "work")]
                     pilot.requeue(runner.python, runner.env, dirs, bus)
+                    for row in rows:
+                        if row.get("kind") == "project" and row.get("autopilot") and not row.get("stopped"):
+                            try:
+                                pilot.recover_interrupted(runner, row["dir"], bus)
+                            except Exception:
+                                continue  # leave manual retry available for this project
                 except Exception:  # noqa: BLE001  (the history is read again on the next list)
                     pass
             threading.Thread(target=requeue, daemon=True).start()
@@ -681,6 +691,34 @@ class Api:
         """v0.4: outputs (player + second-pass editor), intake (composer -> plan card), inbox. None = not mine."""
         from urllib.parse import unquote
         b = body if isinstance(body, dict) else {}
+        if len(parts) == 2 and parts[0] == "review" and method == "POST":
+            from .common import read_json, write_json
+            import hashlib
+            import math
+            item = parts[1]
+            need(ID_RE.fullmatch(item), "invalid project")
+            variant = b.get("variant")
+            need(isinstance(variant, str) and 0 < len(variant) <= 8192, "invalid version")
+            need(set(b) <= {"variant", "at", "note", "id"}, "invalid review")
+            key = hashlib.sha256(variant.encode()).hexdigest()
+            path = os.path.join(self.engine.data_dir, "reviews", item, key+".json")
+            with _REVIEW_LOCK:
+                doc = read_json(path, None) or dict(at=0, notes=[])
+                if "at" not in b:
+                    return doc
+                at = b["at"]
+                need(type(at) in (float, int) and 0 <= at <= 86400 and math.isfinite(at), "invalid position")
+                if "note" in b:
+                    text, uid = b["note"], b.get("id")
+                    need(isinstance(text, str) and text.strip() and len(text) <= 500 and isinstance(uid, str)
+                         and re.fullmatch("[a-zA-Z0-9_-]{8,64}", uid), "invalid note")
+                    if any(n["id"] == uid for n in doc["notes"]):
+                        return doc
+                    doc["notes"] = (doc["notes"] + [dict(id=uid, note=text.strip(), at=at)])[-200:]
+                doc["at"] = at
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                write_json(path, doc)
+                return doc
         if parts == ["system-voices"] and method == "GET":
             from vstudio.system_voice import chinese_voices
             return {"voices": chinese_voices()}
@@ -1059,6 +1097,8 @@ class Api:
                 need(ar in (None, "", "0", "1", "true", "false"), "archived: 0|1")
                 res = h.list(q=qq, status=st, kind=kind, type_=ty, client=cl, archived=ar in ("1", "true"))
                 self.goals.mark(res.get("items"), "dir")       # a goal's projects sit under its group
+                if hasattr(self.intake, "link_recordings"):
+                    self.intake.link_recordings(res.get("items") or [])
                 return res
             if len(parts) >= 3 and parts[1] == "item":
                 need(ID_RE.match(parts[2]), "bad item id")

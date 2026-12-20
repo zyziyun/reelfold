@@ -870,6 +870,8 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
     : null;
   const stageEl = (
     <section className="ce-stage">
+      {!other && playingFile && <ReviewMarks key={JSON.stringify([id,clip,playingFile.path,playingFile.v])} item={id}
+        variant={JSON.stringify([clip,playingFile.path,playingFile.v])} playing={playing} player={pl} />}
       {other ? (
         // another language's version: its own file as it goes out (its captions, cover, watermark burned in)
         <Player
@@ -1755,4 +1757,25 @@ function Edits({ doc, onUndoTo }: { doc: OutputDoc; onUndoTo: (k: number) => voi
       </div>
     </div>
   );
+}
+
+function ReviewMarks({item,variant,playing,player}:{item:string; variant:string;playing:boolean;player:{current: PlayerApi|null}}) {
+  const {client}=useEngine();
+  const [review,setReview]=useState<{at:number;notes:{id:string;at:number;note:string}[]}>();
+  const started=useRef(false);
+  useEffect(()=>{
+    if(!client)return;
+    if(playing){started.current=true;return;}
+    let active=true;
+    const read=(at?:number)=>void client.syncReview(item,variant,at).then(r=>{if(active)setReview(r);}).catch(()=>{});
+    read(started.current ? player.current?.time() : undefined);
+    started.current=false;
+    const timer=setInterval(()=>read(),10000);
+    return ()=>{active=false;clearInterval(timer);};
+  },[client,item,variant,playing,player]);
+  if(!review || (!review.at && !review.notes.length))return null;
+  return <div className="row wrap" style={{maxHeight:100,overflow:'auto'}}>
+    {review.at>0 && <button className="btn sm" onClick={()=>player.current?.seek(review.at)}>{t('rm.resumeReview')} · {fmtClock(review.at)}</button>}
+    {review.notes.map(n=><button key={n.id} className="btn sm" onClick={()=>player.current?.seek(n.at)}>{fmtClock(n.at)} · {n.note}</button>)}
+  </div>;
 }

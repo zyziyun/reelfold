@@ -105,11 +105,53 @@ function Cover({ c, item, clip }: { c: RemoteClient; item: string; clip: ClipRow
   return url ? <img src={url} alt="" /> : <div className="rm-cover-ph" />;
 }
 
+type Review = {at:number;notes:{id:string;at:number;note:string}[]};
+const syncing = new Set<string>();
+async function syncNotes(c:RemoteClient) {
+  if (!navigator.onLine || !c.reviewPrefix || c.phase !== 'online' || !c.desk?.reviews) return;
+  for (const k of Object.keys(localStorage).filter(k=>k.startsWith(c.reviewPrefix))) {
+    if (syncing.has(k)) continue;
+    syncing.add(k);
+    try {
+      const {item,body} = JSON.parse(localStorage.getItem(k) ?? '{}');
+      if (!c.reviewPrefix || !k.startsWith(c.reviewPrefix)) return;
+      await c.req('POST','/api/review/'+item,body);
+      localStorage.removeItem(k);
+      window.dispatchEvent(new Event('review-synced'));
+    } catch { return; } finally { syncing.delete(k); }
+  }
+}
+
 function ClipCard({ c, item, clip }: { c: RemoteClient; item: string; clip: ClipRow }) {
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const [index, setIndex] = useState(0);
   const file = clip.files?.[index];
+  const player = useRef<HTMLVideoElement>(null);
+  const variant = JSON.stringify([clip.id,file?.path,file?.v]);
+  const [note, setNote] = useState('');
+  const [review,setReview] = useState<Review>();
+  const [waiting,setWaiting] = useState(false);
+  const endpoint = '/api/review/'+item;
+  const enabled = c.desk?.reviews;
+  useEffect(()=>{
+    let current=true;
+    setReview(undefined);
+    const load=()=>{
+      if (!enabled) return;
+      setWaiting(Object.keys(localStorage).some(k=>k.startsWith(c.reviewPrefix) && localStorage.getItem(k)?.includes(JSON.stringify(variant))));
+      void c.req<Review>('POST',endpoint,{variant}).then(r=>{if(current)setReview(r);}).catch(()=>{});
+    };
+    load();
+    window.addEventListener('review-synced',load);
+    return ()=>{current=false; window.removeEventListener('review-synced',load);};
+  },[c,enabled,variant,endpoint]);
+  const saveNote=()=>{
+    if (!c.reviewPrefix || !note.trim() || !player.current) return;
+    const body={variant,note:note.trim(),id:crypto.randomUUID(),at:player.current.currentTime};
+    localStorage.setItem(c.reviewPrefix+body.id,JSON.stringify({item,body}));
+    setWaiting(true);setNote('');void syncNotes(c);
+  };
   const [video, setVideo] = useState<string | null>(null);
   const [state, setState] = useState<'idle' | 'loading' | 'failed' | 'limit'>('idle');
   useEffect(() => () => void (video && URL.revokeObjectURL(video)), [video]);
@@ -129,7 +171,10 @@ function ClipCard({ c, item, clip }: { c: RemoteClient; item: string; clip: Clip
   return (
     <div className="rm-clip" data-testid="rm-clip">
       <div className={`rm-media ${vertical ? 'v' : ''}`}>
-        {video ? <video src={video} controls autoPlay playsInline data-testid="rm-video" /> : <Cover c={c} item={item} clip={clip} />}
+        {video ? <video key={variant} ref={player} src={video}
+          onLoadedMetadata={e=>{if(review && review.at < e.currentTarget.duration-.25) e.currentTarget.currentTime=review.at;}}
+          onPause={e=>{if(enabled && e.currentTarget.readyState) void c.req('POST',endpoint,{variant,at:e.currentTarget.currentTime}).catch(()=>{});}}
+          controls autoPlay playsInline data-testid="rm-video" /> : <Cover c={c} item={item} clip={clip} />}
         {!video && (
           <button className="rm-play" onClick={() => void play()} disabled={state === 'loading'} aria-label={t('rm.play')} data-testid="rm-play">
             {state === 'loading' ? <span className="rm-spin sm" /> : '▶'}
@@ -138,6 +183,12 @@ function ClipCard({ c, item, clip }: { c: RemoteClient; item: string; clip: Clip
       </div>
       <div className="rm-clip-text">
         <div className="rm-clip-title">{clip.title || clip.id}</div>
+        {enabled && video && <div>
+          <input data-testid="review-note" className="rm-btn" maxLength={500} placeholder={t('rm.note')} value={note} onFocus={()=>player.current?.pause()} onChange={e=>setNote(e.target.value)}/>
+          <button className="rm-btn" disabled={!note.trim()} onClick={saveNote} data-testid="review-save">{t('rm.saveNote')}</button>
+          {waiting && <span role="status">{t('rm.unsent')}</span>}
+          {review?.notes.map(n=><button key={n.id} className="rm-btn" onClick={()=>{if(player.current)player.current.currentTime=n.at;}}>{n.at.toFixed(1)}s · {n.note}</button>)}
+        </div>}
         {c.desk?.variants && (clip.files?.length ?? 0)>1 && <select className="rm-btn" aria-label={t('rm.play')} data-testid="rm-versions" disabled={state==='loading'} value={index} onChange={e=>{setIndex(+e.target.value); setVideo(null); setState('idle');}}>
           {clip.files?.map((f,n)=><option key={n} value={n}>{[n+1,f.aspect,f.platforms?.join(', ')].filter(Boolean).join(' · ')}</option>)}
         </select>}
@@ -324,6 +375,12 @@ function InboxCard({ c, x, onDone }: { c: RemoteClient; x: InboxItem; onDone: ()
 
 export function App({ c }: { c: RemoteClient }) {
   usePhase(c);
+  useEffect(()=>{
+    if(!c.desk?.reviews || c.phase!=='online') return;
+    void syncNotes(c);
+    const timer=setInterval(()=>void syncNotes(c),10000);
+    return ()=>clearInterval(timer);
+  },[c,c.phase,c.desk]);
   const [tab, setTab] = useState<'projects' | 'inbox'>('projects');
   const [items, setItems] = useState<HistoryItem[] | null>(null);
   const [inbox, setInbox] = useState<InboxItem[]>([]);
@@ -376,7 +433,7 @@ export function App({ c }: { c: RemoteClient }) {
   if (c.phase === 'pairing') return <Gate title={t('rm.pairing')} busy />;
   if (c.phase === 'pairFailed') return <Gate title={t('rm.pairFailed')} />;
   if (c.phase === 'removed') return <Gate title={t('rm.removed')} />;
-  if (c.phase === 'offline') return <Gate title={t('rm.offline')} body={t('rm.offlineHint')} />;
+  if (c.phase === 'offline' && !items) return <Gate title={t('rm.offline')} body={t('rm.offlineHint')} />;
   if (c.phase === 'connecting' && !items) return <Gate title={t('rm.connecting')} busy />;
 
   const decided = new Set(inbox.map((x) => x.project.id).filter(Boolean) as string[]);

@@ -235,3 +235,28 @@ def test_shot_uses_video_length_when_audio_extends_past_video(shot, monkeypatch)
         return track
     monkeypatch.setattr(F, "analyze", check_interval)
     F.mask_shot(src, root / "audio-tail.mp4", {})
+
+
+def test_transition_requires_distinctive_match():
+    image = np.random.default_rng(13).integers(0, 255, (120, 220, 3), dtype=np.uint8)
+    a = np.array([30, 10, 20, 30])
+    b = a + [100, 0, 0, 0]
+    ref = F._appearance(image, a)
+    assert np.array_equal(F._rematch(image, [b, a], ref), a)
+    image[:, 100:200] = image[:, :100]
+    assert F._rematch(image, [a, b], ref) is None
+    assert F._rematch(image, [], ref) is None
+
+
+def test_mask_covers_both_sides_of_transition(shot, monkeypatch):
+    src, _, _ = shot
+    left, right = (np.array([x, 60., 30., 40.]) for x in (90., 200.))
+    detections = iter([[left]] * 4 + [[]] + [[right]] * 5)
+    monkeypatch.setattr(F, 'detector', lambda path: None)
+    monkeypatch.setattr(F, 'detect', lambda net, frame: next(detections))
+    monkeypatch.setattr(F, '_rematch', lambda im, boxes, ref: boxes[0] if boxes else None)
+    track = F.analyze(src, 0, 1, point=[.33, .4])
+    assert track['transitions'] == [[4, 5]]
+    assert track['tracked_frames'] == 10
+    assert track['secondary']['4'][0] == track['boxes'][5]
+    assert track['secondary']['5'][0] == track['boxes'][3]

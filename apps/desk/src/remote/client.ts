@@ -25,6 +25,7 @@ export interface Paired {
 export type Phase = 'unpaired' | 'pairing' | 'pairFailed' | 'connecting' | 'online' | 'offline' | 'removed';
 
 export interface DeskInfo {
+  reviews?: boolean;
   variants?: boolean;
   name: string;
   lang: string;
@@ -73,6 +74,7 @@ type FileJob = { parts: string[]; got: number; mime: string; resolve: (b: Blob) 
 export class RemoteClient {
   phase: Phase = 'connecting';
   desk: DeskInfo | null = null;
+  get reviewPrefix() { return this.paired ? 'review.' + this.paired.deviceId + '.' : ''; }
   private paired: Paired | null = null;
   private ws: WebSocket | null = null;
   private seq = 1;
@@ -243,7 +245,7 @@ export class RemoteClient {
       return;
     }
     if (m.op === 'hi') {
-      this.desk = { variants: m.variants === true, name: m.name, lang: m.lang, accent: m.accent };
+      this.desk = { reviews: m.reviews === true, variants: m.variants === true, name: m.name, lang: m.lang, accent: m.accent };
       this.subs.forEach((s) => s());
     } else if (m.op === 'res') {
       const q = this.pending.get(m.id);

@@ -130,7 +130,8 @@ class Intake:
         self.jobs = {}
         self.hidden = set()            # request ids waiting in a pending delete (purge.py): in no list until Undo
         self._procs = {}               # plan id -> running engine children (stop kills them)
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
+        self._applying = set()
         self._real = None
         self._why = None
         self._streams = None           # the engine's plan / revise take --json-events (probed once)
@@ -138,7 +139,21 @@ class Intake:
 
     JOB_KEYS = ("id", "state", "step", "prompt", "inputs", "error", "error_code", "error_provider", "started",
                 "seconds", "platforms", "lang", "mode", "sample_name", "applied", "discarded", "failed_apply",
-                "failed_revise", "name", "needs", "ignore_needs", "archived_at", "stopped_by", "ai", "group")
+                "failed_revise", "name", "needs", "ignore_needs", "archived_at", "stopped_by", "ai", "group", "recipe", "take_key")
+
+    def link_recordings(self, rows):
+        """Group the original edit and its requested versions by capture, not filename."""
+        with self._lock:
+            jobs = list(self.jobs.values())
+        index = {os.path.realpath(r["dir"]): r for r in rows if r.get("dir") and not r.get("goal")}
+        for job in jobs:
+            if not job.get("take_key") or not job.get("inputs"):
+                continue
+            root = os.path.realpath(os.path.dirname(job["inputs"][0]))
+            group = "take-" + hashlib.sha256(root.encode()).hexdigest()[:16]
+            for d in [root, *[os.path.realpath(p["dir"]) for p in job.get("applied") or [] if p.get("dir")]]:
+                if d in index:
+                    index[d].update(series=group, series_name=index.get(root, {}).get("name") or job.get("prompt", "")[:60])
 
     def _job_path(self, pid):
         return os.path.join(self.dir, f"{pid}.job.json")
@@ -259,9 +274,9 @@ class Intake:
                 return dict(self.jobs[pid])          # stopped by her: a late answer / the kill's error is dropped
             self.jobs[pid] = dict(self.jobs.get(pid) or {}, **kw)
             job = dict(self.jobs[pid])
-        if job.get("mode") and set(kw) - {"progress"}:
-            os.makedirs(self.dir, exist_ok=True)
-            write_json(self._job_path(pid), {k: job.get(k) for k in self.JOB_KEYS if job.get(k) is not None})
+            if job.get("mode") and set(kw) - {"progress"}:
+                os.makedirs(self.dir, exist_ok=True)
+                write_json(self._job_path(pid), {k: job.get(k) for k in self.JOB_KEYS if job.get(k) is not None})
         if self.bus:
             self.bus.publish("intake", id=pid, state=job.get("state"))
         return job
@@ -447,7 +462,17 @@ class Intake:
                                    all(isinstance(p, str) and re.match(r"^[a-z][a-z-]{0,30}(:[a-z]{3,12})?$", p)
                                        for p in platforms)), "platforms: platform ids")
         pid = hashlib.sha1(f"{prompt}\0{inputs}\0{time.time()}".encode()).hexdigest()[:12]
-        self._set(pid, id=pid, state="running", step="analyze", prompt=prompt, inputs=inputs, plan=None, error=None,
+        take_key = None
+        if mode and not group and len(inputs or []) == 1 and os.path.basename(inputs[0]) == "assembled.mp4":
+            source = os.path.realpath(inputs[0])
+            if os.path.isfile(os.path.join(os.path.dirname(source), "session.json")):
+                take_key = hashlib.sha256(repr((source, prompt, platforms, mode, recipe, ai, lang)).encode()).hexdigest()
+        with self._lock:
+            if take_key:
+                for old in list(self.jobs.values())[::-1]:
+                    if old.get("take_key") == take_key and not old.get("archived_at") and not old.get("discarded") and not old.get("applied") and old["id"] not in self.hidden:
+                        return dict(id=old["id"])
+            self._set(pid, id=pid, take_key=take_key, state="running", step="analyze", prompt=prompt, inputs=inputs, plan=None, error=None,
                   started=time.time(), op_started=time.time(), seconds=None, platforms=platforms or None,
                   progress=None, lang=lang, mode=mode, sample_name=sample_name, recipe=recipe, ai=ai, group=group)
         if mode and self.bus:
@@ -664,6 +689,16 @@ class Intake:
 
     # ---------------------------------------------------------- apply (+ pilot)
     def apply(self, pid, plan=None, run=True, out_root=None):
+        with self._lock:
+            need(pid not in self._applying, "this plan is already being made into projects")
+            self._applying.add(pid)
+        try:
+            return self._apply_once(pid, plan, run, out_root)
+        finally:
+            with self._lock:
+                self._applying.discard(pid)
+
+    def _apply_once(self, pid, plan=None, run=True, out_root=None):
         """``run``: start the projects (on autopilot when the request was sent that way, else a pilot of one)."""
         j = self.get(pid)
         need(j.get("plan") or plan, "the plan is not ready yet")

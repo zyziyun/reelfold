@@ -166,8 +166,13 @@ def summarize_project(pdir):
                 out[k] = b[k]
         out["recipe"] = out["recipe"] or b.get("recipe")
         out["client"] = out["client"] or b.get("client")
-        if not out.get("thumb") and out.get("counts", {}).get("done"):
-            out["thumb"] = _made_cover(pdir)
+        if out.get("counts", {}).get("done"):
+            if not out.get("thumb"):
+                out["thumb"] = _made_cover(pdir)
+            if out.get("status") in ("done", "packaged", "delivered"):
+                paths = _made_paths(pdir)
+                if len(paths) < out["counts"]["done"] or any(not any(_nonempty(f) for f in variants) for variants in paths):
+                    out["missing_outputs"] = True
     else:
         out.update(counts=dict(total=0, green=0, red=0, approved=0, done=0, failed=0), status="planned", thumb=None,
                    deliveries=0)
@@ -190,6 +195,31 @@ def _store_sig(db):
         except OSError:
             sig.append(0)
     return sig
+
+
+def _nonempty(path):
+    try:
+        return os.path.isfile(path) and os.path.getsize(path) > 0
+    except OSError:
+        return False
+
+
+_EXPORTS = {}
+
+
+def _made_paths(pdir):
+    db = os.path.join(pdir, "state", "batch.db")
+    sig = _store_sig(db)
+    cached = _EXPORTS.get(pdir)
+    if cached and sig == cached[0] and time.monotonic()-cached[1] < 30:
+        return cached[2]
+    from .outputs import _engine_item_files
+    files = _engine_item_files(pdir)
+    paths = [[f["file"] for f in it.get("files", []) if f.get("file")] for it in files.values()]
+    if len(_EXPORTS) >= 1024:
+        _EXPORTS.clear()
+    _EXPORTS[pdir] = (_store_sig(db), time.monotonic(), paths)
+    return paths
 
 
 def _made_cover(pdir):

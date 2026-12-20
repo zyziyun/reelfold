@@ -176,4 +176,4 @@ export type DeskMsg =
   | { op: 'res'; id: number; s: number; b: unknown }
   | { op: 'chunk'; id: number; i: number; of: number; mime: string; d: string }
   | { op: 'ev'; type: string }
-  | { op: 'hi'; variants?: boolean; name: string; lang: string; accent: string; v: number };
+  | { op: 'hi'; reviews?: boolean; variants?: boolean; name: string; lang: string; accent: string; v: number };

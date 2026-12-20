@@ -372,6 +372,22 @@ def ingest(session_dir, target="project:talkinghead", series=None, on_event=None
     def ev(stage, **kw):
         if on_event:
             on_event(dict(event="create.progress", stage=stage, session=os.path.basename(d), **kw))
+    # An interrupted handoff may need the same assembly again. Keep its cache
+    # independent of the editable work record and invalidate on any input change.
+    stamp = []
+    if target == "assembled":
+        for f in ["session.json", "takes.json", "camera.webm", "mic.webm", "screen.webm",
+                  *[(v or {}).get("file") for v in (sess.get("tracks") or {}).values()]]:
+            if f and os.path.isfile(os.path.join(d, f)):
+                stat = os.stat(os.path.join(d, f))
+                stamp.append([f, stat.st_size, stat.st_mtime_ns])
+        cached = store.read_json(os.path.join(d, "assembly.json"), {}) or {}
+        result = cached.get("result") or {}
+        if stamp and cached.get("stamp") == stamp and result.get("assembled") == os.path.join(d, "assembled.mp4") and os.path.isfile(result["assembled"]):
+            stat = os.stat(result["assembled"])
+            if cached.get("output") == [stat.st_size, stat.st_mtime_ns]:
+                ev("done")
+                return result
     ev("mux")
     work = os.path.join(d, "work")
     os.makedirs(work, exist_ok=True)
@@ -395,7 +411,10 @@ def ingest(session_dir, target="project:talkinghead", series=None, on_event=None
         shutil.copy2(out, dst)
         res["imported"] = jobs.import_takes(store.need_eid(eid), [dst])["imported"]
     elif target == "assembled":
-        pass                                   # only the cleaned file: the desk hands it to an autopilot request
+        stat = os.stat(out)
+        store.write_json(os.path.join(d, "assembly.json"), dict(stamp=stamp, result=res, output=[stat.st_size, stat.st_mtime_ns]))
+        ev("done")
+        return res
     else:
         from vstudio.project.core import Project
         name = sess.get("title") or sess.get("slug") or os.path.basename(d)

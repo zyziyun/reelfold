@@ -106,8 +106,35 @@ def _ranges(indices, fps, start):
     return [[round(a,3),round(b,3)] for a,b in out]
 
 
+def _appearance(image, box):
+    """Small, transient face and clothing patch. Never persist it in the report."""
+    x, y, w, h = box
+    crop = image[max(0, int(y)):int(y+3*h), max(0, int(x-.55*w)):int(x+1.55*w)]
+    if not crop.size or min(w, h) < 10:
+        return None
+    return cv2.resize(crop, (32, 48)).astype(np.float32)
+
+
+def _rematch(image, boxes, ref):
+    if ref is None or ref.std() < 15:
+        return None
+    scores = []
+    for b in boxes:
+        patch = _appearance(image, b)
+        if patch is None or patch.std() < 15:
+            continue
+        corr = float(np.corrcoef(patch.ravel(), ref.ravel())[0, 1])
+        error = float(np.mean(np.abs(patch-ref)))
+        scores.append((corr-error/100, corr, error, b))
+    scores.sort(key=lambda s: -s[0])
+    if not scores or len(scores) > 1 and scores[0][0]-scores[1][0] < .16:
+        return None
+    _, corr, error, b = scores[0]
+    return b if corr >= .42 and error <= 48 else None
+
+
 def analyze(src, start, end, target='center', point=None, model_path=None, progress=None):
-    """Track one continuous CFR source shot. A missing box requires review, not a successful mask."""
+    """Track a CFR interval across short transitions. A missing box requires review, not a successful mask."""
     if target not in ("center", "left", "right"):
         raise ValueError("Choose the left, middle or right face")
     start, end = float(start), float(end)
@@ -126,7 +153,7 @@ def analyze(src, start, end, target='center', point=None, model_path=None, progr
         cap.set(cv2.CAP_PROP_POS_FRAMES, first)
         net = detector(model_path)
         warm = []
-        for i in range(min(last-first, max(1,int(fps*2)))):
+        for i in range(1 if point is not None else min(last-first, max(1,int(fps*2)))):
             ok, im = cap.read()
             if not ok:
                 break
@@ -163,6 +190,9 @@ def analyze(src, start, end, target='center', point=None, model_path=None, progr
             prev,current,misses,b = step(prev,warm[i][0],warm[i][1],current,misses)
             track[i] = b
         prev,current,misses = _gray(warm[seed][0]),box.copy(),0
+        ref = _appearance(warm[seed][0], box)
+        extra, cuts, pending = {}, [], []
+        gap = None
         for i in range(seed+1,last-first):
             if i < len(warm):
                 im,dets = warm[i]
@@ -171,13 +201,40 @@ def analyze(src, start, end, target='center', point=None, model_path=None, progr
                 if not ok:
                     raise ValueError('Video ended before the face-masking interval finished')
                 dets = detect(net,im)
-            prev,current,misses,b = step(prev,im,dets,current,misses)
-            track[i] = b
+            if gap is None:
+                prev,current,misses,b = step(prev,im,dets,current,misses)
+                track[i] = b
+                if b is None:
+                    gap = i
+            if gap is not None and i-gap <= max(3, round(.4*fps)):
+                # Require three consecutive distinctive matches against the original selection.
+                # Never reset to whichever face happens to occupy the old coordinates.
+                match = _rematch(im, dets, ref)
+                if match is None or (pending and associate([match], pending[-1]) is None):
+                    pending.clear()
+                if match is not None:
+                    pending.append(match)
+                if len(pending) == 3:
+                    start_new = i-2
+                    old, new = track[gap-1], pending[0]
+                    track[start_new:i+1] = pending
+                    # Mask both locations for the fade shoulders as well as the missing frames.
+                    pad = max(1, round(.25*fps))
+                    for j in range(max(seed, gap-pad), start_new):
+                        if track[j] is None:
+                            track[j] = old.copy()
+                        extra.setdefault(str(j), []).append(new)
+                    for j in range(start_new, min(len(track), start_new+pad)):
+                        extra.setdefault(str(j), []).append(old)
+                    cuts.append([gap, start_new])
+                    prev, current, misses = _gray(im), match, 0
+                    pending, gap = [], None
             if progress and i % 15 == 0:
                 progress(i/len(track))
         norm = [None if b is None else (b/[W,H,W,H]).round(7).tolist() for b in track]
         lost = _ranges([i for i,b in enumerate(norm) if b is None],fps,first/fps)
-        return dict(version=1,start=first/fps,fps=fps,boxes=norm,uncertain=lost,seed=(first+seed)/fps,
+        secondary = {k: [(b/[W,H,W,H]).round(7).tolist() for b in v] for k,v in extra.items()}
+        return dict(version=2, transitions=cuts, secondary=secondary, start=first/fps,fps=fps,boxes=norm,uncertain=lost,seed=(first+seed)/fps,
                     target=target,frames=len(norm),tracked_frames=len(norm)-sum(b is None for b in norm),
                     width=W,height=H,source_sha256=_sha(src))
     finally:
@@ -241,7 +298,7 @@ def _check_track(src, track):
                          "; use a continuous shot with a clear selected face. No masked movie was written")
     if len(boxes) != track.get("frames") or abs(len(boxes)/fps - float(info["duration"])) > 1/fps + .001:
         raise ValueError("Face track does not span the whole shot")
-    for b in boxes:
+    for b in boxes + [b for group in track.get("secondary", {}).values() for b in group]:
         if len(b) != 4 or not all(math.isfinite(float(v)) for v in b) or min(b[2:]) <= 0:
             raise ValueError("Invalid face track box")
         x,y,w,h = b
@@ -284,6 +341,8 @@ def render(src, dst, track, mode="mosaic", margin=1.65, crf=18):
                 if n >= len(track["boxes"]):
                     raise ValueError("Video has more frames than its face track")
                 cover(img,track["boxes"][n],mode,margin)
+                for other in track.get("secondary", {}).get(str(n), []):
+                    cover(img, other, mode, margin)
                 proc.stdin.write(img.tobytes())
                 n += 1
         finally:
@@ -331,3 +390,39 @@ def mask_shot(src, dst, options, report=None):
         with open(report,"w",encoding="utf-8") as f:
             json.dump(track,f,ensure_ascii=False)
     return track
+
+
+def track_point(src, start, end, x, y):
+    """Follow a textured object for an annotation. Never use this for privacy."""
+    if not (0 <= x <= 1 and 0 <= y <= 1 and 0 <= start < end <= start+120):
+        raise ValueError("Choose a point and up to two minutes")
+    cap = cv2.VideoCapture(str(src))
+    try:
+        fps = cap.get(cv2.CAP_PROP_FPS)
+        if not cap.isOpened() or not fps:
+            raise ValueError("Cannot open the source for tracking")
+        first = math.floor(start*fps)
+        cap.set(cv2.CAP_PROP_POS_FRAMES, first)
+        positions = []
+        for i in range(first, math.ceil(end*fps)):
+            ok, image = cap.read()
+            if not ok:
+                raise ValueError("Source ended while following the point")
+            gray = _gray(image)
+            h, w = gray.shape
+            radius = max(16, min(h, w)*.035)
+            if not positions:
+                center = np.array([x*w, y*h])
+            else:
+                box = np.r_[center-radius, 2*radius, 2*radius]
+                moved = motion(prev, gray, box)
+                if moved is None or np.mean(cv2.absdiff(prev, gray)) > 35:
+                    raise ValueError(f"Point lost at {i/fps:.2f}s. Shorten the range or use a fixed arrow.")
+                center = moved[:2] + moved[2:]/2
+                if np.any(center < 0) or np.any(center >= [w, h]):
+                    raise ValueError("Point left the picture")
+            positions.append(center/[w, h])
+            prev = gray
+        return positions, fps
+    finally:
+        cap.release()

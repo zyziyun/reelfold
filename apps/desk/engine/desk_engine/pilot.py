@@ -489,6 +489,8 @@ def spawn(python, env, d, provider=None, bus=None, args=None):
     if isinstance(old, dict) and old.get("exit") is None and old.get("pid") and _alive(d, old):
         if old.get("stopped") or stuck(d, old):
             end_run(d)                                        # Try again on a stuck / stopped run: end it first
+        else:
+            return old  # a child from before a desk restart is outside the in-memory queue
     holder = {}
 
     def start(done):
@@ -541,6 +543,36 @@ def _start(python, env, d, provider=None, bus=None, args=None, done=None):
 
 
 _RESUME_LOCK = threading.Lock()   # two answers in a row: one run goes on, the second sees it running
+
+
+def recover_interrupted(runner, d, bus=None):
+    """Resume a recent crashed autopilot once. Never replay arbitrary commands, approvals or stops."""
+    with _RESUME_LOCK:
+        rec = read_json(os.path.join(d, REC), None)
+        if not isinstance(rec, dict) or not rec.get("pid") or rec.get("exit") is not None or \
+                any(rec.get(k) for k in ("stopped", "stalled", "queued", "finished")):
+            return False
+        args = rec.get("args") or []
+        if not isinstance(rec.get("started"), (int, float)) or not 0 <= time.time()-rec["started"] < 86400:
+            return False
+        if not any(args == run_args(runner.python, d, True, lang)[1:] for lang in (None, "zh", "en", "fr")):
+            return False
+        if running(d) or queued(d):
+            return False
+        cli = runner.sibling("vstudio.project")
+        status = cli.json(["status", "--dir", d, "--brief", "--json"], timeout=60)
+        if not isinstance(status, dict) or status.get("running") or status.get("pending"):
+            return False
+        orphan = status.get("state") == "planned" and any(
+            item.get("state") == "running" for item in status.get("items") or [])
+        if status.get("state") != "interrupted" and not orphan:
+            return False
+        if read_json(os.path.join(d, REC), None) != rec or running(d) or queued(d):
+            return False
+        lang = args[args.index("--lang")+1] if "--lang" in args else None
+        spawn(runner.python, runner.env, d, provider=rec.get("provider"), bus=bus,
+              args=run_args(runner.python, d, True, lang, retry=True))
+        return True
 
 
 def requeue(python, env, dirs, bus=None):
