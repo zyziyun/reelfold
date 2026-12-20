@@ -45,7 +45,7 @@ export const en = {
     eyebrow: 'The open-source video workbench for creators',
     h1a: 'Your own footage in.',
     h1b: 'A week of posts out.',
-    sub: 'Reelfold edits what you shot into a batch of videos for {platforms} platforms, in English and Chinese, on your Mac. No render credits, no upload queue. Open source and free.',
+    sub: 'Drop in a folder and describe the clips you want. Review the cuts on your Mac, then plan posts across {platforms} platforms.',
   },
   proof: {
     label: 'Facts you can check in the repo',

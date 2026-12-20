@@ -400,3 +400,11 @@ footer { border-top: 1px solid var(--rule); padding: 56px 0 48px; font-size: 14p
   *, *::before, *::after { transition: none !important; animation: none !important; }
   .js .reveal { opacity: 1; transform: none; }
 }
+
+/* The download link also lives in the menu on narrow phones. */
+@media (max-width: 410px) {
+  .nav .right > .btn { display: none; }
+}
+@media (max-width: 365px) {
+  .plats { font-size: 23px; }
+}

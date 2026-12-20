@@ -4,3 +4,4 @@ dist/
 .DS_Store
 screenshots/*.tmp.png
 .wrangler/
+!public/media/tour-*.mp4

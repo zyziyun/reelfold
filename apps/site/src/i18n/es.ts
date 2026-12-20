@@ -46,7 +46,7 @@ export const es: Dict = {
     eyebrow: 'El taller de video de código abierto para creadores',
     h1a: 'Entra tu propio material.',
     h1b: 'Sale una semana de publicaciones.',
-    sub: 'Reelfold edita lo que grabaste en una serie de videos para {platforms} plataformas, en inglés y en chino, en tu Mac. Sin créditos de render ni colas de subida. Gratis y de código abierto.',
+    sub: 'Añade una carpeta y describe los videos que quieres. Revisa los cortes en tu Mac y programa publicaciones para {platforms} plataformas.',
   },
   proof: {
     label: 'Datos que puedes comprobar en el repositorio',

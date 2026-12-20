@@ -1,0 +1,62 @@
+---
+import { pathFor, type Lang } from '../../i18n';
+const { lang } = Astro.props as { lang: Lang };
+const media = lang === 'zh' ? 'zh' : 'en';
+const copy = {
+  en: ['Make a batch', 'Review clips', 'Schedule posts', 'Full demo · 44s', 'Choose a demo'],
+  zh: ['批量制作', '审片修改', '发布排期', '看完整演示 · 44 秒', '选择演示'],
+  es: ['Crear en lote', 'Revisar', 'Programar', 'Demo completa · 44 s', 'Elegir una demo'],
+  fr: ['Créer en lot', 'Vérifier', 'Planifier', 'Démo complète · 44 s', 'Choisir une démo'],
+}[lang];
+const clips = ['batch','edit','schedule'].map((id, i) => ({ label: copy[i], path: '/media/tour-' + media + '-' + id }));
+---
+<section class="wrap tour" aria-label={copy[4]}>
+  <div class="bar">
+    <div role="group" aria-label={copy[4]}>
+      {clips.map(({label, path}, i) => <a href={path+'.mp4'} aria-current={i===0 ? 'true' : 'false'} data-path={path}><span aria-hidden="true">0{i+1}</span>{label}</a>)}
+    </div>
+    <a class="full" href={pathFor(lang, 'demo')}>{copy[3]} →</a>
+  </div>
+  <video controls muted playsinline preload="none" poster={clips[0].path+'.jpg'} width="1440" height="810" aria-label={clips[0].label}>
+    <source src={clips[0].path+'.mp4'} type="video/mp4" />
+  </video>
+</section>
+<script>
+  for (const tour of document.querySelectorAll('.tour')) {
+    const video = tour.querySelector('video')!;
+    const links = tour.querySelectorAll<HTMLAnchorElement>('[data-path]');
+    for (const link of links) {
+      link.addEventListener('click', event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        if (link.getAttribute('aria-current') !== 'true') {
+          links.forEach(a => a.setAttribute('aria-current', String(a === link)));
+          video.poster = link.dataset.path + '.jpg';
+          video.src = link.href;
+          video.setAttribute('aria-label', link.lastChild!.textContent!);
+        }
+        void video.play().catch(() => { /* native controls remain available */ });
+      });
+    }
+  }
+</script>
+<style>
+  .tour { max-width: 1090px; padding-block: clamp(26px, 3vw, 46px) 0; }
+  .bar, [role=group] { display:flex; align-items:center; justify-content:space-between; }
+  [role=group] { gap: clamp(12px, 3vw, 40px); }
+  a { display:inline-flex; align-items:center; gap:.55em; font-size:15px; font-weight:550; min-height:46px; color:var(--ink2); text-decoration:none; }
+  span { font: 12px var(--mono); color:var(--ink3); }
+  [data-path] { border-bottom:3px solid transparent; }
+  [aria-current=true], a:hover { color:var(--teal); border-color:currentColor; }
+  .full { color:var(--teal); font-size:14px; }
+  video { width:100%; height:auto; display:block; border-radius:14px; margin-top:12px; background:var(--paper2); box-shadow:0 0 0 1px var(--rule),0 18px 38px -18px #30291438; }
+  @media(max-width:700px) {
+    .tour { display:grid; grid-template-columns:minmax(0,1fr); }
+    .bar { display:contents; }
+    .full { order:3; justify-self:center; }
+    a { font-size:clamp(12px,3.4vw,15px); }
+    span { display:none; }
+    [role=group] { gap:4px; }
+    video { margin:6px 0; }
+  }
+</style>

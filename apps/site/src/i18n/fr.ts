@@ -46,7 +46,7 @@ export const fr: Dict = {
     eyebrow: 'L’atelier vidéo open source des créateurs',
     h1a: 'Vos propres images en entrée.',
     h1b: 'Une semaine de posts en sortie.',
-    sub: 'Reelfold monte ce que vous avez filmé en une série de vidéos pour {platforms} plateformes, en anglais et en chinois, sur votre Mac. Sans crédits de rendu ni file d’envoi. Open source et gratuit.',
+    sub: 'Ajoutez un dossier et décrivez les vidéos à créer. Vérifiez les montages sur votre Mac et planifiez vos publications sur {platforms} plateformes.',
   },
   proof: {
     label: 'Des chiffres vérifiables dans le dépôt',

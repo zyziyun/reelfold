@@ -10,7 +10,8 @@ import Platforms from './home/Platforms.astro';
 import ThreeUp from './home/ThreeUp.astro';
 import NextTeaser from './home/NextTeaser.astro';
 import Makes from './home/Makes.astro';
-import PromoVideo from './home/PromoVideo.astro';
+import Tour from './home/Tour.astro';
+import Proof from './home/Proof.astro';
 import OpenSource from './home/OpenSource.astro';
 import Faq from './Faq.astro';
 import FinalCta from './home/FinalCta.astro';
@@ -19,8 +20,9 @@ const { lang } = Astro.props;
 const c = t(lang);
 ---
 <Hero {lang} />
+<Tour {lang} />
+<div class="wrap"><Proof {lang} /></div>
 <Gallery {lang} />
-<PromoVideo {lang} />
 <Steps {lang} />
 <Platforms {lang} />
 <Makes {lang} />
