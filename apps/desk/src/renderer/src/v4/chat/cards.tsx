@@ -1,3 +1,4 @@
+import { exportStatus, type ExportRun } from './exportStatus';
 // The tool cards of the chat editor (§5.4-5.9): effect, captions, trim, cover, export and the AI-unavailable card.
 // Every control is an engine op parameter; a card's primary button = one `edit --ops` = one undo step.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -595,18 +596,6 @@ export function CoverCard({ env, op, onSubmit, onCancel, okLabel }: { env: CardE
 }
 
 // ---------------------------------------------------------------- export card (§5.8)
-export interface ExportRun {
-  job: string | null;
-  targets: string[];
-  /** asMade: the clip's own file, current as it is (nothing rendered); saved: copied into ``dir`` (or tried) */
-  rows: Record<string, { stage: string; progress: number; done: boolean; file?: string; asMade?: boolean; saved?: boolean }>;
-  state: 'running' | 'done' | 'stopped' | 'failed';
-  error?: string;
-  started: number;
-  /** "Save to": the folder each finished file is copied into (null: it stays in the project folder) */
-  dir?: string | null;
-}
-
 /** the export target of the clip's own canvas (its file's platform, else its shape, international first) */
 export function primaryPlatform(doc: ChatDoc): string {
   return primaryTarget(doc);
@@ -646,7 +635,8 @@ export function ExportCard({ env, prefer, run, onStart, onStop, onCancel }: { en
   const running = run?.state === 'running';
   const vertical = (doc.h ?? 4) > (doc.w ?? 3) || ['3:4', '9:16'].includes(doc.files[0]?.aspect ?? '');
   const anyH = [...on].some((x) => x.endsWith(':horizontal'));
-  const k = run ? Object.values(run.rows).filter((r) => r.done).length : 0;
+  const status = run && exportStatus(run);
+  const k = status?.ready.length ?? 0;
   const name = (tg: string) => {
     const p = EXPORT_PLATFORMS.find((x) => x.target === tg || (tg === 'primary' && x.target === prim));
     return p ? `${tk(`ce.pf.${p.id}`)} ${p.aspect}` : tg;
@@ -659,7 +649,7 @@ export function ExportCard({ env, prefer, run, onStart, onStop, onCancel }: { en
     <Card
       kind="export"
       title={t('ce.exp.title')}
-      pill={run ? <span className={`pill ${run.state === 'done' ? 'ok' : 'ok'}`} data-testid="export-count">{t('ce.exp.doneOf', { k, n: run.targets.length })}</span> : undefined}
+      pill={run ? <span className={`pill ${status?.complete ? 'ok' : ''}`} data-testid="export-count">{t('ce.exp.doneOf', { k, n: run.targets.length })}</span> : undefined}
       meta={<span className="faint" style={{ fontSize: 12 }}>{t('ce.exp.where')}</span>}
       foot={
         running ? (
@@ -674,7 +664,7 @@ export function ExportCard({ env, prefer, run, onStart, onStop, onCancel }: { en
         ) : run ? (
           <>
             <span className="muted" style={{ fontSize: 12, flex: 1 }} data-testid="export-state">
-              {run.state === 'done' ? t('ce.exp.allDone') : run.state === 'stopped' ? t('ce.exp.stopped') : t('ce.exp.failed', { why: run.error ?? '' })}
+              {status?.error ?? (run.state === 'done' ? (status?.complete ? t('ce.exp.allDone') : t('fs.cut.saving')) : run.state === 'stopped' ? t('ce.exp.stopped') : t('ce.exp.failed', { why: run.error ?? '' }))}
             </span>
             <button className="btn ghost" onClick={onCancel}>
               {t('ce.done')}
@@ -743,12 +733,14 @@ export function ExportCard({ env, prefer, run, onStart, onStop, onCancel }: { en
       {run &&
         run.targets.map((tg) => {
           const r = run.rows[tg];
+          const ready = status?.ready.includes(tg);
           return (
-            <div key={tg} className="erow" data-testid="export-row" data-done={r?.done ? '1' : '0'}>
+            <div key={tg} className="erow" data-testid="export-row" data-done={ready ? '1' : '0'}>
               <span className="th">{doc.cover && <img src={media(doc.cover, doc.cover_v)} alt="" />}</span>
               <div style={{ minWidth: 0 }}>
                 <b className="clamp1" style={{ fontWeight: 500, display: 'block' }}>{name(tg)}</b>
-                {r?.done && <span className="s" style={{ color: 'var(--accent-ink)' }} data-testid="export-row-state">{r.asMade ? t('xe.asMade') : t('ce.exp.done')}</span>}
+                {r?.done && !ready && <span className="s">{r.copyError ?? t('fs.cut.saving')}</span>}
+                {ready && <span className="s" style={{ color: 'var(--accent-ink)' }} data-testid="export-row-state">{r.asMade ? t('xe.asMade') : t('ce.exp.done')}</span>}
                 {!r?.done && (
                   <>
                     <span className="s">{r ? `${t(`ce.exp.stage.${r.stage}` as MessageKey)} · ${Math.round(r.progress * 100)}%` : t('ce.exp.stage.waiting')}</span>
@@ -758,7 +750,7 @@ export function ExportCard({ env, prefer, run, onStart, onStop, onCancel }: { en
                   </>
                 )}
               </div>
-              {r?.done && r.file ? (
+              {(ready || r?.copyError) && r?.file ? (
                 <div className="row" style={{ gap: 4 }}>
                   <button className="btn sm icon" onClick={() => window.open(media(r.file))} aria-label={t('ce.exp.play')} data-tip={t('ce.exp.play')}>
                     <Play className="ico" />

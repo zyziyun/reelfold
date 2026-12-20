@@ -27,11 +27,12 @@ import { useResizeChoice } from '../ResizeChoice';
 import { targetAspect } from '../../lib/versions';
 import { currentOriginal, hasShape } from '../../lib/exportTargets';
 import { EXPORT_PLATFORMS } from '../../../../shared/chatEdit';
-import { CaptionsCard, CARD_ICON, CoverCard, EffectCard, ExportCard, FallbackCard, primaryPlatform, TrimCard, EXPORT_DIR_KEY, type CardEnv, type ExportRun } from './cards';
+import { CaptionsCard, CARD_ICON, CoverCard, EffectCard, ExportCard, FallbackCard, primaryPlatform, TrimCard, EXPORT_DIR_KEY, type CardEnv } from './cards';
 import { CutCard } from './CutCard';
 import { EditProgress } from './EditProgress';
 import { editEstimate, rememberEditTime, timeKey } from '../../lib/editProgress';
 import './chat.css';
+import { exportStatus, type ExportRun } from './exportStatus';
 import { trackUsage } from '../../lib/usage';
 import { keyHint } from '../../lib/keys';
 
@@ -234,21 +235,27 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
   );
 
   // "Save to" a folder: each finished file is copied there once, the row then shows (and reveals) the copy
+  const reported = useRef(new Set<string>());
   const saving = useRef(new Set<string>());
   useEffect(() => {
     for (const [id, r] of Object.entries(runs)) {
+      const key = JSON.stringify([id, r.started]);
+      if (!reported.current.has(key) && exportStatus(r).complete) {
+        reported.current.add(key);
+        trackUsage('export_done', { count: r.targets.length });
+      }
       if (!r.dir) continue;
       for (const [tg, row] of Object.entries(r.rows)) {
-        const k = `${id}|${tg}`;
-        if (!row.done || !row.file || row.saved || saving.current.has(k)) continue;
+        const k = `${key}|${tg}`;
+        if (!row.done || !row.file || row.saved || row.copyError || saving.current.has(k)) continue;
         saving.current.add(k);
         const pf = EXPORT_PLATFORMS.find((x) => x.target === tg || (tg === 'primary' && x.target === primaryPlatform(doc)));
         const name = `${doc.title} - ${pf ? `${t(`ce.pf.${pf.id}` as MessageKey)} ${pf.aspect}` : tg}`;
         void window.desk
           .saveExport(row.file, r.dir, name)
-          .then((file) => setRuns((rs) => (rs[id] ? { ...rs, [id]: { ...rs[id], rows: { ...rs[id].rows, [tg]: { ...rs[id].rows[tg], file, saved: true } } } } : rs)))
+          .then((file) => setRuns((rs) => (rs[id]?.started === r.started ? { ...rs, [id]: { ...rs[id], rows: { ...rs[id].rows, [tg]: { ...rs[id].rows[tg], file, saved: true } } } } : rs)))
           .catch((e) => {
-            setRuns((rs) => (rs[id] ? { ...rs, [id]: { ...rs[id], rows: { ...rs[id].rows, [tg]: { ...rs[id].rows[tg], saved: true } } } } : rs));
+            setRuns((rs) => (rs[id]?.started === r.started ? { ...rs, [id]: { ...rs[id], rows: { ...rs[id].rows, [tg]: { ...rs[id].rows[tg], copyError: t('xe.copyFailed', { dir: r.dir ?? '', why: errText(e) }) } } } } : rs));
             localStorage.removeItem(EXPORT_DIR_KEY);
             ui.toast(t('xe.copyFailed', { dir: r.dir ?? '', why: errText(e) }), { error: true });
           });
@@ -431,7 +438,6 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
     window.setTimeout(() => log.current?.scrollTo({ top: 1e9, behavior: 'smooth' }), 60);
     if (!rt.length) {
       await client.updateChatTurn(item, clip, x.id, { status: 'applied' }).catch(() => undefined);
-      trackUsage('export_done', { count: all.length });
       return;
     }
     try {
@@ -440,7 +446,6 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
       if (add.length) await client.editOutput(item, clip, add.map((tg) => ({ op: 'export_add', target: tg, layout: 'auto' })), x.id);
       else await client.updateChatTurn(item, clip, x.id, { status: 'applied' });
       const j = await client.exportOutput(item, clip, rt, watermark);
-      trackUsage('export_done', { count: all.length });
       void ledgerReady(client, item, clip, 'export');
       setRuns((rs) => ({ ...rs, [x.id]: { ...rs[x.id], job: j.job } }));
       p.reload();
