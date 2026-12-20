@@ -196,7 +196,7 @@ export const zh: Dict = {
     winB: 'Windows 10 或 11，x64。安装包没有签名，首次运行时 SmartScreen 会提示。测试比 Mac 版少。',
     winBtn: '下载安装包',
     winSize: '安装包：{size}',
-    winNone: '最新版本没有附带 Windows 安装包。',
+    winNone: '此版本未提供 Windows 安装包。',
     skillT: 'Claude Code 技能',
     skillB: '同一个引擎做成的技能：在终端里让 Claude Code 帮你剪视频。需要 Claude Code、Python 3.10 以上和 ffmpeg。',
     guide: '安装说明',
