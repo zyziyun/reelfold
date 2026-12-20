@@ -318,7 +318,10 @@ def mask_shot(src, dst, options, report=None):
     unknown = set(options) - {"target", "point", "style", "margin"}
     if unknown:
         raise ValueError("Unknown face mask options: " + ", ".join(sorted(unknown)))
-    track = analyze(src,0,media.duration(src),target=options.get("target", "center"),point=options.get("point"))
+    # AAC padding can make the container longer than its last video frame.
+    # Use the video stream only. The encoder still verifies every decoded frame.
+    end = media.ffprobe_value(src, "stream=duration", stream="v:0", cast=float) or media.duration(src)
+    track = analyze(src, 0, end, target=options.get("target", "center"), point=options.get("point"))
     if report:
         with open(report,"w",encoding="utf-8") as f:
             json.dump(track,f,ensure_ascii=False)

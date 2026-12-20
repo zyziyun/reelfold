@@ -225,3 +225,13 @@ def test_click_uses_visible_frame_even_when_more_faces_appear_later(shot, monkey
     monkeypatch.setattr(F, 'detect', lambda *_: next(detections))
     track = F.analyze(src, 0, .2, point=[.17, .35])
     assert track['seed'] == 0
+
+
+def test_shot_uses_video_length_when_audio_extends_past_video(shot, monkeypatch):
+    src, track, root = shot
+    monkeypatch.setattr(media, "duration", lambda _: 1.008)
+    def check_interval(path, start, end, **kwargs):
+        assert start == 0 and end == 1
+        return track
+    monkeypatch.setattr(F, "analyze", check_interval)
+    F.mask_shot(src, root / "audio-tail.mp4", {})
