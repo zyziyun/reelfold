@@ -50,11 +50,16 @@ const base = '/media/tour-031-';
       failure.hidden = true;
       void video.play().catch(e => { if (e.name !== 'AbortError') showError(); });
     };
+    let request = 0;
+    let localUrl = '';
     links.forEach((link, i) => {
       link.addEventListener('click', event => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
+        request++;
         if (panels[i].hidden) {
+          if (localUrl) URL.revokeObjectURL(localUrl);
+          localUrl = '';
           links.forEach(a => a.setAttribute('aria-current', String(a === link)));
           panels.forEach((panel,j) => { panel.hidden = i !== j; });
           video.poster = link.dataset.path + '.jpg';
@@ -65,8 +70,27 @@ const base = '/media/tour-031-';
       });
     });
     const buttons = tour.querySelectorAll<HTMLButtonElement>('[data-time]');
-    buttons.forEach(b => b.addEventListener('click', () => {
-      video.currentTime = Number(b.dataset.time);
+    buttons.forEach(b => b.addEventListener('click', async () => {
+      const token = ++request;
+      const time = Number(b.dataset.time);
+      // The static host can return 200 for a Range request on first load.
+      // Buffer the short chapter on demand so its timeline is seekable.
+      if (!localUrl && (!video.seekable.length || video.seekable.end(0) < time)) {
+        video.pause();
+        const active = tour.querySelector<HTMLAnchorElement>('[data-path][aria-current="true"]')!;
+        try {
+          const response = await fetch(active.href);
+          if (!response.ok) throw new Error();
+          const data = await response.blob();
+          if (token !== request) return;
+          localUrl = URL.createObjectURL(data);
+          video.src = localUrl;
+        } catch {
+          if (token === request) showError();
+          return;
+        }
+      }
+      video.currentTime = time;
       play();
     }));
     video.addEventListener('timeupdate', () => {
@@ -105,6 +129,6 @@ const base = '/media/tour-031-';
     .choices { gap:6px; }
     .choices a { padding:8px 1px; align-content:start; }
     strong { font-size:clamp(13px,3.4vw,16px); }
-    video[src*="mobile"], video[src*="formats"] { aspect-ratio:4/5; max-height:65vh; }
+    video[poster*="mobile"], video[poster*="formats"] { aspect-ratio:4/5; max-height:65vh; }
   }
 </style>
