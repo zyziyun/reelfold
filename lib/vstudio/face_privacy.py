@@ -140,7 +140,8 @@ def analyze(src, start, end, target='center', point=None, model_path=None, progr
         candidates = [(i,b) for i,(_,b) in enumerate(warm) if b and len(b) == max_faces]
         if not candidates:
             raise ValueError('No unambiguous target face found; select its position on a clearer frame')
-        seed, boxes = max(candidates, key=lambda ib: (len(ib[1]),ib[0]))
+        # A manual click refers to the first frame, never a later, busier frame.
+        seed, boxes = (0, warm[0][1]) if point is not None else max(candidates, key=lambda ib: (len(ib[1]),ib[0]))
         H,W = warm[seed][0].shape[:2]
         xy = None if point is None else np.asarray(point, dtype=float)*[W,H]
         box = choose(boxes,target,xy)

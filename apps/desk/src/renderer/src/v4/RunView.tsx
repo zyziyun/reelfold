@@ -14,7 +14,7 @@ import { providerName } from '../../../shared/aiRoutes';
 import { useEngine, useLoad } from '../lib/engine';
 import { useHistory } from '../lib/history';
 import { planStory, runStory, useLive, type LiveState, type StoryEntry } from '../lib/live';
-import { freshEta, liveText } from '../lib/liveStatus';
+import { freshEta, liveText, liveLine, liveMeta } from '../lib/liveStatus';
 import { useBox, usePane } from '../lib/panes';
 import { STEPS, stepState, type Pipeline } from '../lib/pipeline';
 import { planProgressView, PLAN_STEPS } from '../lib/planProgress';
@@ -376,13 +376,14 @@ export function ProjectRun({ i, p }: { i: HistoryItem; p: Pipeline; posts: Calen
   };
   const clipsTotal = i.live?.jobs_total ?? (typeof i.live?.params?.total === 'number' ? (i.live.params.total as number) : 0);
   const story = useMemo(() => runStory(live.lines, now, clipsTotal), [live.lines, now, clipsTotal]);
-  const pct = p.progress == null ? null : Math.round(p.progress * 100);
+  const heartbeat = liveLine(i.live, now);
+  const pct = heartbeat?.stale || p.progress == null ? null : Math.round(p.progress * 100);
   const started = i.live?.started ?? null;
   // counted down from the engine's last word, gone once it is stale (never a "1 min left" that does not move)
   const eta = p.state === 'run' ? freshEta(p.eta, i.live?.heartbeat, now) : null;
   const step = t(`hub.step.${p.current}` as MessageKey);
   const msg = liveText(i.live);
-  const sentence = p.state === 'queued' ? t('hub.queuedLong') : msg ? t('run.nowRun', { step, what: msg }) : step;
+  const sentence = heartbeat?.stale ? liveMeta(heartbeat) : p.state === 'queued' ? t('hub.queuedLong') : msg ? t('run.nowRun', { step, what: msg }) : step;
   const hero = (
     <Hero
       eyebrow={

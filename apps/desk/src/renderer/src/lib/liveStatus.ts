@@ -96,7 +96,7 @@ export function liveLine(live: LiveStatus | null | undefined, now = Date.now() /
   const stage = running ? liveStep(live) : '';
   const p = running && typeof live.progress === 'number' && isFinite(live.progress) ? live.progress : null;
   if (!message && !stage && p == null) return null;
-  const pct = p == null ? null : Math.round(Math.min(1, Math.max(0, p > 1 ? p / 100 : p)) * 100);
+  const pct = p == null || (p > 1 ? p / 100 : p) >= 0.995 ? null : Math.round(Math.min(1, Math.max(0, p > 1 ? p / 100 : p)) * 100);
   const age = !running ? null : live.heartbeat ? Math.max(0, now - live.heartbeat) : (live.age ?? null);
   return { message, stage, pct, age, stale: age != null && age > STALE_S };
 }

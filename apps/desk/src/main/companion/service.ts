@@ -52,7 +52,7 @@ export interface CompanionDeps {
   /** engine stream events (type only); returns stop */
   events: (on: (type: string) => void) => () => void;
   /** a clip's cover image / small preview video, only files the engine lists for that clip */
-  file: (item: string, clip: string, kind: 'cover' | 'preview') => Promise<{ data: Uint8Array; mime: string } | null>;
+  file: (item: string, clip: string, kind: 'cover' | 'preview', variant?: string) => Promise<{ data: Uint8Array; mime: string } | null>;
   info: () => { name: string; lang: string; accent: string };
   onStatus?: (s: CompanionStatus) => void;
   onAction?: (a: PhoneAction) => void;
@@ -244,7 +244,7 @@ export class CompanionService {
   private async handle(device: string, key: CryptoKey, m: PhoneMsg) {
     if (m.op === 'hello') {
       const i = this.d.info();
-      return this.reply(device, key, { op: 'hi', name: i.name, lang: i.lang, accent: i.accent, v: PROTOCOL });
+      return this.reply(device, key, { op: 'hi', variants: true, name: i.name, lang: i.lang, accent: i.accent, v: PROTOCOL });
     }
     if (m.op === 'req') {
       if (typeof m.id !== 'number' || typeof m.p !== 'string' || (m.m !== 'GET' && m.m !== 'POST')) return;
@@ -267,7 +267,9 @@ export class CompanionService {
       if (typeof m.id !== 'number' || !/^[0-9a-f]{12}$/.test(m.item) || typeof m.clip !== 'string' || m.clip.length > 200 || (m.kind !== 'cover' && m.kind !== 'preview')) return;
       let f: { data: Uint8Array; mime: string } | null = null;
       try {
-        f = await this.d.file(m.item, m.clip, m.kind);
+        if (m.variant === undefined || (typeof m.variant === 'string' && m.variant.length <= 4096)) {
+          f = await this.d.file(m.item, m.clip, m.kind, m.variant);
+        }
       } catch (e) {
         this.d.log?.(`[companion] file: ${(e as Error).message}`);
       }
@@ -335,7 +337,9 @@ export class CompanionService {
     if (this.online.size && !this.stopEvents) {
       let last = 0;
       let pending: ReturnType<typeof setTimeout> | null = null;
-      const fire = (type: string) => {
+      let nextType = '';
+      const fire = () => {
+        const type = nextType;
         last = this.now();
         pending = null;
         for (const dev of this.online) void this.deviceKey(dev).then((k) => k && this.reply(dev, k, { op: 'ev', type }));
@@ -343,9 +347,11 @@ export class CompanionService {
       const stop = this.d.events((type) => {
         if (!PHONE_EVENTS.has(type)) return;
         // at most one nudge a second: a busy run sends many status events
+        // A status pulse must not swallow the event that invalidates a preview.
+        if (!pending || type === 'output-render' || type === 'output-edit' || type === 'run-exit') nextType = type;
         if (pending) return;
         const wait = Math.max(0, 1000 - (this.now() - last));
-        pending = setTimeout(() => fire(type), wait);
+        pending = setTimeout(fire, wait);
       });
       this.stopEvents = () => {
         if (pending) clearTimeout(pending);

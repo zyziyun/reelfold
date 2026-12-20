@@ -4,18 +4,20 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import type { HistoryItem } from '../shared/v02';
 import type { InboxItem } from '../shared/v04';
 import { has, setLang, t, tk } from '../renderer/src/i18n';
-import { liveLine } from '../renderer/src/lib/liveStatus';
+import { liveLine, liveMeta } from '../renderer/src/lib/liveStatus';
 import { bucket } from '../renderer/src/lib/status';
 import { applyTheme } from '../renderer/src/theme/tokens';
 import type { RemoteClient } from './client';
 
 type Bucket = ReturnType<typeof bucket>;
 interface ClipRow {
+  edited_stale?: boolean;
   id: string;
   title?: string | null;
   state?: string;
   cover?: string | null;
-  files?: { path: string; aspect?: string; platforms?: string[]; duration?: number | null }[];
+  cover_v?: string | number | null;
+  files?: { v?: string | number | null; path: string; aspect?: string; platforms?: string[]; duration?: number | null }[];
 }
 
 function usePhase(c: RemoteClient) {
@@ -65,7 +67,7 @@ function Progress({ live }: { live: HistoryItem['live'] }) {
           <i style={{ width: `${l.pct}%` }} />
         </div>
       )}
-      <div className="rm-sub">{[l.message || l.stage, l.pct != null ? `${l.pct}%` : ''].filter(Boolean).join(' · ')}</div>
+      <div className="rm-sub">{l.stale ? liveMeta(l) : [l.message || l.stage, l.pct != null ? `${l.pct}%` : ''].filter(Boolean).join(' · ')}</div>
     </div>
   );
 }
@@ -104,21 +106,26 @@ function Cover({ c, item, clip }: { c: RemoteClient; item: string; clip: ClipRow
 }
 
 function ClipCard({ c, item, clip }: { c: RemoteClient; item: string; clip: ClipRow }) {
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const [index, setIndex] = useState(0);
+  const file = clip.files?.[index];
   const [video, setVideo] = useState<string | null>(null);
   const [state, setState] = useState<'idle' | 'loading' | 'failed' | 'limit'>('idle');
   useEffect(() => () => void (video && URL.revokeObjectURL(video)), [video]);
   const play = async () => {
     setState('loading');
     try {
-      const b = await c.file(item, clip.id, 'preview');
+      const b = await c.file(item, clip.id, 'preview', c.desk?.variants && file ? JSON.stringify([file.path,file.v]) : undefined);
+      if (!alive.current) return;
       setVideo(URL.createObjectURL(b));
       setState('idle');
     } catch (e) {
       setState((e as Error).message === 'daily-limit' ? 'limit' : 'failed');
     }
   };
-  const vertical = clip.files?.[0]?.aspect === '9:16';
-  const platforms = [...new Set((clip.files ?? []).flatMap((f) => f.platforms ?? []))];
+  const vertical = file?.aspect === '9:16';
+  const platforms = [...new Set(file?.platforms ?? [])];
   return (
     <div className="rm-clip" data-testid="rm-clip">
       <div className={`rm-media ${vertical ? 'v' : ''}`}>
@@ -131,6 +138,10 @@ function ClipCard({ c, item, clip }: { c: RemoteClient; item: string; clip: Clip
       </div>
       <div className="rm-clip-text">
         <div className="rm-clip-title">{clip.title || clip.id}</div>
+        {c.desk?.variants && (clip.files?.length ?? 0)>1 && <select className="rm-btn" aria-label={t('rm.play')} data-testid="rm-versions" disabled={state==='loading'} value={index} onChange={e=>{setIndex(+e.target.value); setVideo(null); setState('idle');}}>
+          {clip.files?.map((f,n)=><option key={n} value={n}>{[n+1,f.aspect,f.platforms?.join(', ')].filter(Boolean).join(' · ')}</option>)}
+        </select>}
+        {(file?.duration ?? 0)>180 && <span className="rm-sub">{t('rm.shortPreview')}</span>}
         {platforms.length > 0 && <div className="rm-sub">{platforms.slice(0, 4).join(' · ')}</div>}
         {state === 'loading' && <div className="rm-sub">{t('rm.loadingPreview')}</div>}
         {state === 'failed' && <div className="rm-sub err">{t('rm.previewFailed')}</div>}
@@ -140,17 +151,57 @@ function ClipCard({ c, item, clip }: { c: RemoteClient; item: string; clip: Clip
   );
 }
 
+function previewKey(clip: ClipRow) {
+  return JSON.stringify([clip.id, clip.cover, clip.cover_v, clip.files]);
+}
+
+function reviewIds(x: InboxItem) {
+  const ids = x.jobs?.length ? x.jobs : (x.options ?? []).map(o => o.clip_id);
+  return [...new Set([x.clip?.id, ...ids].filter((id): id is string => !!id))];
+}
+
+function reviewKey(x: InboxItem) {
+  return JSON.stringify([x.key, x.project.id, x.kind, x.at, x.options, reviewIds(x)]);
+}
+
+function ReviewPreview({c, x}: {c: RemoteClient; x: InboxItem}) {
+  const [clips, setClips] = useState<ClipRow[] | null>(null);
+  const item = x.project.id;
+  const ids = JSON.stringify(reviewIds(x));
+  useEffect(() => {
+    if (!item) return;
+    let current = true;
+    let revision = 0;
+    const wanted = new Set<string>(JSON.parse(ids));
+    const refresh = () => {
+      const rev = ++revision;
+      void c.req<{ clips: ClipRow[] }>('GET', '/api/outputs/' + item).then(r => {
+        if (current && rev === revision) setClips(r.clips.filter(row => wanted.has(row.id) && !row.edited_stale && row.files?.length));
+      }).catch(() => { if (current && rev === revision) setClips([]); });
+    };
+    refresh();
+    const stop = c.onEvent(type => {
+      if (type === 'output-edit' || type === 'output-render' || type === 'run-exit') refresh();
+    });
+    return () => { current = false; stop(); };
+  }, [c, item, ids]);
+  if (!item || !clips?.length) return <p className="rm-sub">{clips === null ? t('rm.loadingPreview') : t('rm.noClips')}</p>;
+  return <>{clips.map(clip => <ClipCard key={previewKey(clip)} c={c} item={item} clip={clip} />)}</>;
+}
+
 function ProjectPage({ c, item, onBack, hasDecision }: { c: RemoteClient; item: HistoryItem; onBack: () => void; hasDecision: boolean }) {
   const [clips, setClips] = useState<ClipRow[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const revision = useRef(0);
   const load = useCallback(() => {
+    const rev = ++revision.current;
     c.req<{ clips: ClipRow[] }>('GET', `/api/outputs/${item.id}`)
-      .then((r) => setClips((r.clips ?? []).filter((x) => (x.files ?? []).length > 0)))
-      .catch(() => setClips([]));
+      .then((r) => { if (revision.current === rev) setClips((r.clips ?? []).filter((x) => !x.edited_stale && (x.files ?? []).length > 0)); })
+      .catch(() => { if (revision.current === rev) setClips([]); });
   }, [c, item.id]);
   useEffect(load, [load]);
-  useEffect(() => c.onEvent((type) => (type === 'run-exit' || type === 'output-render') && load()), [c, load]);
+  useEffect(() => c.onEvent((type) => (type === 'run-exit' || type === 'output-render' || type === 'output-edit') && load()), [c, load]);
   const b = bucket(item, hasDecision);
   const act = async (verb: 'stop' | 'resume') => {
     if (verb === 'stop' && !window.confirm(t('rm.stopAsk', { name: item.name }))) return;
@@ -192,7 +243,7 @@ function ProjectPage({ c, item, onBack, hasDecision }: { c: RemoteClient; item: 
       )}
       {err && <p className="rm-sub err">{t('rm.error', { msg: err })}</p>}
       <h2 className="rm-h2">{t('rm.clips')}</h2>
-      {clips === null ? <div className="rm-spin" /> : clips.length === 0 ? <p className="rm-empty">{t('rm.noClips')}</p> : clips.map((x) => <ClipCard key={x.id} c={c} item={item.id} clip={x} />)}
+      {clips === null ? <div className="rm-spin" /> : clips.length === 0 ? <p className="rm-empty">{t('rm.noClips')}</p> : clips.map((x) => <ClipCard key={previewKey(x)} c={c} item={item.id} clip={x} />)}
     </div>
   );
 }
@@ -202,10 +253,17 @@ function InboxCard({ c, x, onDone }: { c: RemoteClient; x: InboxItem; onDone: ()
   const [done, setDone] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const can = phoneAnswer(x);
+  const [preview, setPreview] = useState(false);
   const answer = async (yes: boolean) => {
     setBusy(true);
     setErr(null);
     try {
+      const latest = await c.req<{items:InboxItem[]}>('GET','/api/inbox');
+      const active = latest.items.find(row=>row.key === x.key && !row.archived);
+      if (!active || reviewKey(active) !== reviewKey(x)) {
+        onDone();
+        throw new Error(t('rm.changed'));
+      }
       const keep = (x.options ?? []).map((o) => o.id);
       await c.req('POST', '/api/inbox/answer', yes ? { keys: [x.key] } : { keys: [x.key], answer: { approve: [], keep } });
       setDone(true);
@@ -230,6 +288,12 @@ function InboxCard({ c, x, onDone }: { c: RemoteClient; x: InboxItem; onDone: ()
     <div className="rm-card" data-testid="rm-inbox-item" data-kind={x.kind} data-key={x.key}>
       <div className="rm-card-title">{inboxTitle(x)}</div>
       <div className="rm-sub">{[x.project.name, x.clip?.title].filter(Boolean).join(' · ')}</div>
+      {!done && x.project.id && reviewIds(x).length > 0 && (
+        <details onToggle={e=>setPreview(e.currentTarget.open)}>
+          <summary>{t('rm.play')}</summary>
+          {preview && <ReviewPreview c={c} x={x} />}
+        </details>
+      )}
       {done ? (
         <div className="rm-actions">
           <span className="rm-sub">{t('rm.answered')}</span>
@@ -265,6 +329,7 @@ export function App({ c }: { c: RemoteClient }) {
   const [inbox, setInbox] = useState<InboxItem[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const loading = useRef(false);
+  const again = useRef(false);
 
   useEffect(() => {
     if (c.desk) setLang(c.desk.lang);
@@ -272,7 +337,8 @@ export function App({ c }: { c: RemoteClient }) {
   }, [c.desk]);
 
   const load = useCallback(async () => {
-    if (c.phase !== 'online' || loading.current) return;
+    if (c.phase !== 'online') return;
+    if (loading.current) { again.current = true; return; }
     loading.current = true;
     try {
       const [h, i] = await Promise.all([c.req<{ items: HistoryItem[] }>('GET', '/api/history'), c.req<{ items: InboxItem[] }>('GET', '/api/inbox')]);
@@ -282,6 +348,7 @@ export function App({ c }: { c: RemoteClient }) {
       /* offline meanwhile: the phase screen says so */
     } finally {
       loading.current = false;
+      if (again.current) { again.current = false; void load(); }
     }
   }, [c]);
 
@@ -327,7 +394,7 @@ export function App({ c }: { c: RemoteClient }) {
         <span className={`rm-dot ${c.phase === 'online' ? 'ok' : 'warn'}`} aria-hidden />
       </header>
       {cur ? (
-        <ProjectPage c={c} item={cur} hasDecision={decided.has(cur.id)} onBack={() => setOpen(null)} />
+        <ProjectPage key={cur.id} c={c} item={cur} hasDecision={decided.has(cur.id)} onBack={() => setOpen(null)} />
       ) : (
         <>
           <nav className="rm-tabs" role="tablist">
@@ -356,7 +423,7 @@ export function App({ c }: { c: RemoteClient }) {
             <div className="rm-list" data-testid="rm-inbox">
               {inbox.length === 0 && <p className="rm-empty">{t('rm.noInbox')}</p>}
               {inbox.map((x) => (
-                <InboxCard key={x.key} c={c} x={x} onDone={() => void load()} />
+                <InboxCard key={reviewKey(x)} c={c} x={x} onDone={() => void load()} />
               ))}
             </div>
           )}

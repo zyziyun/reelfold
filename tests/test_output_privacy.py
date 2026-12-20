@@ -87,3 +87,18 @@ def test_render_reports_tracking_failure_before_encoding(tmp_path, monkeypatch, 
     assert caught.value.info["code"] == "face-tracking-failed"
     assert "1.2–1.3s" in str(caught.value)
     assert not list(Path(w).rglob("primary.preview.mp4"))
+
+
+def test_clicked_face_uses_exact_coordinates(monkeypatch):
+    seen = []
+    def track(*args, **kwargs):
+        seen.append(kwargs["point"])
+        return dict(boxes=[[.3, .2, .1, .1]])
+    monkeypatch.setattr(FP, 'analyze', track)
+    params, warnings = FX.validate("privacy-sticker", {"point": "0.31,0.22"})
+    assert not warnings
+    FX.FaceMask(dict(params=params), 100, 100).prepare("clip", 0, 1)
+    assert seen == [[.31, .22]]
+    for bad in ["nan,0", "0,2", "1", "0,0,1"]:
+        with pytest.raises(ValueError):
+            FX.validate("privacy-sticker", {"point": bad})

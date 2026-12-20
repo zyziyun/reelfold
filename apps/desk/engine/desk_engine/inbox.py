@@ -324,6 +324,7 @@ class Inbox:
         self.path = os.path.join(data_dir, "inbox.json")
         self.history, self.runner, self.mode, self.bus = history, runner, mode, bus
         self._lock = threading.Lock()
+        self._answer_lock = threading.Lock()
         self._real = None
         self._engine_doc = (0.0, None)
         self._engine_lock = threading.Lock()
@@ -559,6 +560,12 @@ class Inbox:
 
     # ---------------------------------------------------------- answering
     def answer(self, keys, answer=None):
+        # A paired phone and the desktop can submit the same pending decision.
+        # Re-read after the first writer commits, before dispatching any effects.
+        with self._answer_lock:
+            return self._answer_once(keys, answer)
+
+    def _answer_once(self, keys, answer=None):
         need(isinstance(keys, list) and 0 < len(keys) <= 200 and all(isinstance(k, str) and re.match(r"^[0-9a-f]{16}$", k)
                                                                        for k in keys), "keys: 1-200 inbox keys")
         need(answer is None or (isinstance(answer, dict) and len(json.dumps(answer)) < 20000), "answer: object")

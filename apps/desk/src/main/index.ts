@@ -702,7 +702,7 @@ function phone(): CompanionService {
         if (!t || !engineToken) return null;
         return engineRequest(t, '/api/stream', { headers: { authorization: `Bearer ${engineToken}`, accept: 'text/event-stream' }, signal });
       }, on),
-    file: (item, clip, kind) => files.get(item, clip, kind),
+    file: (item, clip, kind, variant) => files.get(item, clip, kind, variant),
     info: () => ({ name: os.hostname().replace(/\.local$/, '').slice(0, 60) || APP_NAME, lang: settings.get().lang, accent: settings.get().accent ?? 'teal' }),
     onStatus: (s) => win?.webContents.send('phone:status', s),
     onAction: (a) => {

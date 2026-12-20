@@ -25,6 +25,7 @@ export interface Paired {
 export type Phase = 'unpaired' | 'pairing' | 'pairFailed' | 'connecting' | 'online' | 'offline' | 'removed';
 
 export interface DeskInfo {
+  variants?: boolean;
   name: string;
   lang: string;
   accent: string;
@@ -242,7 +243,7 @@ export class RemoteClient {
       return;
     }
     if (m.op === 'hi') {
-      this.desk = { name: m.name, lang: m.lang, accent: m.accent };
+      this.desk = { variants: m.variants === true, name: m.name, lang: m.lang, accent: m.accent };
       this.subs.forEach((s) => s());
     } else if (m.op === 'res') {
       const q = this.pending.get(m.id);
@@ -305,7 +306,7 @@ export class RemoteClient {
   }
 
   /** a clip's cover or small preview, as a Blob */
-  file(item: string, clip: string, kind: 'cover' | 'preview'): Promise<Blob> {
+  file(item: string, clip: string, kind: 'cover' | 'preview', variant?: string): Promise<Blob> {
     const id = this.seq++;
     return new Promise<Blob>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -313,7 +314,7 @@ export class RemoteClient {
         reject(new Error('timeout'));
       }, kind === 'preview' ? 300_000 : 60_000);
       this.files.set(id, { parts: [], got: 0, mime: '', resolve, reject, timer });
-      this.send({ op: 'file', id, item, clip, kind }).catch((e) => {
+      this.send({ op: 'file', id, item, clip, kind, variant }).catch((e) => {
         clearTimeout(timer);
         this.files.delete(id);
         reject(e);

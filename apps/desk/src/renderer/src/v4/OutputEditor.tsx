@@ -42,6 +42,7 @@ import { ClipTitle } from './ClipTitle';
 import { DecidedCard } from './DecidedCard';
 import { PinnedQuestion } from './PinnedQuestion';
 import { ShareButton } from './ShareDialog';
+import { FacePick } from './FacePick';
 import { Player, type PlayerApi } from './Player';
 import { Timeline } from './Timeline';
 import { ShotPop, useClipShots } from './ShotLane';
@@ -885,6 +886,8 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
         key={files.map((f) => f.path).join('|')}
         files={files}
         initialAspect={ver}
+        tools={doc.files[0] && doc.caps.effects !== false && effects.some(x => x.id === 'privacy-sticker') ?
+          <FacePick key={doc.files[0].path} source={doc.files[0]} pause={()=>pl.current?.pause()} time={time} edit={edit} /> : null}
         onVersion={setVer}
         fps={doc.fps}
         duration={doc.duration}

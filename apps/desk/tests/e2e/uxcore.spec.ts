@@ -704,6 +704,8 @@ test('first run: no projects yet -> one row of starts and the sample', async () 
     // one row of starts: the Start from row under the composer, and "Try with a sample" on a first run - no second
     // grid of starting points repeating it
     await expect(p2.getByTestId('home-sample')).toBeVisible({ timeout: 30000 });
+    await p2.getByTestId('sample-preview').click();
+    await expect.poll(() => p2.locator('video').first().evaluate(v => (v as HTMLVideoElement).readyState)).toBeGreaterThan(1);
     await expect(p2.getByTestId('home-start-from')).toBeVisible();
     await expect(p2.getByTestId('home-starts')).toHaveCount(0);
     await expect(p2.locator('.ux-hello h1')).toHaveText('What do you want to make?');

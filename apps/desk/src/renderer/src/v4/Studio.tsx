@@ -639,6 +639,7 @@ function lineOf(r: StudioRow): string {
   if (r.kind === 'request') return stateLine(r.p, undefined, r.r);
   if (r.i?.missing_outputs && r.p.state === 'idle') return stateLine(r.p, r.i);
   if (r.ask) return inboxTitle(r.ask);
+  if (r.editPending) return t('fp.pending');
   if (r.p.state === 'stopped') return stateLine(r.p, r.i); // "Stopped by you": Try again in its menu and page
   if (r.group === 'draft') return t(r.i?.recording_source ? 'rec.sourceTake' : 'vs.draft');
   if (r.group === 'you' && r.i?.failure?.code === 'stalled') return t('hub.s.stuck');

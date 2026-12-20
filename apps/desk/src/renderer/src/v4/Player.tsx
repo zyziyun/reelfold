@@ -25,6 +25,7 @@ export interface PlayerApi {
 
 export interface PlayerProps {
   files: ClipFile[];
+  tools?: ReactNode;
   fps?: number;
   duration?: number;
   captions?: CaptionCue[];
@@ -503,6 +504,7 @@ export const Player = forwardRef<PlayerApi, PlayerProps>(function Player(p, ref)
         onSeek={(x, final) => seek(final ? frameTime(x, fps) : x)}
       />
       <div className="ctl">
+        {p.tools}
         <button className="btn icon sm" onClick={() => seek(step(cur, -1, fps, dur))} aria-label={t('player.frameBack')} data-tip={`${t('player.frameBack')} · ←`}>
           <StepBack className="ico" />
         </button>

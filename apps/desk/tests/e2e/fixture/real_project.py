@@ -66,7 +66,7 @@ from vstudio.project.core import Project  # noqa: E402
 
 NAME = sys.argv[sys.argv.index("--name") + 1] if "--name" in sys.argv else "Short talk"
 p = Project.create(os.path.join(ROOT, "projects", "talk"), recipe="talkinghead", folder=media, name=NAME,
-                   params=dict(pipeline="fast", platforms=["xiaohongshu:full"], preset="ultrafast", speed=1.0,
+                   params=dict(pipeline="fast", platforms=["xiaohongshu:full", "youtube"] if "--variants" in sys.argv else ["xiaohongshu:full"], preset="ultrafast", speed=1.0,
                                layout="pad-blur"),
                    auto=["hook", "cover"],
                    spec=dict(plugins=["vstudio.project.registry", "_batch_helpers"], plugin_paths=[TESTS],

@@ -49,3 +49,28 @@ class TakeInboxTest(unittest.TestCase):
                 self.assertEqual(background(),before)
                 self.assertEqual(next(iter(inbox._take_review.values()))['state'],'failed')
                 resume.assert_not_called()
+
+class PairedReviewTest(unittest.TestCase):
+    def test_simultaneous_answers_dispatch_only_once(self):
+        import threading
+        from concurrent.futures import ThreadPoolExecutor
+        with tempfile.TemporaryDirectory() as root:
+            box = Inbox(root, Mock())
+            key = 'abcdef0123456789'
+            row = dict(key=key, source='test', kind='confirm', project=dict(id='clip'))
+            box.list = lambda: dict(items=[] if key in box._answers() else [row])
+            start = threading.Barrier(2)
+            box.handlers['test'] = Mock()
+
+            def submit():
+                start.wait(timeout=5)
+                try:
+                    return box.answer([key])['ok']
+                except ValueError as error:
+                    self.assertIn('no inbox item', str(error))
+                    return False
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                answers = [pool.submit(submit) for _ in range(2)]
+                self.assertEqual(sorted(f.result() for f in answers), [False, True])
+            box.handlers['test'].assert_called_once()

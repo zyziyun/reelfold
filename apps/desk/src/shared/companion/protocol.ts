@@ -168,7 +168,7 @@ export type RelayToPhone = { t: 'desk'; online: boolean } | { k: 'pair' | 'dev';
 export type PhoneMsg =
   | { op: 'pair'; pub: string; name: string; v: number }
   | { op: 'req'; id: number; m: 'GET' | 'POST'; p: string; b?: unknown }
-  | { op: 'file'; id: number; item: string; clip: string; kind: 'cover' | 'preview' }
+  | { op: 'file'; id: number; item: string; clip: string; kind: 'cover' | 'preview'; variant?: string }
   | { op: 'hello' };
 
 export type DeskMsg =
@@ -176,4 +176,4 @@ export type DeskMsg =
   | { op: 'res'; id: number; s: number; b: unknown }
   | { op: 'chunk'; id: number; i: number; of: number; mime: string; d: string }
   | { op: 'ev'; type: string }
-  | { op: 'hi'; name: string; lang: string; accent: string; v: number };
+  | { op: 'hi'; variants?: boolean; name: string; lang: string; accent: string; v: number };

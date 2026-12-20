@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Computer } from '../../../relay/src/computer';
 import type { CfWebSocket, DurableObjectState } from '../../../relay/src/cf';
 import { allowed } from '../../src/shared/companion/allow';
@@ -19,7 +19,7 @@ import {
   seal,
   type DeskMsg,
 } from '../../src/shared/companion/protocol';
-import { previewArgs } from '../../src/main/companion/files';
+import { CompanionFiles, previewArgs } from '../../src/main/companion/files';
 import { sseTypes } from '../../src/main/companion/engineEvents';
 import { CompanionService, type WsLike } from '../../src/main/companion/service';
 import { CompanionStore } from '../../src/main/companion/store';
@@ -321,4 +321,22 @@ describe('companion end to end (desktop <-> relay <-> phone)', () => {
     expect(p.inbox.some((f) => f.k === 'pair')).toBe(false);
     svc.stop();
   });
+});
+
+it('serves only the requested current version to a paired phone', async () => {
+  const clip = { id: 'one', edited_stale: false, files: [{ path: '/a.mp4', v: 1 }, { path: '/b.mp4', v: 2 }] };
+  const files = new CompanionFiles({
+    engine: async () => ({ status: 200, body: { clips: [clip] } }),
+    cacheDir: '', ffmpeg: () => '', encoders: () => [],
+  });
+  const render = vi.spyOn(files, 'preview').mockRejectedValue(new Error('chosen'));
+  const get = (path: string, v: number) => files.get('item', 'one', 'preview', JSON.stringify([path, v]));
+  expect(await get('/b.mp4', 1)).toBeNull();
+  expect(await get('../secret.mp4', 2)).toBeNull();
+  clip.edited_stale = true;
+  expect(await get('/b.mp4', 2)).toBeNull();
+  expect(render).not.toHaveBeenCalled();
+  clip.edited_stale = false;
+  await expect(get('/b.mp4', 2)).rejects.toThrow('chosen');
+  expect(render).toHaveBeenCalledWith('/b.mp4');
 });

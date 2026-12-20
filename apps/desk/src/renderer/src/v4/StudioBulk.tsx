@@ -237,6 +237,7 @@ export function BulkMore({ rows, xs, ra }: { rows: StudioRow[]; xs: ActionTarget
   const [asking, setAsking] = useState(false);
   const [text, setText] = useState('');
   const [sched, setSched] = useState<{ done: number; n: number } | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const w = bulkWork(rows, xs);
   const nSched = count(w.schedule);
   const nChange = count(w.change);
@@ -263,7 +264,7 @@ export function BulkMore({ rows, xs, ra }: { rows: StudioRow[]; xs: ActionTarget
         </button>
       )}
       {w.retry.length > 0 && (
-        <button className="btn sm" onClick={() => void ra.run('retry', w.retry).then(reload)} data-testid="studio-bulk-retry">
+        <button className="btn sm" disabled={retrying} aria-busy={retrying} onClick={() => { setRetrying(true); void ra.run('retry', w.retry).then(reload).finally(() => setRetrying(false)); }} data-testid="studio-bulk-retry">
           <RotateCcw className="ico" />
           {t('hd.bulk.retry')} · {w.retry.length}
         </button>

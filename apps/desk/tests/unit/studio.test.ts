@@ -196,3 +196,18 @@ it('a series keeps related language projects together across states', () => {
  const rows = studioRows(items, [], {aaaaaaaaaaaa:[clip('zh')], bbbbbbbbbbbb:[clip('en', {state:'running', files:[]})]}, [], [], NOW);
  expect(seriesGroups(rows)).toMatchObject([{id:'side-hustle', name:'副业切片', rows:[{clip:'zh'}, {clip:'en'}]}]);
 });
+
+it('groups 500 clips without mixing same-named clips across projects', () => {
+  const items = Array.from({length:250}, (_,n)=>item(String(n)));
+  const clips = Object.fromEntries(items.map(i=>[i.id,[clip('a'),clip('b')]]));
+  const rows = studioRows(items,[],clips,[],[],NOW);
+  const pieces = listPieces(rows);
+  expect(pieces.filter(x=>x.kind==='head')).toHaveLength(250);
+  expect(pieces.filter(x=>x.kind==='row')).toHaveLength(500);
+});
+
+it('keeps an old original out of ready and scheduled while the latest edit is unavailable', () => {
+  const rows = studioRows([item('a')], [], { a: [clip('x', { edited_stale: true }), clip('y')] }, [post('a', 'x', 'scheduled')], [], NOW);
+  expect(rows.find(r => r.clip === 'x')).toMatchObject({ editPending: true, group: 'draft', p: { current: 'render' } });
+  expect(rows.find(r => r.clip === 'y')?.group).toBe('ready');
+});

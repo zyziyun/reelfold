@@ -2,7 +2,7 @@
 // calls (Delete: requests, whole folders, single videos), ⌘ / ⇧ picking, an empty clip, a stopped request / run in the
 // list, the Delete dialog's sizes, and main/trash.ts moving a pending delete's paths to the Trash (each checked again).
 import { describe, expect, it, vi } from 'vitest';
-import { alsoGoes, bulkActions, deleteSel, emptyClip, rangePick, rowActions, split, togglePick, type ActionTarget } from '../../src/renderer/src/lib/rowActions';
+import { alsoGoes, bulkActions, deleteSel, emptyClip, rangePick, retrySelection, rowActions, split, togglePick, type ActionTarget } from '../../src/renderer/src/lib/rowActions';
 import { deleteTitle, fmtSize, okItems, refusedItems } from '../../src/renderer/src/lib/purge';
 import { requestPipeline, itemPipeline } from '../../src/renderer/src/lib/pipeline';
 import { studioRows } from '../../src/renderer/src/lib/studio';
@@ -216,4 +216,15 @@ describe('delete', () => {
     expect((await trashStale({ client, trash, home })).n).toBe(1); // only the stale one
     expect(committed.map((c) => c[0])).toEqual(['aaaaaaaaaaaa']);
   });
+});
+
+it('retries each stopped project once, skipping active work and continuing after a failure', async () => {
+  const a = P(item('a', { stopped: NOW }));
+  const b = R(req('b', { state: 'error' }));
+  const run = vi.fn(async (x: ActionTarget) => { if (x === a) throw new Error('offline'); });
+  const one = retrySelection([a, a, R(req('active', { state: 'running' })), b], run);
+  expect(await retrySelection([a, b], run)).toBeNull();
+  expect(await one).toHaveLength(1);
+  expect(run.mock.calls.map(([x]) => x)).toEqual([a, b]);
+  expect(await retrySelection([b], run)).toEqual([]);
 });

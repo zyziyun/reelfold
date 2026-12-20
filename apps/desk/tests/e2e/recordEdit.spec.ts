@@ -166,6 +166,16 @@ test.describe('recording device interruption', () => {
       }
       expect(errors).toEqual([]);
       await shot(page, `device-${kind}-${lang}-saved`);
+      if (kind === 'camera' && lang === 'en') {
+        await page.evaluate(key => {
+          localStorage.setItem('rec.pending.group', key);
+          location.hash = '#/create/record';
+        }, group);
+        await page.reload();
+        await page.getByTestId('resume-take').click();
+        await expect(page.getByTestId('saved-take')).toBeVisible();
+        await expect(page.getByTestId('create-rec-take')).toHaveCount(1);
+      }
     });
   }
 });

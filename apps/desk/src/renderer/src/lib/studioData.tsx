@@ -45,7 +45,7 @@ function useClipsOf(ids: ClipsAsk[], on: boolean) {
   useEffect(
     () =>
       subscribe((e) => {
-        if (e.type !== 'output-edit') return;
+        if (e.type !== 'output-edit' && !(e.type === 'output-render' && ['render-done', 'stopped', 'failed'].includes(e.event))) return;
         rounds.current.forget(e.item);
         setN((x) => x + 1);
       }),

@@ -8,7 +8,7 @@ import { PromptModal } from '../components/ui';
 import { t } from '../i18n';
 import { useEngine } from '../lib/engine';
 import { useHistory } from '../lib/history';
-import { alsoGoes, busy, deleteSel, rowActions, split, type ActionTarget, type RowAction } from '../lib/rowActions';
+import { alsoGoes, busy, deleteSel, retrySelection, rowActions, split, type ActionTarget, type RowAction } from '../lib/rowActions';
 import { useDelete } from './DeleteDialog';
 import { errText } from './msg';
 import { useUi, type MenuItem } from './ui';
@@ -106,13 +106,18 @@ export function useRowActions(all: ActionTarget[], onDone?: (a: RowAction, xs: A
           ui.toast(t('ra.stoppedToast'));
           reload();
           return;
-        case 'retry':
-          if (x.kind === 'request') await client.retryIntake(x.r!.id);
-          else if (x.i!.stopped && !x.i!.failure) await client.resumeHistory(x.i!.id);
-          else await client.retryPilot(x.i!.id);
-          ui.toast(t('ra.retrying'));
+        case 'retry': {
+          const result = await retrySelection(xs, async row => {
+            if (row.kind === 'request') await client.retryIntake(row.r!.id);
+            else if ((row.i!.stopped || row.i!.live?.state === 'interrupted') && !row.i!.failure) await client.resumeHistory(row.i!.id);
+            else await client.retryPilot(row.i!.id);
+          });
+          if (!result) return;
+          if (result.length) fail(new Error(result.map(({row, error}) => row.title + ' · ' + errText(error)).join(' · ')));
+          else ui.toast(t('ra.retrying'));
           reload();
           return;
+        }
         case 'delete':
           await del.ask(deleteSel(xs, all), () => onDone?.('delete', xs));
           return;

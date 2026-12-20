@@ -66,7 +66,7 @@ test.beforeAll(async () => {
   };
   const env: NodeJS.ProcessEnv = { ...process.env, ...engineEnv, PYTHONPATH: path.join(REPO, 'lib') };
   for (const k of ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'VSTUDIO_PERSONA']) delete env[k];
-  const out = execFileSync(process.env.DESK_PYTHON || 'python3', [path.join(import.meta.dirname, 'fixture/home_projects.py'), tmp, profile], { env, encoding: 'utf8', timeout: 300_000 });
+  const out = execFileSync(process.env.DESK_PYTHON || 'python3', [path.join(import.meta.dirname, 'fixture/home_projects.py'), tmp, profile, '--variants'], { env, encoding: 'utf8', timeout: 300_000 });
   fx = JSON.parse(out.trim().split('\n').pop()!);
   app = await electron.launch({
     args: [DESK],
@@ -172,6 +172,16 @@ test('pair a phone from Settings and watch, answer, play and stop from it', asyn
   await expect(video).toBeVisible({ timeout: 180_000 });
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState), { timeout: 30_000 }).toBeGreaterThanOrEqual(1);
   expect(await video.evaluate((v: HTMLVideoElement) => Math.min(v.videoWidth, v.videoHeight))).toBeLessThanOrEqual(540); // the short side
+  if (!LIVE) {
+    const version = phone.getByTestId('rm-versions').first();
+    await expect(version).toBeVisible();
+    const orientation = () => video.evaluate((el: HTMLVideoElement) => Math.sign(el.videoWidth - el.videoHeight));
+    const first = await orientation();
+    await version.selectOption('1');
+    await expect(video).toHaveCount(0);
+    await phone.getByTestId('rm-play').first().click();
+    await expect.poll(orientation, { timeout: 30000 }).toBe(-first);
+  }
   await phone.screenshot({ path: path.join(SHOTS, 'phone-clip.png') });
   await phone.getByTestId('rm-back').click();
 

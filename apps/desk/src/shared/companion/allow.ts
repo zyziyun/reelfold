@@ -41,4 +41,4 @@ export function allowed(method: string, path: string, body?: unknown): boolean {
 }
 
 /** Engine stream events worth a phone refresh (the phone re-reads; the event itself carries nothing of hers). */
-export const PHONE_EVENTS = new Set(['status', 'run-start', 'run-exit', 'batches', 'inbox', 'intake', 'output-render']);
+export const PHONE_EVENTS = new Set(['status', 'run-start', 'run-exit', 'batches', 'inbox', 'intake', 'output-render', 'output-edit']);

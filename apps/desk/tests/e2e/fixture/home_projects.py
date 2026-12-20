@@ -32,7 +32,7 @@ def run(script, root, *args):
 
 
 a = run("real_project.py", os.path.join(ROOT, "a"))
-b = run("real_project.py", os.path.join(ROOT, "b"), "--autopilot", "--name", "Weekly tips")
+b = run("real_project.py", os.path.join(ROOT, "b"), "--autopilot", "--name", "Weekly tips", *sys.argv[3:])
 c = run("failed_project.py", os.path.join(ROOT, "c"))
 
 from vstudio.project import works as W  # noqa: E402

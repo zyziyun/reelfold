@@ -13,9 +13,10 @@ const IMAGE: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jp
 const VIDEO = new Set(['.mp4', '.mov', '.m4v', '.webm']);
 
 interface ClipRow {
+  edited_stale?: boolean;
   id: string;
   cover?: string | null;
-  files?: { path: string; aspect?: string; duration?: number | null }[];
+  files?: { v?: string | number | null; path: string; aspect?: string; duration?: number | null }[];
 }
 
 export interface FileDeps {
@@ -55,9 +56,9 @@ export class CompanionFiles {
     return clips.find((c) => c.id === clip) ?? null;
   }
 
-  async get(item: string, clip: string, kind: 'cover' | 'preview'): Promise<{ data: Uint8Array; mime: string } | null> {
+  async get(item: string, clip: string, kind: 'cover' | 'preview', variant?: string): Promise<{ data: Uint8Array; mime: string } | null> {
     const c = await this.clip(item, clip);
-    if (!c) return null;
+    if (!c || c.edited_stale) return null;
     if (kind === 'cover') {
       const p = c.cover;
       if (!p || !(path.extname(p).toLowerCase() in IMAGE)) return null;
@@ -65,7 +66,9 @@ export class CompanionFiles {
       if (!st?.isFile() || st.size > COVER_MAX) return null;
       return { data: await fs.promises.readFile(p), mime: IMAGE[path.extname(p).toLowerCase()] };
     }
-    const src = (c.files ?? []).map((f) => f.path).find((p) => VIDEO.has(path.extname(p).toLowerCase()));
+    // A phone can only select a currently listed output. Never open a supplied path.
+    const src = c.files?.find(f => VIDEO.has(path.extname(f.path).toLowerCase()) &&
+      (variant === undefined || JSON.stringify([f.path, f.v]) === variant))?.path;
     if (!src) return null;
     const out = await this.preview(src);
     const st = await fs.promises.stat(out);

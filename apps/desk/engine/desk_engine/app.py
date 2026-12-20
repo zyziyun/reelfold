@@ -599,6 +599,7 @@ class Api:
 
     def roots(self):
         out = list(self.engine.roots())
+        out.append(self.sample.dir)  # bundled sample before its first project exists
         for p in self.studio.plans.values():
             out.append(os.path.dirname(p["request"]["source"]))
         out += self.history.roots()

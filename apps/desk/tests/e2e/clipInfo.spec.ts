@@ -193,3 +193,31 @@ test('after an AI edit re-renders the clip, the edited version plays (no stale m
   await hash(`#/p/${id}`);
   await expect(page.locator(`img[src*="v=${encodeURIComponent(c.cover_v!)}"]`).first()).toBeAttached({ timeout: 30000 });
 });
+
+test('pick a point on the original frame, discard, then render an arrow', async () => {
+  test.setTimeout(100000);
+  await hash(`#/p/${id}/clip/talk`);
+  const pick = page.getByTestId('face-pick');
+  await expect(pick).toBeVisible({timeout:60000});
+  await pick.click();
+  const source = page.getByTestId('face-source');
+  await expect.poll(() => source.evaluate(el => (el as HTMLVideoElement).readyState)).toBeGreaterThan(1);
+  await expect(page.getByTestId('face-apply')).toBeDisabled();
+  await source.click();
+  await expect(page.getByTestId('face-apply')).toBeEnabled();
+  await page.getByTestId('pick-callout').click();
+  await expect(page.getByTestId('face-apply')).toBeDisabled();
+  await page.getByTestId('point-note').fill('Look here');
+  await expect(page.getByTestId('face-apply')).toBeEnabled();
+  await page.getByRole('dialog').getByText('Cancel',{exact:true}).click();
+  await expect(source).toHaveCount(0);
+  await pick.click();
+  await expect.poll(() => source.evaluate(el => (el as HTMLVideoElement).readyState)).toBeGreaterThan(1);
+  await source.click();
+  await page.getByTestId('pick-callout').click();
+  await page.getByTestId('point-note').fill('Marker');
+  await page.getByTestId('face-apply').click();
+  await expect(source).toHaveCount(0);
+  await expect(page.getByTestId('ci-render')).toHaveAttribute('data-phase', /waiting|running/);
+  await expect(page.getByTestId('ci-render')).toHaveAttribute('data-phase', 'done', { timeout: 60000 });
+});

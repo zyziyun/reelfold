@@ -75,7 +75,7 @@ SPECS = {
     "privacy-sticker": dict(
         zh="跟随人脸遮挡", en="Tracked face mask", kind="look", stage="frame", default_dur=3.0,
         what_zh="本地检测并跟踪指定人脸；不确定的帧会停止导出，不会猜测位置",
-        params=dict(target=_str("center", "目标人脸", enum=("left", "center", "right")),
+        params=dict(point=_str("", "画面坐标"), target=_str("center", "目标人脸", enum=("left", "center", "right")),
                     style=_str("mosaic", "遮挡样式", enum=("mosaic", "blur", "cat", "dog")),
                     margin=_num(1.65, 1.5, 3.0, "遮挡范围")), sample={}),
     "pop-words": dict(
@@ -389,6 +389,8 @@ def validate(eid, params, partial=False):
     if not k:
         raise ValueError(f"unknown effect {eid!r} (output effects --json lists them)")
     spec = SPECS[k]["params"]
+    if k == "privacy-sticker":
+        _face_point((params or {}).get("point"))
     if k == "media-insert" and (params or {}).get("detail_regions") is not None:
         from vstudio.clipkit import detail_rectangles
         detail_rectangles(params["detail_regions"])
@@ -952,6 +954,18 @@ class PunchIn(Layer):
         return img
 
 
+def _face_point(value):
+    if value == "" or value is None:
+        return None
+    try:
+        point = [float(x) for x in str(value).split(",")]
+        if len(point) == 2 and all(0 <= x <= 1 for x in point):
+            return point
+    except ValueError:
+        pass
+    raise ValueError("Select a point inside the picture")
+
+
 class FaceMask(Layer):
     """Analyze the edited source before encoding; mask before camera transforms."""
     camera = True
@@ -959,7 +973,9 @@ class FaceMask(Layer):
     def prepare(self, src, start, end):
         from vstudio import face_privacy as FP
         self.start = start
-        self.track = FP.analyze(src, start, end, target=self.p.get("target", "center"))
+        point = _face_point(self.p.get("point"))
+        self.track = FP.analyze(src, start, end, target=self.p.get("target", "center"),
+                                **({"point": point} if point is not None else {}))
         boxes = self.track["boxes"]
         if self.track.get("uncertain") or not boxes or any(b is None for b in boxes):
             at = ", ".join(f"{a:g}–{b:g}s" for a, b in self.track.get("uncertain", []))

@@ -33,6 +33,7 @@ export interface StudioRow {
   duration: number | null;
   /** a clip row: its state in the run (a clip with no file that is not made yet is not an empty video) */
   clipState?: Clip['state'];
+  editPending?: boolean;
   group: StudioGroup;
   /** the dot: run (making), you (waits for her), error, done, off (queued) */
   tone: 'run' | 'you' | 'error' | 'done' | 'off';
@@ -52,6 +53,18 @@ export interface StudioRow {
 }
 
 const RECENT_S = 14 * 86400;
+
+function indexBy<T>(items: T[], key: (x: T) => string | null | undefined) {
+  const index = new Map<string, T[]>();
+  for (const item of items) {
+    const id = key(item);
+    if (!id) continue;
+    const bucket = index.get(id);
+    if (bucket) bucket.push(item);
+    else index.set(id, [item]);
+  }
+  return index;
+}
 
 /** The inbox items about one clip (an option names it, or the item lists its job) and the ones about its project. */
 export function asksFor(items: InboxItem[], project: string, clip: string | null): InboxItem[] {
@@ -73,6 +86,7 @@ function clipGroup(c: Clip, mine: CalendarPost[], ask: boolean, projectRunning: 
   const on = mine.filter((p) => p.enabled !== false);
   const next = on.filter((p) => p.state !== 'posted').sort((a, b) => a.at.localeCompare(b.at))[0] ?? null;
   const last = on.filter((p) => p.state === 'posted').sort((a, b) => b.at.localeCompare(a.at))[0] ?? null;
+  if (!ask && c.edited_stale) return { group: 'draft', tone: 'off', post: next, posted: false };
   if (ask) return { group: 'you', tone: 'you', post: next, posted: false };
   // its project's run is still going (on autopilot it answers its own checks, and a step that failed in an earlier
   // round is being made again): in progress - never "Needs you" / "Stopped" while the run goes on
@@ -132,6 +146,9 @@ export function studioRows(
   now = Date.now() / 1000,
 ): StudioRow[] {
   const out: StudioRow[] = [];
+  const byProject = indexBy(posts, x => x.item);
+  const byClip = indexBy(posts, x => JSON.stringify([x.item, x.clip]));
+  const questions = indexBy(inbox, x => JSON.stringify([x.project.id, clipOf(x)]));
   // a goal's video that a project made after all: an earlier stopped / failed request for it is history, not a row
   const madeVideos = new Set(items.filter((i) => i.goal && i.goal_video).map((i) => `${i.goal}/${i.goal_video}`));
   for (const r of requests) {
@@ -162,9 +179,9 @@ export function studioRows(
   }
   const deciding = new Set(inbox.filter((x) => x.kind !== 'failed' && x.project.id).map((x) => x.project.id!));
   for (const i of items) {
-    const p = itemPipeline(i, posts, deciding.has(i.id), clips[i.id]);
+    const p = itemPipeline(i, byProject.get(i.id) ?? [], deciding.has(i.id), clips[i.id]);
     const at = i.updated ?? i.created ?? 0;
-    const projAsks = asksFor(inbox, i.id, null);
+    const projAsks = questions.get(JSON.stringify([i.id, null])) ?? [];
     const old = now - at > RECENT_S && p.state !== 'you' && p.state !== 'failed' && p.state !== 'run' && p.state !== 'queued';
     if (old) continue;
     const cl = (clips[i.id] ?? []).filter((c) => !c.extra);
@@ -202,8 +219,8 @@ export function studioRows(
     const running = p.state === 'run';
     const at0 = out.length;
     cl.forEach((c, k) => {
-      const ask = asksFor(inbox, i.id, c.id)[0] ?? (single ? projAsk : null);
-      const mine = posts.filter((x) => x.item === i.id && x.clip === c.id);
+      const ask = questions.get(JSON.stringify([i.id, c.id]))?.[0] ?? (single ? projAsk : null);
+      const mine = byClip.get(JSON.stringify([i.id, c.id])) ?? [];
       const missing = p.state === 'failed' && i.status === 'done' && !c.files.length && c.state !== 'failed';
       const halted = p.state === 'stopped' ? 'stopped' : p.state === 'failed' && i.failure ? 'failed' : null;
       const g = clipGroup(missing ? { ...c, state: 'failed' } : c, mine, !!ask, running, halted);
@@ -225,6 +242,7 @@ export function studioRows(
         thumbV: c.cover_v ?? null,
         video: c.files[0]?.path ?? null,
         duration: c.duration,
+        editPending: c.edited_stale,
         clipState: missing ? 'failed' : c.state,
         group: g.group,
         tone: g.tone,
@@ -290,6 +308,10 @@ export type ListPiece = { kind: 'row'; r: StudioRow; nested: boolean } | { kind:
  * has one, else a plain label) with its videos under it, in the place of its first video. ``pool``: where a header's
  * videos are taken from (every row: a project's question gathers all its videos under it in Needs you). */
 export function listPieces(rows: StudioRow[], pool: StudioRow[] = rows): ListPiece[] {
+  const heads = indexBy(rows, x => x.header ? x.item : null);
+  const children = (list: StudioRow[]) => indexBy(list, x => x.kind === 'clip' ? x.item : null);
+  const own = children(rows);
+  const all = pool === rows ? own : children(pool);
   const out: ListPiece[] = [];
   const done = new Set<string>();
   for (const r of rows) {
@@ -301,8 +323,8 @@ export function listPieces(rows: StudioRow[], pool: StudioRow[] = rows): ListPie
     }
     if (done.has(id)) continue;
     done.add(id);
-    const head = rows.find((x) => x.item === id && x.header) ?? null;
-    const kids = (head ? pool : rows).filter((x) => x.item === id && x.kind === 'clip');
+    const head = heads.get(id)?.[0] ?? null;
+    const kids = (head ? all : own).get(id) ?? [];
     out.push({ kind: 'head', item: id, name: head?.title ?? kids[0]?.project ?? '', n: kids[0]?.pos?.[1] ?? kids.length, r: head });
     for (const k of kids) out.push({ kind: 'row', r: k, nested: true });
   }

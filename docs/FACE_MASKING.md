@@ -1,5 +1,13 @@
 # Face masking in finished videos
 
+In the clip editor, choose **Annotate frame**. Pause the original at the
+start of a continuous shot and click inside one clear face. Set the end
+time and choose Mosaic, Blur, Cat or Dog. Track & preview saves an editable
+effect. Review the render before sharing. Arrow labels stay at a fixed
+relative position. Check each aspect ratio separately after reframing.
+A trim, speed change or shot replacement can change the source frame at
+the chosen time. Check the interval again after those edits.
+
 In Edit with AI, ask for a time interval, a face position (left, middle or right),
 and a mask style (mosaic, blur, cat or dog). For example:
 

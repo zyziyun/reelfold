@@ -215,3 +215,13 @@ def test_edl_keeps_source_mask_intent(tmp_path):
     module.write_edl(cfg,str(tmp_path/'film.mp4'),[0],[1],[0],1,1/30)
     edl = json.loads((tmp_path/'film.edl.json').read_text())
     assert edl['shots'][0]['face_mask'] == dict(target='center',style='mosaic')
+
+
+def test_click_uses_visible_frame_even_when_more_faces_appear_later(shot, monkeypatch):
+    src, _, _ = shot
+    face = np.array([40., 50., 30., 40.])
+    detections = iter([[face], [face, np.array([200., 50., 30., 40.])]])
+    monkeypatch.setattr(F, 'detector', lambda _: None)
+    monkeypatch.setattr(F, 'detect', lambda *_: next(detections))
+    track = F.analyze(src, 0, .2, point=[.17, .35])
+    assert track['seed'] == 0

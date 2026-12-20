@@ -486,13 +486,19 @@ class Outputs:
                 continue
             try:
                 fin = R.fresh_finals(e["dir"], oid)
-            except Exception:  # noqa: BLE001  (a broken edit doc: the original stays)
+            except Exception:  # noqa: BLE001  (the editor can still recover the source, never publish it)
+                c["edited_stale"] = True
                 continue
             if "primary" not in fin:
                 c["edited_stale"] = True
                 continue
-            files = [dict(f) for f in c["files"]]
+            # An original alternate aspect has no guarantee that it contains the latest edits.
+            files = [dict(c["files"][0])]
             p = fin["primary"]
+            for dim in ("w", "h"):
+                if p.get(dim):
+                    files[0][dim] = p[dim]
+            files[0]["aspect"] = WK.aspect_of(p.get("w"), p.get("h")) or files[0].get("aspect")
             # v: the render's key - the file is replaced in place by every render, the player's URL must change
             files[0].update(path=p["file"], duration=p.get("duration") or files[0].get("duration"), v=p.get("key"),
                             sidecars=p.get("sidecars") or [], caption_issues=p.get("caption_issues") or [])

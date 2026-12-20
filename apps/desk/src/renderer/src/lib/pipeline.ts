@@ -87,8 +87,13 @@ export function itemPipeline(i: HistoryItem, posts: CalendarPost[] = [], hasDeci
   if (s === 'error') return { state: 'failed', current: at ?? stepOfStage(i.failure?.stage) ?? 'plan', progress, eta: null };
   // something waits for her (an Inbox question, a run parked at one): she is what it waits for - 「需要你」, not 「进行中」
   if (s === 'you' || hasDecision || live?.needs_you) return { state: 'you', current: at ?? 'check', progress: s === 'run' ? progress : null, eta: null };
-  if (s === 'run') return { state: 'run', current: at ?? 'plan', progress, eta };
+  if (s === 'run') {
+    // A completed source-file step is not a completed run.
+    const fraction = progress != null && progress > 1 ? progress / 100 : progress;
+    return { state: 'run', current: at ?? 'plan', progress: fraction != null && fraction >= 0 && fraction < 0.995 ? fraction : null, eta };
+  }
   const primary = clips?.filter(c => !c.extra);
+  if (primary?.some(c => c.edited_stale)) return { state: 'idle', current: 'render', progress: null, eta: null };
   if (primary && i.kind === 'project' && s === 'done' && (!primary.length || primary.some(c => !c.files.length)))
     return { state: 'failed', current: 'render', progress: null, eta: null };
   const p = postsOf(posts, i.id);

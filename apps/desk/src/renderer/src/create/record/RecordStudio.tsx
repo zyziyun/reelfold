@@ -88,7 +88,9 @@ export function RecordStudio({ sid, eid, shot }: { sid?: string; eid?: string; s
     });
   const query = useRouteQuery();
   const learning = query.learning && /^[0-9a-f]{16}$/.test(query.learning) ? query.learning : null;
-  const [group] = useState(() => (query.group && GROUP_RE.test(query.group) ? query.group : newGroup()));
+  const recoveryKey = 'rec.pending.group';
+  const [pendingGroup, setPendingGroup] = useState(() => localStorage.getItem(recoveryKey));
+  const [group,setGroup] = useState(() => (query.group && GROUP_RE.test(query.group) ? query.group : newGroup()));
   // the script of this visit survives a trip to the editor and back (Record another take)
   const scriptKey = `rec.script.${group}`;
   const [text, setTextS] = useState(() => (eid ? '' : (sessionStorage.getItem(scriptKey) ?? '')));
@@ -267,7 +269,9 @@ export function RecordStudio({ sid, eid, shot }: { sid?: string; eid?: string; s
     const thumb = grab();
     try {
       const out = await rec.stop();
-      if (!out || signal?.aborted) return;
+      if (!out) return;
+      if (!shot && !eid && !learning) localStorage.setItem(recoveryKey, group);
+      if (signal?.aborted) return;
       takeNo.current += 1;
       const tk: Take = {
         id: out.sessionId,
@@ -279,7 +283,8 @@ export function RecordStudio({ sid, eid, shot }: { sid?: string; eid?: string; s
         retakes: redone.current.size,
         thumb,
       };
-      setTakes((x) => [tk, ...x]);
+
+      setTakes((x) => [tk, ...x.filter(take=>take.id!==tk.id)]);
       setChosen(tk.id);
       if (!(eid && shot) && !learning) void edit(tk); // straight to the second pass
     } catch (e) {
@@ -291,7 +296,9 @@ export function RecordStudio({ sid, eid, shot }: { sid?: string; eid?: string; s
 
   /** The take in the clip editor: transcribed on this Mac, the automatic cleanup applied (target "edit"). */
   const edit = async (tk: Take) => {
-    if (!client) return;
+    if (!client || handoff.current) return;
+    handoff.current = true;
+    setChosen(tk.id);
     setErr(null);
     setStage('editing');
     const signal = visit.current?.signal;
@@ -301,10 +308,12 @@ export function RecordStudio({ sid, eid, shot }: { sid?: string; eid?: string; s
       if (signal?.aborted) return;
       if (!res.item || !res.clip) throw new Error(t('rec.editFailed'));
       history.reload();
+      if (localStorage.getItem(recoveryKey) === group) localStorage.removeItem(recoveryKey);
       location.hash = href({ name: 'clip', id: res.item, clip: res.clip });
     } catch (e) {
       setErr(errText(e));
     } finally {
+      handoff.current = false;
       setStage(null);
     }
   };
@@ -377,10 +386,12 @@ export function RecordStudio({ sid, eid, shot }: { sid?: string; eid?: string; s
   };
 
   const using = chosenTake(takes, chosen);
+  const handoff = useRef(false);
   const finish = () =>
     void finishing.run(async () => {
       const tk = chosenTake(takes, chosen);
-      if (!tk || !client || stage) return;
+      if (!tk || !client || stage || handoff.current) return;
+      handoff.current = true;
       setErr(null);
       setStage('working');
       const signal = visit.current?.signal;
@@ -441,6 +452,7 @@ export function RecordStudio({ sid, eid, shot }: { sid?: string; eid?: string; s
       } catch (e) {
         setErr(errText(e));
       } finally {
+        handoff.current = false;
         setStage(null);
       }
     });
@@ -712,6 +724,17 @@ export function RecordStudio({ sid, eid, shot }: { sid?: string; eid?: string; s
       {/* ---------------------------------------------------------------- takes + finish */}
       <section className="rs-takes" data-testid="rec-takes">
         <h2>{t('rec.takes')}</h2>
+        {!shot && !eid && !learning && !live && !stage && !takes.length && !ask && !text && pendingGroup && pendingGroup!==group && GROUP_RE.test(pendingGroup) &&
+          <button className="btn sm" data-testid="resume-take" onClick={async()=>{
+            const list=await window.desk.rec.list(pendingGroup);
+            if(list.length) {
+              setGroup(pendingGroup);
+              setTextS(sessionStorage.getItem(`rec.script.${pendingGroup}`) ?? '');
+            } else {
+              localStorage.removeItem(recoveryKey);
+              setPendingGroup(null);
+            }
+          }}>{t('rec.resumeSaved')}</button>}
         <div className="rs-sub">{t('rec.takesSub')}</div>
         <div className="rs-list">
           {live && (
@@ -727,7 +750,7 @@ export function RecordStudio({ sid, eid, shot }: { sid?: string; eid?: string; s
             const on = using?.id === tk.id;
             return (
               <div key={tk.id} className={`rs-take ${on ? 'sel' : ''}`} data-testid="create-rec-take">
-                <button type="button" className="pick" onClick={() => setChosen(tk.id)} aria-pressed={on} title={t('rec.use')} data-testid="rec-take-use">
+                <button type="button" disabled={!!stage || finishing.busy} className="pick" onClick={() => setChosen(tk.id)} aria-pressed={on} title={t('rec.use')} data-testid="rec-take-use">
                   {tk.thumb ? <img className="th" src={tk.thumb} alt="" /> : <span className="th" />}
                   <span className="tx">
                     <span className="t1">
@@ -767,6 +790,10 @@ export function RecordStudio({ sid, eid, shot }: { sid?: string; eid?: string; s
             </div>
           ) : (
             <>
+              {using && !live && <div role="status" data-testid="saved-take" className="row">
+                <span>{t('rec.take', { n: using.n })} · {fmtClock(using.secs)} · {t('rec.savedOriginal')}</span>
+                <button type="button" className="btn ghost sm" onClick={() => void window.desk.showItem(using.dir)}>{t('ci.vReveal')}</button>
+              </div>}
               {!learning && !(eid && shot) && <textarea className="rs-ask" rows={2} value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={t('rec.askPh')} disabled={finishing.busy} data-testid="rec-ask" />}
               <button type="button" className="btn primary lg rs-go" disabled={!using || live || !!stage || finishing.busy} onClick={finish} data-testid="rec-finish">
                 {learning ? t('learning.useRecording') : eid && shot ? t('rec.finishShot', { no: shot }) : t('rec.finish')}

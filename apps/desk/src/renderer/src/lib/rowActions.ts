@@ -53,7 +53,7 @@ export function rowActions(x: ActionTarget): RowAction[] {
   const going = busy(i);
   if (going && (i.pilot || i.queued)) out.push('stop'); // a run the desk started (an outside one is its own)
   // no speech in the recording: a retry would hear the same silence (the row's own page says to record again)
-  if (!going && (i.stopped || i.failure) && i.failure?.code !== 'stage-no-speech') out.push('retry');
+  if (!going && (i.stopped || i.failure || i.live?.state === 'interrupted') && i.failure?.code !== 'stage-no-speech') out.push('retry');
   if (!going) out.push('archive');
   if (!going) out.push('delete');
   return out;
@@ -150,4 +150,26 @@ export function emptyClip(video: string | null | undefined, duration: number | n
   if (!video) return 'none';
   if (duration != null && duration < 1.5) return 'short';
   return null;
+}
+
+// Claim a selection across menus before starting any requests. A failed row must not skip the rest.
+const retrying = new Set<string>();
+export async function retrySelection(xs: ActionTarget[], run: (row: ActionTarget) => Promise<void>) {
+  const pending = new Map<string, ActionTarget>();
+  for (const row of xs) {
+    const key = row.r ? 'r:' + row.r.id : row.i?.dir;
+    if (key && !retrying.has(key) && rowActions(row).includes('retry')) pending.set(key, row);
+  }
+  if (!pending.size) return null;
+  for (const key of pending.keys()) retrying.add(key);
+  const errors: { row: ActionTarget; error: unknown }[] = [];
+  try {
+    for (const row of pending.values()) {
+      try { await run(row); }
+      catch (error) { errors.push({ row, error }); }
+    }
+    return errors;
+  } finally {
+    for (const key of pending.keys()) retrying.delete(key);
+  }
 }

@@ -468,7 +468,17 @@ function samePlatforms(a: string[], b: string[]): boolean {
 // ---------------------------------------------------------------- first run
 /** First run: the built-in recording, to see the whole way once (the four starts sit under the composer). */
 function FirstRunSample({ onSample }: { onSample: () => void }) {
-  return (
+  const { client } = useEngine();
+  const [source, setSource] = useState('');
+  const [failed, setFailed] = useState(false);
+  const preview = async () => {
+    try {
+      const sample = await client?.sample();
+      if (!sample?.available || !sample.path) throw new Error();
+      setSource(window.desk.mediaUrl(sample.path));
+    } catch { setFailed(true); }
+  };
+  return (<div>
     <button className="card ux-start ux-sample" onClick={onSample} data-testid="home-sample">
       <span className="ic">
         <Play className="ico lg" />
@@ -480,6 +490,12 @@ function FirstRunSample({ onSample }: { onSample: () => void }) {
       <span className="sp" />
       <span className="btn primary">{t('sample.try')}</span>
     </button>
+    {failed ? <span role="alert">{t('sample.unavailable')}</span> : source ?
+      <video controls playsInline src={source} style={{maxWidth:'100%', maxHeight:260}} onError={() => setFailed(true)} /> :
+      <button type="button" className="btn ghost sm" onClick={() => void preview()} data-testid="sample-preview">
+        <Play className="ico" />{t('sample.previewSource')}
+      </button>}
+    </div>
   );
 }
 

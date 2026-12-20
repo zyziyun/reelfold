@@ -743,6 +743,12 @@ class PublishedTest(Fixture):
             c = self.o.clips(self.item)["clips"][0]
         self.assertEqual(c["files"][0]["path"], f0)
         self.assertTrue(c["edited_stale"])
+        with mock.patch("vstudio.project.outrender.fresh_finals", side_effect=ValueError("invalid edit")):
+            self.assertTrue(self.o.clips(self.item)["clips"][0]["edited_stale"])
+        with mock.patch("vstudio.project.outrender.fresh_finals", return_value={"primary": fin["primary"]}):
+            c = self.o._as_published({"dir": self.d}, [dict(id=orig["id"], files=[dict(path=f0), dict(path="unmasked.mp4", aspect="9:16")])])[0]
+            self.assertEqual([f["path"] for f in c["files"]], [prim])
+            self.assertEqual(c["files"][0]["aspect"], "3:4")
         self.assertEqual(self.o._clip(self.item, c["id"])[1]["files"][0]["path"], f0)   # the editor's own file
 
 

@@ -19,6 +19,7 @@ import { go, routeQuery } from '../lib/router';
 import { useChannels } from '../v4/Channels';
 import { platformName } from '../v4/Home';
 import { PlatformIcon } from '../v4/PlatformIcon';
+import type { PostPackageMsg } from '../../../shared/publish/apiPlatforms';
 import { Thumb } from '../v4/kit';
 import { errText } from '../v4/msg';
 import { useUi } from '../v4/ui';
@@ -58,6 +59,21 @@ export function PostNow({ id }: { id: string }) {
   const sent = post?.via === 'manual' ? null : ytSent ?? post?.api_result ?? null;
   const viaApi = !!adapter && apiOnly(adapter.id);
   const zh = getLang() === 'zh-CN';
+  const shouldCheck = !!post && !postDelivered(post);
+  const [pkg, setPkg] = useState<PostPackageMsg | null>(null);
+  const [checkError, setCheckError] = useState('');
+  const [attempt, recheck] = useState(0);
+  useEffect(() => {
+    let current = true;
+    setPkg(null);
+    setCheckError('');
+    if (shouldCheck) {
+      void window.desk.publish.postPackage(id).then(result => {
+        if (current) setPkg(result);
+      }).catch((err: Error) => { if (current) setCheckError(err.message); });
+    }
+    return () => { current = false; };
+  }, [id, post?.video_path, post?.cover, post?.platform, post?.state, attempt, shouldCheck]);
 
   useEffect(() => {
     const offs = [
@@ -191,7 +207,7 @@ export function PostNow({ id }: { id: string }) {
           <ArrowLeft className="ico" /> {t('pl.post.back')}
         </button>
         <div className="pb-dclip">
-          <Thumb src={post.cover} ratio="3/4" />
+          <Thumb src={pkg?.postId === id ? pkg.cover : post.cover} ratio="3/4" />
           <div className="col" style={{ gap: 6, minWidth: 0 }}>
             <h3 lang="zh-CN" data-testid="post-title">{post.title}</h3>
             <span className="row" style={{ gap: 6 }}>
@@ -199,6 +215,10 @@ export function PostNow({ id }: { id: string }) {
               <b>{platformName(pf)}</b>
               {account && <span className="muted">· {account.name}</span>}
             </span>
+            {pkg?.postId === id && <button className="btn ghost sm" style={{whiteSpace:'normal',overflowWrap:'anywhere'}} data-testid="publish-file" onClick={() => void window.desk.showItem(pkg.video)}>
+              {[pkg.video.split(/[\\/]/).pop(), pkg.w && pkg.h ? pkg.w+'×'+pkg.h : '', pkg.duration ? Math.round(pkg.duration)+'s' : ''].filter(Boolean).join(' · ')}
+            </button>}
+            {checkError && <div role="alert" className="small">{checkError} <button className="btn sm" onClick={() => recheck(n=>n+1)}>{t('publish.recheck')}</button></div>}
             {adapter && <span className="muted small" data-testid="post-path" data-path={publishPath(adapter.id)}>{t(`pp.${publishPath(adapter.id)}`)}</span>}
             <span className={`muted small ${late > 0 && !postDelivered(post) ? 'pb-amber' : ''}`}>
               {immediate && !postDelivered(post) ? t('pb.d.publishNow') : fmtDate(due, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}
