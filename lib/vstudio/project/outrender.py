@@ -293,6 +293,9 @@ def plan(rec, doc, st, tg, quality, watermark=None):
         size = asked or _cover_size(tg)
         cover = dict(cv, edit_t=tl.to_edit(cv["t"], "start"), size=size)
         cover["key"] = sha1_json(["cover", timeline["key"], cover, rec["mode"]], 16)
+        if quality == "final":
+            final["op"] = "frames"
+            final["key"] = sha1_json(["cover-first-frame", final["key"], cover["key"]], 16)
     return dict(target=tg["target"], quality=quality, canvas=canvas, timeline=timeline, audio=audio, final=final,
                 cover=cover, tl=tl, band=band, splice=splice, source_annotations=source_stage)
 
@@ -1222,6 +1225,16 @@ def _frame_pass(src, out, audio_wav, vis, tg, fps, quality, final_encode, beat):
                     k = 1 - u
                     col = 255.0 if dp["color"] == "white" else 0.0
                     img[:] = (img.astype(np.float32) * (1 - k) + col * k).astype(np.uint8)
+            if i == 0 and vis.get("first_cover"):
+                cover = cv2.imread(vis["first_cover"])
+                if cover is None:
+                    raise ValueError("Cannot read the cover for frame one")
+                h, w = cover.shape[:2]
+                scale = min(W / w, H / h)
+                cw, ch = round(scale * w), round(scale * h)
+                x, y = (W - cw) // 2, (H - ch) // 2
+                img = np.zeros((H, W, 3), dtype=np.uint8)
+                img[y:y+ch, x:x+cw] = cv2.resize(cover, (cw, ch), interpolation=cv2.INTER_AREA)
             pe.stdin.write(img.tobytes())
             i += 1
             if i % 30 == 0:
@@ -1550,21 +1563,25 @@ def render(d, output, quality="preview", targets=None, on_event=None, with_ops=N
                                                                           if k != "file"}))
                 fps = _media().probe(src)["fps"] or rec["info"]["fps"]
 
+                cpath = None
+                if p["cover"]:
+                    cpath = _stage(doc, stages, "cover", p["cover"]["key"], ".jpg",
+                                   lambda o, s=src: run_cover(p["cover"], s, o, rec["mode"]), status)
+
                 def fin(o, s=src, w=wav):
                     if p["final"]["op"] == "remux":
                         run_remux(rec["file"], o, w)
                     elif p["final"]["op"] == "frames":
-                        frame_pass(s, o, w, p["final"]["visual"], tg, fps, quality, p["final"]["encode"],
+                        visual = p["final"]["visual"]
+                        if quality == "final" and cpath:
+                            visual = dict(visual, first_cover=cpath)
+                        frame_pass(s, o, w, visual, tg, fps, quality, p["final"]["encode"],
                                    lambda prog: status.beat("frames", progress=round((n_t + prog) / len(tgs), 3), stage_progress=round(prog, 3)))
                     else:
                         run_encode(s, o, w, quality, p["final"]["encode"], tg, wm=p["final"]["visual"].get("watermark"))
                     return o
                 fpath = _stage(doc, stages, "final", p["final"]["key"], ".mp4", fin, status)
                 emit(dict(event="stage-done", target=tg["target"], **{k: v for k, v in stages[-1].items() if k != "file"}))
-                cpath = None
-                if p["cover"]:
-                    cpath = _stage(doc, stages, "cover", p["cover"]["key"], ".jpg",
-                                   lambda o, s=src: run_cover(p["cover"], s, o, rec["mode"]), status)
             finally:
                 shutil.rmtree(work, ignore_errors=True)
             rdir = os.path.join(doc.dir, "renders")

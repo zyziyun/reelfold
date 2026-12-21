@@ -1058,3 +1058,27 @@ def test_tighter_without_a_model_uses_the_pause_and_filler_tools(tmp_path, synth
         assert any(abs(g["start"] - (words[4]["te"] + 0.125)) < 0.01 for g in gaps), gaps
     O.ai(w, oid, "Make it tighter", apply=True)
     assert not [p for p in O.ai(w, oid, "Make it tighter")["proposed"] if p["normalized"]["op"] == "cut"]
+
+
+def test_final_cover_is_exactly_one_frame(tmp_path):
+    import cv2
+    import numpy as np
+    from vstudio.project import works
+    w = tmp_path / "intro"
+    (w / "final").mkdir(parents=True)
+    file = w / "final" / "clip.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=black:size=320x180:rate=10",
+                    "-t", "1", "-pix_fmt", "yuv420p", str(file)], check=True)
+    works.adopt(str(w))
+    oid = O.list_outputs(str(w))["outputs"][0]["id"]
+    O.edit(str(w), oid, [dict(op="cover", t=0, text="Example", style="card")])
+    target = R.render(str(w), oid, quality="final", targets=["primary"])["targets"][0]
+    cap = cv2.VideoCapture(target["file"])
+    try:
+        assert cap.get(cv2.CAP_PROP_FRAME_COUNT) == 10
+        first, second = cap.read()[1], cap.read()[1]
+        expected = cv2.resize(cv2.imread(target["cover"]), first.shape[1::-1], interpolation=cv2.INTER_AREA)
+        assert np.mean(cv2.absdiff(first, expected)) < 5
+        assert np.mean(second) < 2 and np.max(first) > 100
+    finally:
+        cap.release()

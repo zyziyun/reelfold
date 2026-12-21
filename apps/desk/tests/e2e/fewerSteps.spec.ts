@@ -98,8 +98,13 @@ async function openClip() {
 /** Export the primary version from the chat's export card; -> the rendered file */
 async function exportNow(): Promise<string> {
   await page.getByTestId('editor-export').click();
+  await expect(page.getByTestId('export-go')).toBeVisible();
   const ex = page.getByTestId('card-export').last();
   await expect(ex).toBeVisible();
+  // This fixture's Xiaohongshu file is 9:16. Export its primary canvas, not a new 3:4 composition.
+  for (const box of await ex.locator('.pfg input:checked').all()) await box.uncheck();
+  await ex.getByTestId('pf-tiktok').locator('input').check();
+  await expect(ex.locator('.pfg input:checked')).toHaveCount(1);
   await ex.getByTestId('export-go').click();
   await expect(ex.locator('[data-testid=export-row][data-done="1"]').first()).toBeVisible({ timeout: 240000 });
   const d = await clipDoc();
@@ -139,6 +144,7 @@ test('transcript: delete -> skipped at once -> saved by itself (no Apply) -> Exp
 test('chat: "磨个皮?" applies real skin smoothing at once, with Undo and Before / after; the clip renders with it', async () => {
   test.setTimeout(300000);
   // the page's one AI bar: what she says opens the conversation and goes in
+  await page.getByTestId('studio-ai-close').click();
   await page.getByTestId('studio-ai-input').fill('磨个皮?');
   await page.getByTestId('studio-ai-input').press('Enter');
   await expect(page.getByTestId('studio-ai-pane')).toBeVisible();

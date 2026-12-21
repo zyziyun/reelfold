@@ -3,7 +3,17 @@ import { t } from '../i18n';
 import './workshop.css';
 
 // These anchors belong only to packaging/sample/script.json, lines 2 and 3.
-export function FirstCut({ source, onOwn, onError }: { source: string; onOwn: () => void; onError: () => void }) {
+export function FirstCut({
+  source,
+  onOwn,
+  onError,
+  onSample,
+}: {
+  source: string;
+  onSample: () => void;
+  onOwn: () => void;
+  onError: () => void;
+}) {
   const player = useRef<HTMLVideoElement>(null);
   const [step, setStep] = useState(0);
   const [original, setOriginal] = useState(false);
@@ -40,6 +50,17 @@ export function FirstCut({ source, onOwn, onError }: { source: string; onOwn: ()
       </div>
       <span role="status">{original ? t('ce.before') : [t('lab.gap'), t('lab.focus'), t('lab.done')][step]}</span>
       <div className="lab-actions">
+        {step === 2 && (
+          <button
+            className="btn"
+            onClick={() => {
+              player.current?.pause();
+              onSample();
+            }}
+          >
+            {t('sample.tryTitle')}
+          </button>
+        )}
         {step < 2 && (
           <button className="btn primary" data-testid="practice-next" onClick={() => replay(step + 1)}>
             {step ? t('lab.emphasize') : t('lab.remove')}

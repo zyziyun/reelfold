@@ -169,7 +169,7 @@ test('switching the default provider is explicit and shows up where AI runs', as
   await page.getByTestId('nav-projects').click();
   await page.getByTestId('project-card').filter({ hasText: 'aiwork' }).click();
   await expect(page.getByTestId('clip-card')).toHaveCount(1);
-  if (!(await page.getByTestId('ai-panel').count())) await page.getByTestId('toggle-ai').click();
+  if (!(await page.getByTestId('ai-panel').count())) await page.getByTestId('project-chat-open').click();
   // the project's Ask AI panel names no model: where AI runs is chosen in Settings only
   await expect(page.getByTestId('ai-input')).toBeVisible();
   await expect(page.getByTestId('ai-provider-chip')).toHaveCount(0);

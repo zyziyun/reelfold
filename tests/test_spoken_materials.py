@@ -283,3 +283,29 @@ def test_strict_optional_nulls_use_insert_defaults():
     result = spoken.validate(dict(beats=[beat]), CUES, 10, assets)
     assert result == spoken.validate(dict(beats=[BEAT]), CUES, 10, assets)
     assert result[0]['params'] == dict(file='/unused.png', offset=0, fit='contain')
+
+
+def test_style_assist_routes_only_explicit_ai(tmp_path):
+    from vstudio.style_assist import suggest
+    photo = tmp_path / "graphic.png"
+    Image.new("RGB", (400, 300), "red").save(photo)
+    req = dict(files=[str(photo)], cues=CUES, duration=10, ai=False)
+    local = suggest(req, str(tmp_path), complete=lambda *a, **kw: pytest.fail("unexpected model call"))
+    assert [(e["start"], e["end"]) for e in local["effects"]] == [(3, 6)]
+
+    def model(*args, **kw):
+        assert kw["images"] and all(Path(p).is_file() for p in kw["images"])
+        return dict(json=dict(beats=[BEAT]))
+
+    result = suggest(dict(req, ai=True), str(tmp_path), complete=model)
+    assert result["effects"][0]["effect"] == "media-insert"
+    assert result["names"][result["effects"][0]["params"]["file"]] == "graphic"
+
+
+def test_style_match_avoids_reuse_and_short_clips():
+    from vstudio.style_assist import match
+    cues = [dict(start=t, end=t + 3, text="去看毛绒玩具") for t in (0, 5)]
+    assets = [dict(id="v", path="clip.mp4", duration=1), dict(id="p", path="a.png")]
+    result = match(cues, assets, {"v": "玩具", "p": "毛绒玩具"}, 10)
+    assert len(result) == 1 and result[0]["params"]["file"] == "a.png"
+    assert not match(cues, assets, {"v": "玩具", "p": "城市"}, 10)

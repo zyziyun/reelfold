@@ -1040,6 +1040,40 @@ class Outputs:
         self._publish(item_id, clip_id)
         return dict(ok=True, ops=ops, targets=r.get("targets") or [], finished=when)
 
+    def style_plan(self, item_id, clip_id, files, cues, ai):
+        import tempfile
+        from . import aichoice
+        doc = self.show(item_id, clip_id)
+        if not isinstance(files, list) or len(files) > 12 or not all(
+                isinstance(p, str) and os.path.isabs(p) and os.path.isfile(p) for p in files):
+            raise ValueError("Choose up to 12 local images or videos")
+        if not isinstance(cues, list) or not cues or not all(
+                isinstance(c, dict) and isinstance(c.get("text"), str)
+                and 0 <= c["start"] < c["end"] <= doc["duration"] + .01 for c in cues):
+            raise ValueError("Expected timed captions")
+        os.makedirs(self.dir, exist_ok=True)
+        work = tempfile.mkdtemp(dir=self.dir, prefix="visuals-")
+        keep = set()
+        request = os.path.join(work, "request.json")
+        try:
+            with open(request, "w", encoding="utf8") as f:
+                json.dump(dict(files=files, duration=doc["duration"], cues=cues, ai=ai), f)
+            choice = aichoice.read_project(self._entry(item_id)["dir"]) if ai else None
+            result = self.runner.sibling("vstudio.style_assist").json([request], timeout=300,
+                                                                      env_extra=aichoice.env(choice))
+            keep = {effect["params"]["file"] for effect in result["effects"] if effect["effect"] == "media-insert"}
+            self.history.allow_media(list(keep))
+            return result
+        finally:
+            # Only normalized images needed for playback survive this request.
+            for folder, _, names in os.walk(work, topdown=False):
+                for name in names:
+                    path = os.path.join(folder, name)
+                    if path not in keep:
+                        os.unlink(path)
+                if not os.listdir(folder):
+                    os.rmdir(folder)
+
     # ---------------------------------------------------------- live skip preview of pending transcript cuts
     def preview_edl(self, item_id, clip_id, ops):
         """The kept ranges if ``ops`` (pending cuts) were applied - the same snapping and segment rules as the

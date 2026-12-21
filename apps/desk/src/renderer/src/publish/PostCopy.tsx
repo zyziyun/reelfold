@@ -281,7 +281,7 @@ function PostVideo({ post, actions }: { post: CalendarPost; actions: Actions }) 
       {files.map(f => <option key={f.path} value={f.path}>{[f.aspect, f.platform ? platformName(f.platform.split(':')[0]) : '', f.label].filter(Boolean).join(' · ')}</option>)}
     </select>
     {clip?.edited_stale ? <small role="alert">{t('pl.fail.edit-pending')}</small> :
-      selected ? <small style={{overflowWrap:'anywhere'}} data-testid="selected-file">{[selected.path.split(/[\\/]/).pop(), selected.aspect, selected.duration ? Math.round(selected.duration)+'s' : ''].filter(Boolean).join(' · ')}</small> : null}
+      selected ? <small style={{overflowWrap:'anywhere'}} data-content="" data-testid="selected-file">{[selected.path.split(/[\\/]/).pop(), selected.aspect, selected.duration ? Math.round(selected.duration)+'s' : ''].filter(Boolean).join(' · ')}</small> : null}
     <small className="muted">{post.video_path && !selected && data ? t('pb.video.missing') : t('pb.video.keep')}</small>
   </label>;
 }

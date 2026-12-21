@@ -9,7 +9,10 @@ export const styles = [
   ['documentary', '#F2EFE6', 'fade', 1.04, 24],
 ] as const;
 export type Recipe = (typeof styles)[number];
-export type Suggestion = Extract<EditOp, { op: 'effect_add' }> & { end: number; params: Record<string, unknown> };
+export type Suggestion = Extract<EditOp, { op: 'effect_add' }> & {
+  end: number;
+  params: Record<string, unknown>;
+};
 type Cue = { text: string; start: number; end: number };
 type Input = Pick<OutputDoc, 'words' | 'captions' | 'cuts' | 'trim' | 'duration' | 'effects' | 'title'>;
 
@@ -39,7 +42,19 @@ export function diagram(text: string) {
   return null;
 }
 
-export function planStyle(doc: Input, recipe: Recipe, dense: boolean, heading: string) {
+export function usableCues(doc: Input) {
+  return speech(doc)
+    .filter(
+      (c) =>
+        c.start >= (doc.trim?.start ?? 0) &&
+        c.end <= (doc.trim?.end ?? doc.duration) &&
+        c.end > c.start &&
+        !doc.cuts.some((x) => x.start < c.end && x.end > c.start),
+    )
+    .map(({ start, end, text }) => ({ start, end, text }));
+}
+export type Visual = Omit<Suggestion, 'op'>;
+export function planStyle(doc: Input, recipe: Recipe, dense: boolean, heading: string, visuals: Visual[] = []) {
   const [name, color, anim, scale, interval] = recipe;
   const start = Math.max(0.1, doc.trim?.start ?? 0);
   const end = Math.min(doc.duration, doc.trim?.end ?? doc.duration);
@@ -57,9 +72,11 @@ export function planStyle(doc: Input, recipe: Recipe, dense: boolean, heading: s
     plan.push({ op: 'effect_add', effect, start: a, end: b, params });
     return true;
   }
-  const cues = speech(doc).filter(
-    (c) => c.start >= start - 0.1 && c.end <= end + 0.01 && c.end > c.start && !doc.cuts.some((x) => x.start < c.end && x.end > c.start),
-  );
+  const cues = usableCues(doc);
+  for (const x of visuals) {
+    if (!['media-insert', 'explanation-card'].includes(x.effect) || !(x.end > x.start && x.end <= end)) continue;
+    add(x.effect, x.start, x.end - x.start, x.params);
+  }
   const title = heading.trim();
   const gap = Math.max(dense ? interval * 0.65 : interval, (end - start) / 16);
   let next = start;
@@ -80,13 +97,33 @@ export function planStyle(doc: Input, recipe: Recipe, dense: boolean, heading: s
       title &&
       title.length <= 44 &&
       !info.items.some((s) => /[让或把也在]$/.test(s.trim())) &&
-      add('explanation-card', a, Math.min(7, Math.max(3.5, text.length / 7)), { title, ...info })
+      add('explanation-card', a, Math.min(7, Math.max(3.5, text.length / 7)), {
+        title,
+        ...info,
+      })
     )
       next = a + gap;
   }
   if (title && title.length <= 44) {
-    if (['launch', 'documentary', 'cinema'].includes(name)) add('chapter-card', start, 2.2, { title, index: 1, accent: color });
-    else if (title.length <= 22) add('pop-words', start, 1.9, { text: title, anim, color, size: 0.055, y: 0.26 });
+    if (name === 'documentary') add('chapter-rule', start, 3, { label: title, index: 1, anim });
+    else if (name === 'launch') add('lower-third', start, 2.7, { name: title, anim, y: 0.67 });
+    else if (name === 'magazine') add('quote-card', start, 3, { text: title, anim, y: 0.28 });
+    else if (name === 'knowledge' && title.length <= 22)
+      add('marker-sweep', start, 2.4, {
+        text: title,
+        surface: 'paper',
+        anim,
+        y: 0.22,
+      });
+    else if (name === 'cinema' || title.length > 22) add('chapter-card', start, 2.2, { title, index: 1, accent: color });
+    else if (title.length <= 22)
+      add('pop-words', start, 1.9, {
+        text: title,
+        anim,
+        color,
+        size: 0.055,
+        y: 0.26,
+      });
   }
   next = start + gap * 0.45;
   for (const c of cues) {
@@ -99,6 +136,11 @@ export function planStyle(doc: Input, recipe: Recipe, dense: boolean, heading: s
     if (name === 'cinema') break;
     if (text === title || plan.some((x) => x.params.text === text)) continue;
     if (plan.some((x) => Math.abs(x.start - a) < gap * 0.65)) continue;
+    if (text.length <= 18 && (name === 'knowledge' || name === 'launch' || name === 'magazine')) {
+      const fx = name === 'knowledge' ? 'marker-sweep' : name === 'launch' ? 'callout-bubble' : 'stacking-stamps';
+      if (add(fx, a, Math.min(c.end - a, 3), { text, anim, x: 0.5, y: 0.23 })) next = a + gap;
+      continue;
+    }
     if (
       add(
         quote ? 'quote-card' : 'pop-words',
@@ -110,9 +152,16 @@ export function planStyle(doc: Input, recipe: Recipe, dense: boolean, heading: s
       next = a + gap;
   }
   for (let a = start + (plan.length ? 3 : 0); a < end && plan.length < 20; a += gap) {
-    const d = Math.min(name === 'rapid' ? 1.3 : 3.6, end - a);
+    // Align camera motion to the next phrase. Keep silent footage on a measured cadence.
+    const beat = cues.find((c) => c.start >= a && c.start < a + gap * 0.7);
+    const at = beat?.start ?? a;
+    const d = Math.min(name === 'rapid' ? 1.3 : 3.6, end - at);
     if (d >= 1 && !plan.some((x) => Math.abs(x.start - a) < Math.min(2.8, gap * 0.45)))
-      add('punch-in', a, d, { scale, in_dur: d * 0.4, out_dur: d * 0.4 });
+      add('punch-in', at, d, {
+        scale,
+        in_dur: d * (name === 'rapid' ? 0.14 : 0.4),
+        out_dur: d * 0.4,
+      });
   }
   return plan.sort((a, b) => a.start - b.start);
 }

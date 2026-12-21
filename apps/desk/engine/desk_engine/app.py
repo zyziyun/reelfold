@@ -720,6 +720,8 @@ class Api:
                 write_json(path, doc)
                 return doc
         if parts == ["system-voices"] and method == "GET":
+            if self.engine.mode == "mock":
+                return {"voices": []}
             from vstudio.system_voice import chinese_voices
             return {"voices": chinese_voices()}
         if parts == ["system-voices", "preview"] and method == "POST":
@@ -765,6 +767,8 @@ class Api:
                 if verb == "edit":
                     return self.outputs.edit(parts[1], clip, b.get("ops"), by=b.get("by") or "user", turn=b.get("turn"),
                                              note=b.get("note"))
+                if verb == "style-plan":
+                    return self.outputs.style_plan(parts[1], clip, b.get("files"), b.get("cues"), b.get("ai") is True)
                 if verb == "preview-edl":
                     return self.outputs.preview_edl(parts[1], clip, b.get("ops"))
                 if verb == "pickup":

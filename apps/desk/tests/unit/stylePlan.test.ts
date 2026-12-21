@@ -45,3 +45,16 @@ test('uses source words, respects deleted captions and handles tiny sources', ()
   ).toBe(false);
   expect(planStyle({ ...doc, duration: 0.4 }, styles[1], false, '')).toEqual([]);
 });
+
+test('distinct render layers, selected inserts win over styling and never overlap a cut', () => {
+  const openings = styles.map((s) => planStyle(doc, s, false, 'An example')[0].effect);
+  expect(new Set(openings).size).toBe(styles.length);
+  const insert = { effect: 'media-insert', start: 3, end: 6, params: { file: 'demo.png' } };
+  for (const s of styles) {
+    const plan = planStyle(doc, s, true, 'A', [insert, insert]);
+    expect(plan.filter((x) => x.effect === 'media-insert')).toHaveLength(1);
+    expect(
+      planStyle({ ...doc, cuts: [{ index: 0, start: 5, end: 8 }] }, s, true, 'A', [insert]).some((x) => x.effect === 'media-insert'),
+    ).toBe(false);
+  }
+});

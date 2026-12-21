@@ -459,6 +459,9 @@ export class EngineClient {
     return this.req<TranscribeState>('GET', `/api/outputs/${bid(item)}/${clipId(clip)}/transcribe`);
   }
   /** turn: the chat card these ops come from (marked applied in the clip's transcript) */
+  stylePlan(item: string, clip: string, files: string[], cues: {text:string; start:number; end:number}[], ai:boolean, signal?:AbortSignal) {
+    return this.req<{effects: {effect:string;start:number;end:number;params:Record<string,unknown>}[];names:Record<string,string>}>('POST', `/api/outputs/${bid(item)}/${clipId(clip)}/style-plan`, {files,cues,ai}, signal);
+  }
   editOutput(item: string, clip: string, ops: EditOp[], turn?: string | null, meta?: { by?: 'user' | 'you' | 'ai'; note?: string }) {
     return this.req<{ ok: boolean; step?: { id: string; describe: EngineMsg[]; retimed?: Retimed | null }; warnings?: EngineMsg[] }>('POST', `/api/outputs/${bid(item)}/${clipId(clip)}/edit`, {
       ops,

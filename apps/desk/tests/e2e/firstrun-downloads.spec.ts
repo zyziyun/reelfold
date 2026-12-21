@@ -31,7 +31,8 @@ let launchEnv: Record<string, string> = {};
 /** A fake bundled runtime: the system Python (mock engine) + the folder layout findBundledRuntime() checks. */
 function fakeRuntime(): string {
   const rt = tmp('vsdesk-rt-');
-  fs.mkdirSync(path.join(rt, 'vstudio', 'lib', 'vstudio'), { recursive: true });
+  fs.mkdirSync(path.join(rt, 'vstudio', 'lib'), { recursive: true });
+  fs.symlinkSync(path.resolve(ROOT, '../../lib/vstudio'), path.join(rt, 'vstudio', 'lib', 'vstudio'), 'junction');
   fs.mkdirSync(path.join(rt, 'ffmpeg', 'bin'), { recursive: true });
   const py = execFileSync(process.env.DESK_PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), ['-c', 'import sys; print(sys.executable)']).toString().trim();
   if (process.platform === 'win32') {

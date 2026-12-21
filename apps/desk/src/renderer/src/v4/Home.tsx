@@ -497,7 +497,7 @@ function FirstRunSample({ onSample, onOwn, expanded, close }: { expanded: boolea
       <span className="btn primary">{t('sample.try')}</span>
     </button>
     {failed ? <span role="alert">{t('sample.unavailable')}</span> : source ?
-      <FirstCut source={source} onOwn={() => { setSource(''); onOwn(); }} onError={() => setFailed(true)} /> :
+      <FirstCut onSample={onSample} source={source} onOwn={() => { setSource(''); onOwn(); }} onError={() => setFailed(true)} /> :
       <button type="button" className="btn ghost sm" onClick={() => void preview()} data-testid="sample-preview">
         <Play className="ico" />{t('lab.lesson')}
       </button>}

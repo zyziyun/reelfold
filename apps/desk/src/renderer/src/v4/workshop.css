@@ -125,3 +125,4 @@
     max-height: none;
   }
 }
+.style-frame .style-insert {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#111;pointer-events:none;clip-path:inset(0 0 34px);}

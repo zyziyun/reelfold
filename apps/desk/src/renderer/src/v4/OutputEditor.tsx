@@ -848,7 +848,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   const finishing = !!doc.recording && !doc.recording.finished;
   const postPfs = sched.g ? sched.g.posts.filter((x) => x.enabled !== false).map((x) => x.platform.split(':')[0]) : sched.pfs;
   // the export card ticks the platforms of the version she exports from, else where she posts the clip
-  const openExport = (pfs?: string[]) => (setExportPrefer(pfs?.length ? pfs : postPfs.length ? postPfs : null), setAi((a) => ({ ...a, open: true, all: false })), window.setTimeout(() => chat.current?.openCard('export'), 30));
+  const openExport = (pfs?: string[]) => (setExportPrefer(pfs?.length ? pfs : postPfs.length ? postPfs : null), setAi((a) => ({ ...a, open: true, all: false })), void flushCuts().then(ok => { if (ok) chat.current?.openCard('export'); }));
   // the original plays with the edit applied (not its fresh render): the player says the edit's length, not the file's
   const edLength = !useFresh && !other && Math.abs(durNow - doc.duration) > 0.05 ? durNow : null;
   const playerCuts = useFresh
@@ -1234,7 +1234,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
           <section className="cs-left" ref={leftCol} aria-label={t('st.playerCol')}>
             {stageEl}
             <div className="ci cs-media">
-              {!other && onPrimary && odoc.files[0] && odoc.caps.effects && <StyleStudio pause={() => pl.current?.pause()} key={JSON.stringify([id,clip,odoc.files[0].path])} doc={odoc} edit={edit} disabled={!!busy || pending || !!preview.ops?.length} />}
+              {!other && onPrimary && odoc.files[0] && odoc.caps.effects && <StyleStudio item={id} clip={clip} pause={() => pl.current?.pause()} key={JSON.stringify([id,clip,odoc.files[0].path])} doc={odoc} edit={edit} disabled={!!busy || pending || !!preview.ops?.length} />}
               <div className="ci-sec">
                 <span className="ci-lbl">{t('st.coverHint')}</span>
                 <ClipCovers doc={odoc} strip={strip} time={time} edit={editV} />

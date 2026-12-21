@@ -96,7 +96,7 @@ test('screenshots: the Studio and a clip page at the usual, smallest and widest 
   await shot('01-clip-1440-dark');
   await page.getByTestId('studio-ai-toggle').click();
   await shot('02-ai-open-1440-dark');
-  await page.getByTestId('studio-ai-toggle').click();
+  await page.getByTestId('studio-ai-close').click();
   await page.setViewportSize({ width: 1100, height: 700 });
   await shot('03-clip-1100-min');
   await page.setViewportSize({ width: 2560, height: 1080 });
@@ -191,10 +191,13 @@ test('the clip page: the player column and the AI conversation resize, stay afte
   await page.keyboard.press('ArrowLeft');
   await expect.poll(() => width(left)).toBe(484);
   // the AI conversation: its left edge (dragging left makes it wider)
+  // A desktop viewport gives the 604px AI pane room below its 40% cap.
+  await page.setViewportSize({ width: 2100, height: 900 });
   await page.getByTestId('studio-ai-toggle').click();
   const pane = page.getByTestId('studio-ai-pane');
   await expect(pane).toBeVisible();
   await expect.poll(() => width(pane)).toBe(440);
+  await pane.evaluate(async el => { await Promise.all(el.getAnimations().map(a => a.finished)); });
   await drag(page.getByTestId('studio-ai-split'), -100);
   await expect.poll(() => width(pane)).toBe(540);
   await page.getByTestId('studio-ai-split').focus();
@@ -208,7 +211,8 @@ test('the clip page: the player column and the AI conversation resize, stay afte
   await expect.poll(() => width(pane)).toBe(604);
   await page.getByTestId('studio-ai-split').dblclick();
   await expect.poll(() => width(pane)).toBe(440);
-  await page.getByTestId('studio-ai-toggle').click();
+  await page.getByTestId('studio-ai-close').click();
+  await page.setViewportSize({ width: 1440, height: 900 });
   await expect(pane).toBeHidden();
   await ps.dblclick();
   await expect.poll(() => width(left)).toBe(380);

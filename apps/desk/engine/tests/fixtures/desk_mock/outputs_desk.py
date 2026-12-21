@@ -199,6 +199,13 @@ def apply_op(state, o, base):
         state["captions"]["style"].update(clean)
         return _m("op-caption-style", "caption style", "字幕样式"), (dict(warning="style-added-only")
                                                                   if mode != "pipeline" else None)
+    if op == "caption_add" and o.get("from_transcript"):
+        words = [w for w in base.get("words", []) if o.get("start", 0) <= (w["t"] + w["te"]) / 2 <= o.get("end", float("inf"))]
+        if not words:
+            raise EngineMessage(_m("no-words", "no speech in that range", "这段没有语音"))
+        for w in words:
+            result = apply_op(state, dict(op="caption_add", start=w["t"], end=w["te"], text=w["w"]), base)
+        return result
     if op == "caption_add":
         a, z = t_(o.get("start"), "start"), t_(o.get("end"), "end")
         text = (o.get("text") or "").strip()

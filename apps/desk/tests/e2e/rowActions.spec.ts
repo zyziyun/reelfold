@@ -37,9 +37,9 @@ test.beforeAll(async () => {
   fs.mkdirSync(path.dirname(rec), { recursive: true });
   ffmpeg([...lavfi(2), rec]);
   fs.mkdirSync(proj, { recursive: true });
-  fs.writeFileSync(path.join(proj, 'project.yaml'), `name: talkinghead-1\nrecipe: talkinghead\nitems:\n- id: assembled\n  inputs:\n    video: ${rec}\n`);
+  fs.writeFileSync(path.join(proj, 'project.yaml'), `name: Studio interview\nrecipe: talkinghead\nitems:\n- id: assembled\n  inputs:\n    video: ${rec}\n`);
   fs.writeFileSync(path.join(projParent, 'intake.json'), '{}');
-  fs.writeFileSync(path.join(vhome, 'projects.json'), JSON.stringify([{ dir: proj, name: 'talkinghead-1' }]));
+  fs.writeFileSync(path.join(vhome, 'projects.json'), JSON.stringify([{ dir: proj, name: 'Studio interview' }]));
   // work folders with clips: an almost empty recording (0.9 s, like "zmian") and two ordinary ones
   for (const [name, dur] of [['zmian-take', 0.9], ['travel-a', 4], ['travel-b', 4]] as const) {
     fs.mkdirSync(path.join(watch, name, 'final'), { recursive: true });
@@ -70,7 +70,7 @@ test.beforeAll(async () => {
   await page.waitForURL(/^app:\/\/desk\//);
   await page.evaluate(() => (location.hash = '#/studio')); // the app lands on Home; the list is All projects
   await expect(page.getByTestId('studio')).toBeVisible({ timeout: 30000 });
-  await expect(rowNamed('talkinghead-1')).toHaveCount(1, { timeout: 30000 });
+  await expect(rowNamed('Studio interview')).toHaveCount(1, { timeout: 30000 });
 });
 
 test.afterAll(async () => {
@@ -78,7 +78,7 @@ test.afterAll(async () => {
 });
 
 test('right-click: Archive with undo; ⌫ archives; the Archived filter restores', async () => {
-  const p = rowNamed('talkinghead-1');
+  const p = rowNamed('Studio interview');
   await p.click({ button: 'right' });
   const menu = page.getByTestId('context-menu');
   await expect(menu).toBeVisible();
@@ -101,14 +101,14 @@ test('right-click: Archive with undo; ⌫ archives; the Archived filter restores
   await expect(arch).toBeVisible();
   await expect(arch).toContainText('1');
   await arch.click();
-  const ar = page.getByTestId('studio-archived-row').filter({ hasText: 'talkinghead-1' });
+  const ar = page.getByTestId('studio-archived-row').filter({ hasText: 'Studio interview' });
   await expect(ar).toBeVisible();
   await expect(ar).toContainText('Archived');
   await page.screenshot({ path: path.join(SHOTS, 'archived-filter.png') });
   await page.getByTestId('studio-restore').click();
   await expect(page.getByTestId('toast').filter({ hasText: 'Restored 1 item' })).toBeVisible();
   await page.getByTestId('studio-f-all').click();
-  await expect(rowNamed('talkinghead-1')).toHaveCount(1);
+  await expect(rowNamed('Studio interview')).toHaveCount(1);
 });
 
 test('⌘-click picks several: the bulk bar archives them (undo brings them back)', async () => {
@@ -135,7 +135,7 @@ test('⌘-click picks several: the bulk bar archives them (undo brings them back
 });
 
 test('one row per video: a failed one-video project is one red row; a two-video project is one header + its videos', async () => {
-  const leaves = page.locator('[data-testid=studio-row]', { hasText: 'leaves-red' });
+  const leaves = page.locator('[data-testid=studio-row]', { hasText: 'leaves-film' });
   await expect(leaves).toHaveCount(1, { timeout: 30000 });
   await expect(leaves).toHaveAttribute('data-tone', 'error');
   await expect(leaves).toHaveAttribute('data-kind', 'clip');
@@ -143,8 +143,8 @@ test('one row per video: a failed one-video project is one red row; a two-video 
   const head = page.getByTestId('studio-project-head').filter({ hasText: 'mcp-course' });
   await expect(head).toHaveCount(1);
   await expect(head.getByTestId('studio-project-badge')).toBeVisible();
-  await expect(page.locator('.st-rowwrap.nested [data-testid=studio-row]', { hasText: 'mcp-part' })).toHaveCount(2);
-  await expect(page.locator('[data-testid=studio-row]', { hasText: 'mcp-part' })).toHaveCount(2); // listed once
+  await expect(page.locator('.st-rowwrap.nested [data-testid=studio-row][data-kind=clip]', { hasText: 'mcp-course' })).toHaveCount(2);
+  await expect(page.locator('[data-testid=studio-row][data-kind=clip]', { hasText: 'mcp-course' })).toHaveCount(2); // listed once
   await page.screenshot({ path: path.join(SHOTS, 'one-row-per-video.png') });
   // the header opens the project's question, laid out across the whole page
   await head.getByTestId('studio-row').click();
@@ -204,13 +204,13 @@ async function stubTrash() {
 
 test('Delete a project: the dialog names what goes and that her recording stays; Undo, then the Trash', async () => {
   const trash = await stubTrash();
-  const p = rowNamed('talkinghead-1');
+  const p = rowNamed('Studio interview');
   await p.hover();
   await p.locator('xpath=..').getByTestId('row-more').click();
   await page.getByTestId('context-menu').getByTestId('row-delete').click();
   const dlg = page.getByTestId('delete-dialog');
   await expect(dlg).toBeVisible();
-  await expect(page.getByRole('dialog')).toHaveAttribute('aria-label', 'Delete “talkinghead-1”?');
+  await expect(page.getByRole('dialog')).toHaveAttribute('aria-label', 'Delete “Studio interview”?');
   await expect(dlg.getByTestId('delete-item')).toHaveCount(1);
   await expect(dlg.getByTestId('delete-paths')).toContainText(path.join(fs.realpathSync.native(tmp), 'vhome', 'projects', '512d9d387962'));
   await expect(dlg.getByTestId('delete-keep')).toContainText('Never deleted');
@@ -261,6 +261,7 @@ test('Archived: Delete permanently needs a second, red step; the Reelfold-made f
   const dir = path.join(watch, 'travel-a');
   await rowNamed('travel-a').click({ button: 'right' }); // renamed video "Sunrise…", project travel-a
   await page.getByTestId('context-menu').getByTestId('row-archive').click();
+  await expect(rowNamed('travel-a')).toHaveCount(0);
   if (!(await page.getByTestId('studio-f-archived').isVisible())) await page.getByTestId('studio-f-more').click();
   await page.getByTestId('studio-f-archived').click();
   const ar = page.getByTestId('studio-archived-row').filter({ hasText: 'travel-a' });
@@ -286,7 +287,7 @@ test('Archived: Delete permanently needs a second, red step; the Reelfold-made f
 test('Archived bulk bar: pick several, Delete…, Move to Trash', async () => {
   const trash = await stubTrash();
   await page.getByTestId('studio-f-all').click();
-  for (const name of ['travel-b', 'mcp-part1']) {
+  for (const name of ['travel-b', 'mcp-course 1']) {
     await rowNamed(name).click({ button: 'right' });
     await page.getByTestId('context-menu').getByTestId('row-archive').click();
     await expect(rowNamed(name)).toHaveCount(0);
