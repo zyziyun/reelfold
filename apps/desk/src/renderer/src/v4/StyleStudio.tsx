@@ -53,10 +53,21 @@ export function StyleStudio({
     signature: string;
     effects: Visual[];
     names: Record<string, string>;
+    proof?: {status:string; changes:{index:number;before:string;after:string;start:number}[]} | null;
   }>({ signature: '', effects: [], names: {} });
+  const proof = result.signature === signature ? result.proof : null;
+  const adjusted = useMemo(() => {
+    if (!proof?.changes.length) return doc;
+    const corrections = new Map(proof.changes.map(c => [c.index,c]));
+    const captions = cues.map((cue, i) => {
+      const c = corrections.get(i);
+      return {id: String(i), ...cue, text: c ? cue.text.replace(c.before, () => c.after) : cue.text};
+    });
+    return {...doc,captions};
+  }, [doc,cues,proof]);
   const plan = useMemo(
-    () => planStyle(doc, recipe, dense, heading, result.signature === signature ? result.effects : []),
-    [doc, recipe, dense, heading, result, signature],
+    () => planStyle(adjusted, recipe, dense, heading, result.signature === signature ? result.effects : []),
+    [adjusted, recipe, dense, heading, result, signature],
   );
   function cancel() {
     request.current?.abort();
@@ -74,13 +85,13 @@ export function StyleStudio({
     try {
       const data = await client.stylePlan(item, clip, paths, cues, ai, ctrl.signal);
       if (ctrl.signal.aborted) return;
+      show({ ...data, signature });
       const available = planStyle(doc, recipe, dense, heading, data.effects);
       const first = data.effects.find((v) => available.some((x) => x.params === v.params));
       if (!first) {
         notify(t('lab.miss'));
         return;
       }
-      show({ ...data, signature });
       watch(first.start);
     } catch {
       if (!ctrl.signal.aborted) notify(t('lab.analysisError'));
@@ -319,6 +330,16 @@ export function StyleStudio({
                   </span>
                 )}
               </>
+            )}
+            {proof && !busy && (
+              <div role="status" data-testid="style-proof">
+                <small>{proof.status === 'checked' ? t('lab.checked') : t('lab.noAudio')}</small>
+                {proof.changes.map(c => (
+                  <button key={c.index} className="btn sm ghost" onClick={() => watch(c.start)}>
+                    ▷ {fmtClock(c.start, true)} · {c.before} → {c.after}
+                  </button>
+                ))}
+              </div>
             )}
             <span role="status">{message}</span>
             <strong>{t('lab.choose')}</strong>

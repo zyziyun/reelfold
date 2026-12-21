@@ -410,6 +410,8 @@ def run_finish(ctx):
     master = c.get("master")
     if not master or not os.path.isfile(master):
         raise ValueError("Spoken finishing needs the composed video to inspect existing visuals")
+    from vstudio import visual_proof
+    cues, proof = visual_proof.check(master, cues)
     source_text, source_images, _ = footage.sequence_context(
         master, ctx.path("source-visuals"), every=2, max_frames=40, fid="composed-source")
     kwargs["images"] = source_images + kwargs.get("images", [])
@@ -433,6 +435,7 @@ def run_finish(ctx):
                       effects_by_target={k: v["effects"] for k, v in plans.items()})
     else:
         result = spoken.plan(cues, c["duration"], ctx.params.get("title") or "", **kwargs)
+    result["proof"] = proof
     dest = write_json(ctx.path("editorial-plan.json"), result)
     count = sum(len(p["effects"]) for p in plans.values()) if plans else len(result["effects"])
     ctx.log(f"spoken finishing: {count} source-grounded visual beats across {max(1, len(plans))} target plans")
@@ -1021,7 +1024,7 @@ def speech_stages(copy=False):
               cost=lambda j, s: 0.02 if proofread_opts(s)["provider"] != "none" else 0.0),
         Stage("finish", "cpu", run_finish, deps=("compose", "proofread"),
               enabled=lambda j, s: _p(j).get("finishing") == "editorial" or _has_materials(j, s),
-              params=_finish_params, version=5,
+              params=_finish_params, version=6,
               units=lambda j, s: 1.0, retries=0),
         Stage("export", _export_resource, run_export, deps=exp_deps,
               params=_export_params,

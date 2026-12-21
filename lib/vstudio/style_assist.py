@@ -46,12 +46,15 @@ def suggest(req, work, complete=None):
         prefix = "p" if ext.lower() in broll.IMG_EXT else "v"
         counts[prefix] += 1
         names[f"{prefix}{counts[prefix]:04d}"] = stem
+    proof = None
     if req["ai"]:
+        from vstudio import visual_proof
+        cues, proof = visual_proof.check(req.get("audio_source"), cues, complete)
         effects = spoken.plan(cues, req["duration"], complete=complete, materials=assets,
                               images=images, material_context=text)["effects"]
     else:
         effects = match(cues, assets, names, req["duration"])
-    return dict(effects=effects, names={a["path"]: names[a["id"]] for a in assets})
+    return dict(effects=effects, proof=proof, names={a["path"]: names[a["id"]] for a in assets})
 
 
 if __name__ == "__main__":

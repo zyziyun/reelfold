@@ -351,3 +351,48 @@ def test_strict_optional_nulls_do_not_spend_the_repair_attempt():
     result = spoken.plan(CUES, 12, complete=model)
     assert len(calls) == 1
     assert result['effects'] == spoken.validate(dict(beats=[BEAT]), CUES, 12)
+
+
+def test_condense_keeps_other_beats_when_a_label_still_overflows():
+    dense = dict(BEAT, **DENSE)
+    other = dict(BEAT, **{"from": 8, "to": 10}, evidence=CUES[8]["text"])
+    calls = []
+
+    def model(task, system, prompt, **kw):
+        calls.append(prompt)
+        return dict(json=dict(beats=[dense, other] if len(calls) == 1 else [dense]))
+
+    result = spoken.plan(CUES, 16, complete=model)
+    assert result["beats"] == [other]
+    assert result["effects"][0]["start"] == 8
+    assert other["evidence"] not in calls[-1]
+
+
+def test_condense_preserves_timing_and_rejects_number_change():
+    dense = dict(BEAT, **dict(DENSE, title="50件起"))
+    cues = [dict(c) for c in CUES]
+    cues[4]["text"] = "50件起"
+    for title in ["50件起", "5件起"]:
+        short = dict(BEAT, **{"to": 7}, title=title, kind="takeaway", items=["批发"])
+        answers = iter([dense, short])
+        call = lambda *a, **k: dict(json=dict(beats=[next(answers)]))
+        if title == "5件起":
+            with pytest.raises(ValueError, match="still invalid"):
+                spoken.plan(cues, 12, complete=call)
+        else:
+            short["items"] = ["甲", "乙", "丙"]
+            assert spoken.plan(cues, 12, complete=call)["effects"][0]["end"] == 6
+
+
+def test_long_draft_title_is_condensed_in_isolation():
+    dense = dict(BEAT, title="测试标题" * 15)
+    other = dict(BEAT, **{"from": 8, "to": 10}, evidence=CUES[8]["text"])
+    answers = iter([[dense, other], [BEAT]])
+    result = spoken.plan(CUES, 16, complete=lambda *a, **k: dict(json=dict(beats=next(answers))))
+    assert result["beats"] == [BEAT, other]
+
+
+def test_unaligned_audio_cannot_verify_captions():
+    from vstudio import visual_proof
+    segments = [dict(words=[dict(start=42, end=43, word="hello")])]
+    assert visual_proof.compare(CUES, segments, None)[1]["status"] == "unavailable"

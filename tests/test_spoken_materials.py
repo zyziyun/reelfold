@@ -309,3 +309,28 @@ def test_style_match_avoids_reuse_and_short_clips():
     result = match(cues, assets, {"v": "玩具", "p": "毛绒玩具"}, 10)
     assert len(result) == 1 and result[0]["params"]["file"] == "a.png"
     assert not match(cues, assets, {"v": "玩具", "p": "城市"}, 10)
+
+
+def test_audio_proof_only_changes_visual_copy(monkeypatch):
+    from vstudio import asr, media, visual_proof
+    cues = [dict(start=2, end=4, text="Use a microfone"), dict(start=4, end=6, text="50 units")]
+    monkeypatch.setattr(media, "probe", lambda p: {"has_audio": True})
+    monkeypatch.setattr(asr, "resolve_backend", lambda: "mlx")
+
+    def listen(path, **kwargs):
+        assert not kwargs["cache"] and kwargs["backend"] == "mlx"
+        return {"segments": [{"words": [
+            {"word": "Use a microphone", "start": 2, "end": 4},
+            {"word": "5 units", "start": 4, "end": 6}]}]}
+
+    monkeypatch.setattr(asr, "transcribe", listen)
+    def proof(task, system, prompt, **kw):
+        assert "private.mp4" not in prompt
+        return dict(json=dict(edits=[dict(index=0, before="microfone", after="camera"),
+                                     dict(index=0, before="microfone", after="microphone"),
+                                     dict(index=1, before="50", after="5")]))
+    out, report = visual_proof.check("private.mp4", cues, proof)
+    assert out[0]["text"] == "Use a microphone" and cues[0]["text"] == "Use a microfone"
+    assert out[1] == cues[1] and report["changes"][0]["start"] == 2
+    monkeypatch.setattr(asr, "resolve_backend", lambda: "openai")
+    assert visual_proof.check("private.mp4", cues, proof)[1]["status"] == "unavailable"

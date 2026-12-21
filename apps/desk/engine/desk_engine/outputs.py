@@ -1057,9 +1057,10 @@ class Outputs:
         request = os.path.join(work, "request.json")
         try:
             with open(request, "w", encoding="utf8") as f:
-                json.dump(dict(files=files, duration=doc["duration"], cues=cues, ai=ai), f)
+                json.dump(dict(files=files, duration=doc["duration"], cues=cues, ai=ai,
+                               audio_source=doc.get("file") if ai else None), f)
             choice = aichoice.read_project(self._entry(item_id)["dir"]) if ai else None
-            result = self.runner.sibling("vstudio.style_assist").json([request], timeout=300,
+            result = self.runner.sibling("vstudio.style_assist").json([request], timeout=600,
                                                                       env_extra=aichoice.env(choice))
             keep = {effect["params"]["file"] for effect in result["effects"] if effect["effect"] == "media-insert"}
             self.history.allow_media(list(keep))
