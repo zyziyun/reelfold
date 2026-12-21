@@ -127,6 +127,8 @@ test(`⌘A then Schedule: the button says ${N} (what Ready to post says), progre
   for (const p of posts) days.set(p.at.slice(0, 10), new Set([...(days.get(p.at.slice(0, 10)) ?? []), `${p.item}/${p.clip}`]));
   expect([...days.values()].every((s) => s.size === 1)).toBe(true);
   const t1 = Date.now();
+  // Scheduled lives under More filters. Keep the cursor on the Undo toast.
+  await page.getByTestId('studio-f-more').evaluate((button: HTMLElement) => button.click());
   await expect(page.getByTestId('studio-n-scheduled')).toHaveText(String(N), { timeout: 30000 });
   perf.listScheduled = Date.now() - t1;
   await expect(page.getByTestId('studio-n-ready')).toHaveCount(0);

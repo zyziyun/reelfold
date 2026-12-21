@@ -10,10 +10,21 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { closeApp } from './closeApp';
 import { browserCapturePage } from '../../src/main/browserCapture';
 
-const magnitude = (pcm: Buffer, hz: number) => {
+const windowMagnitude = (pcm: Buffer, hz: number) => {
   let real = 0, imag = 0; const count = pcm.length / 2;
   for (let n = 0; n < count; n++) { const x = pcm.readInt16LE(n * 2) / 32768; real += x * Math.cos(2 * Math.PI * hz * n / 8000); imag += x * Math.sin(2 * Math.PI * hz * n / 8000); }
   return 2 * Math.hypot(real, imag) / count;
+};
+
+// Tab capture may shift phase when Chrome resamples or skips an audio packet.
+// Measure the same tone over the whole recording without cancelling across windows.
+const magnitude = (pcm: Buffer, hz: number) => {
+  const size = 800 * 2; // 100 ms at 8 kHz, whole cycles at both test frequencies
+  const count = Math.floor(pcm.length / size);
+  expect(count).toBeGreaterThan(0);
+  let sum = 0;
+  for (let i = 0; i < count; i++) sum += windowMagnitude(pcm.subarray(i * size, (i + 1) * size), hz);
+  return sum / count;
 };
 
 test('a browser passage with sound drops into my materials and becomes a video with my own explanation', async () => {

@@ -53,7 +53,7 @@ test('the project page panel targets every clip; burned-in text -> re-render car
   await page.getByTestId('nav-projects').click();
   await page.getByTestId('project-card').filter({ hasText: 'fuye' }).click();
   await expect(page.getByTestId('clip-card')).toHaveCount(3);
-  if (!(await panel().count())) await page.getByTestId('toggle-ai').click();
+  if (!(await panel().count())) await page.getByTestId('project-chat-open').click();
   await expect(panel()).toHaveAttribute('data-scope', 'project');
   await expect(page.getByTestId('pai-scope')).toContainText('3');
   const t0 = Date.now();
@@ -105,7 +105,7 @@ test('the panel in 简体中文: no missing keys', async () => {
   await page.getByTestId('nav-projects').click();
   await page.getByTestId('project-card').filter({ hasText: 'fuye' }).click();
   await expect(page.getByTestId('clip-card')).toHaveCount(3);
-  if (!(await panel().count())) await page.getByTestId('toggle-ai').click();
+  if (!(await panel().count())) await page.getByTestId('project-chat-open').click();
   await say('把副业复盘01，02，03都去掉');
   await expect(page.getByTestId('pai-needs-rerender')).toContainText('烧进', { timeout: 5000 });
   await expect(page.getByTestId('pai-needs-rerender')).toContainText('复制给 Claude Code 的指令');

@@ -177,6 +177,9 @@ test('Settings › AI: the model of the AI in use, and Codex’s config model he
   await expect(problem).toContainText('config.toml');
   // the unusable CLI default is never offered by name: "Codex — fix model"
   await expect(page.getByTestId('model-select-codex').locator('option[value=""]')).toHaveText('Codex — fix model');
+  // The switch menu snapshots eligible accounts independently of model discovery.
+  await expect(page.getByTestId('provider-codex').getByTestId('provider-pill'))
+    .toHaveAttribute('data-state', 'logged-in', { timeout: 30000 });
   await page.getByTestId('ai-switch').click();
   await expect(page.getByTestId('switch-codex')).toHaveText('Codex — fix model');
   await expect(page.getByTestId('switch-setup-more')).toBeVisible();

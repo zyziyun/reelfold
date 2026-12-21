@@ -61,6 +61,10 @@ print(json.dumps(res))
 const HOOK_PY = `import os, sys
 _bin = os.environ.get("MODEL_FAKE_BIN")
 if _bin:
+    # real_project.py synthesizes tones with known Chinese transcript timings.
+    # Do not load Whisper to guess a language from a sine wave on cold CI hosts.
+    from vstudio import asr as _asr
+    _asr.detect_language = lambda *args, **kwargs: "zh"
     try:
         from vstudio import llm as _llm
         _find, _argv = _llm.find_cli, _llm.cli_argv
@@ -167,9 +171,15 @@ test('the AI is chosen in Settings only: no AI chip in the composer or on the ru
   // the plan: made by her default (Claude), never by Kimi
   await expect.poll(() => claudeCalls().filter((c) => c.intake).length, { timeout: 180000 }).toBeGreaterThan(0);
   expect(KIMI_LOG.filter((x) => x.intake)).toEqual([]);
-  const open = async () => (await api<{ items: { id: string; ai?: { provider: string } | null; state: string }[] }>('/api/intake/open')).items[0];
-  await expect.poll(async () => (await open())?.state, { timeout: 180000 }).toBe('done');
-  expect((await open()).ai).toMatchObject({ provider: 'claude-code' });
+  const open = async () => (await api<{ items: { id: string; ai?: { provider: string } | null; state: string; error?: string; prompt: string }[] }>('/api/intake/open')).items
+    .find(job => job.prompt.startsWith('Cut this talk'));
+  // Include the engine diagnostic for terminal failures instead of waiting three minutes.
+  await expect.poll(async () => {
+    const job = await open();
+    if (job?.state === 'error') throw new Error(job.error || 'Intake failed');
+    return job?.state;
+  }, { timeout: 180000 }).toBe('done');
+  expect((await open())?.ai).toMatchObject({ provider: 'claude-code' });
   // its run page names no model
   await hash('#/studio');
   await page.locator('[data-testid=studio-row][data-kind=request]').first().click({ timeout: 30000 });

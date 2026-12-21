@@ -22,12 +22,12 @@ from vstudio.project.core import Project  # noqa: E402
 
 PAN = "drawgrid=w=48:h=48:t=2:c=white@0.22,noise=alls=10:allf=u,crop=640:360:x='t*22':y=80"
 CLIPS = (  # name, lavfi source, filters, fps - each a different light, so the plan has something to decide
-    ("DJI_20261012174001_0001_D.MP4", "gradients=size=960x540:rate=30:c0=0xf2a65a:c1=0x6b8fb8:speed=0.004:duration=12",
+    ("DJI_20261012174001_0001_D.MP4", "gradients=seed=42:size=960x540:rate=30:c0=0xf2a65a:c1=0x6b8fb8:speed=0.004:duration=12",
      PAN + ",eq=brightness=0.02", 30),
-    ("DJI_20261012174512_0002_D.MP4", "gradients=size=960x540:rate=30:c0=0xe89a52:c1=0x5f86b0:speed=0.005:duration=12",
+    ("DJI_20261012174512_0002_D.MP4", "gradients=seed=42:size=960x540:rate=30:c0=0xe89a52:c1=0x5f86b0:speed=0.005:duration=12",
      PAN + ",eq=brightness=0.0", 30),
     ("DJI_20261012181530_0003_D.MP4", "mandelbrot=size=640x360:rate=60", "hue=h=200,eq=brightness=-0.05", 60),
-    ("DJI_20261012195021_0004_D.MP4", "gradients=size=640x360:rate=30:c0=0x080b12:c1=0x030407:speed=0.002:duration=12",
+    ("DJI_20261012195021_0004_D.MP4", "gradients=seed=42:size=640x360:rate=30:c0=0x080b12:c1=0x030407:speed=0.002:duration=12",
      "noise=alls=3:allf=u", 30),                       # too dark to use: the brain proposes a steady take of it
 )
 
@@ -63,6 +63,9 @@ def main():
     import create_fake as fake
     from vstudio.brain import generate as GN
     from vstudio.create import costs
+    # Match the dusk palette instead of splicing saturated vendor swatches
+    # into the calm dissolve. The real flicker check still runs on both cuts.
+    fake.COLORS.update(dict.fromkeys(fake.COLORS, "0x676572"))
     fake.install()
     try:
         costs.set_cap(300)

@@ -96,6 +96,8 @@ test('Theme: light by default, Match system follows the macOS appearance', async
   await page.getByTestId('theme-system').click();
   await expect.poll(async () => (await settings()).theme).toBe('system');
   await expect(page.locator('html')).toHaveAttribute('data-theme-pref', 'system');
+  // Hidden windows throttle render ticks that dispatch media query changes.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach(w => w.webContents.setBackgroundThrottling(false)));
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'studio-dark');
   await page.emulateMedia({ colorScheme: 'light' });
