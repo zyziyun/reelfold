@@ -52,8 +52,10 @@ test('a browser passage with sound drops into my materials and becomes a video w
     expect(captureUrl.startsWith('file:')).toBe(true);
     expect(fs.readFileSync(fileURLToPath(captureUrl), 'utf8')).toContain("connect-src 'none'");
     const source = path.join(temp, 'synthetic-source.html');
+    // FFmpeg sine defaults to 1/8 peak. Use 1/2 peak so Chrome's tab
+    // attenuation on hosted Macs still leaves a clear signal without clipping.
     const sourceMovie = path.join(temp, 'decoded-source.mp4');
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=green:s=640x360:r=30:d=6', '-f', 'lavfi', '-i', 'sine=frequency=500:duration=6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', sourceMovie]);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=green:s=640x360:r=30:d=6', '-f', 'lavfi', '-i', 'sine=frequency=500:duration=6,volume=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', sourceMovie]);
     fs.writeFileSync(source, `<!doctype html><title>Reelfold captured source fixture</title><style>video{position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain}button{position:fixed;z-index:2}</style><video id="source-video" src="${pathToFileURL(sourceMovie).href}" loop playsinline></video><button id="play">Play test video</button><script>document.querySelector('#play').onclick=()=>{document.querySelector('#source-video').play();};</script>`);
     const context = await browser.newContext({ acceptDownloads: true }); const sourceTab = await context.newPage();
     await sourceTab.goto(pathToFileURL(source).href); await sourceTab.locator('#play').click();
