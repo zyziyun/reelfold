@@ -246,6 +246,7 @@ export function App() {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const on = () => applyTheme('system', document.documentElement, (settings.accent ?? 'teal') as AccentName);
     mq.addEventListener('change', on);
+    on(); // Reconcile an appearance change that happened before the effect subscribed.
     return () => mq.removeEventListener('change', on);
   }, [settings?.theme, settings?.accent]);
   const onTheme = useCallback((theme: ThemePref) => void window.desk.setSettings({ theme }).then(apply), [apply]);

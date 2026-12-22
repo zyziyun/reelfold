@@ -483,16 +483,16 @@ export function YtPublishForm({ post, account, result, onPosted, onBusy, immedia
       </div>
       <label className="col small">
         {t('ytp.f.title')}
-        <input className="input" value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} data-testid="ytp-title" />
+        <input className="input" value={title} disabled={!pkg} maxLength={100} onChange={(e) => setTitle(e.target.value)} data-testid="ytp-title" />
         <span className="muted num">{Array.from(title).length} / 100</span>
       </label>
       <label className="col small">
         {t('ytp.f.description')}
-        <textarea className="input" rows={6} value={description} onChange={(e) => setDescription(e.target.value)} data-testid="ytp-description" />
+        <textarea className="input" rows={6} value={description} disabled={!pkg} onChange={(e) => setDescription(e.target.value)} data-testid="ytp-description" />
       </label>
       <label className="col small">
         {t('ytp.f.tags')}
-        <input className="input" value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t('ytp.f.tagsHint')} data-testid="ytp-tags" />
+        <input className="input" value={tags} disabled={!pkg} onChange={(e) => setTags(e.target.value)} placeholder={t('ytp.f.tagsHint')} data-testid="ytp-tags" />
       </label>
       <div className="yt-grid">
         <label className="col small">

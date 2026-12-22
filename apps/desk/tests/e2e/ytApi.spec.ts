@@ -330,6 +330,7 @@ test('an interrupted manual upload survives reload and continues its original se
   await hash(`#/publish/post/${id}`);
   await expect(page.getByTestId('ytp-form')).toBeVisible();
   await page.getByTestId('ytp-title').fill('Original scheduled title');
+  await expect(page.getByTestId('ytp-title')).toHaveValue('Original scheduled title');
   await page.getByTestId('ytp-kids-no').check();
   await app.evaluate(() => { (globalThis as unknown as { __yt: Rec }).__yt.failNext = true; });
   await page.getByTestId('ytp-publish').click();
