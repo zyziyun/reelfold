@@ -21,6 +21,7 @@ App releases are tagged `v*`; engine-only releases are tagged `engine-v*`.
 - Interface colours use the existing theme tokens; exported video styles retain their own palette.
 - FFmpeg 8 paired-stream rendering no longer stalls; Windows encoder failures keep the previous completed output and report the encoder error.
 - Returning from a clip reveals the project list again; transcript selection tools no longer cover words or shift an active drag.
+- Manual watermark choices survive background rendering. YouTube copy fields wait for their initial package before accepting edits, and system appearance is reconciled when its listener starts.
 
 
 ## [0.3.1] - 2026-12-19

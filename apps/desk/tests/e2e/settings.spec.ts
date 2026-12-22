@@ -98,12 +98,15 @@ test('Theme: light by default, Match system follows the native appearance', asyn
   await expect(page.locator('html')).toHaveAttribute('data-theme-pref', 'system');
   // Hidden windows throttle render ticks that dispatch media query changes.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach(w => { w.webContents.setBackgroundThrottling(false); w.showInactive(); }));
-  await page.emulateMedia({ colorScheme: 'dark' });
+  if (process.platform === 'win32') await app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'dark'; });
+  else await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'studio-dark');
-  await page.emulateMedia({ colorScheme: 'light' });
+  if (process.platform === 'win32') await app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'light'; });
+  else await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'notebook-light');
   await page.getByTestId('theme-light').click();
   await expect.poll(async () => (await settings()).theme).toBe('notebook-light');
+  if (process.platform === 'win32') await app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'system'; });
 });
 
 test('Background: rotate by default, off hides it, a picked image persists, never behind lists', async () => {
