@@ -29,7 +29,7 @@ layout (layout.py) are local; B-roll drawing is shared through vstudio.broll.
 import sys, pathlib; sys.path[:0] = [str(pathlib.Path(__file__).resolve().parents[4] / "lib"), str(pathlib.Path(__file__).resolve().parents[1]),
                                      str(pathlib.Path(__file__).resolve().parent)]
 if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"): print(__doc__); sys.exit(0)
-import os, json, re, subprocess, importlib.util, tempfile
+import os, json, re, subprocess, importlib.util, tempfile, errno
 import numpy as np, cv2
 from PIL import Image, ImageDraw
 from vstudio import asr, audio, media, subs as vsubs
@@ -627,6 +627,11 @@ def compose(fr, t, captions=True):
                 blitc(fr, im, cx, cy); break
     return fr
 
+def _encoder_pipe_closed(exc):
+    # Windows can report EINVAL rather than EPIPE when ffmpeg exits before a pipe write.
+    return isinstance(exc, BrokenPipeError) or (sys.platform == 'win32' and exc.errno == errno.EINVAL)
+
+
 def render(out, captions=True, audio_path='mix.wav'):
     # Publish the new master only after both ffmpeg processes succeed. A failed
     # overlay/decoder must not destroy the previous completed render.
@@ -653,7 +658,9 @@ def render(out, captions=True, audio_path='mix.wav'):
                     fr = compose(np.frombuffer(buf, np.uint8).reshape(H, W, 3).astype(np.float32), fi / FPS, captions)
                     enc.stdin.write(np.clip(fr, 0, 255).astype(np.uint8).tobytes()); fi += 1
                     if fi % 900 == 0: print('frame', fi, f'{fi/FPS:.1f}/{TOTAL:.1f}', flush=True)
-            except BrokenPipeError:
+            except OSError as exc:
+                if not _encoder_pipe_closed(exc):
+                    raise
                 broken = True
             finally:
                 interrupted = sys.exc_info()[0] is not None or broken
@@ -663,7 +670,9 @@ def render(out, captions=True, audio_path='mix.wav'):
                     if pipe is not None:
                         try:
                             pipe.close()
-                        except BrokenPipeError:
+                        except OSError as exc:
+                            if not _encoder_pipe_closed(exc):
+                                raise
                             broken = True
                 for proc in (src, enc):
                     if proc is not None:
