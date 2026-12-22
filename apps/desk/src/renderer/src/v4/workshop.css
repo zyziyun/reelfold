@@ -37,7 +37,7 @@
   border-radius: 16px;
 }
 .style-dialog::backdrop {
-  background: #0007;
+  background: var(--black-a7);
 }
 .style-grid {
   display: grid;
@@ -61,7 +61,7 @@
 .style-frame {
   position: relative;
   overflow: hidden;
-  background: #111;
+  background: var(--stage);
   border-radius: 10px;
   flex: none;
 }
@@ -76,7 +76,7 @@
 .practice-word {
   position: absolute;
   inset: 12% 5% auto;
-  text-shadow: 0 1px 4px #000;
+  text-shadow: 0 1px 4px var(--black-a12);
   color: white;
   text-align: center;
   font-size: clamp(16px, 2vw, 24px);
@@ -86,7 +86,7 @@
 }
 .style-caption.quote-card {
   top: 56%;
-  background: #191919b0;
+  background: var(--black-a9);
   border-radius: 6px;
   padding: 5px;
 }
@@ -97,7 +97,7 @@
 }
 .style-caption.explanation-card,
 .style-caption.chapter-card {
-  background: #182430ee;
+  background: var(--stage-2);
   inset: 0 0 40px;
   padding: 6%;
   display: flex;
@@ -125,4 +125,4 @@
     max-height: none;
   }
 }
-.style-frame .style-insert {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#111;pointer-events:none;clip-path:inset(0 0 34px);}
+.style-frame .style-insert {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--stage);pointer-events:none;clip-path:inset(0 0 34px);}

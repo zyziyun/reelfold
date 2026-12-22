@@ -71,6 +71,25 @@ const api = <T,>(p: string) =>
   }, p) as Promise<T>;
 const row = () => page.locator(`[data-testid=studio-row][data-row="${id}/talk"]`);
 
+test('a local reference contributes timing only when requested', async () => {
+  const sample = path.join(tmp,'study.mp4');
+  execFileSync('ffmpeg', ['-loglevel','error','-f','lavfi','-i','color=red:s=160x90:d=1','-f','lavfi','-i','color=blue:s=160x90:d=1',
+    '-filter_complex','[0:v][1:v]concat=n=2:v=1:a=0','-c:v','libx264',sample]);
+  await hash('#/');
+  const input = page.getByTestId('composer-input');
+  await input.fill('Keep this');
+  await page.getByTestId('composer-reference').click();
+  await page.getByTestId('ref-file').setInputFiles(sample);
+  await page.locator('dialog.flow-study textarea').fill('private note');
+  await page.getByTestId('ref-analyze').click();
+  await expect(page.getByTestId('ref-use')).toBeVisible({timeout:15000});
+  await expect(input).toHaveValue('Keep this');
+  await page.getByTestId('ref-use').click();
+  expect(await input.inputValue()).toMatch(/Keep this[\s\S]+1.00/);
+  expect(await input.inputValue()).not.toMatch(/study.mp4|private note/);
+  await input.fill('');
+});
+
 test('the parked clip is under Needs you with its question in words; answering it on its page continues the run', async () => {
   test.setTimeout(300000);
   await hash('#/studio');
@@ -115,7 +134,7 @@ test('the review in a row confirms on the clip page; the made clip opens with it
   await shot('R2-studio-clip-real');
 });
 
-test('title + copy + cover + schedule on the clip page: 4 clicks, one screen', async () => {
+test('title + copy + cover + schedule on the clip page: 5 clicks including delivery', async () => {
   test.setTimeout(240000);
   await page.evaluate(async () => window.desk.setSettings({ defaultPlatforms: ['youtube', 'tiktok', 'xiaohongshu'] }));
   await hash('#/studio');
@@ -126,11 +145,15 @@ test('title + copy + cover + schedule on the clip page: 4 clicks, one screen', a
     clicks++;
     await l.click();
   };
+  await click(page.getByTestId('flow-delivery'));
   // cover: a frame
   await expect(page.getByTestId('ci-cover').first()).toBeVisible({ timeout: 30000 });
   await click(page.getByTestId('ci-cover').nth(2));
   await expect(page.getByTestId('ci-render')).toBeVisible({ timeout: 15000 });
-  // Schedule this clip's own target (YouTube), not every default platform.
+  // Schedule this clip's own target (Xiaohongshu), not every default platform.
+  const slot = page.getByTestId('flow-slots').locator('input');
+  await expect(slot).toHaveCount(1);
+  expect(Date.parse(await slot.inputValue())).toBeGreaterThan(Date.now());
   await click(page.getByTestId('studio-schedule'));
   await expect(page.getByTestId('studio-scheduled')).toBeVisible({ timeout: 15000 });
   // the copy, per platform (the post section under the transcript)
@@ -146,7 +169,25 @@ test('title + copy + cover + schedule on the clip page: 4 clicks, one screen', a
     .poll(async () => (await api<{ posts: { item: string; clip: string; title: string; caption: string }[] }>('/api/calendar')).posts.filter((p) => p.item === id && p.clip === 'talk').map((p) => p.title), { timeout: 15000 })
     .toEqual(['一条录像变一周内容']);
   await expect(page.getByTestId('ci-render')).toHaveAttribute('data-phase', 'done', { timeout: 180000 });
-  await shot('R3-studio-four-clicks');
-  expect(clicks).toBe(4);
+  await shot('R3-studio-delivery');
+  expect(clicks).toBe(5);
   fs.writeFileSync(path.join(SHOTS, 'clicks-studio.json'), JSON.stringify({ title_copy_cover_schedule: clicks, screens: 1, layout: 'A (Studio)' }));
+});
+
+
+test('review a real cover and its centered grid crop before saving', async () => {
+  test.setTimeout(120000);
+  await page.getByTestId('cover-open').click();
+  await page.getByTestId('cover-title').fill('My cover');
+  await page.getByTestId('cover-treatment').selectOption('band');
+  await page.getByTestId('cover-preview').click();
+  const trial = page.getByTestId('cover-trial');
+  await trial.waitFor({timeout:90000});
+  await trial.evaluate((el:HTMLImageElement)=>el.decode());
+  await page.getByTestId('crop-3:4').click();
+  const box = (await trial.boundingBox())!;
+  expect(box.width/box.height).toBeCloseTo(0.75,2);
+  await page.getByTestId('cover-title').fill('New title');
+  await expect(trial).toHaveCount(0);
+  await page.keyboard.press('Escape');
 });

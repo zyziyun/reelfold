@@ -24,13 +24,16 @@ Creator-led exploration, notes, voice/video thoughts, demo material and post dra
 2. **Register** so the desktop app shows it: `python -m vstudio.project new` when a recipe fits, else
    `python -m vstudio.project touch <folder> --status running --stage plan`; `--stage <s> --progress 0.4` at long steps,
    `--status waiting --needs-you` at a question, `--status done` at the end (details: references/PROJECTS.md).
-3. **Open the workflow's `WORKFLOW.md`** (table below) and follow it.
-4. **First-pass check before she sees anything:** `python -m vstudio.firstpass final.mp4 --format <id> --source <raw>
+3. **Before scripting or generating a new video**, run the [reference pass](references/REFERENCE_PASS.md).
+   Record actual watched intervals, the useful skill or tool, one test cut and how it changes the shot list.
+   Keep this in the project folder. For re-exports reuse the plan.
+4. **Open the workflow's `WORKFLOW.md`** (table below) and follow it.
+5. **First-pass check before she sees anything:** `python -m vstudio.firstpass final.mp4 --format <id> --source <raw>
    --cues <cues.json> --cover <cover> --post <post.md>` (an HTML / HyperFrames-made video: add `--hf <project>`, or
    run `python -m vstudio.look <project>`: frames drawn twice in shuffled order, fonts, text cut, sounds, contact
    sheet). Fix every 必须修 item, then look at 3-4 frames (busiest moment, a transition, the cover). Never hand over
    with a red item.
-5. **Hand over**: the file paths (finals in one place, intermediates under `work/`), the summary line of what was applied
+6. **Hand over**: the file paths (finals in one place, intermediates under `work/`), the summary line of what was applied
    (speed, cleanup, hooks, cover), the firstpass result, and any choice left to her as a numbered menu.
 
 ## 2. Route: material → deliverable

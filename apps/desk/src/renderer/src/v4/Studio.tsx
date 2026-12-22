@@ -414,9 +414,12 @@ export function Studio({ id, clip }: { id?: string; clip?: string }) {
   // the list: resizable, folds to the edge (⌘B, its button, or dragged past its min); saved on this Mac
   const [boxRef, box] = useBox<HTMLDivElement>();
   const pane = usePane('studio.list', box.w ? box.w - PAGE_MIN : undefined);
-  const folded = pane.collapsed;
-  const togglePane = useRef(pane.toggle);
-  togglePane.current = pane.toggle;
+  // A direct cut opens in review. Browsing and explicit sidebar preferences win.
+  const reviewEntry = useRef(!!clip);
+  const folded = pane.chosen ? pane.collapsed : !!reviewEntry.current && !!clip && !composer;
+  const toggleList = () => pane.set({ size: pane.size, collapsed: !folded });
+  const togglePane = useRef(toggleList);
+  togglePane.current = toggleList;
   const [foldedGroups, setFoldedGroups] = useState<StudioGroup[]>(loadFolded);
   const foldGroup = (g: StudioGroup) =>
     setFoldedGroups((x) => {
@@ -450,7 +453,7 @@ export function Studio({ id, clip }: { id?: string; clip?: string }) {
     <div className={`studio ${folded ? 'list-folded' : ''}`} data-testid="studio" ref={boxRef} style={{ ['--st-list' as string]: `${pane.size}px` }}>
       {folded ? (
         <aside className="st-rail" aria-label={t('st.list')} data-testid="studio-rail">
-          <button className="btn ghost icon" onClick={pane.toggle} aria-label={listTip} data-tip={listTip} data-tip-x="start" aria-expanded={false} data-testid="studio-list-toggle">
+          <button className="btn ghost icon" onClick={toggleList} aria-label={listTip} data-tip={listTip} data-tip-x="start" aria-expanded={false} data-testid="studio-list-toggle">
             <PanelLeftOpen className="ico" />
           </button>
           <button className="btn ghost icon" onClick={() => setComposer(true)} aria-label={t('st.new')} data-tip={`${t('st.new')} · ${keyHint('⌘N')}`} data-tip-x="start" data-testid="studio-rail-new">
@@ -462,7 +465,7 @@ export function Studio({ id, clip }: { id?: string; clip?: string }) {
             </button>
           )}
           {ready && youN > 0 && (
-            <button className="st-rail-you" onClick={() => (setFilter('you'), pane.toggle())} aria-label={`${t('st.f.you')} · ${youN}`} data-tip={t('st.f.you')} data-tip-x="start" data-testid="studio-rail-you">
+            <button className="st-rail-you" onClick={() => (setFilter('you'), toggleList())} aria-label={`${t('st.f.you')} · ${youN}`} data-tip={t('st.f.you')} data-tip-x="start" data-testid="studio-rail-you">
               <i className="dot you" /> {youN}
             </button>
           )}
@@ -483,7 +486,7 @@ export function Studio({ id, clip }: { id?: string; clip?: string }) {
               </b>
             </button>
           )}
-          <button className="btn ghost icon st-fold" onClick={pane.toggle} aria-label={listTip} data-tip={listTip} aria-expanded aria-controls="studio-list" data-testid="studio-list-toggle">
+          <button className="btn ghost icon st-fold" onClick={toggleList} aria-label={listTip} data-tip={listTip} aria-expanded aria-controls="studio-list" data-testid="studio-list-toggle">
             <PanelLeftClose className="ico" />
           </button>
         </div>
@@ -493,8 +496,10 @@ export function Studio({ id, clip }: { id?: string; clip?: string }) {
           </div>
         )}
         {!inArchive && <FindBar find={find} onChange={setFind} rows={allRows} posts={posts} />}
-        <div className="st-filters" role="tablist" aria-label={t('st.filters')} aria-busy={!ready}>
-          {PRIMARY_FILTERS.map((f) => filterTab(f))}
+        <div className="st-filters">
+          <div className="st-primary" role="tablist" aria-label={t('st.filters')} aria-busy={!ready}>
+            {PRIMARY_FILTERS.map((f) => filterTab(f))}
+          </div>
           <button className={`st-f st-fmore ${moreShown ? 'on' : ''} ${SECONDARY_FILTERS.includes(filter) ? 'sel' : ''}`} onClick={() => setMore((v) => !v)} aria-expanded={moreShown} aria-label={t('st.f.more')} data-tip={t('st.f.more')} data-testid="studio-f-more">
             <MoreHorizontal className="ico" />
           </button>
@@ -588,7 +593,7 @@ export function Studio({ id, clip }: { id?: string; clip?: string }) {
           spec={pane.spec}
           room={box.w ? box.w - PAGE_MIN : undefined}
           onChange={pane.set}
-          onReset={pane.reset}
+          onReset={() => { pane.set({ size: pane.spec.def, collapsed: false }); }}
           label={t('st.listResize')}
           tip={`${t('lay.dragTip')} · ${listTip}`}
           testId="studio-list-split"

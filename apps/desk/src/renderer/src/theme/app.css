@@ -331,7 +331,7 @@ textarea.inp { height: auto; padding: 8px 12px; resize: vertical; line-height: 1
 .pl .pposter > img, .pl .pposter > video { display: block; width: 100%; height: 100%; object-fit: contain; }
 .pl .pposter .pp-tt { position: absolute; left: 6%; right: 6%; top: 7%; padding: 2.4cqh 3cqw; border-radius: 1.6cqh; background: var(--white-a11); color: var(--stage); font-weight: 800; font-size: clamp(12px, 7cqh, 64px); line-height: 1.25; text-align: center; white-space: pre-line; }
 .pl .pposter .pp-tt.plain { background: none; color: var(--on-media); text-shadow: 0 1px 4px var(--media); }
-.pl .pposter .pp-tt.band { left: 0; right: 0; top: 0; border-radius: 0; background: var(--danger); color: var(--on-media); }
+.pl .pposter .pp-tt.band { left: 0; right: 0; top: auto; bottom: 0; border-radius: 0; background: var(--media); color: var(--on-media); color: var(--on-media); }
 .pl .vol { display: inline-flex; align-items: center; gap: 4px; }
 .pl .vol input[type='range'] { width: 72px; accent-color: var(--accent); }
 .pl .safe { position: absolute; border: 1px dashed color-mix(in srgb, var(--hue-amber) 75%, transparent); pointer-events: none; }

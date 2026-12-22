@@ -27,6 +27,7 @@ export interface ScrubberProps {
   trim?: { start: number; end: number } | null;
   label: string;
   onSeek: (t: number, final: boolean) => void;
+  onSkim?: (t: number | null) => void;
   onScrub?: (active: boolean) => void;
 }
 
@@ -37,7 +38,7 @@ export function previewBox(strip: Pick<StripInfo, 'tile'>, maxW = 168, maxH = 12
   return { w: Math.round(tw * scale), h: Math.round(th * scale), scale };
 }
 
-export function Scrubber({ duration, time, buffered, strip, ticks, selection, trim, label, onSeek, onScrub }: ScrubberProps) {
+export function Scrubber({ duration, time, buffered, strip, ticks, selection, trim, label, onSeek, onScrub, onSkim }: ScrubberProps) {
   const el = useRef<HTMLDivElement | null>(null);
   const [hover, setHover] = useState<{ t: number; x: number } | null>(null);
   const [drag, setDrag] = useState(false);
@@ -68,6 +69,7 @@ export function Scrubber({ duration, time, buffered, strip, ticks, selection, tr
         if (e.button !== 0) return;
         e.preventDefault();
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        onSkim?.(null);
         setDrag(true);
         onScrub?.(true);
         onSeek(at(e.clientX).t, false);
@@ -76,6 +78,7 @@ export function Scrubber({ duration, time, buffered, strip, ticks, selection, tr
         const p = at(e.clientX);
         setHover(p);
         if (drag) onSeek(p.t, false);
+        else onSkim?.(p.t);
       }}
       onPointerUp={(e) => {
         if (!drag) return;
@@ -83,7 +86,7 @@ export function Scrubber({ duration, time, buffered, strip, ticks, selection, tr
         onScrub?.(false);
         onSeek(at(e.clientX).t, true);
       }}
-      onPointerLeave={() => setHover(null)}
+      onPointerLeave={() => { setHover(null); onSkim?.(null); }}
       data-testid="scrub"
     >
       <div className="rail">

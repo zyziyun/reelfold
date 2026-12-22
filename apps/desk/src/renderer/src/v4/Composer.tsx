@@ -1,3 +1,4 @@
+import { ReferenceButton } from './ReferenceStudy';
 // ＋ New video (2026-10 review steps 6-7): Home's composer as one component - say it, drop files (anywhere on the
 // window), pick the platforms, ⌘↵ - plus the other ways to start that used to live on their own pages: record
 // yourself, a series / storyboard (Create), the sample. The request becomes a row of the Studio at once (planned and
@@ -234,6 +235,7 @@ export function Composer({ compact = false, autoFocus = false, onSent, onClose }
         )}
         <PlatformChip value={platforms} onChange={savePlatforms} saved={savedPf} onMakeDefault={makeDefault} />
         <ManyToggle on={many} onChange={setMany} compact={compact} />
+        {createOn && <ReferenceButton update={setPrompt} />}
         <button className="btn ghost icon sm" onClick={more} aria-label={t('st.more')} data-tip={t('st.more')} data-testid="composer-more">
           <MoreHorizontal className="ico" />
         </button>

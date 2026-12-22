@@ -674,3 +674,20 @@ def test_deliberate_doubling_is_never_auto_cut_even_tight(toks, doubled):
 def test_a_real_stammer_is_still_auto_cut():
     E = cleanup.detect(_char_words(["我", "我", "觉得", "很", "好"]), profile="tight")
     assert any(e["action"] == "auto" and e["kind"] == "stammer" and e["text"] == "我" for e in E)
+
+
+def test_manual_delete_includes_early_word_tail_only_before_confirmed_silence():
+    import numpy as np
+    w = [dict(w="again", t=.1, te=.6), dict(w="next", t=1.1, te=1.35)]
+    sr = 16000
+    time = np.arange(sr * 2) / sr
+
+    def edge(stop):
+        voice = ((time >= .1) & (time < stop)) | ((time >= 1.1) & (time < 1.35))
+        e = cleanup.energy_of((.25 * voice * np.sin(2*np.pi*220*time), sr), w)
+        return cleanup.snap_cut(w, e, .1, .6)[1]
+
+    assert .74 <= edge(.74) < .8
+    assert edge(.52) == .6
+    assert edge(1.15) == .6
+    assert cleanup.snap_cut(w, None, .1, .6)[1] == .6

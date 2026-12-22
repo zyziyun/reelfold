@@ -1722,6 +1722,17 @@ def snap_cut(words, energy, a, b, pad=None):
         b2 = min(b2, _hidden_onset(en, max(L["t"] + 0.25 * (L["te"] - L["t"]), b2 - 0.5), b2, pad))
     if en is not None and en.thr is not None and inside:
         a2, b2, _ = syllable_edges(W, en, a2, b2, inside)
+        # An early ASR word end can leave the last consonant audible after Delete.
+        # Extend only a word-aligned edge with ongoing sound and a confirmed pause.
+        # Never chase noise into continuous speech or undo a protected onset.
+        end = inside[-1]["te"]
+        if nxt and abs(b2 - end) < 0.005 and b2 >= end and hi - b2 > 0.12:
+            limit = min(b2 + 0.30, hi - 0.04)
+            i = en.idx(b2)
+            if 0 <= i < len(en.db) and en.db[i] >= en.thr:
+                tail = word_tail(en, b2, limit)
+                if b2 + 0.02 < tail < limit:
+                    b2 = tail
     return (round(a2, 3), round(b2, 3)) if b2 - a2 >= 0.03 else None
 
 

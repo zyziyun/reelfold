@@ -116,6 +116,7 @@ const listSplit = () => page.getByTestId('studio-list-split');
 
 test('the list: drag its edge, the size stays after a reload, double-click puts it back, arrows on the focused divider', async () => {
   await openClip();
+  if (await page.getByTestId('studio-rail').isVisible()) await page.getByTestId('studio-list-toggle').click();
   const w0 = await width(list());
   expect(w0).toBe(300);
   await drag(listSplit(), 100);
@@ -184,12 +185,13 @@ test('the clip page: the player column and the AI conversation resize, stay afte
   await openClip();
   const left = page.locator('.cs-left');
   const ps = page.getByTestId('studio-player-split');
-  expect(await width(left)).toBe(380);
-  await drag(ps, 120);
-  await expect.poll(() => width(left)).toBe(500);
+  const initial = await width(left);
+  expect(initial).toBeGreaterThan(640);
+  await drag(ps, -120);
+  await expect.poll(() => width(left)).toBe(initial - 120);
   await ps.focus();
   await page.keyboard.press('ArrowLeft');
-  await expect.poll(() => width(left)).toBe(484);
+  await expect.poll(() => width(left)).toBe(initial - 136);
   // the AI conversation: its left edge (dragging left makes it wider)
   // A desktop viewport gives the 604px AI pane room below its 40% cap.
   await page.setViewportSize({ width: 2100, height: 900 });
@@ -206,7 +208,7 @@ test('the clip page: the player column and the AI conversation resize, stay afte
   await shot('11-resized-ai-open');
   await page.reload();
   await openClip();
-  expect(await width(left)).toBe(484);
+  expect(await width(left)).toBe(initial - 136);
   await page.getByTestId('studio-ai-toggle').click();
   await expect.poll(() => width(pane)).toBe(604);
   await page.getByTestId('studio-ai-split').dblclick();
@@ -215,19 +217,19 @@ test('the clip page: the player column and the AI conversation resize, stay afte
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(pane).toBeHidden();
   await ps.dblclick();
-  await expect.poll(() => width(left)).toBe(380);
+  await expect.poll(async () => (await width(left)) === Math.round(0.65 * (await width(page.locator('.cs-body'))))).toBe(true);
 });
 
 test('the header: room around the title, the whole title in its tip, every action at least 28 px', async () => {
   await openClip();
   const top = page.getByTestId('studio-header');
-  expect(await height(top)).toBeGreaterThanOrEqual(80);
+  expect(await height(top)).toBeGreaterThanOrEqual(64);
   const pad = await top.evaluate((e) => {
     const cs = getComputedStyle(e);
     return [cs.paddingTop, cs.paddingLeft].map((x) => parseFloat(x));
   });
-  expect(pad[0]).toBeGreaterThanOrEqual(16);
-  expect(pad[1]).toBeGreaterThanOrEqual(24);
+  expect(pad[0]).toBeGreaterThanOrEqual(9);
+  expect(pad[1]).toBeGreaterThanOrEqual(20);
   await expect(page.getByTestId('editor-title')).toHaveAttribute('title', /同一个行业待越久，思路越窄：我换了三次圈子之后才明白的一件事/);
   const small = await page.locator('.cs-top button:visible, .cs-ai button:visible, .st-list button:visible').evaluateAll((els) =>
     els.map((e) => ({ id: e.getAttribute('data-testid') ?? e.className, h: Math.round(e.getBoundingClientRect().height) })).filter((x) => x.h < 28),
@@ -240,7 +242,7 @@ test('the smallest window: nothing spills sideways; a wide list stacks the clip 
   await page.setViewportSize({ width: 1100, height: 700 });
   const spill = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   await expect.poll(spill).toBeLessThanOrEqual(0);
-  await expect(page.getByTestId('studio-schedule')).toBeInViewport();
+  await expect(page.getByTestId('flow-delivery')).toBeInViewport();
   await expect(page.getByTestId('editor-title')).toBeInViewport();
   await expect(page.getByTestId('toggle-precise').locator('.lbl')).toBeHidden(); // icon only, its name in the tip
   await shot('20-min-1100');
@@ -270,7 +272,7 @@ test('the smallest window: nothing spills sideways; a wide list stacks the clip 
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 
-test('the player column follows the window until she drags it: max(380, 32 % of the page), at most 900', async () => {
+test('the player column follows the window until she drags it: max(380, 65 % of the page), at most 900', async () => {
   await openClip();
   const left = page.locator('.cs-left');
   const sizes: string[] = [];
@@ -278,7 +280,7 @@ test('the player column follows the window until she drags it: max(380, 32 % of 
   for (const [w, h] of [[1280, 775], [1280, 800], [1412, 913], [1536, 960], [1920, 1080]]) {
     await page.setViewportSize({ width: w, height: h });
     const body = () => page.locator('.cs-body').evaluate((e) => e.clientWidth);
-    await expect.poll(async () => (await width(left)) === Math.min(900, Math.max(380, Math.round(0.32 * (await body()))))).toBe(true);
+    await expect.poll(async () => (await width(left)) === Math.min(900, (await body()) - 341, Math.max(380, Math.round(0.65 * (await body()))))).toBe(true);
     sizes.push(`${w}x${h}: body ${await body()} player ${await width(left)}`);
   }
   console.log(sizes.join('\n'));
@@ -287,10 +289,10 @@ test('the player column follows the window until she drags it: max(380, 32 % of 
   await page.keyboard.press('ArrowRight');
   const mine = await width(left);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await expect.poll(() => width(left)).toBe(mine);
+  await expect.poll(async () => (await width(left)) === Math.min(mine, (await width(page.locator('.cs-body'))) - 341)).toBe(true);
   await page.getByTestId('studio-player-split').dblclick();
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect.poll(() => width(left)).toBe(380);
+  await expect.poll(async () => (await width(left)) === Math.round(0.65 * (await width(page.locator('.cs-body'))))).toBe(true);
 });
 
 test('zh-CN + fr: the new words read in her language', async () => {

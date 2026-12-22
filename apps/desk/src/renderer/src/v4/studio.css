@@ -231,3 +231,67 @@ body.resizing .cs-ai-pane { transition: none; }
    free (its Working pill sat under the ⋯), and the folded chat's rail starts below it */
 .st-withmore .pchat-side .agent > .hd { padding-right: 52px; }
 .st-withmore .pchat.folded .pchat-rail { padding-top: 56px; }
+
+/* Review workspace: one canvas, one inspector. The player owns its column even when editing. */
+.cs-flow .cs-top { min-height: 64px; padding: 9px 20px; }
+.cs-flow .cs-title h1 { font-size: var(--fs-18); }
+.cs-flow .cs-where { font-size: var(--fs-12); }
+.cs-flow .cs-title { gap: 0; }
+.cs-flow .cs-left { padding: 0; scrollbar-gutter: auto; background: color-mix(in srgb,var(--text) 3%,var(--surface)); }
+.cs-flow .cs-left .ce-stage { flex: 1; padding: 0 18px 14px; }
+.cs-flow .ce-stage .pl:not(.full) .stage { container-type: size; background: var(--stage); }
+.cs-flow .cs-left .ce-stage .pl:not(.full) .frame video { min-height: 0; max-height: 100cqh; max-width: 100cqw; width: min(100cqw, calc(100cqh * var(--ar,1.7778))); height: auto; object-fit: contain; border-radius: 0; }
+.cs-flow .pl:not(.full) .ctl .btn:not(:hover):not(:focus-visible) { background: transparent; border-color: transparent; }
+.cs-flow .flow-meta { display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 0 18px; font-size: var(--fs-12); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.cs-flow .flow-meta [aria-pressed=true] { color: var(--accent-ink); background: var(--surface); }
+.cs-flow .cs-right > .ce-drawer { position: relative; inset: auto; width: 100%; flex: 1; min-height: 0; box-shadow: none; border: none; animation: none; }
+.flow-cut:not([hidden]) { flex: 1; display: flex; flex-direction: column; min-height: min-content; }
+.flow-out { padding: 0 0 24px; }
+.flow-out > button { margin: 0 18px; }
+.flow-out .cs-media, .flow-style .ci { overflow: visible; max-height: none; gap: 16px; padding: 16px 18px; border: 0; }
+.flow-label { margin: 4px 0; color: var(--text-muted); font-size: var(--fs-12); line-height: 1.5; }
+.flow-style { border-top: 1px solid var(--border); }
+.flow-style summary { cursor: pointer; padding: 14px 18px; font-weight: 500; font-size: var(--fs-14); }
+.flow-style summary:hover { color: var(--accent-ink); }
+.cs-flow .cs-ai { padding: 10px 18px; }
+.cs-flow .cs-ai-input { border-radius: 18px; padding: 0 16px; }
+.cs-flow.ai-open .cs-body { grid-template-columns: minmax(0,1fr) min(var(--cs-ai),49%); grid-template-rows: minmax(0,1fr); }
+.cs-flow.ai-open .cs-body > .splitter, .cs-flow.ai-open .cs-right { display: none; }
+.cs-flow.ai-open .cs-body .cs-ai-pane { grid-area: 1/2; position: relative; width: auto; box-shadow: none; }
+.cs-flow .pl .stage.paired { gap: 8px; container-type: size; }
+.cs-flow .pl .stage.paired .frame { flex: none; }
+.cs-flow .pl .stage.paired video[data-testid] { object-fit: contain; max-height: 100cqh; height: min(100cqh, calc((100cqw - 8px) / 2.34028)) !important; width: auto !important; border-radius: 0; }
+.cs-flow .stage .pair-error { position: absolute; bottom: 10px; max-width: 90%; background: var(--surface); color: var(--text); padding: 8px; border-radius: 8px; }
+@container cs (max-width: 700px) {
+  .cs-flow .cs-body, .cs-flow.ai-open .cs-body { grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto; overflow-y: auto; }
+  .cs-flow .cs-body .cs-left { grid-area: 1/1; height: clamp(280px,45vh,510px); }
+  .cs-flow .cs-body .cs-right, .cs-flow.ai-open .cs-body .cs-ai-pane { grid-area: 2/1; height: max(360px,50vh); }
+  .cs-flow .cs-top { flex-wrap: wrap; gap: 4px; padding: 6px 12px; }
+  .cs-flow .cs-title { min-width: 110px; }
+  .cs-flow .cs-actions { flex-wrap: wrap; max-width: 100%; gap: 4px; }
+  .cs-flow .cs-ai { flex-wrap: wrap; }
+}
+.flow-trial { display: grid; gap: 8px; margin-top: 10px; color: var(--text-muted); font-size: var(--fs-12); }
+.flow-trial video { background: var(--stage); width: 100%; max-height: 32vh; border-radius: 8px; }
+.flow-focus { position: absolute; inset: 0; z-index: 8; width: 100%; height: 100%; cursor: crosshair; border: 2px solid var(--accent-ink); background: transparent; }
+.cs-flow .ci-pf-v[data-mismatch] { outline: 1px solid var(--warn); }
+.cs-flow .cs-left { position: relative; }
+.flow-screen:empty { display: none; }
+.flow-screen { position: absolute; inset: 0; z-index: 10; display: flex; padding: 16px; background: var(--surface); }
+.flow-screen-film { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 12px; }
+.flow-screen-film video { flex: 1; min-height: 0; width: 100%; border-radius: 10px; background: var(--stage); }
+.flow-screen-film .row { flex-wrap: wrap; font-size: var(--fs-14); }
+.cs-left:has(> .flow-screen:not(:empty)) > :not(.flow-screen) { visibility: hidden; }
+.pl .frame .flow-skim { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+dialog.flow-study { width: min(650px,90vw); padding: 22px; border: 1px solid var(--border); border-radius: 18px; color: var(--text); background: var(--surface); max-height: 90vh; overflow: auto; font-size: var(--fs-14); }
+dialog.flow-study::backdrop { background: var(--scrim); }
+.flow-study :is(p,h2) { margin: 8px 0 16px; line-height: 1.45; }
+.flow-study video { width: 100%; max-height: 36vh; border-radius: 10px; margin: 10px 0; background: var(--stage); }
+.flow-study .flow-edges { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.flow-study label { display: block; margin: 16px 0 0; }
+.flow-study textarea.inp { display: block; height: auto; width: 100%; padding: 10px; margin-top: 8px; }
+.ux-composer.compact .ref-label { display: none; }
+@media (max-width: 1350px) { .ux-composer .ref-label { display: none; } }
+
+.st-primary { display: flex; gap: 2px; flex: 1; min-width: 0; }
+.studio { --text-faint: var(--text-muted); }

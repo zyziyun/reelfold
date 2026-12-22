@@ -8,6 +8,19 @@ App releases are tagged `v*`; engine-only releases are tagged `engine-v*`.
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-22
+
+### Added
+
+- Roomier clip workspace, cut audition, paired-version playback, transition trials, fixed shot framing, local reference pacing and cover trials.
+- Guided practice, frame annotations, mobile review and Antigravity ACP support.
+
+### Fixed
+
+- Subject retention, speech-tail cleanup, source-build language detection and Windows evidence-path normalization.
+- Interface colours use the existing theme tokens; exported video styles retain their own palette.
+
+
 ## [0.3.1] - 2026-12-19
 
 ### Fixed

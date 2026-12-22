@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useAskAiEdits } from '../lib/prefs';
 import { StyleStudio } from './StyleStudio';
 // 二次编辑, chat-first (ux/CHAT_EDIT.md direction C) + text-based editing (ux/text-edit): the video on top, the lower
@@ -37,7 +38,8 @@ import { CoverPoster, posterLook } from './CoverPoster';
 import { VersionSwitcher, type OtherPick } from './VersionSwitcher';
 import { langName, useLangVersions } from '../lib/langVersions';
 import { platformName as pfName } from '../lib/platformName';
-import { editedFiles, transcriptNeedsSource } from '../lib/versions';
+import { EXPORT_PLATFORMS } from '../../../shared/chatEdit';
+import { editedFiles, transcriptNeedsSource, versionFor } from '../lib/versions';
 import { LowerPane } from './LowerPane';
 import { effectLabel, emsg, errText, humanizeParam, setEffectLabels } from './msg';
 import { ClipTitle } from './ClipTitle';
@@ -119,6 +121,8 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   pickupOn.current = !!pickup;
   const createOn = useCreateEnabled();
   useActiveTime(id, clip); // her active minutes on this clip, for Your numbers (kept on this Mac)
+  const [delivery, setDelivery] = useState(false);
+  const [sideBySide, setSideBySide] = useState(false);
   const [drawer, setDrawer] = useState(() => sessionStorage.getItem('ce.drawer') === '1');
   const [info, setInfo] = useState(() => localStorage.getItem('ce.info') !== '0');
   // the Studio page's AI: one bar at the bottom; what it says opens the conversation over the right column
@@ -186,7 +190,10 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   useEffect(() => {
     setSel(null);
     setFxSel(null);
-  }, [clip]);
+    setFocusTarget(null);
+    setSideBySide(false);
+    setDelivery(false);
+  }, [id, clip]);
   // arrived with ?t= (an inbox option, a calendar card, ⌘K): go there once the player is ready
   useEffect(() => {
     if (!doc || seekedFromQuery.current || q.t == null) return;
@@ -202,7 +209,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   useEffect(() => setTabPicked(false), [clip]);
   const noWords = !!odoc && !odoc.words.length;
   const lowerTab: LowerTab = noWords && !tabPicked ? 'timeline' : (split.layout.tab ?? (odoc ? (studio && odoc.words.length ? 'transcript' : defaultTab(odoc)) : 'transcript'));
-  const pickTab = useCallback((x: LowerTab) => (setTabPicked(true), split.setTab(x)), [split]);
+  const pickTab = useCallback((x: LowerTab) => (setDelivery(false), setDrawer(false), setTabPicked(true), split.setTab(x)), [split]);
   const words = useMemo(() => odoc?.words ?? [], [odoc]);
   const pending = hasDrafts(cuts.drafts);
   const dkey = useMemo(() => JSON.stringify(cuts.drafts), [cuts.drafts]);
@@ -587,10 +594,11 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
       else chat.current?.applyLatest();
       return;
     }
-    if (document.querySelector('.scrim, .ctx')) return;
+    if (document.querySelector('.scrim, .ctx, .flow-screen-film')) return;
     if (isTyping(e.target)) return;
     if (mod && k === 'z') {
       e.preventDefault();
+      resetAudition();
       if (e.shiftKey && cuts.canRedo) cuts.redo();
       else if (!e.shiftKey && cuts.canUndo && pending) cuts.undo();
       else void undo(1, e.shiftKey);
@@ -605,6 +613,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
       chat.current?.focus('/');
     } else if (!mod && !e.altKey && k === 'e') {
       if (tsel) return; // the transcript's fix-text
+      setAi(a => ({ ...a, open: false }));
       setDrawer((d) => !d);
     } else if (!mod && !e.altKey && k === 'c' && !e.repeat) {
       setHoldC(true);
@@ -668,7 +677,41 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   const clipShots = useClipShots(id, doc ? clip : null);
   const transcribe = useTranscribe(client, subscribe, id, clip, reload);
   const onPreview = useCallback((v: { ops: EditOp[] | null; compare: boolean; before?: ChatDoc | null; rendered?: boolean }) => setPreview(v), []);
-  const setTextDrafts = useCallback((f: (d: Drafts) => Drafts) => cuts.set(f), [cuts]);
+  // Listen across the join on the source clock after the new skip ranges are in the player.
+  const [audition, setAudition] = useState<{ key: string; a: number; b: number } | null>(null);
+  const auditionNext = useRef(false);
+  useEffect(() => {
+    stopAt.current = null;
+    setAudition(null);
+    auditionNext.current = false;
+  }, [dk]);
+  const resetAudition = () => {
+    if (stopAt.current != null) pl.current?.pause();
+    stopAt.current = null;
+    auditionNext.current = false;
+    setAudition(null);
+  };
+  const setTextDrafts = useCallback((f: (d: Drafts) => Drafts) => {
+    const next = f(cuts.drafts);
+    if (studio && odoc && !other) {
+      const changed = draftSpans(odoc.words, next).find(([a,b]) => !spans.some(([x,y]) => x === a && y === b));
+      auditionNext.current = !!changed;
+      setAudition(changed ? { key: dk, a: Math.max(odoc.trim?.start ?? 0, changed[0] - 1.25),
+        b: Math.min(odoc.trim?.end ?? odoc.duration, changed[1] + 1.5) } : null);
+    }
+    cuts.set(() => next);
+  }, [cuts, dk, odoc, other, spans, studio]);
+  useEffect(() => {
+    if (!auditionNext.current || audition?.key !== dk || !pending) return;
+    auditionNext.current = false;
+    playRange(audition.a, audition.b);
+  }, [audition, dk, pending, playRange]);
+  const trialHost = useRef<HTMLDivElement>(null);
+  const [focusTarget, setFocusTarget] = useState<{ pick: (x: number, y: number) => void } | null>(null);
+  useEffect(() => {
+    if (!drawer || tab !== 'effects' || ai.open || other) setFocusTarget(null);
+  }, [drawer, tab, ai.open, other]);
+  const focusActive = !!focusTarget && drawer && tab === 'effects' && !ai.open && !other;
   const jumpWord = useCallback(
     (i: number) => {
       const w = odoc?.words[i];
@@ -829,6 +872,13 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   const coverEdit = odoc?.cover_edit;
   const freshCover = doc.renders.find((r) => r.target === 'primary' && r.quality === 'final' && r.fresh && r.cover);
   const playingFile = files.find((f) => f.aspect === ver) ?? files[0];
+  // Only pair files from the same generation. A retimed output and its
+  // unedited source can have similar lengths but refer to different frames.
+  const isRender = (file: ClipFile) => fresh.some(r => r.file === file.path);
+  const pair = studio && !other && !pending && !before && !preview.ops && playingFile
+    ? files.find(f => f.aspect === ({ '9:16': '16:9', '16:9': '9:16' } as Record<string, string>)[playingFile.aspect]
+      && isRender(f) === isRender(playingFile) && f.path !== playingFile.path)
+    : undefined;
   const onPrimary = !playingFile || playingFile.aspect === files[0]?.aspect;
   const coverPickNow = coverPick ?? (coverEdit?.t != null ? { t: coverEdit.t, text: coverEdit.text ?? odoc?.title, style: coverEdit.style } : null);
   const poster = onPrimary
@@ -895,6 +945,8 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
         key={files.map((f) => f.path).join('|')}
         files={files}
         initialAspect={ver}
+        companion={sideBySide && !focusActive ? pair : undefined}
+        onPoint={focusActive ? (x,y) => { focusTarget.pick(x,y); setFocusTarget(null); } : undefined}
         tools={doc.files[0] && doc.caps.effects !== false && effects.some(x => x.id === 'privacy-sticker') ?
           <FacePick key={doc.files[0].path} source={doc.files[0]} pause={()=>pl.current?.pause()} time={time} edit={edit} /> : null}
         onVersion={setVer}
@@ -1146,13 +1198,26 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
         </nav>
         <div className="body">
           {tab === 'trim' && <TrimPanel doc={view} time={time} sel={sel} edit={edit} onClearSel={() => (setSel(null), pl.current?.setSelection(null))} />}
-          {tab === 'effects' && <EffectsPanel doc={odoc} defs={effects} time={time} sel={sel} fxSel={fxSel} setFxSel={setFxSel} edit={edit} firstWord={firstWord} />}
+          {tab === 'effects' && <EffectsPanel key={dk} doc={odoc} enabled={!busy && !pending && !other}
+            shots={clipShots.shots} previewHost={studio ? trialHost.current : null}
+            onFocusPoint={studio ? pick => {
+              pl.current?.pause();
+              setFocusTarget(pick ? {pick} : null);
+            } : undefined}
+            pause={() => pl.current?.pause()} defs={effects} time={time} sel={sel} fxSel={fxSel} setFxSel={setFxSel} edit={edit} firstWord={firstWord} />}
           <Edits doc={odoc} onUndoTo={(k) => void undo(doc.steps.length - k)} />
           <HandEdits doc={odoc} edit={edit} />
         </div>
       </section>
   ) : null;
   if (studio) {
+    const finishOpen = delivery && !drawer && !ai.open;
+    const switchMode = (finish: boolean) => {
+      setDelivery(finish);
+      setDrawer(false);
+      setAi(a => ({ ...a, open: false }));
+      if (rightCol.current) rightCol.current.scrollTop = 0;
+    };
     const say = (text: string) => {
       const x = text.trim();
       if (!x) return;
@@ -1166,7 +1231,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
       <>
       {/* Review in a row: where she is in the walk ("3 of 12"), Skip / Next - above the page */}
       {triage && q.triage === '1' && <TriageBar item={triageItem} items={inbox.items} />}
-      <div className={`cs ${ai.open ? 'ai-open' : ''} ${notice ? 'has-notice' : ''}`} data-testid="editor" data-layout="studio">
+      <div className={`cs cs-flow ${ai.open ? 'ai-open' : ''} ${notice ? 'has-notice' : ''}`} data-testid="editor" data-layout="studio">
         <header className="cs-top" data-testid="studio-header">
           <div className="cs-title">
             <span className="cs-where muted clamp1" data-testid="studio-where">
@@ -1195,14 +1260,14 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
           </div>
           <div className="cs-actions">
             <div className="grp">
-              <button className="btn ghost icon" disabled={!doc.undo && !(pending && cuts.canUndo)} onClick={() => (pending && cuts.canUndo ? cuts.undo() : void undo())} aria-label={t('c.undo')} data-tip={`${t('c.undo')} · ${keyHint('⌘Z')}`} data-tip-below data-testid="editor-undo">
+              <button className="btn ghost icon" disabled={!doc.undo && !(pending && cuts.canUndo)} onClick={() => (resetAudition(), pending && cuts.canUndo ? cuts.undo() : void undo())} aria-label={t('c.undo')} data-tip={`${t('c.undo')} · ${keyHint('⌘Z')}`} data-tip-below data-testid="editor-undo">
                 <Undo2 className="ico" />
               </button>
-              <button className="btn ghost icon" disabled={!doc.redo && !cuts.canRedo} onClick={() => (cuts.canRedo ? cuts.redo() : void undo(1, true))} aria-label={t('c.redo')} data-tip={`${t('c.redo')} · ${keyHint('⇧⌘Z')}`} data-tip-below data-testid="editor-redo">
+              <button className="btn ghost icon" disabled={!doc.redo && !cuts.canRedo} onClick={() => (resetAudition(), cuts.canRedo ? cuts.redo() : void undo(1, true))} aria-label={t('c.redo')} data-tip={`${t('c.redo')} · ${keyHint('⇧⌘Z')}`} data-tip-below data-testid="editor-redo">
                 <Redo2 className="ico" />
               </button>
             </div>
-            <button className={`btn ghost ${drawer ? 'toggle on' : ''}`} onClick={() => setDrawer(!drawer)} aria-pressed={drawer} aria-label={t('ce.precise')} data-tip={`${t('ce.preciseTip')} · E`} data-tip-below data-testid="toggle-precise">
+            <button className={`btn ghost ${drawer ? 'toggle on' : ''}`} onClick={() => { setAi(a => ({ ...a, open: false })); setDrawer(!drawer); }} aria-pressed={drawer} aria-label={t('ce.precise')} data-tip={`${t('ce.preciseTip')} · E`} data-tip-below data-testid="toggle-precise">
               <SlidersHorizontal className="ico" />
               <span className="lbl">{t('ce.precise')}</span>
             </button>
@@ -1211,20 +1276,10 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
               <Upload className="ico" />
               <span className="lbl">{t('st.exportFile')}</span>
             </button>
-            {sched.g ? (
-              <button className="btn" onClick={() => document.querySelector('[data-testid=ci-schedule]')?.scrollIntoView({ block: 'center', behavior: 'smooth' })} title={sched.scheduledWhen ?? undefined} data-testid="studio-scheduled">
-                <CalendarClock className="ico" />
-                <span className="clamp1">{sched.scheduledWhen}</span>
-              </button>
-            ) : (
-              // one filled button: the question's answer while one waits, else Finish while a recording is not made
-              // yet, else Schedule
-              // no platform on yet: it opens the platform picker in place (never a disabled button with its reason in a tip)
-              <button className={`btn ${pinItem || finishing ? '' : 'primary'}`} disabled={!sched.loaded} aria-busy={!sched.loaded || undefined} onClick={() => (sched.pfs.length ? void sched.scheduleNow() : setPicking(true))} title={sched.when ? t('ci.schedule', { when: sched.when }) : undefined} aria-haspopup={sched.pfs.length ? undefined : 'dialog'} data-testid="studio-schedule">
-                <CalendarClock className="ico" />
-                {t('st.schedule')}
-              </button>
-            )}
+            <button className={`btn ${finishOpen ? 'toggle on' : pinItem || finishing ? '' : 'primary'}`} onClick={() => switchMode(!finishOpen)} aria-pressed={finishOpen} data-testid="flow-delivery">
+              <CalendarClock className="ico" />
+              {finishOpen ? t('flow.edit') : t('flow.finish')}
+            </button>
             {more}
           </div>
         </header>
@@ -1232,26 +1287,17 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
         {picking && <SchedulePicker s={sched} onClose={() => setPicking(false)} />}
         <div className="cs-body" ref={bodyRef} style={{ ['--cs-player' as string]: `${playerPane.size}px`, ['--cs-ai' as string]: `${aiPane.size}px` }}>
           <section className="cs-left" ref={leftCol} aria-label={t('st.playerCol')}>
-            {stageEl}
-            <div className="ci cs-media">
-              {!other && onPrimary && odoc.files[0] && odoc.caps.effects && <StyleStudio item={id} clip={clip} pause={() => pl.current?.pause()} key={JSON.stringify([id,clip,odoc.files[0].path])} doc={odoc} edit={edit} disabled={!!busy || pending || !!preview.ops?.length} />}
-              <div className="ci-sec">
-                <span className="ci-lbl">{t('st.coverHint')}</span>
-                <ClipCovers doc={odoc} strip={strip} time={time} edit={editV} />
-              </div>
-              <div className="ci-sec">
-                <span className="ci-lbl">{t('ci.captions')}</span>
-                <CaptionLooks doc={odoc} edit={edit} time={time} noSpeech={noSpeech} />
-              </div>
-              <div className="ci-sec">
-                <span className="ci-lbl">{t('ci.versions')}</span>
-                <VersionSwitcher doc={odoc} files={files} playing={playingFile?.aspect} platforms={postPfs} onPlay={playMine} onExport={openExport} edit={edit} lang={langs.mine} others={langs.others} other={other} onPlayOther={setOther} />
-              </div>
-              <ClipFill item={id} clip={clip} onRemade={reload} />
-              <ClipVisualsRedo item={id} clip={clip} />
-              <ClipVoice item={id} clip={clip} />
-              {odoc.imported && <ClipImported doc={odoc} item={id} clip={clip} strip={strip} edit={edit} onSeek={(x) => pl.current?.seek(x)} />}
+            <div className="flow-meta">
+              <span data-testid="flow-current">{t('flow.viewing')} · {other?.file.aspect ?? playingFile?.aspect}</span>
+              {audition?.key === dk && !other && (pending || save.kind === 'saved') &&
+                <button className="btn sm" data-testid="flow-replay" onClick={() => playRange(audition.a, audition.b)}>{t('flow.audition')}</button>}
+              {focusActive && <button className="btn sm" onClick={() => setFocusTarget(null)}>{t('flow.pick')} ×</button>}
+              {pair && !focusActive && <button className="btn ghost sm" aria-pressed={sideBySide} data-testid="flow-compare" onClick={() => setSideBySide(!sideBySide)}>
+                {sideBySide ? t('flow.single') : t('flow.compare')}
+              </button>}
             </div>
+            {stageEl}
+            <div ref={trialHost} className="flow-screen" />
           </section>
           <Splitter
             orient="col"
@@ -1266,12 +1312,68 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
             testId="studio-player-split"
           />
           <section className="cs-right" ref={rightCol}>
+            <div className="flow-cut" hidden={drawer || delivery}>
             {pinEl && <div className="cs-ask-card" data-testid="studio-question">{pinEl}</div>}
             <div className="cs-made">{madeEl}</div>
             <div className="cs-lower">{lowerEl}</div>
+              <details className="flow-style" data-testid="flow-style">
+                <summary>{t('flow.style')}</summary>
+                <div className="ci">
+              {!other && onPrimary && odoc.files[0] && odoc.caps.effects && <StyleStudio item={id} clip={clip} pause={() => pl.current?.pause()} key={JSON.stringify([id,clip,odoc.files[0].path])} doc={odoc} edit={edit} disabled={!!busy || pending || !!preview.ops?.length} />}
+              <div className="ci-sec">
+                <span className="ci-lbl">{t('ci.captions')}</span>
+                <CaptionLooks doc={odoc} edit={edit} time={time} noSpeech={noSpeech} />
+              </div>
+                </div>
+              </details>
+            </div>
+            {!ai.open && drawerEl}
+            <div className="flow-out" hidden={!finishOpen}>
+            <div className="ci cs-media">
+              <div className="ci-sec">
+                <span className="ci-lbl">{t('ci.versions')}</span>
+                <VersionSwitcher doc={odoc} files={files} playing={playingFile?.aspect} platforms={postPfs} onPlay={playMine} onExport={openExport} edit={edit} lang={langs.mine} others={langs.others} other={other} onPlayOther={setOther} />
+              </div>
+
+              <div className="ci-sec">
+                <span className="ci-lbl">{t('st.coverHint')}</span>
+                <ClipCovers doc={odoc} strip={strip} time={time} edit={editV} />
+              </div>
+              <ClipFill item={id} clip={clip} onRemade={reload} />
+              <ClipVisualsRedo item={id} clip={clip} />
+              <ClipVoice item={id} clip={clip} />
+              {odoc.imported && <ClipImported doc={odoc} item={id} clip={clip} strip={strip} edit={edit} onSeek={(x) => pl.current?.seek(x)} />}
+            </div>
             <div className="ci cs-post">
+              <div className="flow-label">{t('flow.currentPost')}</div>
+
               <ClipScheduleView s={sched} compact files={files} button={false} />
+              {[...new Set(postPfs)].map(pf => {
+                const path = sched.g?.posts.find(x => x.enabled !== false && x.platform.split(':')[0] === pf)?.video_path;
+                const actual = (path ? files.find(f => f.path === path) : versionFor(pf, files))?.aspect;
+                const target = EXPORT_PLATFORMS.find(p => p.id === pf)?.aspect;
+                if (!actual || !target || actual === target) return null;
+                return <div key={pf} className="ci-note" data-testid="flow-format">
+                  {pfName(pf)} · {t('flow.currentOnly', {actual, target})}
+                  {doc.caps.export !== false && <button className="btn sm" onClick={() => openExport([pf])}>{t('flow.reviewFormat',{target})}</button>}
+                </div>;
+              })}
               <ClipCopyRewrite item={id} clip={clip} onDone={sched.reload} imported={!!odoc.imported} />
+            </div>
+            {sched.g ? (
+              <button className="btn" onClick={() => document.querySelector('[data-testid=ci-schedule]')?.scrollIntoView({ block: 'center', behavior: 'smooth' })} title={sched.scheduledWhen ?? undefined} data-testid="studio-scheduled">
+                <CalendarClock className="ico" />
+                <span className="clamp1">{sched.scheduledWhen}</span>
+              </button>
+            ) : (
+              // one filled button: the question's answer while one waits, else Finish while a recording is not made
+              // yet, else Schedule
+              // no platform on yet: it opens the platform picker in place (never a disabled button with its reason in a tip)
+              <button className={`btn ${pinItem || finishing ? '' : 'primary'}`} disabled={!sched.loaded} aria-busy={!sched.loaded || undefined} onClick={() => (sched.pfs.length ? void sched.scheduleNow() : setPicking(true))} title={sched.when ? t('ci.schedule', { when: sched.when }) : undefined} aria-haspopup={sched.pfs.length ? undefined : 'dialog'} data-testid="studio-schedule">
+                <CalendarClock className="ico" />
+                {t('st.schedule')}
+              </button>
+            )}
             </div>
           </section>
           <aside className="cs-ai-pane" aria-hidden={!ai.open} inert={!ai.open} data-testid="studio-ai-pane">
@@ -1336,7 +1438,6 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
           </button>
         </footer>
         )}
-        {drawerEl}
       </div>
       </>
     );
@@ -1374,10 +1475,10 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
           <span className="sp" />
           <ShareButton item={id} clips={[clip]} label={false} className="btn ghost icon sm" testId="editor-share" />
           <div className="grp">
-            <button className="btn ghost icon sm" disabled={!doc.undo && !(pending && cuts.canUndo)} onClick={() => (pending && cuts.canUndo ? cuts.undo() : void undo())} aria-label={t('c.undo')} data-tip={`${t('c.undo')} · ${keyHint('⌘Z')}`} data-testid="editor-undo">
+            <button className="btn ghost icon sm" disabled={!doc.undo && !(pending && cuts.canUndo)} onClick={() => (resetAudition(), pending && cuts.canUndo ? cuts.undo() : void undo())} aria-label={t('c.undo')} data-tip={`${t('c.undo')} · ${keyHint('⌘Z')}`} data-testid="editor-undo">
               <Undo2 className="ico" />
             </button>
-            <button className="btn ghost icon sm" disabled={!doc.redo && !cuts.canRedo} onClick={() => (cuts.canRedo ? cuts.redo() : void undo(1, true))} aria-label={t('c.redo')} data-tip={`${t('c.redo')} · ${keyHint('⇧⌘Z')}`} data-testid="editor-redo">
+            <button className="btn ghost icon sm" disabled={!doc.redo && !cuts.canRedo} onClick={() => (resetAudition(), cuts.canRedo ? cuts.redo() : void undo(1, true))} aria-label={t('c.redo')} data-tip={`${t('c.redo')} · ${keyHint('⇧⌘Z')}`} data-testid="editor-redo">
               <Redo2 className="ico" />
             </button>
           </div>
@@ -1531,7 +1632,23 @@ function paramLabel(key: string, sch: { 'x-zh'?: string }): string {
   return getLang() === 'zh-CN' && sch['x-zh'] ? sch['x-zh'].replace(/\s*[(（].*$/, '') : humanizeParam(key);
 }
 
+const transitionNames: Record<string, MessageKey> = {
+  tear: 'editor.tear',
+  'paper-rise': 'editor.paperRise',
+  'split-reveal': 'editor.splitReveal',
+  'film-strips': 'editor.filmStrips',
+};
+
+function transitionLabel(id: string): string {
+  return Object.hasOwn(transitionNames, id) ? t(transitionNames[id]) : id;
+}
+
 function EffectsPanel({
+  shots,
+  previewHost,
+  enabled,
+  pause,
+  onFocusPoint,
   doc,
   defs,
   time,
@@ -1543,6 +1660,11 @@ function EffectsPanel({
 }: {
   doc: OutputDoc;
   defs: EffectDef[];
+  shots: { t0: number; t1: number }[];
+  previewHost: HTMLDivElement | null;
+  enabled: boolean;
+  pause: () => void;
+  onFocusPoint?: (pick: ((x: number, y: number) => void) | null) => void;
   time: number;
   sel: { a: number; b: number } | null;
   fxSel: string | null;
@@ -1555,7 +1677,29 @@ function EffectsPanel({
   const [pick, setPick] = useState<string | null>(null);
   const [params, setParams] = useState<Record<string, unknown>>({});
   const cats = [...new Set(defs.map((d) => d.category ?? 'other'))];
-  const shown = defs.filter((d) => (!cat || d.category === cat) && (!q || `${d.label.en} ${d.label.zh} ${d.id}`.toLowerCase().includes(q.toLowerCase())));
+  const card = useRef<HTMLDivElement>(null);
+  const requested = useRef<string | undefined>(undefined);
+  const term = q.trim().toLowerCase().replace(/[-_]+/g, ' ');
+  const variants = (d: EffectDef) => (d.params.transition?.enum ?? []).filter((id) =>
+    term && (id.replace(/-/g, ' ').includes(term) || transitionLabel(id).toLowerCase().includes(term)));
+  const shown = defs.filter((d) => (!cat || d.category === cat) && (!term ||
+    [d.label.en, d.label.zh, d.id, effectLabel(d.id, d.label)].some((v) => v.toLowerCase().replace(/[-_]+/g, ' ').includes(term)) ||
+    variants(d).length > 0));
+  const choose = (d: EffectDef) => {
+    onFocusPoint?.(null);
+    const matches = variants(d);
+    const variant = matches.length === 1 ? matches[0] : undefined;
+    if (pick === d.id && variant && params.transition !== variant) {
+      setParams((prev) => ({ ...prev, transition: variant }));
+      card.current?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    requested.current = variant;
+    setPick(pick === d.id ? null : d.id);
+  };
+  useLayoutEffect(() => {
+    if (pick) card.current?.scrollIntoView({ block: 'nearest' });
+  }, [pick]);
   const def = defs.find((d) => d.id === pick);
   const inst = doc.effects.find((e) => e.id === fxSel);
   const instDef = inst ? defs.find((d) => d.id === inst.effect) : undefined;
@@ -1563,14 +1707,73 @@ function EffectsPanel({
     if (!def) return;
     const p: Record<string, unknown> = {};
     for (const [k, s] of Object.entries(def.params)) p[k] = s.default ?? (s.type === 'string' ? '' : null);
+    if (requested.current && def.params.transition?.enum?.includes(requested.current)) p.transition = requested.current;
     if ('text' in def.params && !p.text && firstWord) p.text = firstWord;
     setParams(p);
   }, [def, firstWord]);
+  const { client } = useEngine();
+  const [trial, setTrial] = useState<{ key: string; path?: string; nonce?: number; error?: string; op: EditOp; at: number } | null>(null);
+  const [join, setJoin] = useState<number | null>(null);
+  const keep = segments(doc.duration, doc.cuts, doc.trim);
+  const joins = keep.slice(1).flatMap(([start,end],i) =>
+    Math.min(end - start, keep[i][1] - keep[i][0]) * 0.45 >= 0.05 ? [keep[i][1]] : []);
+  const isJoin = def?.id === 'xfade-joins';
+  const point = isJoin ? (joins.find(x => x === join) ?? [...joins].sort((a,b) => Math.abs(a-time) - Math.abs(b-time))[0]) : time;
+  const fixed = def?.id === 'punch-in' && params.hold === 'frame';
+  const [rangeMode, setRangeMode] = useState('');
+  const part = keep.find(([a,b]) => time >= a && time < b);
+  const shot = shots.find(s => time >= s.t0 && time < s.t1);
+  const local = part && (shot || keep.length > 1) ? {
+    a: Math.max(part[0], shot?.t0 ?? 0), b: Math.min(part[1], shot?.t1 ?? doc.duration)
+  } : null;
+  const ranges = [
+    ...(local ? [{ id: 'shot' as const, ...local }] : []),
+    ...(sel ? [{ id: 'selection' as const, ...sel }] : []),
+    { id: 'full' as const, a: doc.trim?.start ?? 0, b: doc.trim?.end ?? doc.duration },
+  ];
+  const range = fixed ? ranges.find(r => r.id === rangeMode) ?? (rangeMode ? null : ranges[0]) : null;
+  const unavailable = point == null || (fixed && !range);
+  const trialKey = JSON.stringify([doc.item, doc.id, doc.steps, doc.files[0]?.v, pick, params, isJoin ? point : null, sel, range]);
+  const currentTrial = trial?.key === trialKey ? trial : null;
+  const trialPlayer = currentTrial?.path && <div className="flow-screen-film" data-testid="flow-screen-film">
+    <video controls autoPlay playsInline data-testid="fx-trial-video" key={currentTrial.nonce} src={media(currentTrial.path, currentTrial.nonce)}
+      onLoadedMetadata={e => { e.currentTarget.currentTime = Math.min(Math.max(0,e.currentTarget.duration - 1),currentTrial.at); }}
+      onPlay={pause} onError={() => setTrial({ ...currentTrial, path: undefined, error: t('player.cantPlay') })} />
+    <div className="row">
+      <span className="sp">{t('flow.testNote')}</span>
+      <button className="btn" data-testid="fx-trial-close" onClick={() => setTrial(null)}>{t('c.close')}</button>
+      <button className="btn primary" disabled={!enabled} data-testid="fx-apply-trial" onClick={async () => {
+        if (await edit([currentTrial.op],true)) setTrial(null);
+      }}>{t('flow.applyFx')}</button>
+    </div>
+  </div>;
+  const request = useRef(0);
+  const tryEffect = async () => {
+    if (!def || !client || !enabled || unavailable) return;
+    pause();
+    const op: EditOp = { op: 'effect_add', effect: def.id, start: range?.a ?? (isJoin || !sel ? point : sel.a),
+      ...(range ? { end: range.b } : !isJoin && sel ? { end: sel.b } : {}),
+      params: Object.fromEntries(Object.entries(params).filter(([,v]) => v !== '' && v != null)) };
+    const job = ++request.current;
+    if (isJoin) setJoin(point);
+    const base = { key: trialKey, op, at: Math.max(0, keptTime(keep, op.start, doc.speed || 1) - 1.1) };
+    setTrial(base);
+    try {
+      const result = await client.renderOutput(doc.item, doc.id, { quality: 'preview', with_ops: [op] });
+      const path = result.targets[0]?.file;
+      if (!path || !result.compare) throw Error(t('player.cantPlay'));
+      if (job === request.current) setTrial({ ...base, path, nonce: Date.now() });
+    } catch (error) {
+      if (job === request.current) setTrial({ ...base, error: errText(error) });
+    }
+  };
   const add = async (where: 'playhead' | 'sel') => {
     if (!def) return;
-    const start = where === 'sel' && sel ? sel.a : time;
+    if (unavailable) return;
+    const start = range?.a ?? (isJoin ? point : where === 'sel' && sel ? sel.a : time);
     const op: EditOp = { op: 'effect_add', effect: def.id, start: Math.round(start * 1000) / 1000, params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== null)) };
-    if (where === 'sel' && sel) op.end = sel.b;
+    if (range) op.end = range.b;
+    else if (where === 'sel' && sel) op.end = sel.b;
     await edit([op]);
   };
   return (
@@ -1592,7 +1795,7 @@ function EffectsPanel({
           </div>
           <div className="fxgrid" data-testid="fx-catalogue">
             {shown.map((d) => (
-              <button key={d.id} className={`fx ${pick === d.id ? 'on' : ''}`} onClick={() => setPick(pick === d.id ? null : d.id)} title={getLang() === 'zh-CN' ? d.description?.zh : d.description?.en} data-testid="fx-item" data-fx={d.id}>
+              <button key={d.id} className={`fx ${pick === d.id ? 'on' : ''}`} onClick={() => choose(d)} aria-expanded={pick === d.id} title={getLang() === 'zh-CN' ? d.description?.zh : d.description?.en} data-testid="fx-item" data-fx={d.id}>
                 <span className={`pv ${previewKind(d)}`}>
                   {d.thumbnail ? <img src={window.desk.mediaUrl(d.thumbnail)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <i>{previewGlyph(d)}</i>}
                 </span>
@@ -1601,17 +1804,41 @@ function EffectsPanel({
             ))}
           </div>
           {def && (
-            <div className="card" style={{ padding: 12 }} data-testid="fx-params">
+            <div ref={card} className="card" style={{ padding: 12, scrollMarginBlock: 10 }} data-testid="fx-params">
               <b style={{ fontWeight: 500 }}>{effectLabel(def.id, def.label)}</b>
-              <div className="muted">{getLang() === 'zh-CN' ? def.description?.zh : def.description?.en}</div>
-              <ParamFields schema={def.params} values={params} onChange={setParams} />
-              <div className="row" style={{ marginTop: 8 }}>
-                <button className="btn" onClick={() => void add('playhead')} data-testid="fx-add-playhead">
-                  {t('editor.fxAddPlayhead')}
+              <div className="muted">{def.id === 'xfade-joins' ? t('editor.joinHint') : getLang() === 'zh-CN' ? def.description?.zh : def.description?.en}</div>
+              {isJoin && (joins.length ? <select className="inp" data-testid="fx-join" aria-label={t('editor.joinHint')}
+                value={point} onChange={ev => setJoin(Number(ev.target.value))}>
+                {joins.map(x => <option value={x} key={x}>{t('flow.join', { time: fmtClock(x,true) })}</option>)}
+              </select> : <p role="status">{t('flow.needsJoin')}</p>)}
+              {def.id === 'punch-in' && onFocusPoint && <button className="btn sm" data-testid="fx-focus" onClick={() =>
+                { setTrial(null); onFocusPoint((x,y) => setParams(current => ({ ...current, x, y }))); }}>{t('flow.focus')}</button>}
+              <ParamFields schema={def.params} values={params} onChange={next => {
+                if (next.hold !== params.hold) setRangeMode('');
+                setParams(next);
+              }} />
+              {fixed && <label className="field4">
+                <span className="lbl">{t('flow.range')}</span>
+                <select className="inp" data-testid="fx-range" value={range?.id ?? ''} onChange={e => setRangeMode(e.target.value)}>
+                  {!range && <option disabled value="">{t('flow.range')}</option>}
+                  {ranges.map(r => <option key={r.id} value={r.id}>
+                    {t(`flow.${r.id}`)} · {fmtClock(r.a,true)} – {fmtClock(r.b,true)}
+                  </option>)}
+                </select>
+              </label>}
+              {doc.engine === 'real' && <div className="flow-trial">
+                <button className="btn" data-testid="fx-try" disabled={!enabled || unavailable || (!!currentTrial && !currentTrial.path && !currentTrial.error)}
+                  onClick={() => void tryEffect()}>{currentTrial && !currentTrial.path && !currentTrial.error ? t('flow.testing') : t('flow.testFx')}</button>
+                {currentTrial?.error && <p role="alert">{currentTrial.error}</p>}
+                {trialPlayer && (previewHost ? createPortal(trialPlayer, previewHost) : trialPlayer)}
+              </div>}
+              <div className="row" style={{ marginTop: 8, flexWrap: 'wrap' }}>
+                <button className="btn" disabled={!enabled || unavailable} onClick={() => void add('playhead')} data-testid="fx-add-playhead">
+                  {range ? t(`flow.${range.id}`) : isJoin && point != null ? t('flow.join', {time: fmtClock(point,true)}) : t('editor.fxAddPlayhead')}
                 </button>
-                <button className="btn" disabled={!sel} onClick={() => void add('sel')}>
+                {!fixed && !isJoin && <button className="btn" disabled={!enabled || !sel} onClick={() => void add('sel')}>
                   {t('editor.fxAddSel')}
-                </button>
+                </button>}
               </div>
             </div>
           )}
@@ -1690,7 +1917,7 @@ function ParamFields({
               <select className="inp" value={String(v ?? s.default ?? '')} onChange={(e) => set(k, e.target.value, true)}>
                 {s.enum.map((o) => (
                   <option key={o} value={o}>
-                    {o}
+                    {k === 'transition' ? transitionLabel(o) : k === 'hold' && (o === 'frame' || o === 'return' || o === 'stay') ? t(`flow.${o}`) : o}
                   </option>
                 ))}
               </select>

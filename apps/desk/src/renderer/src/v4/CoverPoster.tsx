@@ -54,7 +54,7 @@ export function CoverPoster({ look }: { look: PosterLook }) {
           if (v && v.readyState >= 1 && Math.abs(v.currentTime - look.t) > 0.02) v.currentTime = Math.max(0, Math.min((v.duration || look.t) - 0.05, look.t));
         }}
       />
-      {look.text ? (
+      {look.text && look.style !== 'plain' ? (
         <span className={`pp-tt ${look.style ?? 'card'}`} lang="zh-CN" data-testid="player-poster-title">
           {look.text.replace(/\|/g, '\n')}
         </span>

@@ -999,9 +999,9 @@ class Outputs:
         if ops is not None:
             r = self._cli(["render", "--project", e["dir"], "--output", oid, "--quality", "preview", "--targets",
                            "primary", "--with-ops", json.dumps(ops, ensure_ascii=False)], timeout=3600)
-            files = [dict(target=x.get("target"), file=x.get("file"), duration=x.get("duration"))
+            files = [dict(target=x.get("target"), file=x.get("file"), cover=x.get("cover"), duration=x.get("duration"))
                      for x in r.get("targets") or []]
-            self.history.allow_media([f["file"] for f in files if f.get("file")])
+            self.history.allow_media([f[k] for f in files for k in ("file", "cover") if f.get(k)])
             return dict(ok=True, targets=files, compare=True)
         with self._render_lock(item_id, clip_id):     # one render of a clip at a time (they share stage files)
             r = self._cli(["render", "--project", e["dir"], "--output", oid, "--quality", quality, "--targets",

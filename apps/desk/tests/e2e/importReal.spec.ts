@@ -111,6 +111,7 @@ test('dropped finished videos -> Import to edit -> the editor opens on the clip,
   expect(clip).toBe('01-city');
   await expect.poll(async () => (await clipDoc()).words.map((w) => w.w).join(' '), { timeout: 120000 }).toContain('city lights');
   await expect(page.locator('[data-testid=transcript-body] .w').first()).toBeVisible({ timeout: 60000 });
+  await page.getByTestId('flow-delivery').click();
   // the shots are found in the footage, then listed on the page
   await expect(page.getByTestId('im-matched')).toBeVisible({ timeout: 180000 });
   await expect(page.getByTestId('im-matched')).toContainText('2 of 2 shots found in the footage');

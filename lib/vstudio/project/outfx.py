@@ -94,7 +94,7 @@ SPECS = {
         zh="推镜放大", en="Punch-in zoom", kind="camera", stage="frame", default_dur=3.0,
         what_zh="画面缓推放大一段时间再回来（强调一句话）",
         params=dict(scale=_num(1.14, 1.02, 1.4, "放大倍数"), in_dur=_num(0.45, 0.1, 2.0, "推入时长"),
-                    out_dur=_num(0.5, 0.1, 2.0, "拉回时长"), hold=_str("return", "结束方式", enum=("return", "stay")),
+                    out_dur=_num(0.5, 0.1, 2.0, "拉回时长"), hold=_str("return", "结束方式", enum=("return", "stay", "frame")),
                     **_pos(0.5, 0.38)),
         sample=dict(scale=1.2)),
     "quote-card": dict(
@@ -940,6 +940,8 @@ class PunchIn(Layer):
 
     def factor(self, t, dur):
         s = float(self.p.get("scale") or 1.14)
+        if self.p.get("hold") == "frame":
+            return s
         a, b = float(self.p.get("in_dur") or 0.45), float(self.p.get("out_dur") or 0.5)
         u = ease_in_out(t / a) if a > 0 else 1.0
         if self.p.get("hold") != "stay" and dur:
@@ -953,6 +955,8 @@ class PunchIn(Layer):
             return img
         ox, oy = float(self.p.get("x", 0.5)) * self.W, float(self.p.get("y", 0.38)) * self.H
         M = np.float32([[z, 0, ox * (1 - z)], [0, z, oy * (1 - z)]])
+        if self.p.get("hold") == "frame":
+            M[0, 2], M[1, 2] = self.W / 2 - ox * z, self.H / 2 - oy * z
         # keep the zoomed frame covering the canvas (no border): clamp the translation
         M[0, 2] = min(0.0, max(self.W * (1 - z), M[0, 2]))
         M[1, 2] = min(0.0, max(self.H * (1 - z), M[1, 2]))

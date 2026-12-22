@@ -63,3 +63,17 @@ Ask Claude to change the finished video ("cut the second sentence and add a 16:9
 - [Effects reference](/docs/reference/effects/)
 - [Output edit engine reference](/docs/reference/engine/output-edit/)
 - [AI providers](/docs/concepts/ai-providers/)
+
+
+## Review in the desktop workspace
+
+Open a finished clip from All projects. The player stays beside the transcript or timeline; use the list toggle to make more room. Open Precise edit for trim and effects, and open delivery when you are ready to choose files and a posting time.
+
+- Audition across a word cut before keeping it. Undo restores the previous edit.
+- Compare horizontal and vertical versions from the same generation side by side. Different-length versions are identified rather than treated as synchronized.
+- Try a transition at a real cut before applying it. Paper tears and split-film transitions join the existing choices.
+- Set a fixed composition for the current shot, a selected range or the whole clip. Starting from an uncropped original gives manual focus the most room.
+- Study a local reference for candidate shot changes and pacing. The estimate samples up to the first minute; it does not infer audio beats or mouse clicks, and it does not search the web automatically.
+- Preview cover styles and center crops before saving. Final renders encode the selected cover as the first frame.
+
+Previewing or scheduling does not establish that a platform account has published the file. Check the selected file, account and platform time before confirming publication.

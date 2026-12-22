@@ -1,12 +1,13 @@
+import { VIDEO_STYLE_COLORS } from '../theme/videoStyle';
 import type { EditOp, OutputDoc } from '../../../shared/v04';
 
 export const styles = [
-  ['knowledge', '#95E8D0', 'rise', 1.05, 16],
-  ['rapid', '#FFD23A', 'pop', 1.17, 7],
-  ['cinema', '#F3D4A7', 'fade', 1.06, 22],
-  ['launch', '#75CAFF', 'slide', 1.12, 10],
-  ['magazine', '#FFADBD', 'rise', 1.08, 13],
-  ['documentary', '#F2EFE6', 'fade', 1.04, 24],
+  ['knowledge', VIDEO_STYLE_COLORS[0], 'rise', 1.05, 16],
+  ['rapid', VIDEO_STYLE_COLORS[1], 'pop', 1.17, 7],
+  ['cinema', VIDEO_STYLE_COLORS[2], 'fade', 1.06, 22],
+  ['launch', VIDEO_STYLE_COLORS[3], 'slide', 1.12, 10],
+  ['magazine', VIDEO_STYLE_COLORS[4], 'rise', 1.08, 13],
+  ['documentary', VIDEO_STYLE_COLORS[5], 'fade', 1.04, 24],
 ] as const;
 export type Recipe = (typeof styles)[number];
 export type Suggestion = Extract<EditOp, { op: 'effect_add' }> & {
@@ -54,7 +55,7 @@ export function usableCues(doc: Input) {
     .map(({ start, end, text }) => ({ start, end, text }));
 }
 export type Visual = Omit<Suggestion, 'op'>;
-export function planStyle(doc: Input, recipe: Recipe, dense: boolean, heading: string, visuals: Visual[] = []) {
+export function planStyle(doc: Input, recipe: Recipe, dense: boolean, heading: string, visuals: Visual[] = [], referenceShot?: number) {
   const [name, color, anim, scale, interval] = recipe;
   const start = Math.max(0.1, doc.trim?.start ?? 0);
   const end = Math.min(doc.duration, doc.trim?.end ?? doc.duration);
@@ -78,7 +79,12 @@ export function planStyle(doc: Input, recipe: Recipe, dense: boolean, heading: s
     add(x.effect, x.start, x.end - x.start, x.params);
   }
   const title = heading.trim();
-  const gap = Math.max(dense ? interval * 0.65 : interval, (end - start) / 16);
+  // Use the measured shot spacing for accents, then snap to speech and
+  // obey the same collision and density limits as a manual style.
+  const pace = referenceShot && Number.isFinite(referenceShot) && referenceShot > 0
+    ? Math.max(3, referenceShot * (dense ? 1 : 2))
+    : dense ? interval * 0.65 : interval;
+  const gap = Math.max(pace, (end - start) / 16);
   let next = start;
   for (let i = 0; i < cues.length && plan.length < 12; i++) {
     const c = cues[i];

@@ -87,6 +87,8 @@ const mp4s = () => fs.readdirSync(OUT).filter((f) => f.endsWith('.mp4')).sort();
 
 /** Export… from the 9:16 version: the newest export card, with only TikTok ticked */
 const openFrom916 = async () => {
+  if (await page.getByTestId('studio-ai-pane').getAttribute('aria-hidden') === 'false') await page.getByTestId('studio-ai-close').click();
+  if (!(await page.getByTestId('ci-version-9:16').isVisible())) await page.getByTestId('flow-delivery').click();
   await page.getByTestId('ci-version-9:16').click();
   await expect(page.getByTestId('ci-version-detail')).toHaveAttribute('data-aspect', '9:16');
   // the card not exported yet: a new one, or the one still open from before a reload (never a second one)
@@ -115,6 +117,7 @@ test('a vlog with no speech: shots on the timeline, text instead of captions, a 
   test.setTimeout(120000);
   await page.evaluate((h) => (location.hash = h), `#/p/${item}/clip/main`);
   await expect(page.getByTestId('editor')).toHaveAttribute('data-layout', 'studio', { timeout: 30000 });
+  await page.getByTestId('flow-style').locator('summary').click();
   await expect(page.getByTestId('ci-caps-nospeech')).toBeVisible();
   await expect(page.getByTestId('ci-caps-burned')).toHaveCount(0);
   await page.getByTestId('tab-timeline').click();
@@ -122,14 +125,17 @@ test('a vlog with no speech: shots on the timeline, text instead of captions, a 
   await expect.poll(() => page.getByTestId('tl-shot-edge').count(), { timeout: 30000 }).toBeGreaterThanOrEqual(2);
   await shot('E0-vlog-timeline-nospeech');
   // the conversation open: the player gives up width, the middle column keeps room
+  await page.getByTestId('flow-delivery').click();
   await page.getByTestId('ci-version-export').click();
   await expect(page.getByTestId('studio-ai-pane')).toHaveAttribute('aria-hidden', 'false');
   await expect(page.getByTestId('card-export')).toBeVisible();
-  const mid = await page.locator('.cs-right').boundingBox();
+  const mid = await page.locator('.cs-ai-pane').boundingBox();
   expect(mid!.width).toBeGreaterThanOrEqual(380);
   await shot('E0b-chat-open-layout');
   await page.getByTestId('card-export').last().getByTestId('card-cancel').click();
   await expect(page.locator('[data-testid=card-export]:not(:has([data-testid=export-row]))')).toHaveCount(0, { timeout: 15000 });
+  await page.getByTestId('studio-ai-close').click();
+  await page.getByTestId('flow-delivery').click();
   await page.getByTestId('tab-transcript').click();
 });
 
