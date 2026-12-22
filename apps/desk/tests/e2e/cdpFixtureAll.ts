@@ -23,6 +23,7 @@ const [mocks, video, cover, postMd, title, shotArg] = process.argv.slice(-6);
 const shots = shotArg === '-' ? '' : shotArg;
 const MOCK: Record<string, string> = { bilibili: 'bilibili', instagram: 'instagram', tiktok: 'tiktok', 'wechat-channels': 'wechat-channels', 'x-web': 'x', 'youtube-studio': 'youtube-studio', xiaohongshu: 'xiaohongshu', douyin: 'douyin' };
 
+app.setPath('userData', path.join(path.dirname(video), 'profile'));
 app.on('window-all-closed', () => undefined);
 app.whenReady().then(async () => {
   app.dock?.hide();
@@ -33,7 +34,17 @@ app.whenReady().then(async () => {
     if (!r.ok) throw new Error(r.error);
     const a: Adapter = r.adapter;
     const win = new BrowserWindow({ show: false, width: 1200, height: 800, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
-    await win.loadFile(path.join(mocks, `${MOCK[a.id]}.html`));
+    if (a.id === 'xiaohongshu') {
+      // Exercise the production host guard against local HTML; no request reaches the platform.
+      await win.webContents.session.protocol.handle('https', (request) => {
+        const url = new URL(request.url);
+        if (url.hostname !== 'creator.xiaohongshu.com') return new Response('Not found', { status: 404 });
+        const js = url.pathname.endsWith('/_common.js');
+        const file = path.join(mocks, js ? '_common.js' : 'xiaohongshu.html');
+        return new Response(fs.readFileSync(file), { headers: { 'Content-Type': js ? 'text/javascript' : 'text/html; charset=utf-8' } });
+      });
+      await win.loadURL('https://creator.xiaohongshu.com/publish/publish');
+    } else await win.loadFile(path.join(mocks, `${MOCK[a.id]}.html`));
     const copy = copyForPlatform(md, title, a.fields.title !== null);
     const steps = planFill(a, { videoPath: video, coverPath: cover, copy }).map((s) => ({ ...s, timeoutMs: Math.min(s.timeoutMs, 4000) }));
     const dbg = win.webContents.debugger;
@@ -46,6 +57,7 @@ app.whenReady().then(async () => {
     if (a.id === 'xiaohongshu' || a.id === 'douyin') page.capture = ((await win.webContents.executeJavaScriptInIsolatedWorld(1003, [{ code: CAPTURE_JS }])) as { html: string }).html;
     if (shots) fs.writeFileSync(path.join(shots, `mock-${a.id}.png`), (await win.webContents.capturePage()).toPNG());
     out[a.id] = { results, page, methods: [...new Set(sent)] };
+    if (a.id === 'xiaohongshu') win.webContents.session.protocol.unhandle('https');
     win.destroy();
   }
   process.stdout.write('RESULT ' + JSON.stringify(out) + '\n');

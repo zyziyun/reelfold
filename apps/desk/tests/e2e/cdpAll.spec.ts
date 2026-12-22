@@ -62,7 +62,8 @@ test('every adapter fills its mock upload form and never clicks publish', () => 
   // 小红书 / 抖音: hashed class names, found by placeholder / text; title cut to the platform limit; only the exact
   // 发布 button is outlined (not the sidebar's 发布笔记 / 发布视频), nothing clicked
   for (const id of ['xiaohongshu', 'douyin']) {
-    expect(ok(id), id).toEqual(['file:ok', 'title:ok', 'description:ok', 'publish:ok']);
+    expect(ok(id), id).toEqual(['file:ok', 'title:ok', 'description:ok', ...(id === 'xiaohongshu' ? ['cover:ok'] : []), 'publish:ok']);
+    if (id === 'xiaohongshu') expect(r[id].page.cover).toBe('cover.jpg');
     expect(String(r[id].page.outline), id).toContain('solid');
     expect(r[id].page.sideOutline, id).toBe('');
     expect(r[id].page.sideClicked, id).toBe(false);
