@@ -55,6 +55,7 @@ export function TranscriptPane(p: Props) {
   const words = doc.words;
   const body = useRef<HTMLDivElement | null>(null);
   const [sel, setSelS] = useState<Sel>(null);
+  const [selecting, setSelecting] = useState(false);
   const [fix, setFix] = useState<number | null>(null);
   /** the cut marker whose Restore popover was clicked open (stays open without hovering) */
   const [openCut, setOpenCut] = useState<number | null>(null);
@@ -168,6 +169,7 @@ export function TranscriptPane(p: Props) {
     }
     anchor.current = i;
     dragging.current = true;
+    setSelecting(true);
     moved.current = false;
     setSel(null);
   };
@@ -184,6 +186,7 @@ export function TranscriptPane(p: Props) {
     const up = () => {
       if (!dragging.current) return;
       dragging.current = false;
+      setSelecting(false);
       if (!moved.current && anchor.current != null) {
         const i = anchor.current;
         p.seek(words[i].t); // a click = go to that word
@@ -239,20 +242,6 @@ export function TranscriptPane(p: Props) {
     }
   };
 
-  // floating selection bar, above the first selected word
-  const [barPos, setBarPos] = useState<{ x: number; y: number } | null>(null);
-  const bar = useRef<HTMLDivElement | null>(null);
-  const placed = barPos != null; // placed once more with the bar's real width
-  useLayoutEffect(() => {
-    if (!sel || !body.current) return setBarPos(null);
-    const w = body.current.querySelector(`.w[data-i="${lo}"]`) as HTMLElement | null;
-    if (!w) return setBarPos(null);
-    // above the first selected word; below it on the first line; never past the right edge
-    const width = bar.current?.offsetWidth ?? 0;
-    const room = body.current.clientWidth - width - 8;
-    const above = w.offsetTop - 46;
-    setBarPos({ x: Math.max(8, Math.min(w.offsetLeft - 8, room)), y: above >= body.current.scrollTop ? above : w.offsetTop + w.offsetHeight + 6 });
-  }, [sel, lo, placed]);
   const info = sel ? selectionInfo(words, lo, hi) : null;
   const allPending = sel ? range(lo, hi).every((i) => i in drafts.words) : false;
   const onRestoreCut = p.onRestoreCut;
@@ -363,8 +352,29 @@ export function TranscriptPane(p: Props) {
             onSeek={p.seek}
           />
         ))}
-        {sel && barPos && info && fix == null && (
-          <div className="tp-selbar" ref={bar} style={{ left: barPos.x, top: Math.max(0, barPos.y) }} onPointerDown={(e) => e.stopPropagation()} data-testid="selection-bar">
+        {fix != null && words[fix] && (
+          <FixWordPopover
+            anchor={body.current?.querySelector(`.w[data-i="${fix}"]`) as HTMLElement | null}
+            word={p.fixed[fix] ?? words[fix].w}
+            original={words[fix].w}
+            canFix={p.canFix}
+            whyNot={p.fixWhyNot}
+            onCancel={() => {
+              setFix(null);
+              body.current?.focus({ preventScroll: true });
+            }}
+            onSave={async (txt) => {
+              if (await p.onFix(fix, txt)) {
+                setFix(null);
+                setSel(null);
+                body.current?.focus({ preventScroll: true });
+              }
+            }}
+          />
+        )}
+      </div>
+        {sel && !selecting && info && fix == null && (
+          <div className="tp-selbar" onPointerDown={(e) => e.stopPropagation()} data-testid="selection-bar">
             {cutsInSel.length > 0 && p.onRestoreCuts && (
               <button
                 onClick={() => {
@@ -410,27 +420,6 @@ export function TranscriptPane(p: Props) {
             <span className="muted num">{t('te.selInfo', { n: info.n, s: info.secs.toFixed(1) })}</span>
           </div>
         )}
-        {fix != null && words[fix] && (
-          <FixWordPopover
-            anchor={body.current?.querySelector(`.w[data-i="${fix}"]`) as HTMLElement | null}
-            word={p.fixed[fix] ?? words[fix].w}
-            original={words[fix].w}
-            canFix={p.canFix}
-            whyNot={p.fixWhyNot}
-            onCancel={() => {
-              setFix(null);
-              body.current?.focus({ preventScroll: true });
-            }}
-            onSave={async (txt) => {
-              if (await p.onFix(fix, txt)) {
-                setFix(null);
-                setSel(null);
-                body.current?.focus({ preventScroll: true });
-              }
-            }}
-          />
-        )}
-      </div>
     </div>
   );
 }
