@@ -88,6 +88,11 @@ jobs:
     needs: changes
     if: needs.changes.outputs.run == 'true' && needs.changes.outputs.relevant != 'false'
     runs-on: macos-15 # Apple silicon; macos-14 is retired (its jobs were cancelled before a runner picked them up)
+    # Share ARM64 capacity with store validation; every check still runs.
+    concurrency:
+      group: reelfold-arm64-${{ github.ref }}
+      queue: max
+      cancel-in-progress: false
     timeout-minutes: 45 # the full tier runs every sidecar test (over 15 min on a laptop)
     defaults:
       run:
@@ -117,6 +122,11 @@ jobs:
     needs: [changes, checks]
     if: needs.changes.outputs.run == 'true' && needs.changes.outputs.e2e != 'none'
     runs-on: macos-15
+    # Share ARM64 capacity with store validation; every check still runs.
+    concurrency:
+      group: reelfold-arm64-${{ github.ref }}
+      queue: max
+      cancel-in-progress: false
     timeout-minutes: 45 # a full-tier shard is a quarter of the suite (the Windows shards take 17 to 28 min)
     strategy:
       fail-fast: false
