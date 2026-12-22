@@ -51,6 +51,11 @@ jobs:
   lint:
     name: Mac App Store build (unsigned) - App Store lint
     runs-on: macos-15 # Apple silicon: the runtime is built by its own interpreter
+    # Share ARM64 capacity with store validation; every check still runs.
+    concurrency:
+      group: reelfold-arm64-${{ github.ref }}
+      queue: max
+      cancel-in-progress: false
     timeout-minutes: 60
     defaults:
       run:
