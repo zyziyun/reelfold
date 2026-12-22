@@ -99,6 +99,7 @@ test('a planned version that was not made says so and Make makes it', async () =
 test('the clip page reads the same versions', async () => {
   test.setTimeout(120000);
   await hash(`#/p/${fx.videos.v1.zh}/clip/v1-zh`);
+  await page.getByTestId('flow-delivery').click();
   await expect(page.getByTestId('ci-versions')).toBeVisible({ timeout: 30000 });
   await expect(page.getByTestId('ci-version-3:4')).toHaveAttribute('data-made', '1');
   await expect(page.getByTestId('ci-version-16:9')).toHaveAttribute('data-made', '1');

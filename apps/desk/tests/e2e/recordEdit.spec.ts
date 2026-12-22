@@ -459,7 +459,7 @@ test.describe('recording save recovery', () => {
       let broken = true;
       fs.openSync = ((...args: Parameters<typeof open>) => {
         const fd = open(...args);
-        if (String(args[0]).endsWith('/camera.webm')) target = fd;
+        if (process.mainModule!.require('node:path').basename(String(args[0])) === 'camera.webm') target = fd;
         return fd;
       }) as typeof open;
       fs.writeSync = ((...args: Parameters<typeof write>) => {
