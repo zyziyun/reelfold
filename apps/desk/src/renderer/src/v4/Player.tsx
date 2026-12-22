@@ -54,6 +54,8 @@ export interface PlayerProps {
   keys?: boolean;
   autoPlay?: boolean;
   initialAspect?: string;
+  companion?: ClipFile;
+  onPoint?: (x: number, y: number) => void;
   extra?: ReactNode;
   testId?: string;
   /** before / after on the player itself: the "before" overlays left of a draggable divider, this player's own
@@ -173,6 +175,53 @@ export const Player = forwardRef<PlayerApi, PlayerProps>(function Player(p, ref)
   const retryTm = useRef(0);
   const ver = file?.v ?? null;
   const src = file ? media(file.path, retry ? `${ver ?? ''}~${retry}` : ver) : '';
+  // The regular player remains the only clock, audio output and keyboard target.
+  const secondary = useRef<HTMLVideoElement | null>(null);
+  const companion = p.companion && p.companion.path !== file?.path ? media(p.companion.path, p.companion.v) : '';
+  const [pairError, setPairError] = useState<string | null>(null);
+  useEffect(() => {
+    const master = v.current, slave = secondary.current;
+    if (!master || !slave || !companion) return;
+    let live = true;
+    const fail = () => { if (live) setPairError(t('player.cantPlay')); };
+    const sync = () => {
+      if (!master.readyState || !slave.readyState) return;
+      if (Math.abs(master.duration - slave.duration) > 0.15) {
+        slave.pause();
+        setPairError(t('flow.mismatch'));
+        return;
+      }
+      slave.playbackRate = master.playbackRate;
+      if (Math.abs(master.currentTime - slave.currentTime) > (master.paused ? 0.012 : 0.075))
+        slave.currentTime = master.currentTime;
+      if (master.paused || master.ended || master.readyState < 3) slave.pause();
+      else if (slave.paused && !slave.ended) void slave.play().catch(e => { if (e.name !== 'AbortError') fail(); });
+    };
+    const events = ['playing', 'pause', 'waiting', 'timeupdate', 'seeking', 'seeked', 'canplay', 'ratechange', 'loadedmetadata'];
+    for (const e of events) master.addEventListener(e, sync);
+    slave.addEventListener('loadedmetadata', sync);
+    slave.addEventListener('error', fail);
+    setPairError(null);
+    sync();
+    return () => {
+      live = false;
+      for (const e of events) master.removeEventListener(e, sync);
+      slave.removeEventListener('loadedmetadata', sync);
+      slave.removeEventListener('error', fail);
+      slave.pause();
+    };
+  }, [src, companion]);
+  const [skim, setSkim] = useState<number | null>(null);
+  const skimVid = useRef<HTMLVideoElement | null>(null);
+  const skimming = skim != null && !playing && !companion && !p.onPoint && !p.compare;
+  useEffect(() => {
+    if (!skimming) return;
+    const frame = requestAnimationFrame(() => {
+      const el = skimVid.current;
+      if (el && el.readyState > 0) el.currentTime = skim;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [skimming, skim]);
   const lastFile = useRef({ path: file?.path, v: ver });
   useEffect(() => {
     const was = lastFile.current;
@@ -319,7 +368,7 @@ export const Player = forwardRef<PlayerApi, PlayerProps>(function Player(p, ref)
         return;
       }
       if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (!full && document.querySelector('.scrim, .ctx')) return;
+      if (!full && document.querySelector('.scrim, .ctx, .flow-screen-film')) return;
       const el = v.current;
       if (!el) return;
       const k = e.key;
@@ -417,7 +466,7 @@ export const Player = forwardRef<PlayerApi, PlayerProps>(function Player(p, ref)
           )}
         </div>
       )}
-      <div className="stage" onDoubleClick={toggleFull}>
+      <div className={companion ? 'stage paired' : 'stage'} onDoubleClick={toggleFull}>
         {file ? (
           <div className="frame" style={ar ? ({ '--ar': ar } as CSSProperties) : undefined}>
             <video
@@ -481,11 +530,22 @@ export const Player = forwardRef<PlayerApi, PlayerProps>(function Player(p, ref)
                 {p.poster}
               </div>
             )}
+            {skimming && <video aria-hidden="true" ref={skimVid} src={src} muted playsInline
+              className="flow-skim" data-testid="flow-skim" onLoadedMetadata={ev => { ev.currentTarget.currentTime = skim; }} />}
+            {p.onPoint && <button className="flow-focus" aria-label={t('flow.pick')} data-testid="flow-focus"
+              onClick={event => {
+                const r = event.currentTarget.getBoundingClientRect();
+                const norm = (v: number) => Math.round(clamp(v, 0, 1) * 1000) / 1000;
+                p.onPoint?.(event.detail ? norm((event.clientX-r.left)/r.width) : 0.5, event.detail ? norm((event.clientY-r.top)/r.height) : 0.5);
+              }} />}
             {p.badge && <span className="pbadge" data-testid="player-badge">{p.badge}</span>}
           </div>
         ) : (
           <div className="muted" style={{ padding: 48 }}>{t('player.noVideo')}</div>
         )}
+        {companion && <video ref={secondary} src={companion} muted playsInline preload="auto" data-testid="player-companion"
+          aria-label={p.companion?.aspect} hidden={!!pairError} onClick={toggle} />}
+        {companion && pairError && <div className="pair-error" role="status">{pairError}</div>}
         {err && (
           <div className="note" style={{ position: 'absolute', bottom: 12 }} data-testid="player-error">
             {t('player.cantPlay')}
@@ -501,6 +561,7 @@ export const Player = forwardRef<PlayerApi, PlayerProps>(function Player(p, ref)
         selection={sel}
         trim={p.trim}
         label={t('player.seek')}
+        onSkim={p.testId === 'editor-player' ? setSkim : undefined}
         onSeek={(x, final) => seek(final ? frameTime(x, fps) : x)}
       />
       <div className="ctl">

@@ -685,6 +685,9 @@ export function ExportCard({ env, prefer, run, onStart, onStop, onCancel }: { en
       }
       testId="card-export"
     >
+      {!run && <p className="flow-label" data-testid="export-shapes">
+        {t('flow.export', { sizes: [...new Set(doc.files.map(f => f.aspect))].join(' · ') })}
+      </p>}
       {!run && <div className="pfg">
         {EXPORT_PLATFORMS.map((p) => (
           <label key={p.id} className={`pf ${on.has(p.target) ? 'on' : ''} ${run ? 'lock' : ''}`} data-testid={`pf-${p.id}`}>

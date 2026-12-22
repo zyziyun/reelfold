@@ -156,7 +156,7 @@ def _frame(path, t, w=160, h=90):
 
 
 @pytest.mark.skipif(not HAVE_FFMPEG, reason="ffmpeg not installed")
-@pytest.mark.parametrize("name", ["iris", "whip", "light-leak"])
+@pytest.mark.parametrize("name", ["iris", "whip", "light-leak", "tear", "paper-rise", "split-reveal", "film-strips"])
 def test_ffmpeg_render_through_xfade_assemble(tmp_path, name):
     from vstudio import cut, media
     a, b = tmp_path / "a.mp4", tmp_path / "b.mp4"

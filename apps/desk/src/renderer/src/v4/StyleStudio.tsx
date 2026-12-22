@@ -1,3 +1,5 @@
+import { ReferenceStudy } from './ReferenceStudy';
+import { useCreateEnabled } from '../create/flag';
 import { useEngine } from '../lib/engine';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EditOp, OutputDoc } from '../../../shared/v04';
@@ -37,6 +39,9 @@ export function StyleStudio({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const [pace,setPace] = useState<number>();
+  const [study, setStudy] = useState(false);
+  const createOn = useCreateEnabled();
   const [{ recipe, dense }, choose] = useState(saved);
   const [heading, setHeading] = useState((doc.title ?? '').length <= 44 ? (doc.title ?? '') : '');
   const [time, setTime] = useState(0);
@@ -66,8 +71,8 @@ export function StyleStudio({
     return {...doc,captions};
   }, [doc,cues,proof]);
   const plan = useMemo(
-    () => planStyle(adjusted, recipe, dense, heading, result.signature === signature ? result.effects : []),
-    [adjusted, recipe, dense, heading, result, signature],
+    () => planStyle(adjusted, recipe, dense, heading, result.signature === signature ? result.effects : [], pace),
+    [adjusted, recipe, dense, heading, result, signature, pace],
   );
   function cancel() {
     request.current?.abort();
@@ -86,7 +91,7 @@ export function StyleStudio({
       const data = await client.stylePlan(item, clip, paths, cues, ai, ctrl.signal);
       if (ctrl.signal.aborted) return;
       show({ ...data, signature });
-      const available = planStyle(doc, recipe, dense, heading, data.effects);
+      const available = planStyle(doc, recipe, dense, heading, data.effects, pace);
       const first = data.effects.find((v) => available.some((x) => x.params === v.params));
       if (!first) {
         notify(t('lab.miss'));
@@ -215,7 +220,7 @@ export function StyleStudio({
                   key={active.start}
                   className={'style-caption ' + active.effect}
                   style={{
-                    color: String(active.params.color || active.params.accent || '#fff'),
+                    color: String(active.params.color || active.params.accent || 'var(--white-a12)'),
                   }}
                 >
                   {describe(active)}
@@ -229,6 +234,15 @@ export function StyleStudio({
               </button>
               <span className="muted">{original ? t('ce.before') : t('lab.sketch')}</span>
             </div>
+            {createOn && <button className="btn sm" data-testid="style-reference" onClick={()=>setStudy(true)}>{t('flow.reference')}</button>}
+            {study && <ReferenceStudy scope={JSON.stringify([item,clip])} close={()=>setStudy(false)} onUse={(recipe,median)=>{
+              setPace(median);
+              choose({ recipe, dense: median < 2.5 });
+              reset();
+            }} />}
+            {pace != null && <button className="btn sm" onClick={()=>{setPace(undefined);reset();}}>
+              {t('flow.reference')} · {pace.toFixed(2)}s ×
+            </button>}
             <div className="style-choices">
               {styles.map((s) => (
                 <button

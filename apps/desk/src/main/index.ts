@@ -218,7 +218,12 @@ function createEnv(): Record<string, string> {
 }
 
 function engineEnv(bundled: boolean) {
-  if (!bundled || !runtime) return { env: { ...assets.env(), ...createEnv(), ...editionEnv() } };
+  if (!bundled || !runtime) {
+    // A source build with the example persona must not translate English recordings into Chinese.
+    const env: Record<string, string> = { ...assets.env(), ...createEnv(), ...editionEnv() };
+    if (!settings.get().personaPath && !process.env.VSTUDIO_ASR_LANGUAGE?.trim()) env.VSTUDIO_ASR_LANGUAGE = 'auto';
+    return { env };
+  }
   const r = runtimeEnv(runtime);
   return {
     ...r,

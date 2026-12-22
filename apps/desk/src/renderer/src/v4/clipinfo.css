@@ -82,3 +82,14 @@
 .ci-nospeech { display: flex; flex-direction: column; gap: 8px; }
 .ci-nospeech .ci-text { height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-14); outline: none; }
 .ci-nospeech .ci-text:focus { border-color: var(--accent-line); }
+
+.flow-cover { gap: 12px; max-height: 72vh; overflow: auto; }
+.flow-cover .row { flex-wrap: wrap; gap: 8px; }
+.flow-cover .inp { min-width: 0; flex: 1 1 125px; }
+.flow-cover img { align-self: center; max-width: 100%; border-radius: 8px; }
+.flow-cover p { line-height: 1.45; margin: 0; }
+.flow-cover [aria-pressed=true] { outline: 2px solid var(--accent); }
+.flow-slots { font-size: var(--fs-14); color: var(--text-muted); padding: 7px 0; }
+.flow-slots summary { cursor: pointer; }
+.flow-slots label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.flow-slots input { flex: 1; min-width: 195px; }

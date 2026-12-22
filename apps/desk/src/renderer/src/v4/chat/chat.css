@@ -252,3 +252,8 @@
 .ep-log .ep-wait { display: block; color: var(--lp-dim); }
 .ep-ft { display: flex; gap: 4px; }
 .ep.bad .ep-hd b { color: var(--danger); }
+
+/* Small labels and timecodes need normal-text contrast on the light canvas. */
+[data-theme="notebook-light"] .ce :is(.ce-top .meta, .pl .ctl .tc .z, .pl .ctl .tc .of, .ci-lbl, .im-row > .muted) {
+  --text-faint: var(--text-muted);
+}

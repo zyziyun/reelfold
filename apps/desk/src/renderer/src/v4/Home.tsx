@@ -1,3 +1,4 @@
+import { ReferenceButton } from './ReferenceStudy';
 import { FirstCut } from './FirstCut';
 // Home (ux/home-redesign A1-A6, ux/autopilot A1): say what to make, then what needs doing next, in that order.
 //   start from - four starts under the composer (talking head, long recording to clips, vlog, promo / product) that
@@ -362,6 +363,7 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
               )}
               <PlatformChip value={platforms} onChange={savePlatforms} saved={savedPf} onMakeDefault={makeDefault} />
               <ManyToggle on={many} onChange={setMany} />
+              {createOn && <ReferenceButton update={setPrompt} />}
               <span className="sp" />
               <button className={`btn lg ux-make ${ready ? 'primary' : ''}`} disabled={busy || !ready || !!waitDl} onClick={() => void submit()} data-testid="make-plan">
                 <Sparkles className="ico" />

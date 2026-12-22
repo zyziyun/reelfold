@@ -90,11 +90,11 @@ describe('saved sizes', () => {
 });
 
 describe('window-relative defaults (UX judge r2)', () => {
-  it('the player column: max(380, 32 % of the page body), up to 900', () => {
+  it('the player column: max(380, 65 % of the page body), up to 900', () => {
     const p = PANES['studio.player'];
     expect(defaultSize(p)).toBe(380);
-    expect(defaultSize(p, 1000)).toBe(380);
-    expect(defaultSize(p, 1484)).toBe(475);
+    expect(defaultSize(p, 1000)).toBe(650);
+    expect(defaultSize(p, 1484)).toBe(965);
     expect(clampSize(defaultSize(p, 3500), p)).toBe(900);
     expect(defaultSize(PANES['studio.list'], 2000)).toBe(300); // no share: its fixed default
   });

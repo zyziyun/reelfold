@@ -546,6 +546,10 @@ def test_compare_render_does_not_apply(tmp_path, synth):
     t = r["targets"][0]
     assert r["compare"] and t["compare"] and t["file"].endswith("primary.compare.mp4") and os.path.exists(t["file"])
     assert t["duration"] < synth["dur"] * 0.8
+    trial = R.render(w, oid, with_ops=[dict(op="cover", t=.4, style="band", text="Opening")])
+    cover = trial["targets"][0]["cover"]
+    assert cover.endswith(".compare.cover.jpg") and os.path.exists(cover)
+    assert not os.path.exists(cover.replace(".compare.cover.jpg", ".cover.jpg"))
     s = O.show(w, oid)
     assert s["history"]["undo"] == 0 and s["state"]["speed"] == 1.0 and s["renders"] == []
     with pytest.raises(O.OutputError) as ei:
@@ -1082,3 +1086,43 @@ def test_final_cover_is_exactly_one_frame(tmp_path):
         assert np.mean(second) < 2 and np.max(first) > 100
     finally:
         cap.release()
+
+
+def test_shot_camera_keeps_subject_still_and_covers_corners():
+    import numpy as np
+    frame = np.full((80, 120, 3), 50, dtype=np.uint8)
+    frame[30:34, 75:79] = 255
+    def camera(x, mode):
+        return FX.PunchIn(dict(params=dict(scale=1.5, x=x, y=.4, hold=mode)), 120, 80)
+    cam = camera(.64, "frame")
+    for t in (0, .5, .999):
+        result = cam.draw(frame.copy(), t, 1)
+        assert result[40, 60].min() > 200
+        assert result.min() >= 50
+    assert camera(1, "frame").draw(frame.copy(), .5, 1).min() >= 50
+    assert camera(.64, "return").factor(0, 1) == 1
+    assert camera(.64, "stay").factor(1, 1) == 1.5
+
+
+@media
+def test_fixed_shot_is_framed_once_on_vertical_export(tmp_path, synth, monkeypatch):
+    samples, _, duration = H.synth_speech(WORDS)
+    wide = H.make_video(str(tmp_path / "wide.mp4"), samples, 48000, duration, size="640x360")
+    w, oid = _work(tmp_path, dict(synth, video=wide))
+    O.edit(w, oid, [dict(op="effect_add", effect="punch-in", start=.5, end=1.5,
+                         params=dict(x=.8, y=.35, scale=1.2, hold="frame")),
+                    dict(op="export_add", target="9:16")])
+    plans = {}
+    original = R.plan
+
+    def record(rec, doc, st, tg, quality, *args, **kw):
+        p = original(rec, doc, st, tg, quality, *args, **kw)
+        plans[tg["target"]] = p
+        return p
+
+    monkeypatch.setattr(R, "plan", record)
+    rendered = R.render(w, oid, quality="preview", targets="all")
+    assert len(rendered["targets"]) == 2
+    assert plans[O.target_key("9:16")]["canvas"]["focus_windows"] == [[.5, 1.5, .8, .35, 1.2]]
+    assert not plans[O.target_key("9:16")]["final"]["visual"]["layers"]
+    assert plans["primary"]["final"]["visual"]["layers"][0]["effect"] == "punch-in"

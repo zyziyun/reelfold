@@ -174,6 +174,14 @@ def plan(rec, doc, st, tg, quality, watermark=None):
         canvas.update(op="sources", pieces=pieces["pieces"], fps=pieces["fps"])
     if splice:
         canvas["splice"] = splice["key"]
+    # Frame on the original pixels so a portrait export can recover a subject
+    # outside the automatic crop. Respect explicit full-frame and overlay safeguards.
+    if canvas["op"] == "reframe" and not (pieces or source_stage or canvas.get("mode")):
+        windows = [[e["start"], e["end"], e["params"].get("x", .5), e["params"].get("y", .38),
+                    e["params"].get("scale", 1.14)] for e in st["effects"]
+                   if e["effect"] == "punch-in" and e["params"].get("hold") == "frame"]
+        if windows:
+            canvas["focus_windows"] = windows
     # no canvas work: the key is the source alone, so targets sharing it share the timeline / audio stages
     canvas["key"] = sha1_json((["canvas", src, sig, splice["key"]] if splice else ["canvas", src, sig])
                               if canvas["op"] == "none" else ["canvas", canvas, quality], 16)
@@ -253,6 +261,9 @@ def plan(rec, doc, st, tg, quality, watermark=None):
     audio["op"] = "none" if not (info["has_audio"] or sfx or music or vos) else "mix"
     audio["key"] = sha1_json(["audio", timeline["key"], audio], 16)
     vis = visual_spec(rec, st, tl, tg, band)
+    if canvas.get("focus_windows"):
+        vis["layers"] = [e for e in vis["layers"]
+                         if not (e["effect"] == "punch-in" and e["params"].get("hold") == "frame")]
     # The pipeline subtitle switch also controls generated narration subtitles.
     # Imported files have no source-caption switch; their narration keeps its own setting.
     captions_visible = rec["mode"] != "pipeline" or st["captions"]["enabled"] is not False
@@ -701,6 +712,7 @@ def run_canvas(spec, out, quality, safe):
     from vstudio import reframe as R
     pl = R.plan(spec["src"], spec["w"], spec["h"], mode=spec.get("mode") or "face", safe=tuple(safe),
                 fallback=spec.get("fallback") or "pad-blur")
+    pl = R.frame_shots(pl, spec.get("focus_windows") or [])
     pl = R.preserve_regions(pl, spec.get("source_regions") or [])
     R.render(spec["src"], out, pl, encode_args=_enc("inter", quality))
     return out
@@ -1590,8 +1602,10 @@ def render(d, output, quality="preview", targets=None, on_event=None, with_ops=N
             dst = os.path.join(rdir, f"{name}.{'compare' if compare else quality}.mp4")
             _link(fpath, dst)
             cdst = None
-            if cpath and not compare:
-                cdst = os.path.join(rdir, f"{name}.cover.jpg")
+            if cpath:
+                # A trial must never replace the cover used for a saved post.
+                suffix = ".compare.cover.jpg" if compare else ".cover.jpg"
+                cdst = os.path.join(rdir, name + suffix)
                 _link(cpath, cdst)
             info = _media().probe(dst)
             if rec["mode"] == "flattened" and tg["target"] != "primary" and tg["layout"] == "auto":

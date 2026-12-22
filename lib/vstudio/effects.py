@@ -500,7 +500,7 @@ _add("photo-transitions", "12 photo transitions", "transitions", "Per-frame tran
      {PIL: [PS + "transitions.py:transition", PS + "transitions.py:TRD"]}, "`photostory/transitions.py:transition(C, P, N, p, kind)`; durations `TRD`",
      [("trd", "TRD[kind] (0.32-0.7 s)", "whip shortest, leak longest")], "Photo stories", "med", "0.32-0.7 s", "vary; <= 2 styled per minute",
      ["Needs a Ctx; for library use prefer xfade.blend"], "no", "`xfade.blend(name, P, N, p)` (no Ctx) or the photo-story function",
-     ["fade", "push", "whip", "flash", "zoom", "iris", "leak", "ink", "blinds", "tear", "slideup", "cut"])
+     ["fade", "push", "whip", "flash", "zoom", "iris", "leak", "ink", "blinds", "tear", "paper-rise", "split-reveal", "film-strips", "slideup", "cut"])
 _add("xfade-bridge", "Cross-engine transitions (bridge)", "transitions",
      "One transition name in all three engines: HF GSAP, ffmpeg xfade (built-in or custom expr), PIL per-frame", [HF, FF, PIL],
      {HF: ["vstudio.xfade:hf_transitions"], FF: ["vstudio.xfade:ffmpeg_transition", "vstudio.xfade:ffmpeg_expr"],
@@ -511,7 +511,7 @@ _add("xfade-bridge", "Cross-engine transitions (bridge)", "transitions",
      "same as the source effect", ["Custom ffmpeg exprs are slow (1-2.5 s per 1080p frame)", "Custom exprs assume 8-bit YUV"],
      "tests/test_effects.py", '`cut.xfade_assemble(pieces, transition=xfade.ffmpeg_transition("iris"))`',
      ["blur", "fade", "push", "vpush", "iris", "zoom", "focus", "blocks", "chroma", "flip", "zoomout", "whip", "flash",
-      "fadeblack", "light-leak", "ink", "blinds", "tear", "slideup", "cut", "wipe", "dissolve", "pixelize", "radial"])
+      "fadeblack", "light-leak", "ink", "blinds", "tear", "paper-rise", "split-reveal", "film-strips", "slideup", "cut", "wipe", "dissolve", "pixelize", "radial"])
 _add("light-leak", "Light-leak transition", "transitions", "Cross-dissolve under a warm film light leak", [HF, FF, PIL],
      {HF: ["vstudio.xfade:hf_transitions"], FF: ["vstudio.xfade:ffmpeg_transition"], PIL: ["vstudio.xfade:blend", PS + "looks.py:make_leak"]},
      '`xfade.blend("light-leak", ...)`, `xfade.ffmpeg_transition("light-leak")`, `xfade.hf_transitions([("light-leak", ...)])`',

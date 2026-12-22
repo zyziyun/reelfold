@@ -58,3 +58,10 @@ test('distinct render layers, selected inserts win over styling and never overla
     ).toBe(false);
   }
 });
+
+test('measured reference pace affects camera positions and can be reset', () => {
+  const rhythm = (pace?:number) => planStyle(doc,styles[5],false,'',[],pace).map(x => x.start);
+  expect(rhythm(5)[1]-rhythm(5)[0]).toBeCloseTo(10);
+  expect(rhythm(5).length).toBeGreaterThan(rhythm().length);
+  expect(rhythm(NaN)).toEqual(rhythm());
+});

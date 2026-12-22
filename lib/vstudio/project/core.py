@@ -1100,6 +1100,8 @@ def _preview_paths(m, job, stage, row, pv, state_dir):
             return []
         import glob as G
         cands = sorted(G.glob(p)) if any(ch in p for ch in "*?[") else [p]
+    # Manifest templates use forward slashes; normalize glob results for Windows callers.
+    cands = [os.path.normpath(c) if isinstance(c, str) else c for c in cands]
     if pv.get("current_run"):
         paths = [c for c in cands if isinstance(c, str) and os.path.isfile(c)]
         started = row.get("started")

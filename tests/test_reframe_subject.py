@@ -226,3 +226,60 @@ def test_face_mode_falling_back_to_subject_takes_subject_options(clips):
     pl = R.plan(clips["two"], 180, 320, mode="face", fallback="subject", detector=lambda fr: [],
                 analyzer=S.Analyzer(person=False), shot_pad=False)
     assert all(s["kind"] != "pad-blur" for s in pl.get("shots") or [])
+
+
+def test_stable_compact_detail_wins_over_a_broad_bank():
+    # A textured shoreline wins by total column weight. A small bright subject is stable in the middle.
+    m = np.ones((90, 160), dtype=np.float32)
+    m[:, :44] = 1.45
+    m[43:48, 81:86] = 6
+    path, _ = R._window_path([m.sum(0)] * 10, 51, .8, .05)
+    assert path[0] == 0
+    x = R._central_detail(m)
+    assert x == 83
+    assert R._protect_detail(path, [x] * 8 + [None] * 2, 51, 160) == 58
+    assert R._central_detail(m * 0) is None
+    assert R._protect_detail(path, [x] + [None] * 9, 51, 160) is None
+    assert R._protect_detail(path, [75, 91] * 5, 51, 160) is None
+    assert R._protect_detail(np.arange(10), [x] * 10, 51, 160) is None
+    assert R._protect_detail(np.full(10, 109), [x] * 10, 51, 160) == 58
+
+
+def test_edge_lock_recovery_keeps_central_detail_but_defers_to_face():
+    class Bank:
+        grid_w = 160
+
+        def reset(self):
+            pass
+
+        def __call__(self, frame):
+            m = np.ones((90, self.grid_w), dtype=np.float32)
+            m[:, :44] = 1.45
+            m[43:48, 81:86] = 6
+            return dict(map=m, motion=0., gm=(0., 0.))
+
+    frames = [np.zeros((H, W, 3), dtype=np.uint8)] * 60
+    options = dict(mode="subject", frames=frames, fps=30, analyzer=Bank())
+    plan = R.plan(None, 180, 320, detector=lambda fr: [], **options)
+    assert all(x <= 81 * 4 and x + w >= 86 * 4 for x, _, w, _ in plan["rects"])
+    face = R.plan(None, 180, 320, detector=lambda fr: [(32, 120, 96, 190)], **options)
+    assert all(x <= 64 < x + w < 324 for x, _, w, _ in face["rects"])
+
+
+def test_manual_shot_framing_preserves_other_shots():
+    auto = dict(src_w=W, src_h=H, target=[180, 320], mode_used="center", fixed=[219, 0, 202, 360],
+                start=0, fps=FPS, n_frames=90)
+    source = np.zeros((H, W, 3), dtype=np.uint8)
+    source[130:230, 460:560] = 255
+    result = R.frame_shots(auto, [[1, 2, .8, .5, 1.2]])
+    render = R.frame_fn(result)
+    for i in (0, 29, 60, 89):
+        assert R.rect_at(result, i) == auto["fixed"]
+        assert not render(i, source).any()
+    for i in (30, 40, 59):
+        assert render(i, source)[160, 90, 0] == 255
+    assert "rects" not in auto
+    mixed = R.frame_shots(dict(auto, mode_used="pad-blur"), [[1, 2, 1, 1, 1.1]])
+    assert R.rect_at(mixed, 29) is None and R.rect_at(mixed, 60) is None
+    x, y, w, h = R.rect_at(mixed, 30)
+    assert x+w == pytest.approx(W) and y+h == pytest.approx(H)

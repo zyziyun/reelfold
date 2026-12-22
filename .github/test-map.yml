@@ -58,6 +58,8 @@ e2e_real_smoke:
 e2e:
   lib/vstudio/source_identity.py: [draftReview.spec.ts]
   lib/vstudio/audio_joins.py: [inboxReal.spec.ts]
+  apps/desk/src/renderer/src/v4/ReferenceStudy.tsx: [studioReal.spec.ts]
+  apps/desk/src/renderer/src/lib/reference.ts: [studioReal.spec.ts]
   apps/desk/src/renderer/src/v4/FacePick.tsx: [clipInfo.spec.ts]
   apps/desk/src/renderer/src/v4/TakeReview.tsx: [takeReview.spec.ts]
   apps/desk/src/renderer/src/i18n/locales/takeReview.ts: [takeReview.spec.ts]

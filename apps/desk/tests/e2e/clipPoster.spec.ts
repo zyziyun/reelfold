@@ -120,7 +120,19 @@ test('paused at its start the clip page player shows the cover; a cover picked s
   await player.getByTestId('player-play').click();
   await page.keyboard.press('Home');
   await expect(poster).toBeVisible();
+  // Before the cover edit these are the original paired deliverables.
+  const compare = page.getByTestId('flow-compare');
+  await compare.click();
+  const companion = page.getByTestId('player-companion');
+  await expect(companion).toBeVisible();
+  await video.evaluate((el:HTMLVideoElement) => { el.pause(); el.currentTime = 1.25; });
+  await expect.poll(() => companion.evaluate((el:HTMLVideoElement) =>
+    el.paused && el.muted && !el.seeking && Math.abs(el.currentTime - 1.25) < 0.05
+  )).toBe(true);
+  await compare.click();
+  await expect(companion).toHaveCount(0);
   // a cover picked mid-clip: at once the player is at its start showing that frame with the title on it
+  await page.getByTestId('flow-delivery').click();
   const covers = page.getByTestId('ci-cover');
   await expect(covers.first()).toBeVisible({ timeout: 30000 });
   await video.evaluate((v: HTMLVideoElement) => (v.currentTime = Math.min(2, v.duration / 2)));
@@ -142,6 +154,7 @@ test('paused at its start the clip page player shows the cover; a cover picked s
   await expect.poll(() => poster.locator('img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
   expect(await brightness()).toBeGreaterThan(25);
   await shot('C3-cover-rendered');
+  await page.getByTestId('flow-delivery').click();
   // A fresh audio/visual edit keeps playing after the comparison closes, in Transcript and on reopening.
   // Previously Transcript forced the original file even without cuts/trim/speed, hiding the new narration.
   await page.getByTestId('tab-transcript').click();
@@ -185,6 +198,7 @@ const WANT: Record<string, number> = { '16:9': 16 / 9, '9:16': 9 / 16, '3:4': 3 
 
 test('the Versions switcher plays each version at once (never a render); each platform shows the version it posts', async () => {
   test.setTimeout(120000);
+  if (!(await page.getByTestId('ci-versions-mine').isVisible())) await page.getByTestId('flow-delivery').click();
   const detail = page.getByTestId('ci-version-detail');
   const req = watchRequests();
   const play = async (a: string) => {
@@ -202,6 +216,8 @@ test('the Versions switcher plays each version at once (never a render); each pl
   await expect(page.locator('[data-testid=ci-pf][data-pf=tiktok] [data-testid=ci-pf-version]')).toHaveText('9:16');
   await shot('C5-version-9x16');
   srcs.push(await play('16:9'));
+  // Primary has a fresh edit now. Comparing it with an old portrait file is misleading.
+  await expect(page.getByTestId('flow-compare')).toHaveCount(0);
   await expect(detail.locator('[data-testid=ci-version-pf][data-pf=tiktok]')).toHaveCount(0);
   expect(new Set(srcs).size).toBe(2);
   req.stop();
@@ -210,6 +226,7 @@ test('the Versions switcher plays each version at once (never a render); each pl
 
 test('a goal video made in two languages: the 中文 cut\'s versions play here too, grouped by language', async () => {
   test.setTimeout(120000);
+  if (!(await page.getByTestId('ci-versions-mine').isVisible())) await page.getByTestId('flow-delivery').click();
   const mine = page.getByTestId('ci-versions-mine');
   const zh = page.locator('[data-testid=ci-versions-other][data-lang=zh]');
   await expect(zh).toBeVisible({ timeout: 30000 });
@@ -248,6 +265,7 @@ test('new canvas offers a remake draft or cover-only adaptation instead of paddi
   await hash(`#/p/${done}/clip/main`);
   await expect(page.getByTestId('editor')).toBeVisible({ timeout: 30000 });
   const req = watchRequests();
+  if (!(await page.getByTestId('ci-versions-mine').isVisible())) await page.getByTestId('flow-delivery').click();
   const mine = page.getByTestId('ci-versions-mine');
   const add = mine.getByTestId('ci-version-3:4');
   await expect(add).toHaveAttribute('data-made', '0');

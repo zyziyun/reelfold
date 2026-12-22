@@ -172,6 +172,7 @@ test('a clip opens as one page: title, player, cover, captions, versions, transc
   await expect(page.getByTestId('studio-where')).toContainText('fuye');
   // where it lives: its row in the list by the exact project id, never the old per-project page
   await expect(page.getByTestId('studio-details')).toHaveAttribute('href', `#/studio?f=all&sel=${fuyeId}`);
+  await page.getByTestId('flow-style').locator('summary').click();
   await page.getByTestId('style-open').click();
   const dialog = page.locator('.style-dialog');
   await expect(dialog.locator('.style-choices button')).toHaveCount(6);
@@ -179,10 +180,13 @@ test('a clip opens as one page: title, player, cover, captions, versions, transc
   await dialog.locator('.lab-line input').first().uncheck();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
+  await expect(page.getByTestId('ci-covers')).toBeHidden();
+  await page.getByTestId('flow-delivery').click();
   await expect(page.getByTestId('ci-covers')).toBeVisible();
   await expect(page.getByTestId('ci-versions')).toBeVisible();
   await expect(page.locator('[data-testid=transcript-body] .w').first()).toHaveText('你在');
   await expect(page.getByTestId('ci-schedule')).toBeVisible();
+  await page.getByTestId('flow-delivery').click();
   await expect(page.getByTestId('studio-ai-input')).toBeVisible();
   await expect(page.getByTestId('chat-panel')).toBeHidden(); // the conversation opens from the bar
   await expect(page.getByTestId('studio-question')).toBeVisible(); // its question sits on the page
@@ -333,6 +337,7 @@ test('Schedule with no platform on opens the platform picker in place; picking o
   await page.reload();
   await hash(`#/studio/${fuyeId}/${encodeURIComponent('B_自媒体')}`);
   await expect(page.getByTestId('editor')).toHaveAttribute('data-layout', 'studio', { timeout: 30000 });
+  await page.getByTestId('flow-delivery').click();
   const btn = page.getByTestId('studio-schedule');
   await expect(btn).toBeEnabled({ timeout: 15000 });
   // every platform turned off in the post section under the words (the dead end the judge hit)

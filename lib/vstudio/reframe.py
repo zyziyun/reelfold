@@ -358,6 +358,34 @@ def _small_frames(src, start, dur, aw, ah, frames=None, region=None, hdr_vf=""):
         p.wait()
 
 
+def _central_detail(mp):
+    """Find a compact central feature that a broad, textured background can outvote in column sums."""
+    import cv2
+    m = np.asarray(mp, dtype=np.float32)
+    h, w = m.shape
+    if min(h, w) < 8:
+        return None
+    # Local contrast, independent of the grid resolution and the map's overall strength.
+    detail = cv2.GaussianBlur(m, (0, 0), w / 120) - cv2.GaussianBlur(m, (0, 0), w / 27)
+    mid = detail[h // 4:h - h // 4, 2 * w // 5:3 * w // 5]
+    if mid.max() <= max(1.5 * m.mean(), .75 * detail.max()):
+        return None
+    return int(mid.argmax() % mid.shape[1]) + 2 * w // 5
+
+
+def _protect_detail(path, peaks, k, width):
+    """Only reconsider a stationary edge crop. Moving shots and brief flashes keep the original path."""
+    if len(peaks) < 4 or np.ptp(path) or path[0] not in (0, width - k):
+        return None
+    seen = [p for p in peaks if p is not None]
+    if len(seen) < .7 * len(peaks):
+        return None
+    x = int(np.median(seen))
+    if path[0] <= x < path[0] + k or sum(abs(p - x) <= .08 * k for p in seen) < .7 * len(peaks):
+        return None
+    return max(0, min(width - k, x - k // 2))
+
+
 def _scan_subject(src, start, dur, fps, sw, sh, o, det, an, frames=None, region=None, hdr_vf="", hint_frames=()):
     """One analysis pass: thumbnail differences (cuts) + per-sample interest columns / rows and faces (source px)."""
     import cv2
@@ -389,7 +417,7 @@ def _scan_subject(src, start, dur, fps, sw, sh, o, det, an, frames=None, region=
                     if x1 - x0 >= o["face_min"] * sw:
                         faces.append((x0, y0, x1, y1, b[4] if len(b) > 4 else None))
             samples[i] = dict(col=mp.sum(0).astype(np.float64), row=mp.sum(1).astype(np.float64), faces=faces,
-                              motion=m["motion"], gm=m["gm"])
+                              motion=m["motion"], gm=m["gm"], detail=_central_detail(mp))
             force = False
         i += 1
     return i, diffs, samples
@@ -491,6 +519,13 @@ def _plan_subject(src, tw, th, safe, caption, start, dur, sw, sh, fps, o, det, a
             path, share = _window_path(cols, k, o["move_cost"], o["center_bias"])
             split = _split(cols, path, k, o)
             flat = float(np.mean(share)) < 1.5 * k / G
+            # Preserve the existing face, split-subject and panorama decisions. A weak edge
+            # lock can otherwise cut out a persistent, compact subject against open water.
+            if flat and split < o["split_share"] and sw / cw <= o["panorama"]:
+                keep = _protect_detail(path, [samples[i]["detail"] for i in ids], k, G)
+                if keep is not None:
+                    path[:] = keep
+                    why = "stable central detail outside weak edge crop"
             if not o.get("shot_pad", True):
                 split, flat = 0.0, False                     # premium: crop the strongest interest, no blurred fill
             if split >= o["split_share"]:
@@ -498,7 +533,7 @@ def _plan_subject(src, tw, th, safe, caption, start, dur, sw, sh, fps, o, det, a
             elif sw / cw > o["panorama"] and flat:
                 kind, why = "pad-blur", f"a panorama ({sw / sh:.1f}:1) with nothing standing out"
             else:
-                why = f"interest share {float(np.mean(share)):.2f} (whole-frame average {k / G:.2f})"
+                why = why or f"interest share {float(np.mean(share)):.2f} (whole-frame average {k / G:.2f})"
                 for i, p in zip(ids, path):
                     tx[i - a] = _place((p + k / 2) / G * sw, cw, sw, safe_cx, s)
                 if ch < sh - 1:
@@ -710,6 +745,29 @@ def rect_at(pl, i):
     if rects is None:
         return pl.get("fixed")
     return rects[min(i, len(rects) - 1)] if rects else None
+
+
+def frame_shots(pl, windows):
+    """Override only manually framed intervals on the source clock, before timeline cuts."""
+    if not windows or pl.get("region") or pl["mode_used"] == "letterbox":
+        return pl
+    start, fps, n = pl.get("start") or 0, pl["fps"], pl["n_frames"]
+    sw, sh = pl["src_w"], pl["src_h"]
+    rects = [rect_at(pl, i) for i in range(n)]
+    changed = False
+    for a, b, x, y, zoom in windows:
+        if not (0 <= x <= 1 and 0 <= y <= 1 and zoom >= 1 and a < b):
+            raise ValueError("invalid camera interval")
+        cw, ch = crop_size(sw, sh, *pl["target"], zoom)
+        left = min(sw - cw, max(0, x * sw - cw / 2))
+        top = min(sh - ch, max(0, y * sh - ch / 2))
+        first = max(0, math.ceil((a - start) * fps - 1e-7))
+        last = min(n, math.ceil((b - start) * fps - 1e-7))
+        if last > first:
+            rects[first:last] = [[left, top, cw, ch] for _ in range(last - first)]
+            changed = True
+    # Mixed fixed, tracked and padded frames are supported by frame_fn.
+    return dict(pl, mode_used="manual", rects=rects) if changed else pl
 
 
 def preserve_regions(pl, regions):

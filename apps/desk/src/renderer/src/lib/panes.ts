@@ -33,7 +33,7 @@ export const PANES = {
   /** the Studio's list of every video (left) */
   'studio.list': { def: 300, min: 232, max: 480, collapsible: true },
   /** the clip page's player / cover / captions / versions column */
-  'studio.player': { def: 380, min: 280, max: 900, share: 0.32 },
+  'studio.player': { def: 380, min: 280, max: 900, share: 0.65 },
   /** the AI conversation over the clip page's right side */
   'studio.ai': { def: 440, min: 320, max: 760 },
   /** the editor's clip info above the chat (its height) */
@@ -166,7 +166,7 @@ export function usePane(id: PaneId, room?: number, basis?: number) {
   const reset = useCallback(() => setSt({ size: spec.def, collapsed: false, chosen: false }), [spec.def]);
   // folding / opening is her choice (kept); the size stays what it showed
   const toggle = useCallback(() => setSt((o) => ({ size: o.chosen ? o.size : def, collapsed: !o.collapsed, chosen: true })), [def]);
-  return { spec, size: clampSize(size, spec, room), saved: size, collapsed: !!spec.collapsible && st.collapsed, set, reset, toggle };
+  return { spec, chosen: st.chosen, size: clampSize(size, spec, room), saved: size, collapsed: !!spec.collapsible && st.collapsed, set, reset, toggle };
 }
 
 /** an element's live size (ResizeObserver) */

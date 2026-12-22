@@ -1,3 +1,4 @@
+import { EXPORT_PLATFORMS } from '../../../shared/chatEdit';
 // A clip's info where the clip is (2026-10 review step 5): cover choices, caption style, versions, the copy per
 // platform and when it goes out - in the editor's inspector (layout B) and placed one by one on the Studio's clip page
 // (layout A). The copy and the schedule are the publish drawer's own component and calendar rows (PostCopy); cover
@@ -61,11 +62,78 @@ function Tile({ strip, at, w = 34 }: { strip: StripInfo; at: number; w?: number 
   );
 }
 
+type CoverOp = Extract<EditOp, {op: 'cover'}>;
+
+function CoverDesign({ doc, at, edit, close }: {doc: OutputDoc; at: number; edit: EditFn; close: () => void}) {
+  const {client} = useEngine();
+  const [text, setText] = useState(doc.cover_edit?.text ?? doc.title ?? '');
+  const [style, setStyle] = useState(doc.cover_edit?.style ?? 'card');
+  const [aspect, setAspect] = useState(doc.cover_edit?.aspect ?? '');
+  const [crop, setCrop] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{key:string; src:string}|null>(null);
+  const [error, setError] = useState('');
+  const op: CoverOp = {op:'cover', t:at, text, style:style as CoverOp['style'],
+    ...(aspect ? {aspect:aspect as CoverOp['aspect']} : {})};
+  const key = JSON.stringify([op, doc.steps, doc.files[0]?.v]);
+  const preview = async () => {
+    if (!client || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const r = await client.renderOutput(doc.item,doc.id,{quality:'preview',with_ops:[op]});
+      const file = r.targets[0]?.cover;
+      if (!file || !r.compare) throw Error(t('player.cantPlay'));
+      setResult({key, src:media(file,Date.now())});
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <Modal title={t('flow.design')} onClose={close}>
+    <div className="col flow-cover" data-testid="cover-design">
+      <label>{t('editor.coverTitle')} · {at.toFixed(2)}s
+        <input className="inp" data-testid="cover-title" value={text} onChange={e=>setText(e.target.value)} />
+      </label>
+      <div className="row">
+        <select className="inp" aria-label={t('flow.look')} data-testid="cover-treatment" value={style} onChange={e=>setStyle(e.target.value)}>
+          <option value="card">{t('flow.card')}</option>
+          <option value="band">{t('flow.band')}</option>
+          <option value="plain">{t('flow.plain')}</option>
+        </select>
+        <select className="inp" aria-label={t('flow.shape')} value={aspect} onChange={e=>setAspect(e.target.value)}>
+          <option value="">{t('flow.follow')}</option>
+          {['16:9','3:4','9:16'].map(a=><option key={a}>{a}</option>)}
+        </select>
+      </div>
+      <p>{t('flow.cropNote')}</p>
+      {result?.key === key && <>
+        <div className="row">
+          {['','3:4','1:1','9:16'].map(a=><button className="btn sm" key={a} aria-pressed={a === crop}
+            data-testid={'crop-'+a} onClick={()=>setCrop(a)}>{a || t('flow.whole')}</button>)}
+        </div>
+        <img alt={t('flow.design')} data-testid="cover-trial" src={result.src}
+          style={crop ? {aspectRatio:crop.replace(':','/'),height:'min(36vh,290px)',objectFit:'cover'} : {maxHeight:'36vh',objectFit:'contain'}} />
+      </>}
+      {error && <p role="alert">{error}</p>}
+      <div className="row">
+        <button className="btn" disabled={busy} data-testid="cover-preview" onClick={()=>void preview()}>{t(busy ? 'flow.testing':'flow.testFx')}</button>
+        <button className="btn primary" disabled={busy} data-testid="cover-save" onClick={async()=>{
+          setBusy(true);
+          try { if (await edit([op],true)) close(); } finally { setBusy(false); }
+        }}>{t('editor.coverSave')}</button>
+      </div>
+    </div>
+  </Modal>;
+}
+
 export function ClipCovers({ doc, strip, time, edit }: { doc: OutputDoc; strip: StripInfo | null; time: number; edit: EditFn }) {
+  const [design, setDesign] = useState<number|null>(null);
   if (doc.caps.cover === false) return null;
   const cur = doc.cover_edit?.t;
   const text = doc.cover_edit?.text ?? doc.title;
-  const pick = (at: number) => void edit([{ op: 'cover', t: Math.round(at * 100) / 100, text, style: 'card' } as EditOp], true);
+  const pick = (at: number) => void edit([{ op: 'cover', t: Math.round(at * 100) / 100, text, style: doc.cover_edit?.style ?? 'card', aspect: doc.cover_edit?.aspect } as EditOp], true);
   const times = coverTimes(doc.duration);
   return (
     <div className="ci-covers" data-testid="ci-covers">
@@ -84,6 +152,8 @@ export function ClipCovers({ doc, strip, time, edit }: { doc: OutputDoc; strip: 
       <button className="ci-cover here" onClick={() => pick(time)} data-tip={t('ci.coverHere')} aria-label={t('ci.coverHere')} data-testid="ci-cover-here">
         <Plus className="ico" />
       </button>
+      {doc.engine === 'real' && <button className="btn sm" data-testid="cover-open" onClick={()=>setDesign(cur ?? time)}>{t('flow.design')}</button>}
+      {design != null && <CoverDesign doc={doc} at={design} close={()=>setDesign(null)} edit={edit} />}
     </div>
   );
 }
@@ -570,8 +640,23 @@ export function useClipSchedule(item: string, clip: string, targets?: string[] |
   const rows: Row[] = useMemo(() => (g ? sortIds(g.on.map((p) => base(p.platform))).map((pf) => ({ pf, post: g.on.find((p) => base(p.platform) === pf)! })) : []), [g]);
   const [tab, setTab] = useState('');
   const fmtWhen = (d: string, hm: string) => fmtDate(`${d}T${hm}`, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
-  const when = pfs[0] ? fmtWhen(day, accounts.timeOf(pfs[0])) : '';
-  const scheduleNow = () => (pfs.length ? actions.add(pfs.map((pf) => ({ item, clip, platform: pf, at: `${day}T${accounts.timeOf(pf)}` }))) : Promise.resolve(undefined));
+  const [slots,setSlots] = useState<Record<string,string|undefined>>({});
+  const slotKey = (pf:string) => JSON.stringify([item,clip,pf]);
+  const slot = (pf:string) => slots[slotKey(pf)] ?? `${day}T${accounts.timeOf(pf)}`;
+  const move = (pf:string,value:string) => setSlots(prev => ({...prev,[slotKey(pf)]:value || undefined}));
+  const when = pfs[0] ? fmtWhen(slot(pfs[0]).slice(0,10), slot(pfs[0]).slice(11,16)) : '';
+  const invalidSlot = () => pfs.some(pf => {
+    const time = new Date(slot(pf));
+    return !(time.getTime() > Date.now()) || iso(time) !== slot(pf).slice(0,10) || time.getHours() !== Number(slot(pf).slice(11,13));
+  });
+  const scheduleNow = async () => {
+    if (!pfs.length) return;
+    if (invalidSlot()) {
+      ui.toast(t('flow.future'),{error:true});
+      return;
+    }
+    await actions.add(pfs.map(pf => ({item,clip,platform:pf,at:slot(pf)})));
+  };
   // Schedule from the platform picker: scheduled once the picked platforms are on (the next render)
   const [queued, setQueued] = useState(false);
   useEffect(() => {
@@ -597,7 +682,7 @@ export function useClipSchedule(item: string, clip: string, targets?: string[] |
       reload();
     }
   };
-  return { item, clip, loaded: !!data, g, rows, accounts, actions, off, setOff, pfs, when, scheduledWhen: g ? fmtWhen(g.day, g.time) : '', scheduleNow, choose, tab: rows.some((r) => r.pf === tab) ? tab : firstTab(rows), setTab, shorten, reload };
+  return { item, clip, loaded: !!data, g, rows, accounts, actions, off, setOff, pfs, when, slot, move, scheduledWhen: g ? fmtWhen(g.day, g.time) : '', scheduleNow, choose, tab: rows.some((r) => r.pf === tab) ? tab : firstTab(rows), setTab, shorten, reload };
 }
 export type ClipScheduleState = ReturnType<typeof useClipSchedule>;
 
@@ -616,8 +701,10 @@ export function ClipSchedule({ item, clip, compact = false }: { item: string; cl
 /** which version a platform chip posts (the clip page): its shape after the name */
 function PfVersion({ pf, files, selected }: { pf: string; files?: ClipFile[]; selected?: string | null }) {
   const a = files?.length ? (selected ? files.find(f => f.path === selected) : versionFor(pf, files))?.aspect : null;
+  const target = EXPORT_PLATFORMS.find(p => p.id === pf)?.aspect;
+  const difference = a && target && a !== target;
   return a && /^\d+:\d+$/.test(a) ? (
-    <span className="ci-pf-v" title={t('ci.pfVersion', { v: a })} data-testid="ci-pf-version">
+    <span className="ci-pf-v" data-mismatch={difference || undefined} title={difference ? t('flow.currentOnly',{actual:a,target}) : t('ci.pfVersion', { v: a })} data-testid="ci-pf-version">
       {a}
     </span>
   ) : null;
@@ -677,6 +764,14 @@ export function ClipScheduleView({ s, compact = false, files, button = true }: {
             );
           })}
         </div>
+        {pfs.length > 0 && <details className="flow-slots" data-testid="flow-slots">
+          <summary>{t('flow.times')} · {Intl.DateTimeFormat().resolvedOptions().timeZone}</summary>
+          {pfs.map(pf=><label key={pf}>
+            {platformName(pf)}
+            <input className="inp" type="datetime-local" value={s.slot(pf)}
+              data-testid={'flow-slot-'+pf} onChange={e=>s.move(pf,e.target.value)} />
+          </label>)}
+        </details>}
         {button && pfs.length > 0 && (
           <button className="btn ci-schedule-btn" onClick={() => void s.scheduleNow()} data-testid="ci-schedule-btn">
             <CalendarClock className="ico" />

@@ -317,6 +317,30 @@ def _p_tear(a, b, p, e, pk):
     return np.where(band, _rgb(PAPER, pk), out).astype(np.float32)
 
 
+def _p_paper_rise(a, b, p, e, pk):
+    # Row/column swap keeps the shadow and paper grain attached to the moving edge.
+    return _p_tear(a.transpose(1, 0, 2), b.transpose(1, 0, 2), p, e, pk).transpose(1, 0, 2)
+
+
+def _p_aperture(a, b, p, e, pk):
+    h, w = a.shape[:2]
+    x, y = _grid(h, w)
+    # A tilted opening from the centre, with narrow, warm leading edges.
+    d = .64 * e - .025 - np.abs(x / w - .5 + .17 * (y / h - .5))
+    return np.where((d < 0)[..., None], a,
+                    np.where((d < .006)[..., None], _rgb(PAPER, pk), b))
+
+
+def _p_strips(a, b, p, e, pk):
+    h, w = a.shape[:2]
+    x, y = _grid(h, w)
+    col = np.floor(x / w * 5)
+    progress = np.clip((p - .075 * col) / .7, 0, 1)
+    edge = .5 - .5 * np.cos(np.pi * progress)
+    pos = np.where(col % 2 == 0, y / h, 1 - y / h)
+    return np.where((pos < edge * 1.04 - .02)[..., None], b, a)
+
+
 def _p_slideup(a, b, p, e, pk):
     h = a.shape[0]
     off = int(round(h * (1 - e)))
@@ -429,6 +453,28 @@ def _x_ink():
          "+0.4*sin((X/W-Y/H)*23+0.7))+2)/4")
     m = f"clip(({_e}*1.3-{f})/0.09,0,1)"
     return f"A*(1-{m})+B*{m}"
+
+
+def _x_paper(up=False):
+    # Normalized coordinates keep all planes aligned. The grain is stationary
+    # across frames. Use a narrow warm rim and a soft shadow on the outgoing shot.
+    x, y = ("Y/H", "X/W") if up else ("X/W", "Y/H")
+    grain = f"(.014*sin(29*{y})+.006*sin(117*{y})+.004*sin(417*{y})+.003*sin(1051*{y}))"
+    d = f"({x}-1.08+1.25*{_e}-{grain})"
+    shadow = f"if(eq(PLANE,0),16+(A-16)*(1-.35*clip(1+{d}/.037,0,1)),A)"
+    return f"if(lt({d},0),{shadow},if(lt({d},.010),{_plane(*_yuv(PAPER))},B))"
+
+
+def _x_aperture():
+    d = f"(.64*{_e}-.025-abs(X/W-.5+.17*(Y/H-.5)))"
+    return f"if(lt({d},0),A,if(lt({d},.006),{_plane(*_yuv(PAPER))},B))"
+
+
+def _x_strips():
+    col = "floor(X/W*5)"
+    pos = f"if(mod({col},2),1-Y/H,Y/H)"
+    edge = _ez(f"({_q}-.075*{col})/.7")
+    return f"if(lt({pos},1.04*{edge}-.02),B,A)"
 
 
 def _x_blinds(n=9):
@@ -578,7 +624,16 @@ SPECS = {
                  _ff(expr=_x_blinds)),
     "tear": _s("Torn-paper edge sweeps across with a paper band", 0.55, (_p_tear, "exact", ""),
                _hf("push", level="approx", gap="no torn edge"),
-               _ff("wipeleft", level="approx", gap="straight edge, no paper band or shadow")),
+               _ff(expr=_x_paper, level="near", gap="procedural grain and luma shadow")),
+    "paper-rise": _s("Torn paper rises from the bottom with a warm rim and a soft shadow", 0.74,
+                     (_p_paper_rise, "exact", ""), _hf("vpush", level="approx", gap="no paper texture"),
+                     _ff(expr=functools.partial(_x_paper, up=True), level="near", gap="procedural grain and luma shadow")),
+    "split-reveal": _s("A tilted slit opens from the centre with warm edges", 0.55,
+                       (_p_aperture, "exact", ""), _hf("iris", level="approx", gap="circular opening"),
+                       _ff(expr=_x_aperture)),
+    "film-strips": _s("Five staggered strips reveal the shot in alternating directions", 0.72,
+                      (_p_strips, "exact", ""), _hf("blocks", level="approx", gap="solid panels"),
+                      _ff(expr=_x_strips)),
     "slideup": _s("Incoming slides up over the dimming outgoing", 0.45, (_p_slideup, "exact", ""),
                   _hf("vpush", custom=True), _ff("coverup", level="near", gap="outgoing is not dimmed",
                                                   fallback="slideup"), aliases=("coverup",)),
