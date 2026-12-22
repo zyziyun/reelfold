@@ -46,7 +46,10 @@ test('a browser passage with sound drops into my materials and becomes a video w
     expect(await app.evaluate(async ({ app }) => { try { await app.getApplicationInfoForProtocol('https://'); return false; } catch { return true; } })).toBe(true);
     await page.route('https://www.youtube-nocookie.com/embed/**', (route) => route.fulfill({ contentType: 'text/html', body: '<p>Test player</p>' }));
     await page.evaluate((id) => { location.hash = `#/create/learning?id=${id}`; }, workspace.id);
-    await page.getByTestId('learning-browser-tools').click(); await page.getByTestId('learning-browser-capture').click();
+    // Use the native disclosure's keyboard activation so a late iframe paint cannot move the click target.
+    await page.getByTestId('learning-browser-tools').press('Enter');
+    await expect(page.getByTestId('learning-browser-capture')).toBeVisible();
+    await page.getByTestId('learning-browser-capture').click();
     await expect.poll(() => app.evaluate(() => (globalThis as unknown as { captureUrl: string }).captureUrl)).toMatch(/^file:/);
     const captureUrl = await app.evaluate(() => (globalThis as unknown as { captureUrl: string }).captureUrl);
     expect(captureUrl.startsWith('file:')).toBe(true);
