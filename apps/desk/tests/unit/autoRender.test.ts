@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { editKey, RenderQueue, renderTargets, unrendered, upToDate, type RenderState } from '../../src/renderer/src/lib/autoRender';
+import { editKey, RenderQueue, renderTargets, staleTargets, unrendered, upToDate, type RenderState } from '../../src/renderer/src/lib/autoRender';
 
 function harness() {
   const timers: (() => void)[] = [];
@@ -152,4 +152,64 @@ it('reports the active stage, version number and real frame progress without mov
  h.q.event({job:'j1', event:'target-done', target:'primary'});
  h.q.event({job:'j1', event:'target-start', target:'xiaohongshu:vertical'});
  expect(h.last()).toMatchObject({targetIndex:2, targets:2});
+});
+
+
+it('updates only stale targets and preserves a fresh explicit export', () => {
+  expect(staleTargets({ exports: [{ target: 'tiktok:vertical' }], renders: [
+    { target: 'primary', file: 'clean.mp4', fresh: true, quality: 'final' },
+    { target: 'tiktok:vertical', file: 'old.mp4', fresh: false, quality: 'final' },
+  ] })).toEqual(['tiktok:vertical']);
+});
+
+it('a manual export blocks a pending background start and disposal cannot restart it', async () => {
+  const timers: (() => void)[] = [];
+  let enter!: () => void;
+  const reading = new Promise<void>(resolve => { enter = resolve; });
+  let exported = 0;
+  const q = new RenderQueue({
+    onState: () => {},
+    setTimer: fn => (timers.push(fn), timers.length as unknown as ReturnType<typeof setTimeout>),
+    clearTimer: () => {},
+    start: async allowed => { await reading; if (!allowed()) return null; exported++; return { job: 'auto', targets: 1 }; },
+  });
+  q.request(); timers.shift()!();
+  let finish!: () => void;
+  const held = q.hold(new Promise<void>(resolve => { finish = resolve; }));
+  enter(); await Promise.resolve(); await Promise.resolve();
+  expect(exported).toBe(0);
+  q.dispose(); finish(); await held;
+  expect(timers).toHaveLength(0);
+  expect(exported).toBe(0);
+});
+
+
+it('replays a waiting render after a Strict Mode effect remount', async () => {
+  const h = harness();
+  h.q.request(); h.q.dispose(); h.q.activate();
+  await h.fire();
+  expect(h.jobs()).toBe(1);
+});
+
+
+it('discards a stale background read even if the manual export finishes before that read returns', async () => {
+  const timers: (() => void)[] = [];
+  let read!: () => void;
+  const reading = new Promise<void>(resolve => { read = resolve; });
+  let fresh = false, exported = 0;
+  const q = new RenderQueue({
+    onState: () => {},
+    setTimer: fn => (timers.push(fn), timers.length as unknown as ReturnType<typeof setTimeout>),
+    clearTimer: () => {},
+    start: async allowed => { const wasFresh = fresh; await reading; if (!allowed() || wasFresh) return null; exported++; return { job: 'auto', targets: 1 }; },
+  });
+  q.request(); timers.shift()!();
+  await q.hold(Promise.resolve());
+  fresh = true; read();
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  expect(exported).toBe(0);
+  expect(timers).toHaveLength(1);
+  timers.shift()!();
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  expect(exported).toBe(0);
 });

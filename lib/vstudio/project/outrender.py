@@ -1366,7 +1366,7 @@ def render_status(rec, doc, st):
             r = (man.get("renders") or {}).get(f"{tg['target']}.{q}")
             if not r:
                 continue
-            key = plan(rec, doc, st, tg, q)["final"]["key"]
+            key = plan(rec, doc, st, tg, q, watermark=r.get("watermark_override"))["final"]["key"]
             out.append(dict(target=tg["target"], quality=q, file=r["file"], exists=os.path.exists(r["file"]),
                             cover=r.get("cover"), fresh=r.get("key") == key and os.path.exists(r["file"]), at=r.get("at"),
                             duration=r.get("duration"), key=r.get("key")))
@@ -1633,7 +1633,7 @@ def render(d, output, quality="preview", targets=None, on_event=None, with_ops=N
             man.setdefault("renders", {})[f"{tg['target']}.{quality}"] = dict(file=dst, cover=cdst, key=res["key"],
                                                                              at=OUT._stamp(), sidecars=sidecars, video_sig=OUT.file_sig(dst),
                                                                              duration=res["duration"],
-                                                                             steps=len(doc.d["steps"]))
+                                                                             steps=len(doc.d["steps"]), watermark_override=watermark)
             man["output"] = rec["id"]
             write_json(manifest_path(doc), man)
             emit(dict(event="target-done", **{k: v for k, v in res.items() if k != "stages"}))

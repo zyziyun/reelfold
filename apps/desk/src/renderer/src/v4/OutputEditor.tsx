@@ -1163,6 +1163,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
       onPreview={onPreview}
       onPrimary={setPrimary}
       flush={flushCuts}
+      holdRender={auto.hold}
       collapsed={studio ? false : split.collapsed}
       onToggle={studio ? () => setAi((a) => ({ ...a, open: false })) : split.toggleChat}
       lead={lowerTab === 'transcript' && words.length ? t('te.chatLead') : null}

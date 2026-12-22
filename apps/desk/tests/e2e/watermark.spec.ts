@@ -28,8 +28,7 @@ test.describe.configure({ mode: 'serial' });
 test.beforeAll(async () => {
   const fin = path.join(work, 'final');
   fs.mkdirSync(fin, { recursive: true });
-  // A static reference isolates the watermark from cross-build timestamp/seek rounding.
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `smptebars=size=${W}x${H}:rate=25:duration=2`, '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', path.join(fin, `${CLIP}.mp4`)]);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=size=${W}x${H}:rate=25:duration=2`, '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', path.join(fin, `${CLIP}.mp4`)]);
   app = await electron.launch({
     args: [path.resolve(import.meta.dirname, '../..')],
     env: { ...process.env, DESK_USER_DATA: path.join(tmp, 'profile'), VSTUDIO_HOME: vhome, DESK_HISTORY_WATCH: watch, DESK_STUDIO: '0', DESK_HIDE_WINDOW: '1', DESK_SHARED_CACHE: path.join(tmp, 'cache'), DESK_HF_HUB: '', DESK_SKIP_FIRST_RUN: '1', VITE_DEV_SERVER_URL: '' },
@@ -176,6 +175,8 @@ async function exportOnce(wm: boolean) {
 }
 
 test('Export: the final render carries the mark by default, and not when switched off', async () => {
+  const requests: { watermark?: boolean }[] = [];
+  page.on('request', request => { if (request.url().endsWith('/export') && request.method() === 'POST') requests.push(JSON.parse(request.postData() ?? '{}')); });
   let id = '';
   for (let i = 0; i < 60 && !id; i++) {
     const h = await api<{ items: { id: string; dir: string }[] }>('/api/history');
@@ -194,4 +195,10 @@ test('Export: the final render carries the mark by default, and not when switche
   await exportOnce(false);
   const off = diffQuarters(finalRender());
   expect(off.tl).toBeLessThan(4);
+  // Keep the choice after the background render's debounce, not just at the completion event.
+  await page.waitForTimeout(7000);
+  expect(diffQuarters(finalRender()).tl).toBeLessThan(4);
+  const manual = requests.findIndex(request => request.watermark === false);
+  expect(manual).toBeGreaterThanOrEqual(0);
+  expect(requests.slice(manual + 1)).toEqual([]);
 });

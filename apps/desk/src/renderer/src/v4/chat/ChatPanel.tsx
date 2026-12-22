@@ -76,6 +76,8 @@ interface Props {
   onShowInTranscript?: (t: number) => void;
   /** save what the transcript has not saved yet (Export renders the cuts made a moment ago); false = it could not */
   flush?: () => Promise<boolean>;
+  /** A manual export owns rendering until its job ends. */
+  holdRender?: <T>(work: Promise<T>) => Promise<T>;
   /** suggestions that act in the transcript without the model (fillers -> pending cuts), shown first */
   textSuggestions?: { id: string; icon: typeof Scissors; title: string; sub: string; run: () => void }[];
   /** the empty state's first line (the transcript is open: "select words and press Delete") */
@@ -134,6 +136,14 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
   const [busy, setBusy] = useState<string | null>(null);
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [runs, setRuns] = useState<Record<string, ExportRun>>({});
+  const exportWaits = useRef(new Map<string, () => void>());
+  useEffect(() => {
+    for (const [id, done] of exportWaits.current) if (runs[id] && runs[id].state !== 'running') done();
+  }, [runs]);
+  useEffect(() => {
+    const waits = exportWaits.current;
+    return () => { for (const done of waits.values()) done(); waits.clear(); };
+  }, [item, clip]);
   const [text, setText] = useState('');
   const [mi, setMi] = useState(0);
   const [hot, setHot] = useState<string | null>(null);
@@ -444,18 +454,26 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
       await client.updateChatTurn(item, clip, x.id, { status: 'applied' }).catch(() => undefined);
       return;
     }
-    try {
-      // the transcript's last deletes go into this export (saved now if the timer has not done it yet)
-      if (p.flush && !(await p.flush())) throw new Error(t('fs.cut.notSaved'));
-      if (add.length) await client.editOutput(item, clip, add.map((tg) => ({ op: 'export_add', target: tg, layout: 'auto' })), x.id);
-      else await client.updateChatTurn(item, clip, x.id, { status: 'applied' });
-      const j = await client.exportOutput(item, clip, rt, watermark);
-      void ledgerReady(client, item, clip, 'export');
-      setRuns((rs) => ({ ...rs, [x.id]: { ...rs[x.id], job: j.job } }));
-      p.reload();
-    } catch (e) {
-      setRuns((rs) => ({ ...rs, [x.id]: { ...rs[x.id], state: 'failed', error: errText(e) } }));
-    }
+    let done!: () => void;
+    const completed = new Promise<void>(resolve => { done = resolve; });
+    exportWaits.current.set(x.id, done);
+    const work = (async () => {
+      try {
+        // the transcript's last deletes go into this export (saved now if the timer has not done it yet)
+        if (p.flush && !(await p.flush())) throw new Error(t('fs.cut.notSaved'));
+        if (add.length) await client.editOutput(item, clip, add.map((tg) => ({ op: 'export_add', target: tg, layout: 'auto' })), x.id);
+        else await client.updateChatTurn(item, clip, x.id, { status: 'applied' });
+        const j = await client.exportOutput(item, clip, rt, watermark);
+        void ledgerReady(client, item, clip, 'export');
+        setRuns((rs) => ({ ...rs, [x.id]: { ...rs[x.id], job: j.job } }));
+        p.reload();
+        await completed;
+      } catch (e) {
+        setRuns((rs) => ({ ...rs, [x.id]: { ...rs[x.id], state: 'failed', error: errText(e) } }));
+      }
+    })();
+    try { await (p.holdRender ? p.holdRender(work) : work); }
+    finally { done(); exportWaits.current.delete(x.id); }
   };
   const replaceOps = (x: ChatTurn, idx: number[], next: EditOp[]) => {
     const l = opsOf(x);
