@@ -90,14 +90,14 @@ test('General applies at once and persists: theme, accent, tidy-up, experimental
   await expect.poll(async () => (await settings()).theme).toBe('notebook-light');
 });
 
-test('Theme: light by default, Match system follows the macOS appearance', async () => {
+test('Theme: light by default, Match system follows the native appearance', async () => {
   await hash('#/settings/general');
   await expect(page.getByTestId('theme-light')).toHaveAttribute('aria-checked', 'true');
   await page.getByTestId('theme-system').click();
   await expect.poll(async () => (await settings()).theme).toBe('system');
   await expect(page.locator('html')).toHaveAttribute('data-theme-pref', 'system');
   // Hidden windows throttle render ticks that dispatch media query changes.
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach(w => w.webContents.setBackgroundThrottling(false)));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach(w => { w.webContents.setBackgroundThrottling(false); w.showInactive(); }));
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'studio-dark');
   await page.emulateMedia({ colorScheme: 'light' });

@@ -58,7 +58,7 @@ test('a real voice recording retains failed disk writes and retries the same tak
     let fd: number | undefined;
     fs.openSync = ((...args: Parameters<typeof open>) => {
       const result = open(...args);
-      if (String(args[0]).endsWith('/mic.webm')) fd = result;
+      if (process.mainModule!.require('node:path').basename(String(args[0])) === 'mic.webm') fd = result;
       return result;
     }) as typeof open;
     fs.writeSync = ((...args: Parameters<typeof write>) => {

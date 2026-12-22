@@ -19,6 +19,8 @@ App releases are tagged `v*`; engine-only releases are tagged `engine-v*`.
 
 - Subject retention, speech-tail cleanup, source-build language detection and Windows evidence-path normalization.
 - Interface colours use the existing theme tokens; exported video styles retain their own palette.
+- FFmpeg 8 paired-stream rendering no longer stalls; Windows encoder failures keep the previous completed output and report the encoder error.
+- Returning from a clip reveals the project list again.
 
 
 ## [0.3.1] - 2026-12-19

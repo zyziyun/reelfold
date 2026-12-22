@@ -417,6 +417,20 @@ export function Studio({ id, clip }: { id?: string; clip?: string }) {
   // A direct cut opens in review. Browsing and explicit sidebar preferences win.
   const reviewEntry = useRef(!!clip);
   const folded = pane.chosen ? pane.collapsed : !!reviewEntry.current && !!clip && !composer;
+  // Returning to the browser must reveal its rows, even after a direct clip opened folded.
+  const browseList = useRef(() => {});
+  browseList.current = () => {
+    reviewEntry.current = false;
+    pane.set({ size: pane.size, collapsed: false });
+  };
+  useEffect(() => {
+    const on = (event: HashChangeEvent) => {
+      const hash = new URL(event.newURL).hash;
+      if (/^#\/(?:studio|inbox|projects)(?:\?|$)/.test(hash)) browseList.current();
+    };
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
   const toggleList = () => pane.set({ size: pane.size, collapsed: !folded });
   const togglePane = useRef(toggleList);
   togglePane.current = toggleList;
