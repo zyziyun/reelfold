@@ -114,12 +114,14 @@ jobs:
 
   e2e:
     name: e2e (${{ matrix.shard }})
-    needs: changes
+    needs: [changes, checks]
     if: needs.changes.outputs.run == 'true' && needs.changes.outputs.e2e != 'none'
     runs-on: macos-15
     timeout-minutes: 45 # a full-tier shard is a quarter of the suite (the Windows shards take 17 to 28 min)
     strategy:
       fail-fast: false
+      # Keep every ARM64 shard, but request one runner at a time when hosted capacity is constrained.
+      max-parallel: 1
       # {index, shard: "i/n", args: the spec files, or --shard=i/4 for the whole suite}, from select_tests.py
       matrix: ${{ fromJSON(needs.changes.outputs.e2e_matrix || '{"include":[{"index":0,"shard":"-","args":""}]}') }}
     defaults:
