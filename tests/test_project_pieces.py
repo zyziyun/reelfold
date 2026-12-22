@@ -148,3 +148,11 @@ def test_photo_story_exposes_only_current_flicker_evidence(tmp_path, state):
     assert evidence[0]['label']['en'] == 'Flicker review frames'
     assert evidence[0]['kind'] == 'images'
     assert not M.validate(p.manifest)
+
+
+def test_preview_paths_ignore_empty_entries(tmp_path):
+    from vstudio.project.core import _preview_paths
+    current = tmp_path / "review.jpg"
+    current.write_bytes(b"review")
+    paths = _preview_paths({}, {}, "render", {"out": {"files": ["", None, str(current)]}}, {}, str(tmp_path))
+    assert paths == [str(current)]
