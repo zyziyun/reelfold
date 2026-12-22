@@ -87,7 +87,7 @@ jobs:
     name: checks (lint, unit, engine, scripts)
     needs: changes
     if: needs.changes.outputs.run == 'true' && needs.changes.outputs.relevant != 'false'
-    runs-on: macos-15 # Apple silicon; macos-14 is retired (its jobs were cancelled before a runner picked them up)
+    runs-on: macos-26 # Standard Apple silicon image
     # Share ARM64 capacity with store validation; every check still runs.
     concurrency:
       group: reelfold-arm64-${{ github.ref }}
@@ -121,7 +121,7 @@ jobs:
     name: e2e (${{ matrix.shard }})
     needs: [changes, checks]
     if: needs.changes.outputs.run == 'true' && needs.changes.outputs.e2e != 'none'
-    runs-on: macos-15
+    runs-on: macos-26
     # Share ARM64 capacity with store validation; every check still runs.
     concurrency:
       group: reelfold-arm64-${{ github.ref }}
