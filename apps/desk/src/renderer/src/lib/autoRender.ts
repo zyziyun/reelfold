@@ -29,6 +29,12 @@ export function upToDate(d: Pick<OutputDoc, 'renders' | 'exports'>): boolean {
   return renderTargets(d).every((tg) => fresh.has(tg));
 }
 
+/** Preserve fresh exports, including an explicit watermark choice, when updating other versions. */
+export function staleTargets(d: Pick<OutputDoc, 'renders' | 'exports'>): string[] {
+  const fresh = new Set((d.renders ?? []).filter(r => r.fresh && (r.quality ?? 'final') === 'final').map(r => r.target));
+  return renderTargets(d).filter(target => !fresh.has(target));
+}
+
 /** A change was made after the clip's newest final render and never rendered (an AI change applied while she was
  * away from the editor - the 77 s voice-over ask): opening the clip renders it. Older edits that were rendered stay. */
 export function unrendered(d: Pick<OutputDoc, 'renders' | 'exports' | 'steps'>): boolean {
@@ -64,6 +70,8 @@ export class RenderQueue {
   private starting = false;
   private again = false;
   private held = 0;
+  private disposed = false;
+  private generation = 0;
   private n = 1;
   private done = new Set<string>();
   private cur = 0;
@@ -71,7 +79,7 @@ export class RenderQueue {
 
   constructor(
     private o: {
-      start: () => Promise<{ job: string; targets: number } | null>;
+      start: (allowed: () => boolean) => Promise<{ job: string; targets: number } | null>;
       onState: (s: RenderState) => void;
       delay?: number;
       setTimer?: (f: () => void, ms: number) => ReturnType<typeof setTimeout>;
@@ -92,6 +100,8 @@ export class RenderQueue {
    * then render only if they are not in that render (the start step finds the clip up to date and does nothing). */
   async hold<T>(p: Promise<T>): Promise<T> {
     this.held++;
+    this.generation++;
+    if (this.starting) this.again = true;
     if (this.timer) {
       (this.o.clearTimer ?? clearTimeout)(this.timer);
       this.timer = null;
@@ -111,6 +121,7 @@ export class RenderQueue {
 
   /** a change: render after `delay` of quiet; while a render runs, once more after it */
   request() {
+    if (this.disposed) return;
     if (this.held) {
       this.again = true;
       return;
@@ -136,7 +147,8 @@ export class RenderQueue {
     this.cur = 0;
     this.set({ phase: 'running', progress: 0.02, started: Date.now() });
     try {
-      const r = await this.o.start();
+      const generation = this.generation;
+      const r = await this.o.start(() => !this.held && !this.disposed && generation === this.generation);
       if (!r) return this.set({ phase: 'idle', progress: 0 });
       this.job = r.job;
       this.n = Math.max(1, r.targets);
@@ -144,6 +156,10 @@ export class RenderQueue {
       this.set({ phase: 'failed', progress: 0, error: (e as Error).message });
     } finally {
       this.starting = false;
+      if (this.again && !this.held && !this.job && !this.disposed) {
+        this.again = false;
+        this.request();
+      }
     }
   }
 
@@ -166,7 +182,15 @@ export class RenderQueue {
     this.set(e.event === 'render-done' ? { phase: 'done', progress: 1 } : e.event === 'failed' ? { phase: 'failed', progress: 0, error: e.error } : { phase: 'idle', progress: 0 });
   }
 
+  activate() {
+    this.disposed = false;
+    if (this.state.phase === 'waiting') this.request();
+  }
+
   dispose() {
+    this.disposed = true;
+    this.generation++;
+    this.again = false;
     if (this.timer) (this.o.clearTimer ?? clearTimeout)(this.timer);
     this.timer = null;
   }
@@ -182,12 +206,13 @@ export function useAutoRender(item: string, clip: string, doc: OutputDoc | null,
     () =>
       new RenderQueue({
         onState: setState,
-        start: async () => {
-          const d = docRef.current;
-          // the desk's own editor (no video engine) cannot re-encode: its Export says so, nothing runs by itself
-          if (!client || !d || d.engine !== 'real' || d.caps.export === false || upToDate(d)) return null;
-          if (flush && !(await flush())) return null; // the transcript's last deletes belong in it
-          const targets = renderTargets(d);
+        start: async (allowed) => {
+          // Fetch after a manual render completes; the view may still show its earlier manifest.
+          if (!client || !docRef.current || docRef.current.engine !== 'real' || docRef.current.caps.export === false) return null;
+          if (flush && !(await flush())) return null;
+          const d = await client.output(item, clip);
+          const targets = staleTargets(d);
+          if (!allowed() || !targets.length) return null;
           const r = await client.exportOutput(item, clip, targets);
           return { job: r.job, targets: targets.length };
         },
@@ -195,7 +220,7 @@ export function useAutoRender(item: string, clip: string, doc: OutputDoc | null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [client, item, clip],
   );
-  useEffect(() => () => q.dispose(), [q]);
+  useEffect(() => { q.activate(); return () => q.dispose(); }, [q]);
   useEffect(() => subscribe((e) => (e.type === 'output-render' && e.item === item && e.clip === clip ? q.event(e as RenderEvent) : undefined)), [subscribe, item, clip, q]);
   const key = doc ? editKey(doc) : null;
   const seen = useRef<{ clip: string; key: string } | null>(null);

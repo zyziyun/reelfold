@@ -273,6 +273,9 @@ def test_output_render_final_has_it_preview_does_not(tmp_path):
     assert _marked(_frame(t["file"]), box)
     off = R.render(w, oid, quality="final", watermark=False)
     assert off["targets"][0]["watermark"] is False and not _marked(_frame(off["targets"][0]["file"]), box)
+    # An explicit export choice is fresh for this edit even while the global default is on.
+    rec, doc = O._load(w, oid)
+    assert next(r for r in R.render_status(rec, doc, doc.state()) if r["quality"] == "final")["fresh"] is True
     O.edit(w, oid, [dict(op="effect_add", effect="stamp", start=0.2, params=dict(text="亲测"))])
     r2 = R.render(w, oid, quality="final")                         # frame pass draws it too
     assert r2["targets"][0]["watermark"] is True and _marked(_frame(r2["targets"][0]["file"]), box)
