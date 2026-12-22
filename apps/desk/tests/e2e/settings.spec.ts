@@ -22,6 +22,7 @@ test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async () => {
   app = await electron.launch({
+    colorScheme: null, // Follow native appearance instead of Playwright's default light emulation.
     args: [path.resolve(import.meta.dirname, '../..')],
     env: { ...process.env, DESK_ENGINE_MOCK: '1', DESK_USER_DATA: path.join(tmp, 'profile'), VSTUDIO_HOME: path.join(tmp, 'vhome'), DESK_HISTORY_WATCH: path.join(tmp, 'demos'), DESK_STUDIO: '0', DESK_HIDE_WINDOW: '1', DESK_SHARED_CACHE: path.join(tmp, 'cache'), DESK_HF_HUB: '', DESK_SKIP_FIRST_RUN: '1', VITE_DEV_SERVER_URL: '' },
   });
@@ -98,15 +99,16 @@ test('Theme: light by default, Match system follows the native appearance', asyn
   await expect(page.locator('html')).toHaveAttribute('data-theme-pref', 'system');
   // Hidden windows throttle render ticks that dispatch media query changes.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach(w => { w.webContents.setBackgroundThrottling(false); w.showInactive(); }));
-  if (process.platform === 'win32') await app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'dark'; });
-  else await page.emulateMedia({ colorScheme: 'dark' });
+  await app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'dark'; });
+  await expect.poll(() => app.evaluate(({ nativeTheme }) => nativeTheme.shouldUseDarkColors)).toBe(true);
+  await expect.poll(() => page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches)).toBe(true);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'studio-dark');
-  if (process.platform === 'win32') await app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'light'; });
-  else await page.emulateMedia({ colorScheme: 'light' });
+  await app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'light'; });
+  await expect.poll(() => page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches)).toBe(false);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'notebook-light');
   await page.getByTestId('theme-light').click();
   await expect.poll(async () => (await settings()).theme).toBe('notebook-light');
-  if (process.platform === 'win32') await app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'system'; });
+  await app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'system'; });
 });
 
 test('Background: rotate by default, off hides it, a picked image persists, never behind lists', async () => {
