@@ -240,7 +240,7 @@ test('Home busy: the Inbox top 3 + n more, Running, Going out today, the platfor
   await expect(page.getByTestId('composer-provider-chip')).toHaveCount(0); // where AI runs lives in Settings now
   await expect(page.getByTestId('composer-platforms')).toContainText('YouTube, TikTok +3'); // international first, whatever order they were picked in
   await expect(page.getByTestId('home-idea').first()).toBeVisible();
-  await expect(page.locator('.btn.primary:visible')).toHaveCount(0); // Make a plan lights up once there is something to plan
+  await expect(page.getByTestId('make-plan')).toBeDisabled(); // Other ready videos may have their own primary action.
   await noMissingKeys();
   await shot('A1-home-busy');
   // the platform chip is editable and remembered

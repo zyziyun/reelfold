@@ -536,7 +536,10 @@ test.describe('recording save recovery', () => {
     expect(fs.existsSync(path.join(take, 'recording.lock'))).toBe(false);
     const saved = JSON.parse(fs.readFileSync(meta, 'utf8'));
     expect(saved.secs).toBeGreaterThan(1.4);
-    expect(saved.secs).toBeLessThan(3);
+    // Compare with the bytes captured before retry, not a wall-clock bound on a busy runner.
+    const packets = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_packets', '-show_entries', 'packet=pts_time,duration_time', '-of', 'json', path.join(take, 'mic.webm')], { encoding: 'utf8' })).packets as { pts_time: string; duration_time?: string }[];
+    const captured = Math.max(...packets.map(p => Number(p.pts_time) + Number(p.duration_time ?? 0))) - Math.min(...packets.map(p => Number(p.pts_time)));
+    expect(Math.abs(saved.secs - captured)).toBeLessThan(0.35);
     for (const [i, track] of ['camera', 'mic'].entries()) expect(fs.readFileSync(path.join(take, `${track}.webm`))).toEqual(bytes[i]);
     expect(probe(path.join(take, 'final', 'recording.mp4'))).toBeGreaterThan(1.4);
   });
