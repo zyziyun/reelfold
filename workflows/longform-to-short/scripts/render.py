@@ -61,13 +61,24 @@ def outputs(n, vmap=None, amap=None):
     return v, a
 
 
+def render_pair(inputs, vf, af, n, vsrc="0:v:0", asrc="0:a:0"):
+    # Keep paired streams in one graph on FFmpeg 8; its scheduler can otherwise stall.
+    graph = [f"[{vsrc}]{vf}[vout]", f"[{asrc}]{af}[aout]"]
+    v, a = outputs(n, "[vout]", "[aout]")
+    media.run(["ffmpeg", "-y", *inputs, *media.filter_graphs_args(graph, "."), *v, *a])
+
+
 def exact_af(n):
     """Tail of every audio chain: 48 kHz stereo s16, padded / trimmed to the item's exact sample count."""
     return (f"aresample={SR},aformat=sample_fmts=s16:channel_layouts=stereo,apad,"
             f"atrim=end_sample={GRID[n][1]},asetpts=PTS-STARTPTS")
 
 
-HOLD = "tpad=stop_mode=clone:stop=-1"            # clone the last frame if a segment decodes short
+def hold(n):
+    # Bound the filter graph as well as the output; FFmpeg 8 otherwise keeps pulling padding.
+    return f"tpad=stop_mode=clone:stop=-1,trim=end_frame={GRID[n][0]}"
+
+
 FIT = (f"scale={FIT_W}:{FIT_H}:force_original_aspect_ratio=decrease:flags=lanczos,"
        f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color={BG},setsar=1")
 files = []
@@ -81,12 +92,11 @@ for n, it in enumerate(timeline):
     if it["kind"] == "card":
         sting = ["-i", "card_sting.wav"] if os.path.exists("card_sting.wav") else \
             ["-f", "lavfi", "-t", str(it["dur"]), "-i", f"anullsrc=r={SR}:cl=stereo"]
-        v, a = outputs(n, "0:v:0", "1:a:0")
         if AUDIO_ONLY:
             media.run(["ffmpeg", "-y", *sting, "-af", exact_af(n), *outputs(n, None, "0:a:0")[1]])
             continue
-        media.run(["ffmpeg", "-y", "-loop", "1", "-t", str(it["dur"]), "-i", it["png"], *sting,
-                  "-vf", f"scale={W}:{H},setsar=1,fps={FPS},{HOLD}", *v, "-af", exact_af(n), *a])
+        render_pair(["-loop", "1", "-t", str(it["dur"]), "-i", it["png"], *sting],
+                    f"scale={W}:{H},setsar=1,fps={FPS},{hold(n)}", exact_af(n), n, asrc="1:a:0")
         continue
 
     t0, t1, sp = it["t0"], it["t1"], it["speed"]
@@ -114,34 +124,31 @@ for n, it in enumerate(timeline):
         still = f"seg/still_{n:03d}.png"
         media.grab_frame(SRC, it["still_at"], still)
         cw, ch, cx, cy = it["crop"]
-        v, a = outputs(n, "0:v:0", "1:a:0")
-        media.run(["ffmpeg", "-y", "-loop", "1", "-t", f"{fdur:.3f}", "-i", still,
-                  "-ss", str(t0), "-to", str(t1), "-i", SRC,
-                  "-vf", f"crop={cw}:{ch}:{cx}:{cy},{FIT},fps={FPS},{HOLD}", *v, "-af", af, *a])
+        render_pair(["-loop", "1", "-t", f"{fdur:.3f}", "-i", still,
+                     "-ss", str(t0), "-to", str(t1), "-i", SRC],
+                    f"crop={cw}:{ch}:{cx}:{cy},{FIT},fps={FPS},{hold(n)}", af, n, asrc="1:a:0")
         continue
 
     if it["demo_slice"] is not None:
         if not REC:
             sys.exit("timeline has demo slices but demo.enabled/demo.rec is not set")
         vf = (f"scale={FIT_W}:{FIT_H}:force_original_aspect_ratio=decrease:flags=lanczos,"
-              f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color={BG},setsar=1,setpts=PTS/{sp},fps={FPS},{HOLD}")
-        v, a = outputs(n, "0:v:0", "1:a:0")
-        media.run(["ffmpeg", "-y", "-ss", f"{it['demo_slice'][0]:.3f}", "-t", f"{dur:.3f}", "-i", REC,
-                  "-ss", str(t0), "-to", str(t1), "-i", SRC, "-vf", vf, *v, "-af", af, *a])
+              f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color={BG},setsar=1,setpts=PTS/{sp},fps={FPS},{hold(n)}")
+        render_pair(["-ss", f"{it['demo_slice'][0]:.3f}", "-t", f"{dur:.3f}", "-i", REC,
+                     "-ss", str(t0), "-to", str(t1), "-i", SRC], vf, af, n, asrc="1:a:0")
         continue
 
     cw, ch, cx, cy = it["crop"]
     chain = f"crop={cw}:{ch}:{cx}:{cy},{FIT}"
     if it.get("overlay") and os.path.exists(it["overlay"]):
-        fc = (f"[0:v]{chain}[v0];[v0][1:v]overlay=0:0[v1];[v1]setpts=PTS/{sp},fps={FPS},{HOLD}[vout];"
+        fc = (f"[0:v]{chain}[v0];[v0][1:v]overlay=0:0[v1];[v1]setpts=PTS/{sp},fps={FPS},{hold(n)}[vout];"
               f"[0:a]{af}[aout]")
         v, a = outputs(n, "[vout]", "[aout]")
         media.run(["ffmpeg", "-y", "-ss", str(t0), "-to", str(t1), "-i", SRC, "-i", it["overlay"],
                   "-filter_complex", fc, *v, *a])
     else:
-        v, a = outputs(n, "0:v:0", "0:a:0")
-        media.run(["ffmpeg", "-y", "-ss", str(t0), "-to", str(t1), "-i", SRC,
-                  "-vf", f"{chain},setpts=PTS/{sp},fps={FPS},{HOLD}", *v, "-af", af, *a])
+        render_pair(["-ss", str(t0), "-to", str(t1), "-i", SRC],
+                    f"{chain},setpts=PTS/{sp},fps={FPS},{hold(n)}", af, n)
     if n % 8 == 0:
         print(f"[{n + 1}/{len(timeline)}]", flush=True)
 

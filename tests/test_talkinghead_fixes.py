@@ -421,3 +421,24 @@ assert n['FINAL_CUES'] == json.load(open('out.cues.json'))['cues']
     r = _run('compose.py', 'config.py', 'cues', cwd=comp, ok=False)
     assert r.returncode != 0 and 'Cannot align partial caption' in r.stderr
     assert json.loads((comp / 'out.cues.json').read_text())['cues'] == cues
+
+
+@need_ff
+def test_encoder_pipe_errors_are_platform_specific(comp):
+    script = f"""import runpy, sys, errno
+sys.argv = [{str(V / 'compose.py')!r}, 'config.py', 'cues']
+g = runpy.run_path(sys.argv[0])
+is_closed = g['_encoder_pipe_closed']
+original = sys.platform
+try:
+    sys.platform = 'win32'
+    assert is_closed(OSError(errno.EINVAL, 'closed encoder'))
+    assert is_closed(BrokenPipeError())
+    assert not is_closed(OSError(errno.EIO, 'disk failure'))
+    sys.platform = 'darwin'
+    assert not is_closed(OSError(errno.EINVAL, 'other invalid argument'))
+finally:
+    sys.platform = original
+"""
+    r = subprocess.run([sys.executable, '-c', script], cwd=comp, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr

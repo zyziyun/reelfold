@@ -312,8 +312,11 @@ def graph_parts(statements):
 
 
 def filter_graphs_args(statements, workdir=None):
-    """``-filter_complex`` args for a list of filter statements, one option per independent graph."""
-    return [a for g in graph_parts(statements) for a in filter_complex_args(g, workdir)]
+    """Filter arguments grouped for the installed FFmpeg scheduler."""
+    # FFmpeg 8's scheduler can stall when independent audio/video graphs share inputs.
+    # FFmpeg 9 instead needs those graphs separated; retain that workaround there.
+    groups = [";".join(statements)] if (8, 0) <= _version() < (9, 0) else graph_parts(statements)
+    return [a for g in groups for a in filter_complex_args(g, workdir)]
 
 
 @lru_cache(maxsize=None)
