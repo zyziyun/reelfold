@@ -45,7 +45,11 @@ jobs:
   mac:
     name: macOS arm64 (signed + notarized)
     if: github.event_name != 'workflow_dispatch' || inputs.mac
-    runs-on: macos-15 # Apple silicon
+    runs-on: macos-26 # Apple silicon
+    concurrency:
+      group: reelfold-arm64-${{ github.ref }}
+      queue: max
+      cancel-in-progress: false
     timeout-minutes: 120
     permissions:
       contents: write # create / update the draft release

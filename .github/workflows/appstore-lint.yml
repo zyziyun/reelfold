@@ -50,7 +50,7 @@ concurrency:
 jobs:
   lint:
     name: Mac App Store build (unsigned) - App Store lint
-    runs-on: macos-15 # Apple silicon: the runtime is built by its own interpreter
+    runs-on: macos-26 # Apple silicon: the runtime is built by its own interpreter
     # Share ARM64 capacity with store validation; every check still runs.
     concurrency:
       group: reelfold-arm64-${{ github.ref }}
@@ -103,7 +103,11 @@ jobs:
   validate:
     name: Signed store pkg - altool --validate-app (manual, optional)
     if: github.event_name == 'workflow_dispatch' && inputs.validate
-    runs-on: macos-15
+    runs-on: macos-26
+    concurrency:
+      group: reelfold-arm64-${{ github.ref }}
+      queue: max
+      cancel-in-progress: false
     timeout-minutes: 90
     defaults:
       run:
