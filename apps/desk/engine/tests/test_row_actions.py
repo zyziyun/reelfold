@@ -213,15 +213,21 @@ class StopRunTest(unittest.TestCase):
         root = tempfile.mkdtemp(prefix="rowq-")
         d = make_project(os.path.join(root, "p"), "P")
         saved = PI.QUEUE
-        PI.QUEUE = PI.RunQueue()
+        queue = PI.RunQueue()
+        queue.active = {"/a", "/b", "/c"}
+        queued_start = mock.Mock()
         try:
-            PI.QUEUE.active = {"/a", "/b", "/c"}
             with mock.patch.dict(os.environ, {"DESK_MAX_RUNS": "1"}):
+                # Prepare the first waiter before exposing this queue to delayed MockIntake fixture threads.
+                # A background request may join afterwards, but cannot take this test's first position.
+                self.assertFalse(queue.submit(d, queued_start))
+                PI.QUEUE = queue
                 PI.spawn(sys.executable, dict(os.environ), d)
                 self.assertEqual(PI.queued(d), 1)
                 self.assertEqual(PI.stop(d)["stopped"], "queued")
                 self.assertIsNone(PI.queued(d))
                 self.assertTrue(PI.stopped(d))
+                queued_start.assert_not_called()
         finally:
             PI.QUEUE = saved
 
