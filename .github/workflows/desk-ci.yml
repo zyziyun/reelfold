@@ -5,8 +5,8 @@
 #                         lists them, with the reason for each, in this job's summary
 #   checks (macOS)        check_skill, lint + typecheck, then the picked unit tests (vitest related), sidecar
 #                         real-engine tests and scripts tests (every one of them in the full tier)
-#   e2e (macOS, 1-4)      the picked Electron e2e specs (hidden windows, mock + real engine), split over as many shards
-#                         as their estimated time needs; the full tier runs the whole suite in 4 (--shard=i/4)
+#   e2e (native macOS)    one ARM64 VM runs every picked Electron e2e shard in sequence (hidden windows, mock + real
+#                         engine); the full tier retains all 4 partitions (--shard=i/4), including after a failure
 #   test                  aggregator, the required check: green only when checks + every e2e shard passed, or when no
 #                         desk test can see the change (a no-op, so a docs-only change is not left waiting). Keep this
 #                         name: the release automation waits on Desk CI's job named `test`.
@@ -118,7 +118,7 @@ jobs:
         run: npm run test:scripts
 
   e2e:
-    name: e2e (${{ matrix.shard }})
+    name: e2e (native macOS, all selected shards)
     needs: [changes, checks]
     if: needs.changes.outputs.run == 'true' && needs.changes.outputs.e2e != 'none'
     runs-on: macos-26
@@ -127,35 +127,32 @@ jobs:
       group: reelfold-arm64-${{ github.ref }}
       queue: max
       cancel-in-progress: false
-    timeout-minutes: 45 # a full-tier shard is a quarter of the suite (the Windows shards take 17 to 28 min)
-    strategy:
-      fail-fast: false
-      # Keep every ARM64 shard, but request one runner at a time when hosted capacity is constrained.
-      max-parallel: 1
-      # {index, shard: "i/n", args: the spec files, or --shard=i/4 for the whole suite}, from select_tests.py
-      matrix: ${{ fromJSON(needs.changes.outputs.e2e_matrix || '{"include":[{"index":0,"shard":"-","args":""}]}') }}
+    # Keep one native ARM64 VM for the entire suite instead of reacquiring a scarce VM for each shard.
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: apps/desk
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/desk-setup
+      - name: Verify shard execution and failure propagation
+        run: node --test scripts/test_run-e2e-shards.mjs
       - run: npm run build
-      - name: Electron e2e shard ${{ matrix.shard }} (hidden windows, mock + real engine)
-        env: { PW_BLOB: '1', ARGS: '${{ matrix.args }}' }
-        run: npx playwright test $ARGS
+      - name: Every selected Electron e2e shard (hidden windows, mock + real engine)
+        env: { E2E_MATRIX: '${{ needs.changes.outputs.e2e_matrix }}' }
+        run: node scripts/run-e2e-shards.mjs
       - uses: actions/upload-artifact@v7
         if: success() || failure()
         continue-on-error: true # diagnostics: a network blip uploading them is not a test failure
         with:
-          name: desk-e2e-blob-${{ matrix.index }}
+          name: desk-e2e-blob-native
           path: apps/desk/blob-report
           retention-days: 3
       - uses: actions/upload-artifact@v7
         if: failure()
         continue-on-error: true # diagnostics: a network blip uploading them is not a test failure
         with:
-          name: desk-test-results-${{ matrix.index }}
+          name: desk-test-results-native
           path: apps/desk/test-results
           retention-days: 7
 
