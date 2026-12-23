@@ -96,9 +96,11 @@ async function openClip() {
 }
 
 /** Export the primary version from the chat's export card; -> the rendered file */
-async function exportNow(): Promise<string> {
+async function exportNow(afterOpen?: () => Promise<void>): Promise<string> {
   await page.getByTestId('editor-export').click();
-  await expect(page.getByTestId('export-go')).toBeVisible();
+  if (afterOpen) await afterOpen();
+  // Opening the card flushes real transcript edits first (multiple engine requests on a loaded native runner).
+  await expect(page.getByTestId('export-go')).toBeVisible({ timeout: 30000 });
   const ex = page.getByTestId('card-export').last();
   await expect(ex).toBeVisible();
   // This fixture's Xiaohongshu file is 9:16. Export its primary canvas, not a new 3:4 composition.
@@ -123,6 +125,23 @@ test('transcript: delete -> skipped at once -> saved by itself (no Apply) -> Exp
   expect(i0).toBeGreaterThan(0);
   expect(i1).toBeGreaterThan(i0);
   const full = dur(exportFile());
+  await page.evaluate(() => {
+    const original = window.fetch.bind(window);
+    const gate = { waiting: false, exports: 0, release: () => {} };
+    (window as unknown as { __cutSaveGate: typeof gate }).__cutSaveGate = gate;
+    let once = true;
+    window.fetch = async (input, init) => {
+      const url = String(input);
+      const body = url.endsWith('/edit') && typeof init?.body === 'string' ? JSON.parse(init.body) : null;
+      if (once && url.endsWith('/edit') && body?.by === 'you' && body?.note === 'transcript') {
+        once = false;
+        gate.waiting = true;
+        await new Promise<void>(resolve => { gate.release = () => { window.fetch = original; resolve(); }; });
+      }
+      if (url.endsWith('/export')) gate.exports++;
+      return original(input, init);
+    };
+  });
   // 第二 个 例子: click the first word, shift-click the last (a drag raced the transcript's reflow on slow CI), Delete
   await w(i0).scrollIntoViewIfNeeded();
   await w(i0).click();
@@ -131,8 +150,15 @@ test('transcript: delete -> skipped at once -> saved by itself (no Apply) -> Exp
   await page.keyboard.press('Delete');
   await expect(page.getByTestId('editor-length')).toContainText('→'); // effective at once
   await expect(page.getByTestId('pending-apply')).toHaveCount(0);
-  // Export straight away (the save has not even fired yet): it saves first, then renders with the cut
-  const f = await exportNow();
+  // A slow pending save must finish before export options appear; the user's single Export click is retained.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __cutSaveGate: { waiting: boolean } }).__cutSaveGate.waiting)).toBe(true);
+  const f = await exportNow(async () => {
+    await expect(page.getByTestId('studio-ai-pane')).toBeVisible();
+    expect((await clipDoc()).cuts).toHaveLength(0);
+    expect(await page.evaluate(() => (window as unknown as { __cutSaveGate: { exports: number } }).__cutSaveGate.exports)).toBe(0);
+    // Transport fault injection exceeds the old 5-second assumption; no second Export click is allowed.
+    await page.evaluate(() => window.setTimeout(() => (window as unknown as { __cutSaveGate: { release(): void } }).__cutSaveGate.release(), 6000));
+  });
   const d = await clipDoc();
   expect(d.cuts.length).toBe(1);
   expect(d.steps.length).toBe(1);
