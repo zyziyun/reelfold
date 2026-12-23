@@ -13,15 +13,16 @@
 #   e2e report (merged)   merges the shards' blob reports into one HTML report artifact (desk-e2e-report)
 #   Windows checks        lint, unit, build, app start, the picked sidecar engine tests on windows-latest (every run)
 #   full tier             + Windows engine pytest in 4 file shards and Windows e2e in 4 shards. Runs nightly, on tags (v*),
-#                         release/** branches, manual runs (tier=full, the default) and when CI / lockfile / packaging
+#                         release/** pull requests, manual runs (tier=full, the default) and when CI / lockfile / packaging
 #                         files change. `Windows` rolls the Windows jobs up; it fails the run but is not part of `test`.
 # Concurrency: per ref. A newer push supersedes feature PRs; main, release/** (including their PRs), and tags queue
 # instead so active release validation is retained. The nightly has its own group.
+# Release branches validate through their PR; duplicate push runs waste ARM64 capacity and required checks.
 name: Desk CI
 on:
   pull_request:
   push:
-    branches: [main, 'release/**']
+    branches: [main]
     tags: ['v*']
   schedule:
     - cron: '17 9 * * *' # nightly (UTC): the full tier; catches flakes and environment drift (runner images, ffmpeg)

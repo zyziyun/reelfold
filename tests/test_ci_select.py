@@ -6,8 +6,36 @@ import pathlib
 import subprocess
 import sys
 
+import pytest
+
 REPO = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = REPO / ".github" / "scripts" / "select_tests.py"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="CI change routing runs in the Linux changes job")
+@pytest.mark.parametrize("event,ref,head,changed,expected", [
+    ("pull_request", "refs/pull/21/merge", "release/032", "docs/CI_CD.md", ("true", "true")),
+    ("pull_request", "refs/pull/21/merge", "fix/example", "docs/CI_CD.md", ("false", "false")),
+    ("pull_request", "refs/pull/21/merge", "fix/example", "apps/desk/src/main.ts", ("true", "false")),
+    ("push", "refs/heads/main", "", "apps/desk/src/main.ts", ("true", "false")),
+    ("push", "refs/tags/v0.3.2", "", "docs/CI_CD.md", ("true", "true")),
+    ("schedule", "refs/heads/main", "", "docs/CI_CD.md", ("true", "true")),
+    ("workflow_dispatch", "refs/heads/main", "", "docs/CI_CD.md", ("true", "true")),
+])
+def test_ci_event_routing_keeps_release_pull_requests_full(tmp_path, event, ref, head, changed, expected):
+    cli = tmp_path / "gh"
+    cli.write_text('#!/bin/sh\nprintf "%s\\n" "$CI_TEST_FILES"\n')
+    cli.chmod(0o755)
+    output = tmp_path / "output"
+    env = {**os.environ, "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
+           "EVENT": event, "REF": ref, "GITHUB_HEAD_REF": head, "REPO": "example/repo",
+           "BEFORE": "base", "AFTER": "head", "PR_BASE": "base", "PR_HEAD": "head",
+           "TIER": "full", "CI_TEST_FILES": changed, "GITHUB_OUTPUT": str(output),
+           "CHANGED_FILES": str(tmp_path / "changed")}
+    subprocess.run(["bash", str(REPO / ".github/scripts/ci-changes.sh"), r"^apps/desk/", r"^package-lock\.json$"],
+                   env=env, capture_output=True, text=True, check=True)
+    values = dict(line.split("=", 1) for line in output.read_text().splitlines())
+    assert (values["run"], values["full"]) == expected
 
 
 def pick(suite, *changed, flags=()):

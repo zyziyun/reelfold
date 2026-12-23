@@ -4,14 +4,15 @@
 #             closure holds a changed module (rules: .github/test-map.yml), listed with the reason in its summary
 #   pytest    check_skill, then the picked tests in parallel (pytest-xdist, -n auto). A normal push / PR skips the
 #             tests marked `slow` (long real renders, see pyproject.toml); the full tier runs every test: nightly, tags
-#             (v*), release/**, manual runs (tier=full, the default) and changes to CI / requirements / pyproject.toml.
+#             (v*), release/** pull requests, manual runs (tier=full, the default) and CI / requirements changes.
 #   test      aggregator, the required check: green when pytest passed, or when no engine file changed (a no-op).
-# Concurrency is per ref: PR / feature-branch runs supersede each other, main / release/** queue, tags never cancel.
+# Concurrency is per ref: feature PRs supersede each other; main, release PRs and tags retain active validation.
+# Release branches validate through their PR so push and PR events cannot duplicate required checks.
 name: Engine
 on:
   pull_request:
   push:
-    branches: [main, 'release/**']
+    branches: [main]
     tags: ['v*']
   schedule:
     - cron: '47 9 * * *' # nightly (UTC): the full tier, slow tests included
@@ -26,7 +27,7 @@ permissions:
   contents: read
 concurrency:
   group: engine-${{ github.ref }}${{ github.event_name == 'schedule' && '-nightly' || '' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/') && !startsWith(github.ref, 'refs/tags/')) }}
+  cancel-in-progress: ${{ (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/')) || (github.event_name != 'pull_request' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/') && !startsWith(github.ref, 'refs/tags/')) }}
 jobs:
   changes:
     runs-on: ubuntu-latest
