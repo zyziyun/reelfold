@@ -21,6 +21,8 @@ full_desk:
   - apps/desk/tsconfig.json
   - apps/desk/scripts/build.mjs
   - apps/desk/scripts/startCheck.mjs
+  - apps/desk/scripts/run-e2e-shards.mjs
+  - apps/desk/scripts/test_run-e2e-shards.mjs
   - apps/desk/packaging/**
   - apps/desk/src/renderer/index.html
   - apps/desk/src/main/testHooks.ts
