@@ -15,8 +15,8 @@
 #   full tier             + Windows engine pytest in 4 file shards and Windows e2e in 4 shards. Runs nightly, on tags (v*),
 #                         release/** branches, manual runs (tier=full, the default) and when CI / lockfile / packaging
 #                         files change. `Windows` rolls the Windows jobs up; it fails the run but is not part of `test`.
-# Concurrency: per ref. A newer push supersedes an older run of a PR / feature branch; runs of main and release/** queue
-# instead (every main commit gets a result); a tag run (release) is never cancelled; the nightly has its own group.
+# Concurrency: per ref. A newer push supersedes feature PRs; main, release/** (including their PRs), and tags queue
+# instead so active release validation is retained. The nightly has its own group.
 name: Desk CI
 on:
   pull_request:
@@ -36,7 +36,7 @@ permissions:
   contents: read
 concurrency:
   group: desk-ci-${{ github.ref }}${{ github.event_name == 'schedule' && '-nightly' || '' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/') && !startsWith(github.ref, 'refs/tags/')) }}
+  cancel-in-progress: ${{ (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/')) || (github.event_name != 'pull_request' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/') && !startsWith(github.ref, 'refs/tags/')) }}
 env:
   DESK_HIDE_WINDOW: '1'
 jobs:

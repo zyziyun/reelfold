@@ -16,8 +16,8 @@ Everything ships from GitHub Actions; nobody deploys or builds a release by hand
 **Tiers.** A normal push or PR runs the quick tier: **only the tests the change can affect** (next section), and never
 the Windows engine pytest, the Windows e2e suite or the engine tests marked `slow`. The **full tier** runs all of it: nightly, on tags `v*`, on `release/**`
 branches, on manual runs (`tier=full`, the default) and when CI files, lockfiles, requirements, `pyproject.toml` or the
-desk packaging change (`.github/scripts/ci-changes.sh` has the lists). Runs of `main` and `release/**` queue instead of
-cancelling each other, so every `main` commit gets a result; a PR or feature-branch run is cancelled by a newer push to
+desk packaging change (`.github/scripts/ci-changes.sh` has the lists). Runs of `main` and `release/**` (including PRs from release branches) queue instead of
+cancelling each other, so every `main` commit gets a result; a feature PR or feature-branch run is cancelled by a newer push to
 the same ref; tag runs are never cancelled. Caches: npm, the Electron / electron-builder downloads (keyed on
 `package-lock.json`), the Windows ffmpeg (per month); python deps go in with uv (no cache needed); the release workflow also
 caches its runtime downloads (keyed on the runtime lock and requirement files). macOS e2e keeps one native ARM64 VM for all selected shards so each partition does not need to acquire a new VM during capacity shortages. Each invocation keeps separate failure output and a blob report; every shard runs even after an earlier failure, and any failure fails the required gate. Locally, the e2e suite can be split the
