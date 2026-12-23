@@ -3,6 +3,8 @@ out/
 dist/
 test-results/
 playwright-report/
+blob-report/
+blob-shards-native/
 __pycache__/
 *.pyc
 .DS_Store
