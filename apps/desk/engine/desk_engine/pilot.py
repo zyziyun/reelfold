@@ -254,7 +254,8 @@ def stuck(d, rec=None, now=None):
         if isinstance(cur, dict) and cur.get("pid") == rec.get("pid"):
             cur["stalled"] = out
             write_json(os.path.join(d, REC), cur)
-            threading.Thread(target=end_run, args=(d,), daemon=True, name="desk-end-stuck").start()
+            threading.Thread(target=end_run, args=(d,), kwargs=dict(expected_pid=rec["pid"]),
+                             daemon=True, name="desk-end-stuck").start()
     return out
 
 
@@ -332,11 +333,13 @@ def _escalate(d, rec, grace=None, term=None):
     return "killed"
 
 
-def end_run(d, timeout=10.0):
+def end_run(d, timeout=10.0, *, expected_pid=None):
     """End the run of ``d`` now (SIGKILL to its group; it is stuck or stopped, so nothing graceful is left) and wait
     until it is gone and its run slot is free, so a new run of ``d`` can start. -> True when nothing of it is left."""
     import signal
     rec = read_json(os.path.join(d, REC), None)
+    if expected_pid is not None and (not isinstance(rec, dict) or rec.get("pid") != expected_pid):
+        return True                                          # a delayed watchdog must not end a newer retry
     if not isinstance(rec, dict) or not rec.get("pid") or rec.get("exit") is not None:
         return True
     if _alive(d, rec):

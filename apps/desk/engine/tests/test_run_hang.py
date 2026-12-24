@@ -307,6 +307,33 @@ class StopTest(_Runs):
             self.assertEqual(read_json(os.path.join(self.d, PI.REC), {})["pid"], new["pid"])
             self.assertIn(rd, PI.QUEUE.active)
 
+    def test_delayed_watchdog_does_not_end_the_restarted_run(self):
+        old = PI.spawn(PY, dict(os.environ), self.d, args=[PY, "-c", "import time; time.sleep(600)"])
+        self.procs.append(old["pid"])
+        status(self.d, pid=old["pid"], heartbeat=old["started"], stage="s001:cut", started=old["started"])
+        time.sleep(1.2)
+        threads = []
+        thread = PI.threading.Thread
+
+        def deferred_watchdog(*args, **kwargs):
+            if kwargs.get("name") == "desk-end-stuck":
+                threads.append(kwargs)
+                return mock.Mock()
+            return thread(*args, **kwargs)
+
+        with mock.patch.object(PI.threading, "Thread", side_effect=deferred_watchdog), \
+                mock.patch.object(WD, "FROZEN_S", 1):
+            self.assertEqual(PI.failure(self.d)["code"], "stalled")
+            new = PI.spawn(PY, dict(os.environ), self.d, args=[PY, "-c", "import time; time.sleep(600)"])
+            self.procs.append(new["pid"])
+        self.assertEqual(len(threads), 1)
+        delayed = threads[0]
+        delayed["target"](*delayed.get("args", ()), **delayed.get("kwargs", {}))
+        self.assertFalse(alive(old["pid"]))
+        self.assertTrue(alive(new["pid"]))
+        self.assertEqual(read_json(os.path.join(self.d, PI.REC), {})["pid"], new["pid"])
+        self.assertIn(os.path.realpath(self.d), PI.QUEUE.active)
+
 
 def _openblas():
     try:
