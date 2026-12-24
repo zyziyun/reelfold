@@ -27,7 +27,9 @@ the engine's quick tier over every test.
 **Optional ARM64 runner.** The macOS Desk checks, native e2e, unsigned Store compatibility and signed desktop release
 jobs use `macos-26` by default. A maintainer can temporarily set the repository variable
 `REELFOLD_MAC_ARM64_RUNNER` to a label for an isolated macOS ARM64 runner when hosted capacity is unavailable.
-The runner needs a working native GUI session, an unlocked guest keychain, Command Line Tools and Homebrew;
+Only release pull requests from this repository, pushes and manual runs can use the override; fork pull requests,
+feature pull requests and scheduled runs keep the hosted runner. The isolated runner needs a working native GUI
+session, an unlocked guest keychain, Command Line Tools and Homebrew;
 the existing setup steps install the remaining dependencies. Use a fresh guest and a single-job JIT runner for each
 trusted job, without host directories, credentials, clipboard or device sharing. Verify network isolation and
 native Electron operation before registering it. Preserve all test selections, reports, signing and notarization
