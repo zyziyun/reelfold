@@ -349,8 +349,8 @@ def end_run(d, timeout=10.0):
         w.join(timeout)                                       # records its exit and frees its run slot
     if w is not None and w.is_alive():
         return False
-    if rd in QUEUE.active:
-        QUEUE.done(rd)                                        # the process is gone: its slot must not stay taken
+    # Its waiter's done() owns the slot. A retry may already own a new slot for this directory by now;
+    # releasing it again here would let another project start while the retry is still running.
     return True
 
 

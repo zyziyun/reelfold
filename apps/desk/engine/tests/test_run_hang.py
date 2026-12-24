@@ -281,6 +281,32 @@ class StopTest(_Runs):
         self.assertTrue(alive(new["pid"]))
         self.assertEqual(read_json(os.path.join(self.d, PI.REC), {})["pid"], new["pid"])
 
+    def test_old_cleanup_does_not_release_the_restarted_runs_slot(self):
+        old = PI.spawn(PY, dict(os.environ), self.d, args=[PY, "-c", "import time; time.sleep(600)"])
+        self.procs.append(old["pid"])
+        rd = os.path.realpath(self.d)
+        old_waiter = PI._WAITERS[rd]
+        new = {}
+
+        def restart_after_reaping():
+            old_waiter.join(10)
+            self.assertFalse(old_waiter.is_alive())
+            if not new:
+                new.update(PI.spawn(PY, dict(os.environ), self.d,
+                                    args=[PY, "-c", "import time; time.sleep(600)"]))
+                self.procs.append(new["pid"])
+            return False
+
+        # A retry starts after the old waiter's done() frees its slot, before the watchdog's end_run returns.
+        waiter = mock.Mock()
+        waiter.is_alive.side_effect = restart_after_reaping
+        with mock.patch.dict(PI._WAITERS, {rd: waiter}):
+            self.assertTrue(PI.end_run(self.d))
+            self.assertFalse(alive(old["pid"]))
+            self.assertTrue(alive(new["pid"]))
+            self.assertEqual(read_json(os.path.join(self.d, PI.REC), {})["pid"], new["pid"])
+            self.assertIn(rd, PI.QUEUE.active)
+
 
 def _openblas():
     try:
