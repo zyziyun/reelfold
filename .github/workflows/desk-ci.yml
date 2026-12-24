@@ -88,7 +88,7 @@ jobs:
     name: checks (lint, unit, engine, scripts)
     needs: changes
     if: needs.changes.outputs.run == 'true' && needs.changes.outputs.relevant != 'false'
-    runs-on: macos-26 # Standard Apple silicon image
+    runs-on: ${{ vars.REELFOLD_MAC_ARM64_RUNNER || 'macos-26' }} # Standard Apple silicon image
     # Share ARM64 capacity with store validation; every check still runs.
     concurrency:
       group: reelfold-arm64-${{ github.ref }}
@@ -122,7 +122,7 @@ jobs:
     name: e2e (native macOS, all selected shards)
     needs: [changes, checks]
     if: needs.changes.outputs.run == 'true' && needs.changes.outputs.e2e != 'none'
-    runs-on: macos-26
+    runs-on: ${{ vars.REELFOLD_MAC_ARM64_RUNNER || 'macos-26' }}
     # Share ARM64 capacity with store validation; every check still runs.
     concurrency:
       group: reelfold-arm64-${{ github.ref }}

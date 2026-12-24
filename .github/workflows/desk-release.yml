@@ -45,7 +45,7 @@ jobs:
   mac:
     name: macOS arm64 (signed + notarized)
     if: github.event_name != 'workflow_dispatch' || inputs.mac
-    runs-on: macos-26 # Apple silicon
+    runs-on: ${{ vars.REELFOLD_MAC_ARM64_RUNNER || 'macos-26' }} # Apple silicon
     concurrency:
       group: reelfold-arm64-${{ github.ref }}
       queue: max

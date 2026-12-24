@@ -24,6 +24,16 @@ caches its runtime downloads (keyed on the runtime lock and requirement files). 
 same way: `npx playwright test --shard=1/4` in `apps/desk` (after `npm run build`); `pytest -n auto -m "not slow"` is
 the engine's quick tier over every test.
 
+**Optional ARM64 runner.** The macOS Desk checks, native e2e, unsigned Store compatibility and signed desktop release
+jobs use `macos-26` by default. A maintainer can temporarily set the repository variable
+`REELFOLD_MAC_ARM64_RUNNER` to a label for an isolated macOS ARM64 runner when hosted capacity is unavailable.
+The runner needs a working native GUI session, an unlocked guest keychain, Command Line Tools and Homebrew;
+the existing setup steps install the remaining dependencies. Use a fresh guest and a single-job JIT runner for each
+trusted job, without host directories, credentials, clipboard or device sharing. Verify network isolation and
+native Electron operation before registering it. Preserve all test selections, reports, signing and notarization
+checks, remove the runner after its job, and restore the variable when finished. The manual signed MAS validation
+job continues to use the hosted runner. See GitHub's [self-hosted runner security guidance](https://docs.github.com/en/actions/reference/security/secure-use).
+
 **Which tests a change runs (quick tier).** The `changes` job of each workflow runs
 `.github/scripts/select_tests.py` over the changed files; its summary (the job's page on GitHub) lists every picked
 test and why. The rules, and the lists to tune, are in `.github/test-map.yml`:
