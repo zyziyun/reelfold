@@ -50,7 +50,7 @@ concurrency:
 jobs:
   lint:
     name: Mac App Store build (unsigned) - App Store lint
-    runs-on: macos-26 # Apple silicon: the runtime is built by its own interpreter
+    runs-on: ${{ vars.REELFOLD_MAC_ARM64_RUNNER || 'macos-26' }} # Apple silicon: the runtime is built by its own interpreter
     # Share ARM64 capacity with store validation; every check still runs.
     concurrency:
       group: reelfold-arm64-${{ github.ref }}
