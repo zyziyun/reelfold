@@ -265,12 +265,15 @@ class StopTest(_Runs):
         self.assertIsNone(PI.running(self.d))
 
     def test_try_again_on_a_stuck_run_ends_it_and_starts_the_new_one(self):
-        old = self.start("import time; time.sleep(600)")
+        # Use the real queue lifecycle: the watchdog may finish before Try again. Adding an active slot after
+        # failure() would resurrect that finished run's slot and make spawn() return an already-running placeholder.
+        old = PI.spawn(PY, dict(os.environ), self.d, args=[PY, "-c", "import time; time.sleep(600)"])
+        self.procs.append(old["pid"])
+        self.assertIsNotNone(old["pid"])
         status(self.d, pid=old["pid"], heartbeat=old["started"], stage="s001:cut", started=old["started"])
         time.sleep(1.2)                                    # its heartbeat is now older than FROZEN_S (1 s here)
         with mock.patch.object(WD, "FROZEN_S", 1):
             self.assertEqual(PI.failure(self.d)["code"], "stalled")
-            PI.QUEUE.active.add(os.path.realpath(self.d))  # its run slot, as the queue holds it while it runs
             new = PI.spawn(PY, dict(os.environ), self.d, args=[PY, "-c", "import time; time.sleep(600)"])
         self.procs.append(new["pid"])
         self.assertFalse(alive(old["pid"]))
