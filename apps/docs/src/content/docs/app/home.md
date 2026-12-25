@@ -24,9 +24,11 @@ The box has no AI picker. Every request uses the AI you set in **Settings › AI
 
 ## Review footage before building a video
 
-Open **Review footage** under the Home composer. Choose up to 100 videos at a time or drag them into the review page. Each clip has its own edit list. The playback speed menu changes only how fast you watch.
+Open **Review footage** under the Home composer. Choose or drop up to 200 videos and photos together. On Mac this includes HEIC and HEIF photos. Each clip has its own edit list. The playback speed menu changes only how fast you watch.
 
-**Local AI check** starts with the selected clip and checks the others in the background. Click a time in **Suggestions** to pause there. Use **←** and **→** to move one second or **,** and **.** to step a frame. Choose **Add to edits**, **Adjust**, or **Dismiss**. Unselected suggestions do not change the video. Hide the sidebar and the clip list independently for a larger preview.
+The player reads the display orientation of each item. Use the curved arrows to turn a sideways shot 90° in either direction. The correction takes effect in the new video when you submit it. For a photo, choose **Hold still**, **Push in**, or **Zoom in and back** and set the length from 0.1 to 60 seconds. The default is a three-second push in. Use **Create clip & continue** to make a separate silent video.
+
+**Local AI check** starts with the selected clip and checks the others in the background. Click a time in **Suggestions** to pause there. Use **←** and **→** to move one second or **,** and **.** to step a frame. Choose **Add to edits**, **Adjust**, or **Dismiss**. Unselected suggestions do not change the video. Use the button at the top right of the sidebar to hide it across pages. You can also hide the clip list and collapse **Batch media** independently.
 
 Signal checks flag possible flicker, low rumble, and dark or blurry ends. With a supported local Ollama vision model running, Reelfold also samples frames for possible hands or phones at the edges. Only local models are used for screening. The proposed crop is a starting point. Check it before adding it.
 
@@ -36,6 +38,16 @@ Signal checks flag possible flicker, low rumble, and dark or blurry ends. With a
 4. Choose **Process & continue** once per clip. Keep the app open while it processes in the background. Manual edits and clear local commands work without a model. Notes that need the configured editing model send text and timings. If a range is uncertain or conflicts with another edit, check the highlighted notes and resubmit.
 5. Compare the result with an earlier version. Check **Reduce noise** by ear. **Reduce flicker** may leave some flashes. If needed, use **Still flickering? Cut this range** and check the new list before submitting. Use **Crop** to trim a distracting edge.
 6. Select **Use this version** to restore an earlier result, or reopen its edit list. Choose **Save this clip** as soon as it is ready. Once the batch is ready, start another pass or save the selected versions as **separate files** in a folder. Keeping an original copies it unchanged. The batch stays separate and the Home draft stays intact.
+
+### Attach media to a note
+
+At the desired frame, add a note like “Show two photos on the left for two seconds.” Drag photos from **Batch media** onto the note one by one. Use the pencil to adjust the timing or placement. Drag a video onto an insert note to attach a single clip. Click a thumbnail to start an edit at the playhead. Dropping media on an unaccepted suggestion creates a separate edit at its time and leaves the suggestion for you to review.
+
+### Exclude a clip and archive completed batches
+
+Use **Exclude clip** to skip an item in exports and later passes. Select the dimmed item and choose **Restore to batch** to undo. A nearly blank clip or a possible obstruction in every sampled frame can prompt this option. You decide whether to exclude it. Media you have already attached to other edits stays in those edits.
+
+Choose **Archive batches**, select one or more completed batches and choose a destination with room for both copies. **Originals.zip** contains the imported originals, including excluded files, and a list of selections. **Selected** contains the kept versions as separate videos. Leave the new batch option checked to review those copies next. Keep Reelfold open until verification finishes. Your originals stay in place.
 
 ## Start from
 
