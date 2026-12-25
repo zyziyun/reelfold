@@ -5,10 +5,9 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { closeApp } from './closeApp';
 
-test('review ten clips, keep notes through reload, compare edits and save the chosen clips separately', async () => {
-  test.setTimeout(150000);
+async function reviewApp(clips: number) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'reelfold-review-'));
-  const files = Array.from({ length: 10 }, (_, i) => path.join(root, 'Vlog-' + (i + 1) + '.mp4'));
+  const files = Array.from({ length: clips }, (_, i) => path.join(root, 'Vlog-' + (i + 1) + '.mp4'));
   execFileSync('ffmpeg', [
     '-v',
     'error',
@@ -38,6 +37,7 @@ test('review ten clips, keep notes through reload, compare edits and save the ch
       DESK_HISTORY_WATCH: '',
       DESK_ENGINE_MOCK: '',
       DESK_CREATE: '1',
+      DESK_E2E_FAKE_MEDIA: '1',
       DESK_HIDE_WINDOW: '1',
       DESK_SKIP_FIRST_RUN: '1',
       VITE_DEV_SERVER_URL: '',
@@ -45,6 +45,12 @@ test('review ten clips, keep notes through reload, compare edits and save the ch
       VSTUDIO_LLM_OUTPUT_EDIT_PROVIDER: 'none',
     },
   });
+  return { root, files, app };
+}
+
+test('review ten clips, keep notes through reload, compare edits and save the chosen clips separately', async () => {
+  test.setTimeout(150000);
+  const { root, files, app } = await reviewApp(10);
   try {
     const page = await app.firstWindow();
     await page.waitForURL(/^app:\/\/desk\//);
@@ -299,5 +305,94 @@ test('mix photos and clips, attach assets to a note, rotate, exclude and archive
     expect(fs.readFileSync(pic).equals(fs.readFileSync(extra))).toBe(true);
   } finally {
     await closeApp(app);
+  }
+});
+
+test('dictation starts on press and stops once on a second click or release outside', async () => {
+  const { root, files, app } = await reviewApp(2);
+  try {
+    const page = await app.firstWindow();
+    await page.waitForURL(/^app:\/\/desk\//);
+    await page.evaluate(async () => {
+      await window.desk.setSettings({ lang: 'en' });
+    });
+    await page.evaluate(
+      (files) => sessionStorage.setItem('v4.composer', JSON.stringify({ prompt: 'Keep me', files: files.slice(0, 2) })),
+      files,
+    );
+    await page.reload();
+    await app.evaluate(({ dialog }, paths) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: paths })) as typeof dialog.showOpenDialog;
+    }, files);
+    const get = (id: string) => page.getByTestId('sr-' + id);
+    await page.getByTestId('source-review').click();
+    await expect(get('choose')).toBeVisible({ timeout: 15000 });
+    await expect(get('screen-switch')).toBeChecked();
+    await get('screen-switch').uncheck();
+    await get('choose').click();
+    const movie = get('video');
+    const seek = async (s: number) => {
+      await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(0);
+      await movie.evaluate((v: HTMLVideoElement, t) => {
+        v.pause();
+        v.currentTime = t;
+      }, s);
+      await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(s, 1);
+    };
+    // Real recorder and IPC with a synthetic mic. Substitute only recognition of its beeps.
+    await page.evaluate(() => {
+      const fetch = window.fetch.bind(window);
+      window.fetch = async (input, options) =>
+        String(input).endsWith('/api/source-review/dictate')
+          ? Response.json({ text: 'Freeze here', audio: '/test/voice.webm' })
+          : fetch(input, options);
+    });
+    const button = page.getByTestId('learning-dictate');
+    await seek(1);
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(button).toContainText('0:01');
+    await expect(get('row-1')).toBeDisabled();
+    await button.click();
+    await expect(get('note')).toContainText('0:01.0');
+    await seek(2);
+    await button.hover();
+    await page.mouse.down();
+    await expect(button).toContainText('Release');
+    await page.mouse.move(10, 10);
+    await page.mouse.up();
+    await expect(get('note')).toHaveCount(2);
+    await expect(get('note').last()).toContainText('0:02.0');
+    await expect(get('row-1')).toBeEnabled();
+    await expect(button).toHaveAttribute('data-state', 'idle');
+    // Releasing while the device is still opening must never start a late recording.
+    await page.evaluate(() => {
+      const devices = navigator.mediaDevices,
+        get = devices.getUserMedia.bind(devices);
+      devices.getUserMedia = async (options) => {
+        const stream = await get(options);
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        return stream;
+      };
+    });
+    await button.hover();
+    await page.mouse.down();
+    await expect(button).toHaveAttribute('data-state', 'opening');
+    await page.waitForTimeout(430);
+    await page.mouse.up();
+    await expect(button).toHaveAttribute('data-state', 'idle');
+    await expect(get('note')).toHaveCount(2);
+    expect(fs.readdirSync(path.join(root, 'home', 'recordings'))).toHaveLength(2);
+    await page.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        throw new DOMException('Denied', 'NotAllowedError');
+      };
+    });
+    await button.press('Enter');
+    await expect(page.locator('.sr-voice [role=alert]')).toContainText('Microphone settings');
+    await expect(get('row-1')).toBeEnabled();
+  } finally {
+    await closeApp(app);
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });

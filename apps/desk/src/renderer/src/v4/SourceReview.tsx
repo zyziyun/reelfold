@@ -1392,30 +1392,24 @@ function ReviewDesk({ rows, auto, resume, autoplay, setResume, row, rate, setRat
                     {clock(draft.at ?? time)} · M
                   </button>
                   {voice && (
-                    <div
-                      onClickCapture={() => {
-                        if (!capture) pin();
+                    <VoiceNote
+                      id={null}
+                      disabled={busy}
+                      onCapture={recording}
+                      onStart={pin}
+                      onStopped={() => {
+                        if (resume && !draft.id && video.current && !video.current.ended) {
+                          earlyResume.current = true;
+                          void video.current.play().catch(() => {
+                            earlyResume.current = false;
+                          });
+                        }
                       }}
-                    >
-                      <VoiceNote
-                        id={null}
-                        disabled={busy}
-                        onCapture={recording}
-                        onStart={() => video.current?.pause()}
-                        onStopped={() => {
-                          if (resume && !draft.id && video.current && !video.current.ended) {
-                            earlyResume.current = true;
-                            void video.current.play().catch(() => {
-                              earlyResume.current = false;
-                            });
-                          }
-                        }}
-                        onText={(text) => {
-                          setDraft((old) => ({ ...old, text: [old.text, text].filter(Boolean).join(' ') }));
-                          spoken.current = true;
-                        }}
-                      />
-                    </div>
+                      onText={(text) => {
+                        setDraft((old) => ({ ...old, text: [old.text, text].filter(Boolean).join(' ') }));
+                        spoken.current = true;
+                      }}
+                    />
                   )}
                 </>
               )}

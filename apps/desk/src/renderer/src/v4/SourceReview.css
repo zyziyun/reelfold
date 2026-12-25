@@ -505,3 +505,8 @@
 
 .sr-notes article[data-op=insert] .sr-jump { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sr-tiles button, .sr-tiles .sr-thumb { width: 100%; height: 100%; aspect-ratio: auto; }
+
+.sr-voice { min-width: 0; max-width: 100%; }
+.sr-voice [data-state] { touch-action: none; user-select: none; font-variant-numeric: tabular-nums; }
+.sr-voice [data-state=recording] { background: #b12336; color: white; border-color: transparent; }
+.sr-voice [role=alert] { margin: 4px 0; overflow-wrap: anywhere; }
