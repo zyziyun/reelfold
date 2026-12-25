@@ -26,10 +26,12 @@ The box has no AI picker. Every request uses the AI you set in **Settings › AI
 
 Open **Review footage** under the Home composer. Choose up to 100 videos at a time or drag them into the review page. Each clip has its own edit list. The playback speed menu changes only how fast you watch.
 
-1. Pause and press **M** to type an edit, or choose **Dictate** to use local speech recognition. Check the transcript and press Enter to save one instruction. Try “Remove everything from the start to here” at 0:13, then “Speed up 50 to 56 seconds to 2×”. Both times refer to the version you started watching.
-2. For precise changes, press **I** and **O** to mark a range, then choose Remove, Speed, Extend or 3D tilt. Extend slows the range to add the requested seconds. Insert adds a file you select at the playhead. **Cut to here** adds a single edit from the beginning. Click a numbered note to replay it, or use the pencil to change it.
-3. Check the list and choose **Process & continue**. Reelfold queues this clip and opens the next. Keep the app open while it processes. AI notes use your configured editing model and send the note text and timings. Manual edits work without a model. If a clip needs attention, adjust its notes and submit again.
-4. Use **Compare versions** to see matching frames. Once the batch is ready, revise one clip, start another pass on the latest versions, or send them to Home. Earlier files remain available. Inserted footage has no corresponding frame in an earlier version.
+1. Press **M** to pause and type, then press Enter. Stop dictation to save a spoken note with local transcription. With **Resume playback** on, you can keep watching while it transcribes. All times refer to the version you started watching. Recording notes does not start a render.
+2. Check the numbered list on the right. At 0:13, try “Remove everything from the start to here.” A suggestion shows the action and range. Choose **Accept**, **Original note** or **Keep both**. Keeping both saves both descriptions and applies the edit once. Click the suggestion to adjust it. Use **I** and **O** for precise boundaries.
+3. **Extend** slows a range. **Freeze** adds a silent hold at the playhead, optionally zooming in and back. Overlay one to six photos on a hold, choose left, center or right, and turn animation on or off. To insert part of another video, choose it and set its in and out times.
+4. Choose **Process & continue** once per clip. Keep the app open while it processes in the background. Manual edits and clear local commands work without a model. Notes that need the configured editing model send text and timings. If a range is uncertain or conflicts with another edit, check the highlighted notes and resubmit.
+5. Compare the result with an earlier version. Check **Reduce noise** by ear. **Reduce flicker** may leave some flashes. If needed, use **Still flickering? Cut this range** and check the new list before submitting. Use **Crop** to trim a distracting edge.
+6. Select **Use this version** to restore an earlier result, or reopen its edit list. Once all clips are ready, review them again or send the chosen versions to Home. They replace earlier copies from this batch in your draft. Originals stay on disk.
 
 ## Start from
 
