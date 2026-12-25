@@ -22,6 +22,15 @@ Type what you want in plain words and add files or a folder (drop them anywhere 
 
 The box has no AI picker. Every request uses the AI you set in **Settings › AI**; see [AI providers](/docs/concepts/ai-providers/).
 
+## Review footage before building a video
+
+Open **Review footage** under the Home composer. Choose up to 100 videos at a time or drag them into the review page. Each clip has its own edit list. The playback speed menu changes only how fast you watch.
+
+1. Pause and press **M** to type an edit, or choose **Dictate** to use local speech recognition. Check the transcript and press Enter to save one instruction. Try “Remove everything from the start to here” at 0:13, then “Speed up 50 to 56 seconds to 2×”. Both times refer to the version you started watching.
+2. For precise changes, press **I** and **O** to mark a range, then choose Remove, Speed, Extend or 3D tilt. Extend slows the range to add the requested seconds. Insert adds a file you select at the playhead. **Cut to here** adds a single edit from the beginning. Click a numbered note to replay it, or use the pencil to change it.
+3. Check the list and choose **Process & continue**. Reelfold queues this clip and opens the next. Keep the app open while it processes. AI notes use your configured editing model and send the note text and timings. Manual edits work without a model. If a clip needs attention, adjust its notes and submit again.
+4. Use **Compare versions** to see matching frames. Once the batch is ready, revise one clip, start another pass on the latest versions, or send them to Home. Earlier files remain available. Inserted footage has no corresponding frame in an earlier version.
+
 ## Start from
 
 Under the box is one row of starting points. **Creator workspace** opens the [learning and commentary workspace](/docs/guides/learning-commentary/). The other entries start a new series in one format, and **Write a script** lets the AI plan one from a sentence. On the very first launch the row is joined by a sample project you can try.
