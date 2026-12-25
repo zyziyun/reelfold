@@ -56,11 +56,24 @@ test('material playback audio is captured from this app, without system loopback
     await page.locator('#record').click();
     await expect(page.locator('#state')).toHaveText('Saved', { timeout: 15000 });
     const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', output, '-vn', '-ac', '1', '-ar', '8000', '-f', 's16le', '-']);
-    const count = pcm.length / 2;
+    // Resampling and skipped packets can shift the captured tone's phase.
+    // Average whole-cycle 100 ms windows so valid audio cannot cancel itself
+    // across the recording; keep the same signal and wrong-frequency limits.
+    const windowBytes = 800 * 2;
+    const windows = Math.floor(pcm.length / windowBytes);
+    expect(windows).toBeGreaterThan(0);
     const magnitude = (hz: number) => {
-      let real = 0, imag = 0;
-      for (let n = 0; n < count; n++) { const x = pcm.readInt16LE(n * 2) / 32768; real += x * Math.cos(2 * Math.PI * hz * n / 8000); imag += x * Math.sin(2 * Math.PI * hz * n / 8000); }
-      return 2 * Math.hypot(real, imag) / count;
+      let sum = 0;
+      for (let w = 0; w < windows; w++) {
+        let real = 0, imag = 0;
+        for (let n = 0; n < 800; n++) {
+          const x = pcm.readInt16LE(w * windowBytes + n * 2) / 32768;
+          real += x * Math.cos(2 * Math.PI * hz * n / 8000);
+          imag += x * Math.sin(2 * Math.PI * hz * n / 8000);
+        }
+        sum += 2 * Math.hypot(real, imag) / 800;
+      }
+      return sum / windows;
     };
     // Chromium's mixer scales playback gain; verify identity and a usable signal, not device gain.
     expect(magnitude(500)).toBeGreaterThan(0.02);
