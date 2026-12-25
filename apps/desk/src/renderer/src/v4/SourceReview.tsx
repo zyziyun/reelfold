@@ -1,15 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Film, Pencil, Plus, Trash2 } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Film,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Pencil,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import {
   photoOptions,
   asksForInsert,
   asksForPhoto,
   selectedIndex,
   selectedVersion as latest,
-  reviewFiles,
+  reviewName,
 } from '../../../shared/sourceReview';
 import type {
   ReviewData,
+  ReviewHint,
   ReviewRow,
   ReviewVersion,
   SourceEdit,
@@ -21,9 +33,7 @@ import { useCreateEnabled } from '../create/flag';
 import { VoiceNote } from '../create/learning/VoiceNote';
 import { fmtClock, t } from '../i18n';
 import { useEngine } from '../lib/engine';
-import { go } from '../lib/router';
 import { media, Thumb } from './kit';
-import { DRAFT } from './Home';
 import { errText } from './msg';
 import './SourceReview.css';
 
@@ -58,6 +68,10 @@ export function SourceReview() {
   const [busy, setBusy] = useState(false);
   const [capture, setCapture] = useState(false);
   const [error, setError] = useState('');
+  const [hideClips, setHideClips] = useState(localStorage.getItem('sr-hide-clips') === 'yes');
+  const [collapsed, setCollapsed] = useState(localStorage.getItem('sr-menu') === 'hidden');
+  const [auto, setAuto] = useState(localStorage.getItem('sr-screen') !== 'off');
+  const [saved, setSaved] = useState('');
   const [resume, setResume] = useState(localStorage.getItem('sr-resume') !== 'off');
   const [autoplay, setAutoplay] = useState('');
   const [rate, setRate] = useState(1);
@@ -67,7 +81,29 @@ export function SourceReview() {
   const index = rows.indexOf(row);
   const ready = !!rows.length && rows.every((r) => r.state === 'done');
   const waiting = (rs: ReviewRow[]) => rs.filter((r) => r.state === 'queued' || r.state === 'running').length;
-  const active = data?.batches.some((b) => waiting(b.rows));
+  const scanning =
+    auto && rows.some((r) => r.state === 'open' && (!latest(r).scan || latest(r).scan?.state === 'checking'));
+  const active = scanning || data?.batches.some((b) => waiting(b.rows));
+  const batchKey = batch?.id;
+  const rowKey = row?.id;
+  const round = batch?.round;
+  const isOpen = row?.state === 'open';
+  const source = row && latest(row).path;
+  useEffect(() => {
+    if (!client || !batchKey || !rowKey) return;
+    let disposed = false;
+    void client
+      .sourceReview({ action: 'screen', batch: batchKey, round, row: rowKey, enabled: auto })
+      .then((next) => {
+        if (!disposed) setData((old) => (!old || next.revision >= old.revision ? next : old));
+      })
+      .catch((e) => {
+        if (!disposed) setError(errText(e));
+      });
+    return () => {
+      disposed = true;
+    };
+  }, [auto, client, batchKey, rowKey, round, source, isOpen]);
   const locked = busy || capture;
   useEffect(() => {
     if (!client) return;
@@ -89,22 +125,43 @@ export function SourceReview() {
   }, [client, active]);
   useEffect(() => {
     document.querySelector('.sr-clip[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [row?.id]);
+  }, [row?.id, hideClips]);
   function select(id: string) {
     setSelected(id);
     localStorage.setItem('review-row', id);
     setError('');
   }
   function switchBatch(id: string, rid: string) {
+    setSaved('');
     setBatch(id);
     localStorage.setItem('review-batch', id);
     select(rid);
+  }
+  async function saveVideos(items: ReviewRow[]) {
+    setBusy(true);
+    setSaved('');
+    setError('');
+    let count = 0;
+    try {
+      const dir = await window.desk.exportFolder();
+      if (!dir) return;
+      for (const item of items) {
+        await window.desk.saveExport(latest(item).path, dir, reviewName(item));
+        count++;
+        setSaved(t('sr.savedFiles', { n: count }) + ' · ' + dir);
+      }
+    } catch (e) {
+      setError(reviewName(items[count]) + ' · ' + errText(e));
+    } finally {
+      setBusy(false);
+    }
   }
   async function act(change: Record<string, unknown>) {
     // Dictation finishes in the child before its final capture state reaches this component.
     if (!client || busy || (capture && change.action !== 'note')) return false;
     setBusy(true);
     setError('');
+    if (change.action !== 'screen') setSaved('');
     try {
       const next = await client.sourceReview({ batch: batch?.id, round: batch?.round, row: row?.id, ...change });
       setData((old) => (!old || next.revision >= old.revision ? next : old));
@@ -146,6 +203,7 @@ export function SourceReview() {
     <div
       className="scroll source-review"
       data-testid="source-workspace"
+      data-collapsed={collapsed}
       data-own-drop
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -155,8 +213,32 @@ export function SourceReview() {
       }}
     >
       <header>
-        <Film className="ico" />
+        <button
+          className="btn ghost sm"
+          data-testid="sr-menu"
+          aria-expanded={!collapsed}
+          title={t(collapsed ? 'sr.expand' : 'sr.collapse')}
+          aria-label={t(collapsed ? 'sr.expand' : 'sr.collapse')}
+          onClick={() => {
+            localStorage.setItem('sr-menu', collapsed ? 'shown' : 'hidden');
+            setCollapsed(!collapsed);
+          }}
+        >
+          {collapsed ? <PanelLeftOpen className="ico" /> : <PanelLeftClose className="ico" />}
+        </button>
         <h2>{t('sr.title')}</h2>
+        <label className="sr-ai-toggle" title={t('sr.localHint')}>
+          <input
+            type="checkbox"
+            checked={auto}
+            data-testid="sr-screen-switch"
+            onChange={(e) => {
+              setAuto(e.target.checked);
+              localStorage.setItem('sr-screen', e.target.checked ? 'on' : 'off');
+            }}
+          />
+          {t('sr.screen')}
+        </label>
         {batch && (
           <>
             <select
@@ -186,6 +268,11 @@ export function SourceReview() {
         )}
       </header>
       {error && <p role="alert">{error}</p>}
+      {saved && (
+        <small className="sr-result" data-testid="sr-saved" role="status">
+          {saved}
+        </small>
+      )}
       {!batch && data && (
         <div className="sr-empty">
           <Film size={44} />
@@ -198,7 +285,45 @@ export function SourceReview() {
       )}
       {batch && row && (
         <>
-          <div className="sr-line">
+          <div className="sr-line sr-status">
+            <button
+              type="button"
+              className="btn ghost sm"
+              data-testid="sr-queue-toggle"
+              aria-expanded={!hideClips}
+              onClick={() => {
+                localStorage.setItem('sr-hide-clips', hideClips ? 'no' : 'yes');
+                setHideClips(!hideClips);
+              }}
+            >
+              {hideClips ? <PanelLeftOpen className="ico" /> : <PanelLeftClose className="ico" />}
+              {t(hideClips ? 'sr.showQueue' : 'sr.hideQueue')}
+            </button>
+            {hideClips && (
+              <div className="sr-line sr-hidden-controls">
+                <button
+                  className="btn sm"
+                  title={t('sr.previous')}
+                  aria-label={t('sr.previous')}
+                  disabled={locked || index === 0}
+                  onClick={() => select(rows[index - 1].id)}
+                >
+                  <ChevronLeft className="ico" />
+                </button>
+                <span>
+                  {index + 1} / {rows.length}
+                </span>
+                <button
+                  className="btn sm"
+                  title={t('sr.next')}
+                  aria-label={t('sr.next')}
+                  disabled={locked || index === rows.length - 1}
+                  onClick={() => select(rows[index + 1].id)}
+                >
+                  <ChevronRight className="ico" />
+                </button>
+              </div>
+            )}
             <strong>{t('sr.round', { n: batch.round })}</strong>
             <progress max={rows.length} value={rows.filter((r) => r.state === 'done').length} />
             <span>
@@ -210,6 +335,14 @@ export function SourceReview() {
             <span className="sp" />
             {row.state === 'done' && (
               <>
+                <button
+                  className="btn sm"
+                  disabled={locked}
+                  data-testid="sr-save-one"
+                  onClick={() => void saveVideos([row])}
+                >
+                  {t('sr.saveOne')}
+                </button>
                 <button
                   className="btn sm"
                   disabled={locked}
@@ -242,23 +375,11 @@ export function SourceReview() {
                 </button>
                 <button
                   className="btn primary sm"
-                  data-testid="sr-home"
-                  onClick={() => {
-                    try {
-                      const draft = JSON.parse(sessionStorage.getItem(DRAFT) ?? '{}');
-                      sessionStorage.setItem(
-                        DRAFT,
-                        JSON.stringify({ ...draft, files: reviewFiles(draft.files ?? [], rows) }),
-                      );
-                    } catch (e) {
-                      setError(errText(e));
-                      return;
-                    }
-                    go({ name: 'home' });
-                  }}
+                  data-testid="sr-save-all"
+                  disabled={locked}
+                  onClick={() => void saveVideos(rows)}
                 >
-                  {t('sr.handoff')}
-                  <ArrowRight className="ico" />
+                  {t('sr.saveAll', { n: rows.length })}
                 </button>
               </>
             )}
@@ -268,9 +389,8 @@ export function SourceReview() {
               {t('sr.skipped')} · {batch.skipped.join(', ')}
             </small>
           )}
-          <div className="sr-layout">
+          <div className="sr-layout" data-wide={hideClips}>
             <div className="sr-queue">
-              {' '}
               <div className="sr-line sr-switch">
                 <button
                   className="btn sm"
@@ -294,7 +414,7 @@ export function SourceReview() {
                   <ChevronRight className="ico" />
                 </button>
               </div>
-              <div className="sr-rail">
+              <div className="sr-rail" hidden={hideClips}>
                 {rows.map((r, i) => (
                   <button
                     type="button"
@@ -310,6 +430,11 @@ export function SourceReview() {
                       <b title={r.versions[0].path}>{name(r.versions[0].path)}</b>
                       <small>
                         {fmtClock(latest(r).duration)} · {t(`sr.${r.state}`)}
+                        {auto && r.state === 'open' && latest(r).scan?.state === 'checking' && ' · …'}
+                        {auto &&
+                          r.state === 'open' &&
+                          !!latest(r).scan?.hints.length &&
+                          ' · ✦ ' + latest(r).scan?.hints.length}
                         {r.notes.length ? ' (' + r.notes.length + ')' : ''}
                       </small>
                     </div>
@@ -321,7 +446,7 @@ export function SourceReview() {
             <ReviewDesk
               key={row.id + '-' + batch.round + '-' + selectedIndex(row) + '-' + row.versions.length}
               autoplay={autoplay === row.id && row.state === 'open'}
-              {...{ resume, setResume }}
+              {...{ resume, setResume, auto }}
               {...{ row, rate, setRate, act, busy, setCapture }}
             />
           </div>
@@ -333,6 +458,7 @@ export function SourceReview() {
 
 type DeskProps = {
   row: ReviewRow;
+  auto: boolean;
   resume: boolean;
   autoplay: boolean;
   setResume: (v: boolean) => void;
@@ -343,7 +469,7 @@ type DeskProps = {
   setCapture: (v: boolean) => void;
 };
 
-function ReviewDesk({ resume, autoplay, setResume, row, rate, setRate, act, busy, setCapture }: DeskProps) {
+function ReviewDesk({ auto, resume, autoplay, setResume, row, rate, setRate, act, busy, setCapture }: DeskProps) {
   const voice = useCreateEnabled();
   const video = useRef<HTMLVideoElement>(null);
   const compare = useRef<HTMLVideoElement>(null);
@@ -356,11 +482,28 @@ function ReviewDesk({ resume, autoplay, setResume, row, rate, setRate, act, busy
   const [capture, recording] = useState(false);
   const spoken = useRef(false);
   const editing = available(row);
+  const [panel, setPanel] = useState<'hints' | 'notes'>(row.notes.length ? 'notes' : 'hints');
+  const [focus, setFocus] = useState('');
+  const hintPanel = useRef<HTMLDivElement>(null);
+  const scan = version.scan;
+  const hints = scan?.hints ?? [];
+  const showHints = editing && auto && panel === 'hints' && !row.error;
+  useEffect(() => {
+    if (showHints && focus)
+      hintPanel.current?.querySelector('[data-focused=true]')?.scrollIntoView({ block: 'nearest' });
+  }, [showHints, focus]);
+  const why = (h: ReviewHint) => t(`sr.why_${h.reason}`);
+  const count = row.notes.length;
+  const prevCount = useRef(count);
+  useEffect(() => {
+    if (count > prevCount.current || row.error) setPanel('notes');
+    prevCount.current = count;
+  }, [count, row.error]);
   const list = useRef<HTMLDivElement>(null);
   const earlyResume = useRef(false);
   useEffect(() => {
     const panel = list.current;
-    if (!panel) return;
+    if (!panel || showHints) return;
     const follow = () => {
       const issue = panel.querySelector<HTMLElement>('article[data-review=true]');
       if (issue) panel.scrollTop += issue.getBoundingClientRect().top - panel.getBoundingClientRect().top;
@@ -370,7 +513,7 @@ function ReviewDesk({ resume, autoplay, setResume, row, rate, setRate, act, busy
     const observer = new ResizeObserver(follow);
     observer.observe(panel);
     return () => observer.disconnect();
-  }, [row.notes.length, row.error, editing]);
+  }, [row.notes.length, row.error, editing, showHints]);
   const [draft, setDraft] = useState<Partial<SourceNote>>(() =>
     JSON.parse(sessionStorage.getItem('sr-' + row.id) ?? '{}'),
   );
@@ -438,6 +581,7 @@ function ReviewDesk({ resume, autoplay, setResume, row, rate, setRate, act, busy
     const at = pause();
     setDraft((old) => ({
       id: old.id,
+      hint: old.hint,
       text: old.text,
       op: next,
       side: next === 'crop' ? 'right' : next === 'photo' ? 'center' : undefined,
@@ -487,6 +631,10 @@ function ReviewDesk({ resume, autoplay, setResume, row, rate, setRate, act, busy
         e.preventDefault();
         if (video.current?.paused) void video.current.play();
         else pause();
+      }
+      if ((key === 'arrowleft' || key === 'arrowright') && !(e.target instanceof HTMLVideoElement)) {
+        e.preventDefault();
+        seek(Math.max(0, Math.min(duration, now() + (key === 'arrowleft' ? -1 : 1))));
       }
       if (key === ',' || key === '.') {
         e.preventDefault();
@@ -565,7 +713,7 @@ function ReviewDesk({ resume, autoplay, setResume, row, rate, setRate, act, busy
       sessionStorage.removeItem('sr-' + row.id);
       setError('');
       textBox.current?.blur();
-      if (resume && !earlyResume.current && !draft.id && video.current && !video.current.ended)
+      if (resume && !earlyResume.current && !draft.id && !draft.hint && video.current && !video.current.ended)
         void video.current.play().catch(() => {});
     }
   }
@@ -588,6 +736,14 @@ function ReviewDesk({ resume, autoplay, setResume, row, rate, setRate, act, busy
     seek(n.proposal.start ?? n.at);
     setDraft({ id: n.id, at: n.at, text: n.text, ...n.proposal });
   };
+  function jumpToHint(h: ReviewHint) {
+    setFocus(h.id);
+    seek(h.at);
+  }
+  async function adopt(h: ReviewHint) {
+    jumpToHint(h);
+    if (await act({ action: 'note', hint: h.id, at: h.at, text: why(h), ...h.edit })) setPanel('notes');
+  }
   const prev = row.versions[against];
   const previewCrop = editing && op === 'crop' && time >= (draft.start ?? 0) && time <= (draft.end ?? duration);
   const edge = { left: 'right', right: 'left', top: 'bottom', bottom: 'top', center: 'center' }[draft.side ?? 'center'];
@@ -671,6 +827,23 @@ function ReviewDesk({ resume, autoplay, setResume, row, rate, setRate, act, busy
           </div>
         </div>
         <div className="sr-timeline">
+          {editing &&
+            auto &&
+            hints.map((h) => (
+              <button
+                type="button"
+                className="sr-ai-tick"
+                key={h.id}
+                title={clock(h.at) + ' · ' + why(h)}
+                style={{ left: Math.min(98, (100 * h.at) / duration) + '%' }}
+                onClick={() => {
+                  setPanel('hints');
+                  jumpToHint(h);
+                }}
+              >
+                ✦
+              </button>
+            ))}
           {row.notes.map((note, i) => {
             const n = note.choice === 'original' || !note.proposal ? note : note.proposal;
             return (
@@ -1013,30 +1186,108 @@ function ReviewDesk({ resume, autoplay, setResume, row, rate, setRate, act, busy
                 </button>
               )}
               <button className="btn sm" data-testid="sr-save" disabled={!valid || locked} onClick={() => void save()}>
-                {t(draft.id ? 'sr.update' : 'sr.save')}
+                {t(draft.hint ? 'sr.adopt' : draft.id ? 'sr.update' : 'sr.save')}
               </button>
             </div>
           </div>
         )}
       </section>
       <aside>
-        <div className="sr-line">
-          <b>{editing || row.state !== 'done' ? t('sr.list') + ' · ' + row.notes.length : t('sr.current')}</b>
-          <span className="sp" />
-          <small>{t(`sr.${row.state}`)}</small>
-        </div>
+        {editing && auto && !row.error ? (
+          <div className="sr-panels">
+            <button type="button" data-testid="sr-hints" aria-pressed={showHints} onClick={() => setPanel('hints')}>
+              {t('sr.hints')} · {scan?.state === 'checking' && !hints.length ? '…' : hints.length}
+            </button>
+            <button type="button" data-testid="sr-notes" aria-pressed={!showHints} onClick={() => setPanel('notes')}>
+              {t('sr.list')} · {count}
+            </button>
+          </div>
+        ) : (
+          <div className="sr-line">
+            <b>{editing || row.state !== 'done' ? t('sr.list') + ' · ' + row.notes.length : t('sr.current')}</b>
+            <span className="sp" />
+            <small>{t(`sr.${row.state}`)}</small>
+          </div>
+        )}
         {row.error && (
           <p role="alert">
             {t(`sr.${row.error}`)} {row.detail}
           </p>
         )}
-        <div className="sr-notes" ref={list}>
+        {showHints && (
+          <div ref={hintPanel} className="sr-suggestions" data-testid="sr-suggestions">
+            <small aria-live="polite">
+              {!scan || scan.state === 'checking'
+                ? t('sr.checking')
+                : scan.state === 'failed'
+                  ? t('sr.scanFailed')
+                  : !scan.vision
+                    ? t('sr.basic')
+                    : t('sr.jumpHint')}
+            </small>
+            {scan?.state === 'failed' && (
+              <button
+                className="btn sm"
+                disabled={locked}
+                onClick={() => void act({ action: 'screen', enabled: true, retry: true })}
+              >
+                {t('sr.tryScan')}
+              </button>
+            )}
+            {hints.map((h) => (
+              <article key={h.id} data-focused={focus === h.id}>
+                <button
+                  type="button"
+                  className="sr-find"
+                  data-testid={'sr-find-' + h.reason}
+                  onClick={() => jumpToHint(h)}
+                >
+                  <b>
+                    {clock(h.at)} · {h.reason === 'edge' ? t('sr.fromAI') : t('sr.localCheck')}
+                  </b>
+                  <span>{why(h)}</span>
+                  <small>{opText(h.edit)}</small>
+                </button>
+                <div className="sr-choices">
+                  <button data-testid="sr-adopt" disabled={pending || locked} onClick={() => void adopt(h)}>
+                    {t('sr.adopt')}
+                  </button>
+                  <button
+                    data-testid="sr-tune"
+                    disabled={pending || locked}
+                    onClick={() => {
+                      jumpToHint(h);
+                      setDraft({ hint: h.id, at: h.at, text: why(h), ...h.edit });
+                    }}
+                  >
+                    {t('sr.tune')}
+                  </button>
+                  <button
+                    data-testid="sr-dismiss"
+                    disabled={pending || locked}
+                    onClick={() => void act({ action: 'dismiss', hint: h.id })}
+                  >
+                    {t('sr.dismiss')}
+                  </button>
+                </div>
+              </article>
+            ))}
+            {scan?.state === 'ready' && !hints.length && <p className="muted">{t('sr.clear')}</p>}
+            {!!hints.length && <small>{t('sr.unused')}</small>}
+          </div>
+        )}
+        <div className="sr-notes" ref={list} hidden={showHints}>
           {editing && !row.notes.length && <p className="muted">{t('sr.empty')}</p>}
           {row.notes.map((n, i) => (
             <article key={n.id} data-review={n.review} data-op={n.proposal?.op ?? n.op}>
-              <button className="sr-jump" onClick={() => seek(n.start ?? n.at, true)} title={t('sr.play')}>
+              <button
+                className="sr-jump"
+                onClick={() => seek(n.origin ? n.at : (n.start ?? n.at))}
+                title={t('sr.locate')}
+              >
                 {i + 1} · {n.op === 'ai' ? clock(n.at) : opText(n)}
               </button>
+              {n.origin && <small className="sr-by">{n.origin === 'edge' ? t('sr.fromAI') : t('sr.localCheck')}</small>}
               {n.text &&
                 (n.choice === 'accept' ? (
                   <details>
@@ -1127,6 +1378,9 @@ function ReviewDesk({ resume, autoplay, setResume, row, rate, setRate, act, busy
                 </summary>
                 {v.edits?.map((edit, i) => (
                   <article key={i}>
+                    {v.notes?.[i].origin && (
+                      <small className="sr-by">{t(v.notes[i].origin === 'edge' ? 'sr.fromAI' : 'sr.localCheck')}</small>
+                    )}
                     {v.notes?.[i].text}
                     <p>{opText(edit)}</p>
                     {v.notes?.[i].choice === 'both' && <small>{t('sr.once')}</small>}

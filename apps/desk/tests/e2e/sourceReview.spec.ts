@@ -5,7 +5,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { closeApp } from './closeApp';
 
-test('review ten clips, keep notes through reload, compare edits and pass the latest versions to Home', async () => {
+test('review ten clips, keep notes through reload, compare edits and save the chosen clips separately', async () => {
   test.setTimeout(150000);
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'reelfold-review-'));
   const files = Array.from({ length: 10 }, (_, i) => path.join(root, 'Vlog-' + (i + 1) + '.mp4'));
@@ -62,6 +62,8 @@ test('review ten clips, keep notes through reload, compare edits and pass the la
     const get = (id: string) => page.getByTestId('sr-' + id);
     await page.getByTestId('source-review').click();
     await expect(get('choose')).toBeVisible({ timeout: 15000 });
+    await expect(get('screen-switch')).toBeChecked();
+    await get('screen-switch').uncheck();
     await get('choose').click();
     const movie = get('video');
     const seek = async (s: number) => {
@@ -77,10 +79,23 @@ test('review ten clips, keep notes through reload, compare edits and pass the la
     await movie.evaluate((v: HTMLVideoElement) => v.play());
     await page.locator('.source-review textarea').fill('Trim the opening to here');
     await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+    const pos = await movie.evaluate((v: HTMLVideoElement) => v.currentTime);
+    await get('menu').click();
+    await expect(page.locator('nav.side')).toBeHidden();
+    await get('queue-toggle').click();
+    await expect(get('row-0')).toBeHidden();
+    await expect(page.locator('.source-review textarea')).toHaveValue('Trim the opening to here');
+    expect(await movie.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(pos, 2);
     await get('save').click();
     await expect(page.locator('.sr-notes')).toContainText('Trim the opening');
     await page.reload();
     await expect(page.locator('.sr-notes')).toContainText('Trim the opening');
+    await expect(page.locator('nav.side')).toBeHidden();
+    await get('menu').click();
+    await expect(page.locator('nav.side')).toBeVisible();
+    await expect(get('row-0')).toBeHidden();
+    await get('queue-toggle').click();
+    await expect(get('row-0')).toBeVisible();
     for (const choice of ['both', 'accept', 'original']) {
       await get(choice).click();
       await expect(get(choice)).toHaveAttribute('aria-pressed', 'true');
@@ -116,7 +131,7 @@ test('review ten clips, keep notes through reload, compare edits and pass the la
       await expect(get('row-' + i)).toHaveAttribute('aria-current', 'true');
       await get('submit').click();
     }
-    await expect(get('home')).toBeVisible({ timeout: 30000 });
+    await expect(get('save-all')).toBeVisible({ timeout: 30000 });
     await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(2, 1);
     await get('row-6').click();
     await get('revise').click();
@@ -129,7 +144,7 @@ test('review ten clips, keep notes through reload, compare edits and pass the la
     await get('save').click();
     await expect(page.locator('.sr-jump')).toContainText('1.5×');
     await get('submit').click();
-    await expect(get('home')).toBeVisible({ timeout: 30000 });
+    await expect(get('save-all')).toBeVisible({ timeout: 30000 });
     await get('row-6').click();
     await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(2.67, 1);
     await get('revise').click();
@@ -144,17 +159,27 @@ test('review ten clips, keep notes through reload, compare edits and pass the la
     await get('save').click();
     await expect(page.locator('.sr-jump')).toContainText('Vlog-5.mp4');
     await get('submit').click();
-    await expect(get('home')).toBeVisible({ timeout: 30000 });
+    await expect(get('save-all')).toBeVisible({ timeout: 30000 });
     await get('row-6').click();
     await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(6.67, 1);
     await get('compare').selectOption('0');
     await seek(2);
     await expect(page.locator('.sr-screen')).toContainText('no matching frame');
-    await get('home').click();
-    await expect(page.getByTestId('composer-files').locator('.file')).toHaveCount(10);
+    const out = path.join(root, 'clips');
+    fs.mkdirSync(out);
+    await app.evaluate(({ dialog }, dir) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [dir] })) as typeof dialog.showOpenDialog;
+    }, out);
+    await get('save-all').click();
+    await expect.poll(() => fs.readdirSync(out).length).toBe(10);
+    await expect(get('saved')).toContainText('10 files');
+    expect(fs.readdirSync(out).every((f) => /^Vlog-\d+ - v\d+\.mp4$/.test(f))).toBe(true);
+    await get('save-one').click();
+    await expect.poll(() => fs.readdirSync(out).length).toBe(11);
+    expect(fs.readdirSync(out).some((f) => f.startsWith('Vlog-7 - ') && f.endsWith('(2).mp4'))).toBe(true);
     const draft = await page.evaluate(() => JSON.parse(sessionStorage.getItem('v4.composer') || '{}'));
     expect(draft.prompt).toBe('Keep me');
-    expect(draft.files.some((f: string) => files.includes(f))).toBe(false);
+    expect(draft.files).toEqual(files.slice(0, 2));
     for (const f of files) expect(fs.existsSync(f)).toBe(true);
   } finally {
     await closeApp(app);

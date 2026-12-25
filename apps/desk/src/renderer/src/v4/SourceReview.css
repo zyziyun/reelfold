@@ -406,3 +406,29 @@
   .sr-choices button {padding:4px}
 }
 @container (max-width:670px) {.sr-layout {grid-template-columns:minmax(0,1fr)}}
+
+.v4.app:has(.source-review[data-collapsed="true"]) {grid-template-columns: minmax(0,1fr)}
+.v4.app:has(.source-review[data-collapsed="true"]) > nav.side {display:none}
+.source-review[data-collapsed="true"] header {padding-left:78px;-webkit-app-region:drag}
+.source-review header > * {-webkit-app-region:no-drag}
+.sr-ai-toggle {display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:var(--fs-12)}
+.sr-ai-toggle input {accent-color:var(--accent)}
+.sr-panels {display:flex;gap:2px;background:var(--surface-3);border-radius:9px;padding:3px}
+.sr-panels button {font:inherit;font-size:var(--fs-12);border:0;cursor:pointer;background:transparent;color:var(--text-muted);border-radius:7px;flex:1;padding:7px 3px}
+.sr-panels button[aria-pressed=true] {background:var(--surface);color:var(--accent-ink);font-weight:600;box-shadow:0 1px 3px var(--border)}
+.sr-suggestions {line-height:1.55}
+.sr-suggestions article {margin:8px 0}
+.sr-suggestions article[data-focused=true] {background:var(--accent-soft);border-radius:7px;padding:8px}
+.sr-suggestions .sr-find {display:grid;gap:4px;border:0;background:none;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer;padding:0}
+.sr-find b,.sr-by {color:var(--accent-ink);font-size:var(--fs-12)}
+.sr-by,.sr-result {display:block;overflow-wrap:anywhere}
+.sr-suggestions .sr-choices button:first-child {background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.sr-timeline .sr-ai-tick {background:var(--accent-soft);color:var(--accent-ink);bottom:0;min-width:16px;padding:0 2px}
+.sr-suggestions {overflow:auto;min-width:0}
+.sr-layout[data-wide=true] {grid-template-columns:minmax(0,1fr) clamp(238px,25%,360px)}
+.sr-layout[data-wide=true] .sr-queue {display:none}
+.sr-layout[data-wide=true] .sr-screen {height:clamp(210px,calc(100vh - 465px),720px)}
+.sr-status .sr-hidden-controls {gap:4px}
+.sr-status .sr-hidden-controls .btn {padding:3px}
+@container(max-width:1050px) {.sr-status .muted {display:none}}
+@container(max-width:670px) {.sr-layout[data-wide=true] {grid-template-columns:minmax(0,1fr)}}

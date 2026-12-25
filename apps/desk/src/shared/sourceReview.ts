@@ -16,7 +16,15 @@ export interface SourceEdit {
   trimIn?: number;
   trimOut?: number;
 }
+export interface ReviewHint {
+  id: string;
+  at: number;
+  reason: 'edge' | 'rumble' | 'soft' | 'flicker';
+  edit: SourceEdit;
+}
 export interface SourceNote extends SourceEdit {
+  origin?: ReviewHint['reason'];
+  hint?: string;
   id: string;
   at: number;
   text: string;
@@ -25,6 +33,7 @@ export interface SourceNote extends SourceEdit {
   review?: boolean;
 }
 export interface ReviewVersion {
+  scan?: { state: 'checking' | 'ready' | 'failed'; vision?: boolean; hints: ReviewHint[] };
   path: string;
   duration: number;
   fps?: number;
@@ -74,11 +83,8 @@ export function photoOptions(words: string) {
 export const selectedIndex = (row: ReviewRow) => row.selected ?? row.versions.length - 1;
 export const selectedVersion = (row: ReviewRow) => row.versions[selectedIndex(row)];
 
-// Replace all siblings including the original, in batch order. Keep the rest of the draft.
-export function reviewFiles(files: string[], rows: ReviewRow[]) {
-  const prior = new Set(rows.flatMap((r) => r.versions.map((v) => v.path)));
-  const kept = files.filter((f) => !prior.has(f));
-  const position = files.findIndex((f) => prior.has(f));
-  kept.splice(position < 0 ? kept.length : position, 0, ...rows.map((r) => selectedVersion(r).path));
-  return [...new Set(kept)];
+export function reviewName(row: ReviewRow) {
+  const name = row.versions[0].path.split(/[\\/]/).pop() || 'Clip';
+  const base = name.replace(/\.[^.]+$/, '').slice(0, 100);
+  return selectedIndex(row) === 0 ? base : base + ' - v' + selectedIndex(row);
 }

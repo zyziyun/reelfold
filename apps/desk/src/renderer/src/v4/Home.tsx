@@ -88,7 +88,7 @@ const HOME_GIVE_UP_MS = 8000;
 const homeCache: { cal: Awaited<ReturnType<EngineClient['calendar']>> | null; sug: Awaited<ReturnType<EngineClient['homeSuggestions']>> | null; day: string } = { cal: null, sug: null, day: '' };
 
 /** Remember the last request + files so a reload never loses what she typed. */
-export const DRAFT = 'v4.composer';
+const DRAFT = 'v4.composer';
 
 /** ``startFrom``: opened as #/create (Create's landing is Home's Start from row) - scroll to it. */
 export function Home({ startFrom }: { startFrom?: boolean } = {}) {
