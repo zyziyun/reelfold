@@ -1,0 +1,166 @@
+"""Private, read-only first pass. Return candidates on the source clock, never edits."""
+import base64
+import http.client
+import json
+import os
+import subprocess
+import uuid
+
+from .source_timeline import decision
+
+
+def _local(endpoint, body=None):
+    # Fixed loopback, no proxy, redirects, downloading weights or provider fallback.
+    client = http.client.HTTPConnection("127.0.0.1", 11434, timeout=12 if body else 1)
+    try:
+        client.request("POST" if body else "GET", "/api/" + endpoint,
+                       json.dumps(body) if body else None, {"Content-Type": "application/json"})
+        response = client.getresponse()
+        if response.status != 200:
+            raise OSError("Local vision unavailable")
+        return json.loads(response.read(2_000_000))
+    finally:
+        client.close()
+
+
+def _model():
+    # Use only an installed, local vision model. Never invoke an Ollama cloud alias.
+    for model in _local("tags")["models"]:
+        name = model["name"]
+        if (name.startswith(("qwen3-vl:", "qwen2.5vl:", "llava:", "gemma3:"))
+                and "cloud" not in name.lower() and not model.get("remote_host")
+                and not model.get("remote_model") and model.get("size", 0) > 100_000_000
+                and "vision" in model.get("capabilities", ["vision"])):
+            info = _local("show", {"model": name})
+            if not info.get("remote_host") and not info.get("remote_model") and info.get("projector_info"):
+                return name
+    return None
+
+
+def _obstruction(frame, model, stopped):
+    import cv2
+    data = base64.b64encode(cv2.imencode(".jpg", frame[:, :, ::-1])[1]).decode()
+
+    def ask(prompt):
+        result = _local("chat", dict(model=model, stream=False, options=dict(temperature=0, num_predict=4),
+                                     messages=[dict(role="user", images=[data], content=prompt)]))
+        return result["message"]["content"].strip().strip(".!").upper()
+
+    if ask("Does a close-up hand, finger, or phone partly block the view at the edge? "
+           "Answer only YES or NO. Ignore people who are part of the scene.") != "YES" or stopped():
+        return None
+    edge = ask("Which edge is obstructed by a close-up hand or phone in the foreground? "
+               "Choose LEFT or RIGHT. Answer with a single word.")
+    return edge.lower() if edge in ("LEFT", "RIGHT") else None
+
+
+def _rumble(path, duration, stopped):
+    import numpy as np
+    from vstudio import media
+    # Compare sub-75 Hz power against the rest of the signal, in one-second windows.
+    cmd = [media.ffmpeg_bin(), "-nostdin", "-v", "error", "-threads", "1", "-i", path,
+           "-vn", "-ac", "1", "-ar", "8000", "-f", "f32le", "-"]
+    scores = []
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
+        try:
+            while not stopped():
+                samples = np.frombuffer(proc.stdout.read(32000), "<f4")
+                if len(samples) < 8000:
+                    break
+                power = abs(np.fft.rfft(samples * np.hanning(8000))) ** 2
+                scores.append(float(power[12:75].sum() / max(power[12:].sum(), 1))
+                              if np.mean(samples ** 2) > .0001 else 0)
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+    if scores and sum(v > .18 for v in scores) >= max(1, len(scores) * .35):
+        return min(duration, scores.index(max(scores)) + .5)
+
+
+def screen(source, stopped, publish):
+    """One bounded, low-resolution decode, optional on-device vision and local signal checks."""
+    import numpy as np
+    import cv2
+    from vstudio import media, shots
+    path, duration = source["path"], source["duration"]
+    stat = os.stat(path)
+    if source["stamp"] != f"{stat.st_size}/{stat.st_mtime_ns}":
+        raise ValueError("Source changed")
+    info = media.probe(path)
+    w, h = info["display_w"], info["display_h"]
+    scale = 320 / max(w, h)
+    w, h = [max(2, round(v * scale / 2) * 2) for v in (w, h)]
+    fps = min(15, max(1, info["fps"] or 15))
+    samples, light, sharp = [], [], []
+    step = max(1, round(fps * min(duration / 3, max(1.25, duration / 12))))
+    for i, frame in shots._frames(path, info, fps, w, h):
+        if stopped():
+            return [], False
+        gray = cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY)
+        light.append(float(gray.mean()))
+        sharp.append(cv2.Laplacian(gray, cv2.CV_32F).var())
+        if i % step == step // 2 and len(samples) < 12:
+            samples.append((i / fps, frame.copy()))
+    if not light:
+        raise ValueError("No frames")
+    if duration < .3:
+        return [], False
+    result = []
+
+    def add(at, reason, **edit):
+        result.append(dict(id=uuid.uuid4().hex[:12], at=round(min(duration, at), 3),
+                           reason=reason, edit=decision(edit, duration)))
+
+    # Ignore isolated exposure changes. Require sustained rapid oscillations.
+    block = max(5, round(fps))
+    changes = np.abs(np.diff(light, n=2))
+    flicker = [i for i in range(0, len(changes) - block + 1, block)
+               if np.median(changes[i:i+block]) > 7 and np.mean(changes[i:i+block]) > 10]
+    if flicker:
+        a = b = max(flicker, key=lambda i: np.mean(changes[i:i+block]))
+        while a - block in flicker:
+            a -= block
+        while b + block in flicker:
+            b += block
+        add((a + block / 2) / fps, "flicker", op="deflicker", start=a / fps, end=min(duration, (b + block) / fps))
+    # Limit trim suggestions to an unusually dark or blurred lead-in/out, never an interior cut.
+    baseline = np.median(sharp)
+    for tail in (False, True):
+        idx = range(len(light)-1, -1, -1) if tail else range(len(light))
+        length = 0
+        for i in idx:
+            if light[i] > 12 and sharp[i] > min(18, baseline * .09):
+                break
+            length += 1
+        span = length / fps
+        if .35 <= span <= min(5, duration * .3) and np.median(light) > 26:
+            add(duration - span / 2 if tail else span / 2, "soft", op="cut",
+                start=duration-span if tail else 0, end=duration if tail else span)
+    if info["has_audio"] and not stopped():
+        noisy = _rumble(path, duration, stopped)
+        if noisy is not None:
+            add(noisy, "rumble", op="denoise", start=0, end=duration, value=10)
+
+    publish(list(result))
+    try:
+        model = _model() if samples and not stopped() else None
+        if model:
+            # Emit one suggestion per run of consecutive observations on the same side.
+            run = []
+            side = None
+            half = min(1.5, step / fps / 2)
+            for at, frame in [*samples, (duration, None)]:
+                if stopped():
+                    return [], False
+                edge = _obstruction(frame, model, stopped) if frame is not None else None
+                if edge != side:
+                    if len(run) >= 2:
+                        add(run[(len(run)-1)//2], "edge", op="crop", side=side, value=25,
+                            start=max(0, run[0]-half), end=min(duration, run[-1]+half))
+                        publish(list(result))
+                    side, run = edge, []
+                if edge:
+                    run.append(at)
+    except (OSError, http.client.HTTPException, KeyError, TypeError, ValueError, AttributeError):
+        model = None
+    return sorted(result, key=lambda x: x["at"]), bool(model)

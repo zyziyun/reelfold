@@ -41,6 +41,102 @@ class ReviewTests(unittest.TestCase):
         self.batch = self.api.get()["batches"][0]
         return self.batch["rows"][0]
 
+    def wait_screen(self):
+        limit = time.monotonic() + 15
+        while self.api.screening and time.monotonic() < limit:
+            time.sleep(.02)
+        self.assertFalse(self.api.screening)
+        self.batch = self.api.get()["batches"][0]
+
+    def test_screen_queue_keeps_candidates_out_of_the_render_list(self):
+        from desk_engine import source_screen
+        started, release = threading.Event(), threading.Event()
+        hint = dict(id="one", reason="edge", at=2, edit=dict(op="crop", side="right", start=1, end=3, value=20))
+        other = dict(id="two", reason="soft", at=.2, edit=dict(op="cut", start=0, end=.5))
+
+        def scan(source, stopped, publish):
+            if source["path"] == self.extra:
+                return [other], False
+            publish([hint, other])
+            started.set()
+            release.wait(5)
+            publish([hint, other])
+            return [hint, other], True
+
+        with patch.object(source_screen, "screen", side_effect=scan) as check, patch.object(source_edits, "render") as render:
+            self.act("screen", enabled=True)
+            self.assertTrue(started.wait(5))
+            self.assertEqual(self.api.get()["batches"][0]["rows"][0]["notes"], [])
+            self.act("dismiss", hint="two")
+            self.act("note", at=2, op="crop", start=1, end=3, side="right", value=35, hint="one")
+            release.set()
+            self.wait_screen()
+            self.assertEqual(check.call_count, 2)
+            render.assert_not_called()
+        first, second = self.batch["rows"]
+        self.assertEqual(first["versions"][0]["scan"]["hints"], [])
+        self.assertEqual(first["notes"][0]["origin"], "edge")
+        self.assertEqual(first["notes"][0]["value"], 35)
+        self.assertEqual(second["versions"][0]["scan"]["hints"], [other])
+        with self.assertRaises(BadRequest):
+            self.act("note", hint="one", at=2, op="cut", start=0, end=2)
+        self.act("keep", 1)
+        self.act("submit")
+        result = self.wait()["versions"][-1]
+        self.assertEqual(len(result["edits"]), 1)
+        self.assertNotIn("scan", result)
+        self.assertEqual(len(self.batch["rows"][1]["versions"]), 1)
+
+    def test_partial_scan_does_not_duplicate_edits_on_restart(self):
+        hint = dict(id="visible", reason="soft", at=.2, edit=dict(op="cut", start=0, end=.5))
+        self.api.data["batches"][0]["rows"][0]["versions"][0]["scan"] = dict(
+            state="checking", hints=[hint], consumed=["dismissed"])
+        self.api.save()
+        self.api = Reviews(self.root, Mock())
+        self.act("note", at=.2, hint="visible", **hint["edit"])
+        scan = self.batch["rows"][0]["versions"][0]["scan"]
+        self.assertEqual(scan["state"], "ready")
+        self.assertEqual(scan["hints"], [])
+        self.assertEqual(len(self.batch["rows"][0]["notes"]), 1)
+
+    def test_screen_discard_late_results_after_keep(self):
+        started, release = threading.Event(), threading.Event()
+        def scan(source, stopped, publish):
+            started.set()
+            release.wait(5)
+            return [dict(id="stale")], True
+        with patch("desk_engine.source_screen.screen", side_effect=scan):
+            self.act("screen", enabled=True)
+            self.assertTrue(started.wait(5))
+            self.act("keep")
+            self.act("screen", enabled=False)
+            release.set()
+            self.wait_screen()
+        for row in self.batch["rows"]:
+            self.assertNotIn("scan", row["versions"][0])
+            self.assertEqual(row["notes"], [])
+
+    def test_screen_real_signal_checks_and_local_model_guard(self):
+        from desk_engine import source_screen
+        file = os.path.join(self.root, "noisy.mp4")
+        media.run(["ffmpeg", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=4", "-f", "lavfi", "-i",
+                   "sine=frequency=55:duration=4", *media.delivery_args(), file])
+        fake = dict(name="qwen3-vl:cloud", size=500_000_000, capabilities=["vision"])
+        with patch.object(source_screen, "_local", return_value={"models": [fake]}) as request:
+            hints, vision = source_screen.screen(source_edits.inspect(file), lambda: False, lambda items: None)
+            request.assert_called_once_with("tags")
+        self.assertFalse(vision)
+        self.assertTrue(any(h["reason"] == "rumble" and h["edit"]["op"] == "denoise" for h in hints))
+        with patch.object(source_screen, "_model", return_value="vision"), patch.object(
+                source_screen, "_obstruction", side_effect=["right", "right", None, "left", None]):
+            hints, vision = source_screen.screen(source_edits.inspect(self.path), lambda: False, lambda items: None)
+        self.assertTrue(vision)
+        edges = [h for h in hints if h["reason"] == "edge"]
+        self.assertEqual(len(edges), 1)
+        self.assertEqual(edges[0]["edit"]["side"], "right")
+        self.assertLess(edges[0]["edit"]["start"], edges[0]["at"])
+        self.assertGreater(edges[0]["edit"]["end"], edges[0]["at"])
+
     def test_batch_versions_and_clock(self):
         self.act("note", at=1, op="cut", start=0, end=1)
         self.act("note", at=2, op="speed", start=1, end=3, value=2)

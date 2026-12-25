@@ -26,9 +26,15 @@ class Reviews:
         self.lock = threading.RLock()
         self.data = read_json(self.path, {"batches": [], "revision": 0})
         self.active = False
+        self.screening = False
+        self.priority = None
+        self.screen_batch = None
         # Resume already-submitted local work once. Never repeat a model request after a crash.
         for batch in self.data["batches"]:
             for row in batch["rows"]:
+                for version in row["versions"]:
+                    if version.get("scan", {}).get("state") == "checking":
+                        self._interrupt_scan(version)
                 if row["state"] not in ("queued", "running"):
                     continue
                 if row.get("resumed") or (row["state"] == "running" and any(
@@ -39,6 +45,74 @@ class Reviews:
                     self.active = True
         if self.active:
             threading.Thread(target=self.worker, daemon=True).start()
+
+    @staticmethod
+    def _interrupt_scan(version):
+        # A visible suggestion might already be in an unfinished adjustment draft.
+        # Preserve its identity, and never resurrect a dismissed/accepted suggestion.
+        scan = version["scan"]
+        if scan.get("hints") or scan.get("consumed"):
+            scan.update(state="ready", vision=any(h["reason"] == "edge" for h in scan["hints"]))
+            scan.pop("consumed", None)
+        else:
+            version.pop("scan")
+
+    def _next_scan(self):
+        batch = next((b for b in self.data["batches"] if b["id"] == self.screen_batch), None)
+        if batch:
+            for row in sorted(batch["rows"], key=lambda r: r["id"] != self.priority):
+                if row["state"] == "open" and not current(row).get("scan"):
+                    return row
+        return None
+
+    def _screen_loop(self):
+        from .source_screen import screen
+        while True:
+            with self.lock:
+                row = self._next_scan()
+                if not row:
+                    self.screening = False
+                    return
+                source = current(row)
+                scan = source["scan"] = dict(state="checking", hints=[])
+                batch = self.screen_batch
+                self.data["revision"] += 1
+
+            def stopped():
+                with self.lock:
+                    focused = next((r for r in self.data["batches"] if r["id"] == batch), None)
+                    urgent = focused and self.priority != row["id"] and any(
+                        r["id"] == self.priority and r["state"] == "open" and not current(r).get("scan")
+                        for r in focused["rows"])
+                    return (urgent or batch != self.screen_batch or row["state"] != "open"
+                            or current(row) is not source or source.get("scan") is not scan)
+
+            def publish(items):
+                with self.lock:
+                    if not stopped():
+                        scan.update(hints=[item for item in items if item["id"] not in scan.get("consumed", [])])
+                        self.data["revision"] += 1
+
+            try:
+                hints, vision = screen(source, stopped, publish)
+                state = "ready"
+            except Exception:
+                # A failed preflight must not prevent manual review or stop the next clip.
+                hints, vision, state = [], False, "failed"
+            with self.lock:
+                if stopped():
+                    if source.get("scan") is scan:
+                        self._interrupt_scan(source)
+                        self.data["revision"] += 1
+                    continue
+                consumed = set(scan.pop("consumed", []))
+                scan.update(state=state, vision=vision, hints=[h for h in hints if h["id"] not in consumed])
+                try:
+                    self.save()
+                except OSError:
+                    scan.update(state="failed")
+                    self.screening = False
+                    return
 
     def background(self):
         with self.lock:
@@ -79,6 +153,17 @@ class Reviews:
             else:
                 batch = next((x for x in self.data["batches"] if x["id"] == b.get("batch")), None)
                 need(batch and batch["round"] == b.get("round"), "Refresh the current review")
+            if action == "screen":
+                target = next((r for r in batch["rows"] if r["id"] == b.get("row")), None)
+                need(target, "Select a clip")
+                self.screen_batch = batch["id"] if b.get("enabled") else None
+                self.priority = target["id"]
+                if self.screen_batch and b.get("retry") and current(target).get("scan", {}).get("state") == "failed":
+                    current(target).pop("scan")
+                if not self.screening and self._next_scan():
+                    self.screening = True
+                    threading.Thread(target=self._screen_loop, daemon=True).start()
+                return self.get()
             old = copy.deepcopy(batch)
             rows = batch["rows"]
             if action in ("new", "add"):
@@ -120,6 +205,11 @@ class Reviews:
                 need(row and row["state"] in ("open", "failed"), "This clip has already been submitted")
                 notes = row["notes"]
                 duration = current(row)["duration"]
+                scan = current(row).get("scan", {})
+                hint = None
+                if b.get("hint"):
+                    hint = next((h for h in scan.get("hints", []) if h["id"] == b["hint"]), None)
+                    need(hint and action in ("note", "dismiss"), "Refresh the suggestions")
                 if action == "note":
                     text = b.get("text", "")
                     need(isinstance(text, str) and len(text) <= 1000, "Use up to 1000 characters")
@@ -129,9 +219,9 @@ class Reviews:
                         note["op"] = "ai"
                         # Text-only, no inference, scene scan or media work while watching.
                         try:
-                            hint = edits.suggest(note, duration)
-                            if hint:
-                                note["proposal"] = edits.decision(hint, duration)
+                            proposal = edits.suggest(note, duration)
+                            if proposal:
+                                note["proposal"] = edits.decision(proposal, duration)
                         except BadRequest:
                             note["review"] = True
                     else:
@@ -140,11 +230,17 @@ class Reviews:
                     if b.get("replace"):
                         index = next((i for i, n in enumerate(notes) if n["id"] == b["replace"]), None)
                         need(index is not None, "Select an existing note")
+                        if notes[index].get("origin"):
+                            note["origin"] = notes[index]["origin"]
                         notes[index] = note
                     else:
                         need(len(notes) < 40, "Apply these edits before adding more")
                         notes.append(note)
+                    if hint:
+                        note["origin"] = hint["reason"]
                     row.update(state="open", error=None)
+                elif action == "dismiss":
+                    need(hint, "Select a suggestion")
                 elif action == "choice":
                     note = next((n for n in notes if n["id"] == b.get("note")), None)
                     need(note and note.get("proposal"), "Choose a suggestion")
@@ -162,6 +258,10 @@ class Reviews:
                     row.update(state="queued", queued=time.time_ns(), error=None, resumed=False)
                 else:
                     need(False, "Unknown review action")
+                if hint:
+                    scan["hints"].remove(hint)
+                    if scan["state"] == "checking":
+                        scan.setdefault("consumed", []).append(hint["id"])
             try:
                 self.save()
             except OSError:
