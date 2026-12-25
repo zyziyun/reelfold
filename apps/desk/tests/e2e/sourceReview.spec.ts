@@ -5,7 +5,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { closeApp } from './closeApp';
 
-async function reviewApp(clips: number) {
+async function reviewApp(clips: number, fakeSpeech = false) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'reelfold-review-'));
   const files = Array.from({ length: clips }, (_, i) => path.join(root, 'Vlog-' + (i + 1) + '.mp4'));
   execFileSync('ffmpeg', [
@@ -35,7 +35,7 @@ async function reviewApp(clips: number) {
       VSTUDIO_DEFAULT_PERSONA: '1',
       VSTUDIO_CACHE: path.join(root, 'cache'),
       DESK_HISTORY_WATCH: '',
-      DESK_ENGINE_MOCK: '',
+      DESK_ENGINE_MOCK: fakeSpeech ? '1' : '',
       DESK_CREATE: '1',
       DESK_E2E_FAKE_MEDIA: '1',
       DESK_HIDE_WINDOW: '1',
@@ -314,17 +314,12 @@ test('mix photos and clips, attach assets to a note, rotate, exclude and archive
 });
 
 test('dictation starts on press and stops once on a second click or release outside', async () => {
-  const { root, files, app } = await reviewApp(2);
+  const { root, files, app } = await reviewApp(2, true);
   try {
     const { page, get, seek } = await openReview(app, files);
-    // Real recorder and IPC with a synthetic mic. Substitute only recognition of its beeps.
-    await page.evaluate(() => {
-      const fetch = window.fetch.bind(window);
-      window.fetch = async (input, options) =>
-        String(input).endsWith('/api/source-review/dictate')
-          ? Response.json({ text: 'Freeze here', audio: '/test/voice.webm' })
-          : fetch(input, options);
-    });
+    const gate = path.join(root, 'home', 'hold-dictation');
+    fs.mkdirSync(path.dirname(gate), { recursive: true });
+    fs.writeFileSync(gate, '');
     const button = page.getByTestId('learning-dictate');
     await seek(1);
     await button.click();
@@ -333,14 +328,36 @@ test('dictation starts on press and stops once on a second click or release outs
     await expect(get('row-1')).toBeDisabled();
     await button.click();
     await expect(get('note')).toContainText('0:01.0');
+    await expect(get('transcribing')).toBeVisible();
+    await expect.poll(() => get('video').evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true);
+    await get('asset').last().click();
+    await expect(get('note')).toHaveCount(0);
     await seek(2);
     await button.hover();
     await page.mouse.down();
     await expect(button).toContainText('Release');
     await page.mouse.move(10, 10);
     await page.mouse.up();
+    await expect(get('note')).toContainText('0:02.0');
+    await expect(get('transcribing')).toBeVisible();
+    await seek(3);
+    const input = page.locator('.source-review textarea');
+    await input.fill('My typed edit');
+    await get('save').click();
     await expect(get('note')).toHaveCount(2);
-    await expect(get('note').last()).toContainText('0:02.0');
+    await input.fill('Next draft');
+    await page.reload();
+    await expect(get('transcribing')).toHaveCount(1);
+    fs.unlinkSync(gate);
+    await expect(get('note').first()).toContainText('Freeze here');
+    await expect(get('note').first()).toContainText('0:02.0');
+    await expect(get('note').last()).toContainText('My typed edit');
+    await expect(input).toHaveValue('Next draft');
+    await get('row-0').click();
+    await expect(get('note')).toHaveCount(1);
+    await expect(get('note')).toContainText('0:01.0');
+    await expect(get('note')).toContainText('Freeze here');
+    await get('row-1').click();
     await expect(get('row-1')).toBeEnabled();
     await expect(button).toHaveAttribute('data-state', 'idle');
     // Releasing while the device is still opening must never start a late recording.

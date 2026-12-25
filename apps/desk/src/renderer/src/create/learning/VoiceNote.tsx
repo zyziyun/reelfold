@@ -46,13 +46,13 @@ export function VoiceNote({
   onText,
   onStart,
   onCapture,
-  onStopped,
+  onRecorded,
   disabled,
 }: {
-  onStopped?: () => void;
+  onRecorded?: (dir: string) => Promise<boolean>;
   onCapture?: (busy: boolean) => void;
   id: string | null;
-  onText: (text: string, audio: string) => void;
+  onText?: (text: string, audio: string) => void;
   onStart: () => void;
   disabled: boolean;
 }) {
@@ -108,15 +108,23 @@ export function VoiceNote({
         setState('busy');
         await finishVoice(old);
         if (!mounted.current) return;
+        if (id === null) {
+          // Acknowledge only local persistence. The engine owns transcription from here.
+          if (!(await onRecorded?.(old.dir))) {
+            if (mounted.current) setState('save-error');
+            return;
+          }
+          active.current = null;
+          if (mounted.current) setState('idle');
+          return;
+        }
         active.current = null;
-        onStopped?.();
         saved.current = old.dir;
         setAudio(`${old.dir}/mic.webm`);
         if (!client) throw new Error(t('learning.voiceEngineWait'));
-        const result = await (id === null ? client.dictateSource(old.dir) : client.dictateLearning(id, old.dir));
+        const result = await client.dictateLearning(id, old.dir);
         if (!mounted.current) return;
-        if (id === null && !result.text.trim()) throw new Error(t('sr.silence'));
-        onText(result.text, result.audio);
+        onText?.(result.text, result.audio);
         setState('idle');
         return;
       }
@@ -268,7 +276,7 @@ export function VoiceNote({
               ? t(held ? 'sr.release' : 'sr.stop') + ' ' + fmtClock(elapsed)
               : t('learning.stopDictation')
             : state === 'busy'
-              ? t('learning.transcribing')
+              ? t(review ? 'sr.savingVoice' : 'learning.transcribing')
               : state === 'opening'
                 ? t('learning.openingMic')
                 : review
@@ -292,15 +300,12 @@ export function VoiceNote({
           disabled={state !== 'idle' || !client}
           onClick={() =>
             void (async () => {
-              if (!client || !saved.current) return;
+              if (!client || !saved.current || id === null) return;
               setState('busy');
               try {
-                const r = await (id === null
-                  ? client.dictateSource(saved.current)
-                  : client.dictateLearning(id, saved.current));
-                if (id === null && !r.text.trim()) throw new Error(t('sr.silence'));
+                const r = await client.dictateLearning(id, saved.current);
                 if (mounted.current) {
-                  onText(r.text, r.audio);
+                  onText?.(r.text, r.audio);
                   setError('');
                 }
               } catch (e) {

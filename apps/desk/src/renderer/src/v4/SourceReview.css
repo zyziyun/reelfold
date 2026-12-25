@@ -522,3 +522,15 @@
   width: 22px; height: 22px; border-radius: 50%; color: white; background: rgb(0 0 0 / 72%); cursor: pointer;
 }
 .sr-tile .sr-tile-add:hover { background: var(--accent); }
+
+.sr-transcribing, .sr-voice-retry, .sr-audio summary {
+  display: flex; align-items: center; gap: 5px; font-size: var(--fs-12);
+}
+.sr-transcribing { color: var(--accent-ink); padding-block: 4px; }
+.sr-voice-retry { flex-wrap: wrap; }
+.sr-audio audio { width: 100%; height: 30px; }
+.sr-notes .sr-audio summary { color: var(--text-muted); margin: 3px 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .sr-transcribing svg { animation: sr-transcribing 1.2s linear infinite; }
+  @keyframes sr-transcribing { to { transform: rotate(360deg); } }
+}

@@ -5,6 +5,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Film,
+  AudioLines,
+  LoaderCircle,
   RotateCw,
   RotateCcw,
   Play,
@@ -48,6 +50,8 @@ const name = (path: string) => path.split(/[\\/]/).pop() || path;
 const available = (row: ReviewRow) => row.state === 'open' || row.state === 'failed';
 const clock = (s: number) => fmtClock(Math.round(s * 10) / 10, true);
 const label = (v: ReviewVersion) => (v.round ? t('sr.round', { n: v.round }) : t('sr.original'));
+const transcribing = (n: SourceNote) => n.voice === 'queued' || n.voice === 'running';
+const voiceFailed = (n: SourceNote) => n.voice === 'failed' || n.voice === 'silence';
 const modelHint = (reason: ReviewHint['reason']) => ['edge', 'edgeAll', 'blocked'].includes(reason);
 const opText = (n: SourceEdit, whole = false) =>
   [
@@ -96,7 +100,8 @@ export function SourceReview() {
     rows.some(
       (r) => r.state === 'open' && !latest(r).poster && (!latest(r).scan || latest(r).scan?.state === 'checking'),
     );
-  const active = scanning || data?.batches.some((b) => waiting(b.rows));
+  const speech = data?.batches.some((b) => b.rows.some((r) => r.notes.some(transcribing)));
+  const active = speech || scanning || data?.batches.some((b) => waiting(b.rows));
   const batchKey = batch?.id;
   const rowKey = row?.id;
   const round = batch?.round;
@@ -130,12 +135,12 @@ export function SourceReview() {
       }
     }
     void refresh();
-    const id = active ? window.setInterval(refresh, 1200) : undefined;
+    const id = active ? window.setInterval(refresh, speech ? 500 : 1200) : undefined;
     return () => {
       disposed = true;
       window.clearInterval(id);
     };
-  }, [client, active]);
+  }, [client, active, speech]);
   useEffect(() => {
     document.querySelector('.sr-clip[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [row?.id, hideClips]);
@@ -171,8 +176,7 @@ export function SourceReview() {
     }
   }
   async function act(change: Record<string, unknown>) {
-    // Dictation finishes in the child before its final capture state reaches this component.
-    if (!client || busy || (capture && change.action !== 'note')) return false;
+    if (!client || busy || (capture && change.action !== 'voice')) return false;
     setBusy(true);
     setError('');
     if (change.action !== 'screen') setSaved('');
@@ -455,7 +459,12 @@ export function SourceReview() {
                         {latest(r).duration < 1 || latest(r).poster
                           ? clock(latest(r).duration)
                           : fmtClock(latest(r).duration)}{' '}
-                        · {t(`sr.${r.state}`)}
+                        ·{' '}
+                        {r.notes.some(voiceFailed)
+                          ? t('sr.failed')
+                          : r.notes.some(transcribing)
+                            ? t('learning.transcribing')
+                            : t(`sr.${r.state}`)}
                         {auto && r.state === 'open' && latest(r).scan?.state === 'checking' && ' · …'}
                         {auto &&
                           r.state === 'open' &&
@@ -530,7 +539,8 @@ function ReviewDesk({
   }, [viewKey]);
   const [error, setError] = useState('');
   const [capture, recording] = useState(false);
-  const spoken = useRef(false);
+  const voiceError = row.notes.some(voiceFailed);
+  const processingSpeech = row.notes.some(transcribing);
   const photoKey = 'photo-duration-' + row.id;
   const [photoLength, setPhotoLength] = useState(() => sessionStorage.getItem(photoKey) ?? String(version.duration));
   const still = version.kind === 'photo';
@@ -567,7 +577,6 @@ function ReviewDesk({
     prevCount.current = count;
   }, [count, row.error]);
   const list = useRef<HTMLDivElement>(null);
-  const earlyResume = useRef(false);
   useEffect(() => {
     const panel = list.current;
     if (!panel || showHints) return;
@@ -594,7 +603,6 @@ function ReviewDesk({
     return now();
   };
   const pin = () => {
-    earlyResume.current = false;
     const at = pause();
     setDraft((old) => ({ ...old, at: old.text || old.id || capture ? (old.at ?? at) : at }));
   };
@@ -645,7 +653,6 @@ function ReviewDesk({
   const pinFrame = (by: number) => seek(Math.max(0, Math.min(duration, now() + by / (version.fps || 30))));
   const whole = draft.scope === 'clip';
   function choose(next: EditOp) {
-    earlyResume.current = false;
     const at = pause();
     setDraft((old) => ({
       id: old.id,
@@ -789,7 +796,7 @@ function ReviewDesk({
       sessionStorage.removeItem('sr-' + row.id);
       setError('');
       textBox.current?.blur();
-      if (resume && !earlyResume.current && !draft.id && !draft.hint && video.current && !video.current.ended)
+      if (resume && !draft.id && !draft.hint && video.current && !video.current.ended)
         void video.current.play().catch(() => {});
     }
   }
@@ -897,11 +904,24 @@ function ReviewDesk({
         : op === 'photo'
           ? !!draft.photos?.length
           : op === 'freeze' || (draft.end ?? 0) > (draft.start ?? 0);
-  useEffect(() => {
-    if (!spoken.current || capture || busy) return;
-    spoken.current = false;
-    if (valid && !draft.id) void save();
-  });
+  async function queueVoice(dir: string) {
+    if (resume && !draft.id && video.current && !video.current.ended) void video.current.play().catch(() => {});
+    const ok = await act({
+      action: 'voice',
+      session_dir: dir,
+      at: draft.at ?? now(),
+      text: draft.text ?? '',
+      scope: draft.scope,
+      replace: draft.id,
+    });
+    if (ok) {
+      setDraft({});
+      sessionStorage.removeItem('sr-' + row.id);
+      setError('');
+      setPanel('notes');
+    }
+    return ok;
+  }
   const point = ['insert', 'freeze', 'photo'].includes(op);
   const adjust = (n: SourceNote) => {
     if (!n.proposal) return;
@@ -1254,7 +1274,7 @@ function ReviewDesk({
                   ref={textBox}
                   rows={1}
                   placeholder={t(whole ? 'sr.wholeExample' : 'sr.placeholder')}
-                  disabled={capture}
+                  disabled={locked}
                   aria-label={t('sr.ai')}
                   maxLength={1000}
                   value={draft.text ?? ''}
@@ -1464,21 +1484,10 @@ function ReviewDesk({
                   {voice && (
                     <VoiceNote
                       id={null}
-                      disabled={busy}
+                      disabled={busy || (!draft.id && count >= 40)}
                       onCapture={recording}
                       onStart={pin}
-                      onStopped={() => {
-                        if (resume && !draft.id && video.current && !video.current.ended) {
-                          earlyResume.current = true;
-                          void video.current.play().catch(() => {
-                            earlyResume.current = false;
-                          });
-                        }
-                      }}
-                      onText={(text) => {
-                        setDraft((old) => ({ ...old, text: [old.text, text].filter(Boolean).join(' ') }));
-                        spoken.current = true;
-                      }}
+                      onRecorded={queueVoice}
                     />
                   )}
                 </>
@@ -1603,7 +1612,7 @@ function ReviewDesk({
           {row.notes.map((n, i) => (
             <article
               key={n.id}
-              {...dropTarget(n.id, (v) => attach(v, n))}
+              {...(!n.voice && dropTarget(n.id, (v) => attach(v, n)))}
               data-testid="sr-note"
               data-review={n.review}
               data-op={n.proposal?.op ?? n.op}
@@ -1619,6 +1628,35 @@ function ReviewDesk({
                   : (n.scope === 'clip' ? ' · ' : '') + opText(n, n.scope === 'clip')}
               </button>
               {n.origin && <small className="sr-by">{modelHint(n.origin) ? t('sr.fromAI') : t('sr.localCheck')}</small>}
+              {transcribing(n) && (
+                <div className="sr-transcribing" data-testid="sr-transcribing" role="status">
+                  <LoaderCircle size={14} />
+                  {n.voice === 'queued' ? t('sr.speechQueued') : t('learning.transcribing')}
+                </div>
+              )}
+              {voiceFailed(n) && (
+                <div className="sr-voice-retry" role="alert">
+                  {t(n.voice === 'silence' ? 'sr.silence' : 'sr.speech')}
+                  {editing && (
+                    <button
+                      className="btn sm"
+                      data-testid="sr-retry-voice"
+                      disabled={locked || draft.id === n.id}
+                      onClick={() => void act({ action: 'retryVoice', note: n.id })}
+                    >
+                      {t('fail.retry')}
+                    </button>
+                  )}
+                </div>
+              )}
+              {n.audio && !transcribing(n) && (
+                <details className="sr-audio">
+                  <summary>
+                    <AudioLines size={13} /> {t('sr.listen')}
+                  </summary>
+                  <audio controls preload="none" src={media(n.audio)} />
+                </details>
+              )}
               {n.text &&
                 (n.choice === 'accept' ? (
                   <details>
@@ -1633,7 +1671,7 @@ function ReviewDesk({
                 rows={rows}
                 remove={editing && !locked && !pending ? (path) => detach(n, path) : undefined}
               />
-              {editing && n.op === 'ai' && (asksForPhoto(n.text) || asksForInsert(n.text)) && (
+              {editing && !n.voice && n.op === 'ai' && (asksForPhoto(n.text) || asksForInsert(n.text)) && (
                 <button
                   data-testid="sr-attach"
                   className="btn sm"
@@ -1643,7 +1681,7 @@ function ReviewDesk({
                   {t(asksForPhoto(n.text) ? 'sr.pickPhotos' : 'sr.pick')}
                 </button>
               )}
-              {editing && n.op === 'ai' && asksToExclude(n.text) && (
+              {editing && !n.voice && n.op === 'ai' && asksToExclude(n.text) && (
                 <button
                   className="btn sm"
                   disabled={pending || locked}
@@ -1693,7 +1731,7 @@ function ReviewDesk({
                 <div className="sr-note-actions">
                   <button
                     className="btn ghost sm"
-                    disabled={locked || pending}
+                    disabled={locked || pending || transcribing(n)}
                     onClick={() => {
                       seek(n.at);
                       setDraft(n);
@@ -1804,10 +1842,16 @@ function ReviewDesk({
           <>
             {!validLength && <small role="alert">0.1 – 60 s</small>}
             {pending && <small>{t('sr.draft')}</small>}
+            {!pending && processingSpeech && !voiceError && <small>{t('sr.continueSpeech')}</small>}
+            {!pending && voiceError && showHints && (
+              <button className="btn ghost sm" onClick={() => setPanel('notes')}>
+                {t('sr.speech')}
+              </button>
+            )}
             <button
               className={'btn ' + (render ? 'primary' : '')}
               data-testid="sr-submit"
-              disabled={locked || pending || !validLength}
+              disabled={locked || pending || voiceError || !validLength}
               onClick={() => {
                 pause();
                 void act({
