@@ -28,11 +28,15 @@ Open **Review footage** under the Home composer. Choose or drop up to 200 videos
 
 The player reads the display orientation of each item. Use the curved arrows to turn a sideways shot 90° in either direction. The correction takes effect in the new video when you submit it. For a photo, choose **Hold still**, **Push in**, or **Zoom in and back** and set the length from 0.1 to 60 seconds. The default is a three-second push in. Use **Create clip & continue** to make a separate silent video.
 
+Click a clip in the queue or a thumbnail in **Batch media** to switch without submitting. Return in the same window to resume at the previous frame with your draft and panel intact. Each clip has a separate edit list. Finish dictation and wait for transcription before switching.
+
 **Local AI check** starts with the selected clip and checks the others in the background. Click a time in **Suggestions** to pause there. Use **←** and **→** to move one second or **,** and **.** to step a frame. Choose **Add to edits**, **Adjust**, or **Dismiss**. Unselected suggestions do not change the video. Use the button at the top right of the sidebar to hide it across pages. You can also hide the clip list and collapse **Batch media** independently.
 
 Signal checks flag possible flicker, low rumble, and dark or blurry ends. With a supported local Ollama vision model running, Reelfold also samples frames for possible hands or phones at the edges. Only local models are used for screening. The proposed crop is a starting point. Check it before adding it.
 
-1. Press **M** to pause and type, then press Enter. Stop dictation to save a spoken note with local transcription. With **Resume playback** on, you can keep watching while it transcribes. All times refer to the version you started watching. Recording notes does not start a render.
+Choose **Whole clip** beside the time to apply a request to just this video. You can also say “Speed up the whole clip 1.5x.” Click the time to return to a local edit. Both kinds of requests share one edit list. Persistent low rumble or a possible obstruction along the same edge across all sampled frames can prompt a **Whole clip** suggestion. Click it to check a representative moment.
+
+1. Press **M** to pause and type, then press Enter. Click **Dictate** once to start and again to stop, or hold to talk and release to stop. The playhead is pinned on press. Local transcription saves the note when you stop. With **Resume playback** on, you can keep watching while it transcribes. All times refer to the version you started watching. Recording notes does not start a render.
 2. Check the numbered list on the right. At 0:13, try “Remove everything from the start to here.” A suggestion shows the action and range. Choose **Accept**, **Original note** or **Keep both**. Keeping both saves both descriptions and applies the edit once. Click the suggestion to adjust it. Use **I** and **O** for precise boundaries.
 3. **Extend** slows a range. **Freeze** adds a silent hold at the playhead, optionally zooming in and back. Overlay one to six photos on a hold, choose left, center or right, and turn animation on or off. To insert part of another video, choose it and set its in and out times.
 4. Choose **Process & continue** once per clip. Keep the app open while it processes in the background. Manual edits and clear local commands work without a model. Notes that need the configured editing model send text and timings. If a range is uncertain or conflicts with another edit, check the highlighted notes and resubmit.
@@ -41,7 +45,7 @@ Signal checks flag possible flicker, low rumble, and dark or blurry ends. With a
 
 ### Attach media to a note
 
-At the desired frame, add a note like “Show two photos on the left for two seconds.” Drag photos from **Batch media** onto the note one by one. Use the pencil to adjust the timing or placement. Drag a video onto an insert note to attach a single clip. Click a thumbnail to start an edit at the playhead. Dropping media on an unaccepted suggestion creates a separate edit at its time and leaves the suggestion for you to review.
+At the desired frame, add a note like “Show two photos on the left for two seconds.” Drag photos from **Batch media** onto the note one by one. Use the pencil to adjust the timing or placement. Drag a video onto an insert note to attach a single clip. Click **+** on a thumbnail to add it at the playhead. Dropping media on an unaccepted suggestion creates a separate edit at its time and leaves the suggestion for you to review.
 
 ### Exclude a clip and archive completed batches
 
