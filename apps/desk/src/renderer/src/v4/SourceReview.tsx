@@ -48,11 +48,12 @@ const name = (path: string) => path.split(/[\\/]/).pop() || path;
 const available = (row: ReviewRow) => row.state === 'open' || row.state === 'failed';
 const clock = (s: number) => fmtClock(Math.round(s * 10) / 10, true);
 const label = (v: ReviewVersion) => (v.round ? t('sr.round', { n: v.round }) : t('sr.original'));
-const opText = (n: SourceEdit) =>
+const modelHint = (reason: ReviewHint['reason']) => ['edge', 'edgeAll', 'blocked'].includes(reason);
+const opText = (n: SourceEdit, whole = false) =>
   [
     t(`sr.${n.op}`),
-    n.start != null && clock(n.start),
-    n.end != null && '– ' + clock(n.end),
+    !whole && n.start != null && clock(n.start),
+    !whole && n.end != null && '– ' + clock(n.end),
     n.op === 'speed' && n.value + '×',
     ['extend', 'freeze', 'photo'].includes(n.op) && '+' + n.value + 's',
     n.side && t(`sr.${n.side}`),
@@ -138,7 +139,8 @@ export function SourceReview() {
   useEffect(() => {
     document.querySelector('.sr-clip[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [row?.id, hideClips]);
-  function select(id: string) {
+  function select(id: string, play = false) {
+    setAutoplay(play ? id : '');
     setSelected(id);
     localStorage.setItem('review-row', id);
     setError('');
@@ -188,12 +190,12 @@ export function SourceReview() {
       if (change.action === 'add') select(b.rows[rows.length].id);
       if (change.action === 'submit' || change.action === 'keep' || change.action === 'reject') {
         const following = [...b.rows.slice(index + 1), ...b.rows.slice(0, index)].find(available);
-        setAutoplay(resume && following?.state === 'open' ? following.id : '');
         select(
           following?.id ??
             (row?.editingRound && b.rows.filter((r) => r.editingRound === row.editingRound).length === 1
               ? row.id
               : (b.rows.find((r) => r.state !== 'rejected') ?? b.rows[0]).id),
+          resume && following?.state === 'open',
         );
       }
       return true;
@@ -469,6 +471,7 @@ export function SourceReview() {
             </div>
             <ReviewDesk
               key={row.id + '-' + batch.round + '-' + selectedIndex(row) + '-' + row.versions.length}
+              select={select}
               autoplay={autoplay === row.id && row.state === 'open'}
               {...{ resume, setResume, auto, rows }}
               {...{ row, rate, setRate, act, busy, setCapture }}
@@ -486,6 +489,7 @@ type DeskProps = {
   auto: boolean;
   resume: boolean;
   autoplay: boolean;
+  select: (id: string) => void;
   setResume: (v: boolean) => void;
   rate: number;
   setRate: (v: number) => void;
@@ -494,7 +498,20 @@ type DeskProps = {
   setCapture: (v: boolean) => void;
 };
 
-function ReviewDesk({ rows, auto, resume, autoplay, setResume, row, rate, setRate, act, busy, setCapture }: DeskProps) {
+function ReviewDesk({
+  rows,
+  auto,
+  resume,
+  autoplay,
+  select,
+  setResume,
+  row,
+  rate,
+  setRate,
+  act,
+  busy,
+  setCapture,
+}: DeskProps) {
   const voice = useCreateEnabled();
   const video = useRef<HTMLVideoElement>(null);
   const compare = useRef<HTMLVideoElement>(null);
@@ -502,7 +519,15 @@ function ReviewDesk({ rows, auto, resume, autoplay, setResume, row, rate, setRat
   const version = latest(row);
   const duration = version.duration;
   const [against, setAgainst] = useState(-1);
+  const viewKey = 'sr-view-' + row.id + '-' + selectedIndex(row) + '-' + (row.editingRound ?? 0);
   const [time, setTime] = useState(0);
+  // Capture the exact position on unmount, including a seek between timeupdate events.
+  useEffect(() => {
+    const player = video.current;
+    return () => {
+      if (player?.readyState) sessionStorage.setItem(viewKey, String(player.currentTime));
+    };
+  }, [viewKey]);
   const [error, setError] = useState('');
   const [capture, recording] = useState(false);
   const spoken = useRef(false);
@@ -518,9 +543,14 @@ function ReviewDesk({ rows, auto, resume, autoplay, setResume, row, rate, setRat
   const [playing, setPlaying] = useState(false);
   const [over, setOver] = useState('');
   const render = !!(row.notes.length || turns || still);
-  const isModel = (h: ReviewHint) => h.reason === 'edge' || h.reason === 'blocked';
-  const [panel, setPanel] = useState<'hints' | 'notes'>(row.notes.length ? 'notes' : 'hints');
-  const [focus, setFocus] = useState('');
+  const [panel, setPanel] = useState<'hints' | 'notes'>(() => {
+    const saved = sessionStorage.getItem(viewKey + '-panel');
+    return saved === 'notes' || saved === 'hints' ? saved : row.notes.length ? 'notes' : 'hints';
+  });
+  useEffect(() => {
+    sessionStorage.setItem(viewKey + '-panel', panel);
+  }, [viewKey, panel]);
+  const [focus, setFocus] = useState(() => sessionStorage.getItem(viewKey + '-focus') ?? '');
   const hintPanel = useRef<HTMLDivElement>(null);
   const scan = version.scan;
   const hints = scan?.hints ?? [];
@@ -613,21 +643,29 @@ function ReviewDesk({ rows, auto, resume, autoplay, setResume, row, rate, setRat
     if (v && match !== null && Math.abs(v.currentTime - match) > 0.025) v.currentTime = match;
   }, [match, against]);
   const pinFrame = (by: number) => seek(Math.max(0, Math.min(duration, now() + by / (version.fps || 30))));
+  const whole = draft.scope === 'clip';
   function choose(next: EditOp) {
     earlyResume.current = false;
     const at = pause();
     setDraft((old) => ({
       id: old.id,
+      scope: next === 'ai' ? old.scope : undefined,
       hint: old.hint,
       text: old.text,
       op: next,
       side: next === 'crop' ? 'right' : next === 'photo' ? 'center' : undefined,
       motion: next === 'freeze' ? 'pulse' : next === 'tilt' ? 'tilt' : undefined,
       at: old.at ?? at,
-      start: ['photo', 'insert', 'freeze'].includes(next)
-        ? (old.at ?? at)
-        : (old.start ?? (next === 'cut' || next === 'denoise' ? 0 : (old.at ?? at))),
-      end: old.end ?? (next === 'denoise' ? duration : next === 'cut' ? at : Math.min(duration, (old.at ?? at) + 3)),
+      start:
+        whole && !['photo', 'insert', 'freeze', 'cut'].includes(next)
+          ? 0
+          : ['photo', 'insert', 'freeze'].includes(next)
+            ? (old.at ?? at)
+            : (old.start ?? (next === 'cut' || next === 'denoise' ? 0 : (old.at ?? at))),
+      end:
+        whole && next !== 'cut'
+          ? duration
+          : (old.end ?? (next === 'denoise' ? duration : next === 'cut' ? at : Math.min(duration, (old.at ?? at) + 3))),
       value:
         next === 'extend'
           ? 10
@@ -647,6 +685,7 @@ function ReviewDesk({ rows, auto, resume, autoplay, setResume, row, rate, setRat
     setDraft((old) => ({
       ...old,
       at: pos,
+      scope: undefined,
       op: old.op === 'ai' || !old.op ? 'cut' : old.op,
       start: old.start ?? 0,
       end: old.end ?? duration,
@@ -871,6 +910,7 @@ function ReviewDesk({ rows, auto, resume, autoplay, setResume, row, rate, setRat
   };
   function jumpToHint(h: ReviewHint) {
     setFocus(h.id);
+    sessionStorage.setItem(viewKey + '-focus', h.id);
     seek(h.at);
   }
   async function adopt(h: ReviewHint) {
@@ -1016,6 +1056,9 @@ function ReviewDesk({ rows, auto, resume, autoplay, setResume, row, rate, setRat
                       onSeeked={(e) => setTime(e.currentTarget.currentTime)}
                       onLoadedMetadata={(e) => {
                         e.currentTarget.playbackRate = rate;
+                        const saved = Number(sessionStorage.getItem(viewKey));
+                        if (saved > 0 && (saved < duration || !autoplay))
+                          e.currentTarget.currentTime = Math.min(saved, duration);
                         if (!version.width) setNatural([e.currentTarget.videoWidth, e.currentTarget.videoHeight]);
                       }}
                     />
@@ -1210,7 +1253,8 @@ function ReviewDesk({ rows, auto, resume, autoplay, setResume, row, rate, setRat
                 <textarea
                   ref={textBox}
                   rows={1}
-                  placeholder={t('sr.placeholder')}
+                  placeholder={t(whole ? 'sr.wholeExample' : 'sr.placeholder')}
+                  disabled={capture}
                   aria-label={t('sr.ai')}
                   maxLength={1000}
                   value={draft.text ?? ''}
@@ -1223,7 +1267,7 @@ function ReviewDesk({ rows, auto, resume, autoplay, setResume, row, rate, setRat
                     }
                   }}
                 />
-                <small>{t('sr.autoHint')}</small>
+                {voice && <small>{t('sr.autoHint')}</small>}
                 {draft.text && asksForPhoto(draft.text) ? (
                   <button className="btn sm" data-testid="sr-pick-photos" onClick={() => void pickPhotos()}>
                     {t('sr.pickPhotos')}
@@ -1239,6 +1283,17 @@ function ReviewDesk({ rows, auto, resume, autoplay, setResume, row, rate, setRat
               </>
             ) : (
               <div className="sr-line">
+                {!point && op !== 'cut' && (
+                  <button
+                    className="btn ghost sm"
+                    data-testid="sr-whole"
+                    aria-pressed={draft.start === 0 && draft.end === duration}
+                    disabled={locked}
+                    onClick={() => setDraft({ ...draft, start: 0, end: duration })}
+                  >
+                    {t('sr.whole')}
+                  </button>
+                )}
                 {(point ? (['start'] as const) : (['start', 'end'] as const)).map((k) => (
                   <label key={k}>
                     {t(`sr.${k}`)}{' '}
@@ -1387,9 +1442,24 @@ function ReviewDesk({ rows, auto, resume, autoplay, setResume, row, rate, setRat
                   <button
                     className="btn ghost sm"
                     title={t('sr.pin')}
-                    onClick={() => setDraft({ ...draft, at: pause() })}
+                    data-testid="sr-point"
+                    disabled={locked}
+                    aria-pressed={!whole}
+                    onClick={() => setDraft({ ...draft, scope: 'point', at: pause() })}
                   >
                     {clock(draft.at ?? time)} · M
+                  </button>
+                  <button
+                    className="btn ghost sm"
+                    data-testid="sr-whole"
+                    aria-pressed={whole}
+                    disabled={locked}
+                    onClick={() => {
+                      setDraft({ ...draft, scope: 'clip', at: draft.at ?? now() });
+                      textBox.current?.focus();
+                    }}
+                  >
+                    {t('sr.whole')}
                   </button>
                   {voice && (
                     <VoiceNote
@@ -1477,7 +1547,8 @@ function ReviewDesk({ rows, auto, resume, autoplay, setResume, row, rate, setRat
                   onClick={() => jumpToHint(h)}
                 >
                   <b>
-                    {clock(h.at)} · {isModel(h) ? t('sr.fromAI') : t('sr.localCheck')}
+                    {h.scope === 'clip' && t('sr.whole') + ' · '}
+                    {clock(h.at)} · {modelHint(h.reason) ? t('sr.fromAI') : t('sr.localCheck')}
                   </b>
                   <span>{why(h)}</span>
                   <small>{opText(h.edit)}</small>
@@ -1542,9 +1613,12 @@ function ReviewDesk({ rows, auto, resume, autoplay, setResume, row, rate, setRat
                 onClick={() => seek(n.origin ? n.at : (n.start ?? n.at))}
                 title={n.clip ? name(n.clip.path) : t('sr.locate')}
               >
-                {i + 1} · {n.op === 'ai' ? clock(n.at) : opText(n)}
+                {i + 1} · {n.scope === 'clip' && t('sr.whole')}
+                {n.op === 'ai'
+                  ? n.scope !== 'clip' && clock(n.at)
+                  : (n.scope === 'clip' ? ' · ' : '') + opText(n, n.scope === 'clip')}
               </button>
-              {n.origin && <small className="sr-by">{n.origin === 'edge' ? t('sr.fromAI') : t('sr.localCheck')}</small>}
+              {n.origin && <small className="sr-by">{modelHint(n.origin) ? t('sr.fromAI') : t('sr.localCheck')}</small>}
               {n.text &&
                 (n.choice === 'accept' ? (
                   <details>
@@ -1668,27 +1742,38 @@ function ReviewDesk({ rows, auto, resume, autoplay, setResume, row, rate, setRat
                 {v.edits?.map((edit, i) => (
                   <article key={i}>
                     {v.notes?.[i].origin && (
-                      <small className="sr-by">{t(v.notes[i].origin === 'edge' ? 'sr.fromAI' : 'sr.localCheck')}</small>
+                      <small className="sr-by">{t(modelHint(v.notes[i].origin) ? 'sr.fromAI' : 'sr.localCheck')}</small>
                     )}
+                    {v.notes?.[i].scope === 'clip' && <small className="sr-by">{t('sr.whole')}</small>}
                     {v.notes?.[i].text}
                     <p>{opText(edit)}</p>
                     <Attachments note={edit} rows={rows} />
                     {v.notes?.[i].choice === 'both' && <small>{t('sr.once')}</small>}
-                    {v === version && row.state === 'done' && edit.op === 'deflicker' && (
-                      <button
-                        className="btn sm"
-                        data-testid="sr-cut-instead"
-                        onClick={() => void act({ action: 'recut', cutInstead: i })}
-                      >
-                        {t('sr.instead')}
-                      </button>
-                    )}
+                    {v === version &&
+                      row.state === 'done' &&
+                      edit.op === 'deflicker' &&
+                      v.notes?.[i].scope !== 'clip' && (
+                        <button
+                          className="btn sm"
+                          data-testid="sr-cut-instead"
+                          onClick={() => void act({ action: 'recut', cutInstead: i })}
+                        >
+                          {t('sr.instead')}
+                        </button>
+                      )}
                   </article>
                 ))}
               </details>
             ))}
         </div>
-        <MediaShelf rows={rows} enabled={editing && !locked} onAdd={attach} />
+        <MediaShelf
+          rows={rows}
+          selected={row.id}
+          locked={locked}
+          onSelect={select}
+          enabled={editing && !locked}
+          onAdd={attach}
+        />
         {row.state === 'rejected' ? (
           <button
             className="btn"

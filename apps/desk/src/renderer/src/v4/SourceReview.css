@@ -386,7 +386,7 @@
 .sr-notes article {position:relative;padding:8px 2px}
 .sr-notes article[data-review=true] {border-left:3px solid var(--warn-solid);padding-left:6px;background:var(--warn-soft)}
 .sr-notes p {margin:3px 0;line-height:1.4}
-.sr-jump {min-height:24px;max-width:calc(100% - 60px)}
+.sr-jump {min-height:24px;max-width:calc(100% - 74px)}
 .sr-note-actions {position:absolute;right:0;top:6px}
 .sr-note-actions .btn {padding:4px 6px}
 .sr-choices {display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
@@ -508,5 +508,17 @@
 
 .sr-voice { min-width: 0; max-width: 100%; }
 .sr-voice [data-state] { touch-action: none; user-select: none; font-variant-numeric: tabular-nums; }
-.sr-voice [data-state=recording] { background: #b12336; color: white; border-color: transparent; }
+.source-review .sr-voice .btn[data-state=recording] { background: #b12336; color: white; border-color: transparent; }
 .sr-voice [role=alert] { margin: 4px 0; overflow-wrap: anywhere; }
+
+.sr-tile { position: relative; min-width: 0; }
+.sr-tile button[aria-current] { width: 100%; height: 100%; cursor: pointer; }
+.sr-tile [aria-current=true]::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 3px white;
+}
+.sr-tile .sr-tile-add {
+  position: absolute; top: 3px; right: 3px; display: grid; place-items: center;
+  width: 22px; height: 22px; border-radius: 50%; color: white; background: rgb(0 0 0 / 72%); cursor: pointer;
+}
+.sr-tile .sr-tile-add:hover { background: var(--accent); }

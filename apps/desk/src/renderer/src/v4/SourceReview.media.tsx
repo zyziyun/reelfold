@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Film, Image as PhotoIcon, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Film, Plus, Image as PhotoIcon, X } from 'lucide-react';
 import type { ReviewBatch, ReviewRow, ReviewVersion, SourceNote } from '../../../shared/sourceReview';
 import { fmtClock, t } from '../i18n';
 import { Thumb, media } from './kit';
@@ -27,14 +27,29 @@ export function Poster({ item, className }: { item: ReviewVersion; className?: s
 export function MediaShelf({
   rows,
   enabled,
+  selected,
+  locked,
+  onSelect,
   onAdd,
 }: {
   rows: ReviewRow[];
   enabled: boolean;
+  locked: boolean;
+  selected: string;
+  onSelect: (id: string) => void;
   onAdd: (v: ReviewVersion) => void;
 }) {
   const [closed, setClosed] = useState(() => localStorage.getItem('sr-shelf') === 'closed');
-  const [filter, setFilter] = useState('all');
+  const filterKey = 'sr-filter-' + rows[0].id;
+  const [filter, setFilter] = useState(() => sessionStorage.getItem(filterKey) ?? 'all');
+  const grid = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = grid.current;
+    const active = box?.querySelector<HTMLElement>('[aria-current=true]');
+    if (!box || !active) return;
+    const delta = active.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    if (delta < 0 || delta + active.clientHeight > box.clientHeight) box.scrollTop += delta;
+  }, [selected, closed, filter]);
   const items = rows.filter((r) => r.state !== 'rejected');
   const pictures = items.filter((r) => r.versions[0].kind === 'photo').length;
   return (
@@ -57,44 +72,65 @@ export function MediaShelf({
         <>
           <div className="sr-choices">
             {(['all', 'pictures', 'movies'] as const).map((f) => (
-              <button key={f} data-testid={'sr-filter-' + f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+              <button
+                key={f}
+                data-testid={'sr-filter-' + f}
+                aria-pressed={filter === f}
+                onClick={() => {
+                  setFilter(f);
+                  sessionStorage.setItem(filterKey, f);
+                }}
+              >
                 {t(`sr.${f}`)} {f === 'all' ? '' : f === 'pictures' ? pictures : items.length - pictures}
               </button>
             ))}
           </div>
           {enabled && <small>{t('sr.drag')}</small>}
-          <div className="sr-tiles">
+          <div ref={grid} className="sr-tiles">
             {items.map((r) => {
               const v = r.versions[0],
                 photo = v.kind === 'photo';
               if (filter !== 'all' && photo !== (filter === 'pictures')) return null;
               return (
-                <button
-                  key={r.id}
-                  draggable={enabled}
-                  disabled={!enabled}
-                  data-testid="sr-asset"
-                  data-kind={photo ? 'photo' : 'video'}
-                  title={fileName(v.path)}
-                  aria-label={fileName(v.path)}
-                  onDragStart={(e) => {
-                    e.dataTransfer.effectAllowed = 'copy';
-                    e.dataTransfer.setData(dragType, r.id);
-                  }}
-                  onClick={() => onAdd(v)}
-                >
-                  <Poster item={v} />
-                  <span>
-                    {photo ? (
-                      <PhotoIcon size={12} />
-                    ) : (
-                      <>
-                        <Film size={11} />
-                        {fmtClock(v.duration, v.duration < 1)}
-                      </>
-                    )}
-                  </span>
-                </button>
+                <div className="sr-tile" key={r.id}>
+                  <button
+                    aria-current={r.id === selected}
+                    draggable={enabled}
+                    disabled={locked}
+                    data-testid="sr-asset"
+                    data-kind={photo ? 'photo' : 'video'}
+                    title={fileName(v.path)}
+                    aria-label={fileName(v.path)}
+                    onDragStart={(e) => {
+                      e.dataTransfer.effectAllowed = 'copy';
+                      e.dataTransfer.setData(dragType, r.id);
+                    }}
+                    onClick={() => onSelect(r.id)}
+                  >
+                    <Poster item={v} />
+                    <span>
+                      {photo ? (
+                        <PhotoIcon size={12} />
+                      ) : (
+                        <>
+                          <Film size={11} />
+                          {fmtClock(v.duration, v.duration < 1)}
+                        </>
+                      )}
+                    </span>
+                  </button>
+                  {enabled && (
+                    <button
+                      className="sr-tile-add"
+                      data-testid="sr-add-here"
+                      title={t('sr.addHere')}
+                      aria-label={t('sr.addHere') + ' ' + fileName(v.path)}
+                      onClick={() => onAdd(v)}
+                    >
+                      <Plus size={14} />
+                    </button>
+                  )}
+                </div>
               );
             })}
           </div>
