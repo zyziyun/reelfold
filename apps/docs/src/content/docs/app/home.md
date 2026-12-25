@@ -26,12 +26,16 @@ The box has no AI picker. Every request uses the AI you set in **Settings › AI
 
 Open **Review footage** under the Home composer. Choose up to 100 videos at a time or drag them into the review page. Each clip has its own edit list. The playback speed menu changes only how fast you watch.
 
+**Local AI check** starts with the selected clip and checks the others in the background. Click a time in **Suggestions** to pause there. Use **←** and **→** to move one second or **,** and **.** to step a frame. Choose **Add to edits**, **Adjust**, or **Dismiss**. Unselected suggestions do not change the video. Hide the sidebar and the clip list independently for a larger preview.
+
+Signal checks flag possible flicker, low rumble, and dark or blurry ends. With a supported local Ollama vision model running, Reelfold also samples frames for possible hands or phones at the edges. Only local models are used for screening. The proposed crop is a starting point. Check it before adding it.
+
 1. Press **M** to pause and type, then press Enter. Stop dictation to save a spoken note with local transcription. With **Resume playback** on, you can keep watching while it transcribes. All times refer to the version you started watching. Recording notes does not start a render.
 2. Check the numbered list on the right. At 0:13, try “Remove everything from the start to here.” A suggestion shows the action and range. Choose **Accept**, **Original note** or **Keep both**. Keeping both saves both descriptions and applies the edit once. Click the suggestion to adjust it. Use **I** and **O** for precise boundaries.
 3. **Extend** slows a range. **Freeze** adds a silent hold at the playhead, optionally zooming in and back. Overlay one to six photos on a hold, choose left, center or right, and turn animation on or off. To insert part of another video, choose it and set its in and out times.
 4. Choose **Process & continue** once per clip. Keep the app open while it processes in the background. Manual edits and clear local commands work without a model. Notes that need the configured editing model send text and timings. If a range is uncertain or conflicts with another edit, check the highlighted notes and resubmit.
 5. Compare the result with an earlier version. Check **Reduce noise** by ear. **Reduce flicker** may leave some flashes. If needed, use **Still flickering? Cut this range** and check the new list before submitting. Use **Crop** to trim a distracting edge.
-6. Select **Use this version** to restore an earlier result, or reopen its edit list. Once all clips are ready, review them again or send the chosen versions to Home. They replace earlier copies from this batch in your draft. Originals stay on disk.
+6. Select **Use this version** to restore an earlier result, or reopen its edit list. Choose **Save this clip** as soon as it is ready. Once the batch is ready, start another pass or save the selected versions as **separate files** in a folder. Keeping an original copies it unchanged. The batch stays separate and the Home draft stays intact.
 
 ## Start from
 
