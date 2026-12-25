@@ -1,22 +1,34 @@
 // A local hint for opening the file picker. The model never chooses a path.
 export const asksForInsert = (text: string) => /插入|加一段|插一段|\binsert\b|insérer|加一个.*片段/i.test(text);
 
-export type EditOp = 'ai' | 'cut' | 'speed' | 'extend' | 'tilt' | 'insert';
+export type EditOp =
+  'ai' | 'cut' | 'speed' | 'extend' | 'tilt' | 'insert' | 'photo' | 'denoise' | 'crop' | 'deflicker' | 'freeze';
 export interface SourceEdit {
   op: EditOp;
   start?: number;
   end?: number;
   value?: number;
-  clip?: { path: string };
+  clip?: { path: string; duration?: number };
+  photos?: { path: string }[];
+  motion?: 'push' | 'pulse' | 'parallax' | 'rotate' | 'tilt' | 'still';
+  side?: 'left' | 'right' | 'top' | 'bottom' | 'center';
+  animate?: boolean;
+  trimIn?: number;
+  trimOut?: number;
 }
 export interface SourceNote extends SourceEdit {
   id: string;
   at: number;
   text: string;
+  choice?: 'original' | 'accept' | 'both';
+  proposal?: SourceEdit;
+  review?: boolean;
 }
 export interface ReviewVersion {
   path: string;
   duration: number;
+  fps?: number;
+  parent?: number;
   round?: number;
   notes?: SourceNote[];
   edits?: SourceEdit[];
@@ -24,8 +36,10 @@ export interface ReviewVersion {
 }
 export interface ReviewRow {
   id: string;
+  editingRound?: number;
+  selected?: number;
   state: 'open' | 'queued' | 'running' | 'failed' | 'done';
-  error?: 'plan' | 'render' | 'interrupted';
+  error?: 'plan' | 'render' | 'interrupted' | 'clarify' | 'conflict';
   detail?: string;
   versions: ReviewVersion[];
   notes: SourceNote[];
@@ -33,9 +47,38 @@ export interface ReviewRow {
 export interface ReviewBatch {
   id: string;
   round: number;
+  skipped?: string[];
   rows: ReviewRow[];
 }
 export interface ReviewData {
   revision: number;
   batches: ReviewBatch[];
+}
+
+export const asksForPhoto = (text: string) => /照片|相片|图片|相册|叠图|photo|image|picture/i.test(text);
+export function photoOptions(words: string) {
+  // Do not turn the position ("在第50秒") into the hold duration.
+  const text = words.replace(
+    /(?:在\s*第?|第|\bat\s+)\s*(?:\d+(?:\.\d+)?|[一二两三四五六七八九十百]+)\s*(?:秒钟?|seconds?\b|s\b)/gi,
+    '',
+  );
+  const match = [...text.matchAll(/(\d+(?:\.\d+)?|[一二两三四五六七八九十])\s*(秒|seconds?\b|s\b)/gi)].at(-1);
+  const seconds = !match
+    ? 3
+    : /^\d/.test(match[1])
+      ? Number(match[1])
+      : '零一二三四五六七八九十'.indexOf(match[1].replace('两', '二'));
+  const side: SourceEdit['side'] = /左|left/i.test(words) ? 'left' : /右|right/i.test(words) ? 'right' : 'center';
+  return { side, seconds, animate: !/静态|不要动画|不动|static/i.test(words) };
+}
+export const selectedIndex = (row: ReviewRow) => row.selected ?? row.versions.length - 1;
+export const selectedVersion = (row: ReviewRow) => row.versions[selectedIndex(row)];
+
+// Replace all siblings including the original, in batch order. Keep the rest of the draft.
+export function reviewFiles(files: string[], rows: ReviewRow[]) {
+  const prior = new Set(rows.flatMap((r) => r.versions.map((v) => v.path)));
+  const kept = files.filter((f) => !prior.has(f));
+  const position = files.findIndex((f) => prior.has(f));
+  kept.splice(position < 0 ? kept.length : position, 0, ...rows.map((r) => selectedVersion(r).path));
+  return [...new Set(kept)];
 }

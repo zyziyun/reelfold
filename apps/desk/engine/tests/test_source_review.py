@@ -108,6 +108,43 @@ class ReviewTests(unittest.TestCase):
         self.wait()
         self.assertEqual(self.batch["rows"][1]["state"], "done")
 
+    def test_conflict_marks_only_involved_notes_and_defers_render(self):
+        self.act("note", at=0, op="denoise", start=0, end=6)
+        self.act("note", at=2, op="cut", start=1, end=3)
+        self.act("note", at=2, op="speed", start=2, end=4, value=2)
+        with patch.object(source_edits, "render") as render:
+            self.act("submit")
+            row = self.wait()
+            self.assertEqual((row["error"], row["detail"]), ("conflict", "2, 3"))
+            self.assertEqual([bool(n.get("review")) for n in row["notes"]], [False, True, True])
+            render.assert_not_called()
+        self.act("remove", note=row["notes"][1]["id"])
+        self.act("submit")
+        result = self.wait()["versions"][-1]
+        self.assertAlmostEqual(result["duration"], 5, delta=.06)
+        self.assertFalse(any(n.get("review") for n in result["notes"]))
+
+    def test_restart_resumes_local_work_without_repeating_model_calls(self):
+        self.act("note", at=1, op="cut", start=0, end=1)
+        self.act("note", 1, at=.5, op="ai", text="this looks too long")
+        for i, row in enumerate(self.api.data["batches"][0]["rows"]):
+            row.update(state="running" if i else "queued", queued=i)
+        self.api.save()
+        with patch("vstudio.llm.complete") as model:
+            self.api = Reviews(self.root, Mock())
+            self.assertEqual(self.wait()["state"], "done")
+            self.assertEqual(self.batch["rows"][1]["error"], "interrupted")
+            model.assert_not_called()
+
+    def test_pending_attachment_is_not_sent_to_the_model(self):
+        self.act("note", at=1, op="ai", text="这里放一张照片")
+        with patch("vstudio.llm.complete") as model:
+            self.act("submit")
+            row = self.wait()
+            self.assertTrue(row["notes"][0]["review"])
+            self.assertEqual(row["error"], "clarify")
+            model.assert_not_called()
+
     def test_explicit_times_override_model_drift(self):
         for text, a, b in [("从第七十五秒到第八十秒拉长十秒", 75, 80),
                            ("从一百一十秒到一百一十五秒拉长十秒", 110, 115),
@@ -125,6 +162,8 @@ class ReviewTests(unittest.TestCase):
         with patch("vstudio.llm.complete", return_value={"json": {"edits": [edit]}}) as model:
             self.assertEqual(source_edits.plan(notes, 60), [dict(op="cut", start=0, end=13)])
             self.assertNotIn(self.root, str(model.call_args))
+            model.return_value = {"json": {"edits": [dict(edit, op="tilt", motion="rotate")]}}
+            self.assertEqual(source_edits.plan(notes, 60), [dict(op="tilt", motion="tilt", start=0, end=13, value=12)])
             for bad in [dict(end=61), dict(op="insert", clip=self.path), dict(op="unclear"), dict(id="b")]:
                 model.return_value = {"json": {"edits": [dict(edit, **bad)]}}
                 with self.assertRaises(BadRequest):
@@ -148,10 +187,12 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(n["proposal"]["value"], 1.25)
             self.act("choice", note=n["id"], choice="original")
             scan.assert_not_called()
-            scan.return_value = None
+            scan.return_value = [1, 4]
             self.act("submit")
             row = self.wait()
             self.assertEqual(row["error"], "clarify")
+            self.assertEqual(row["notes"][0]["proposal"]["start"], 1)
+            self.assertEqual(row["notes"][0]["proposal"]["end"], 4)
             render.assert_not_called()
         self.act("choice", note=n["id"], choice="both")
         self.act("submit")

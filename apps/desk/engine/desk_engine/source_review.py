@@ -7,7 +7,7 @@ import uuid
 from pathlib import Path
 
 from . import source_edits as edits
-from .source_timeline import image
+from .source_timeline import EditConflict, image
 from .common import BadRequest, need, read_json, write_json
 
 
@@ -26,10 +26,19 @@ class Reviews:
         self.lock = threading.RLock()
         self.data = read_json(self.path, {"batches": [], "revision": 0})
         self.active = False
+        # Resume already-submitted local work once. Never repeat a model request after a crash.
         for batch in self.data["batches"]:
             for row in batch["rows"]:
-                if row["state"] in ("queued", "running"):
+                if row["state"] not in ("queued", "running"):
+                    continue
+                if row.get("resumed") or (row["state"] == "running" and any(
+                        n["op"] == "ai" and n.get("choice") not in ("accept", "both") for n in row["notes"])):
                     row.update(state="failed", error="interrupted")
+                else:
+                    row.update(state="queued", resumed=True)
+                    self.active = True
+        if self.active:
+            threading.Thread(target=self.worker, daemon=True).start()
 
     def background(self):
         with self.lock:
@@ -150,7 +159,7 @@ class Reviews:
                     row.update(state="done", error=None)
                 elif action == "submit":
                     need(notes, "Add at least one edit")
-                    row.update(state="queued", queued=time.time_ns(), error=None)
+                    row.update(state="queued", queued=time.time_ns(), error=None, resumed=False)
                 else:
                     need(False, "Unknown review action")
             try:
@@ -203,6 +212,8 @@ class Reviews:
             temp = dest.with_suffix(".partial.mp4")
             stage = "plan"
             try:
+                for note in notes:
+                    note.pop("review", None)
                 ops = edits.prepare(notes, source)
                 if ops is None:
                     with self.lock:
@@ -217,6 +228,12 @@ class Reviews:
                 with self.lock:
                     row["versions"].append(version)
                     row.update(state="done", notes=[], error=None, selected=len(row["versions"])-1)
+            except EditConflict as exc:
+                with self.lock:
+                    for index in exc.indices:
+                        notes[index]["review"] = True
+                    numbers = ", ".join(str(i + 1) for i in exc.indices)
+                    row.update(notes=notes, state="failed", error="conflict", detail=numbers)
             except Exception as exc:
                 with self.lock:
                     row.update(state="failed", error=stage, detail=str(exc) if isinstance(exc, BadRequest) else "")

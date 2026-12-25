@@ -66,7 +66,9 @@ def plan(notes, duration, source=None):
         need(isinstance(edits, list) and len(edits) == len(pending), "Check the AI notes one by one")
         need(all(isinstance(e, dict) and isinstance(e.get("id"), str) for e in edits),
              "Check the AI notes one by one")
-        proposed = {e["id"]: e for e in edits}
+        # A model cannot provide attachments or motion settings. It returns 0 for unused values.
+        proposed = {e["id"]: {k: e[k] for k in ("op", "start", "end", "value") if k in e
+                              and (k != "value" or e.get("op") in ("speed", "extend"))} for e in edits}
         need(set(proposed) == {n["id"] for n in pending}, "The AI did not match every note")
         for note in pending:
             anchor(note, proposed[note["id"]])
@@ -86,10 +88,14 @@ def prepare(notes, source):
         if n.get("choice") in ("accept", "both") and n.get("proposal"):
             ready[n["id"]] = decision(n["proposal"], duration)
             continue
+        if re.search(r"图片|照片|相片|相册|叠图|插入|插一段|加一段|加一个.*片段|\binsert\b|photo|picture|image|insérer", n["text"], re.I):
+            n["review"] = True
+            continue
         raw = dict(n)
         if SCENE.search(n["text"]) and not bounds(n, duration):
             raw["scene"] = scene_hint(source, n["at"])
-        direct = unambiguous(raw, duration)
+        # Detected boundaries are proposals, never part of the original request.
+        direct = unambiguous(n, duration)
         if direct:
             ready[n["id"]] = decision(direct, duration)
         elif suggest(raw, duration):

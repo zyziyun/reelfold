@@ -28,7 +28,7 @@ function finishVoice(a: VoiceCapture): Promise<void> {
 }
 
 /** A voice input tool, not an agent prompt: plain local transcription returns to the editable note field. */
-export function VoiceNote({ id, onText, onStart, onCapture, disabled }: { onCapture?: (busy: boolean) => void; id: string | null; onText: (text: string, audio: string) => void; onStart: () => void; disabled: boolean }) {
+export function VoiceNote({ id, onText, onStart, onCapture, onStopped, disabled }: { onStopped?: () => void; onCapture?: (busy: boolean) => void; id: string | null; onText: (text: string, audio: string) => void; onStart: () => void; disabled: boolean }) {
   const { client } = useEngine();
   const active = useRef<VoiceCapture | null>(null);
   const mounted = useRef(true);
@@ -58,6 +58,7 @@ export function VoiceNote({ id, onText, onStart, onCapture, disabled }: { onCapt
         await finishVoice(old);
         if (!mounted.current) return;
         active.current = null;
+        onStopped?.();
         saved.current = old.dir; setAudio(`${old.dir}/mic.webm`);
         if (!client) throw new Error(t('learning.voiceEngineWait'));
         const result = await (id === null ? client.dictateSource(old.dir) : client.dictateLearning(id, old.dir));

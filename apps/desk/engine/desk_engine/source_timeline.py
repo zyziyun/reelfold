@@ -2,7 +2,7 @@
 import math
 import os
 
-from .common import need
+from .common import BadRequest, need
 
 
 def number(x, low, high):
@@ -60,6 +60,12 @@ def decision(n, duration):
     return item
 
 
+class EditConflict(BadRequest):
+    def __init__(self, message, edits, involved):
+        super().__init__(message)
+        self.indices = [i for i, edit in enumerate(edits) if any(edit is other for other in involved)]
+
+
 def timeline(source, edits):
     duration = source["duration"]
     spans = [e for e in edits if "end" in e]
@@ -69,7 +75,9 @@ def timeline(source, edits):
     for i, a in enumerate(marks):
         active = [e for e in spans if e["start"] <= a < e["end"]]
         for point in (e for e in points if e["start"] == a):
-            need(not any(e["op"] == "cut" and e["start"] < a for e in active), "Insert lies inside a cut")
+            removed = [e for e in active if e["op"] == "cut" and e["start"] < a]
+            if removed:
+                raise EditConflict("Insert lies inside a cut", edits, [point, *removed])
             if point["op"] == "insert":
                 parts.append((point["clip"], point["trimIn"], point["trimOut"], 1, [], None))
             else:
@@ -77,7 +85,8 @@ def timeline(source, edits):
         if a == duration:
             break
         timing = [e for e in active if e["op"] in ("speed", "extend", "cut")]
-        need(len(timing) <= 1, "Overlapping timing edits. Adjust the ranges.")
+        if len(timing) > 1:
+            raise EditConflict("Overlapping timing edits. Adjust the ranges.", edits, timing)
         if timing and timing[0]["op"] == "cut":
             continue
         rate = 1
@@ -86,10 +95,14 @@ def timeline(source, edits):
             length = edit["end"] - edit["start"]
             rate = length / (length + edit["value"]) if edit["op"] == "extend" else edit["value"]
         fx = [e for e in active if e not in timing]
-        need(len({e["op"] for e in fx}) == len(fx), "Check duplicate effects at the same time")
+        if len({e["op"] for e in fx}) != len(fx):
+            repeated = [e for e in fx if sum(o["op"] == e["op"] for o in fx) > 1]
+            raise EditConflict("Check duplicate effects at the same time", edits, repeated)
         parts.append((source, a, marks[i+1], rate, fx, None))
-    need(parts, "Keep at least one shot")
+    if not parts:
+        raise EditConflict("Keep at least one shot", edits, [e for e in spans if e["op"] == "cut"])
     for e in spans:
-        if e["op"] != "cut":
-            need(any(e in p[4] for p in parts) or e["op"] in ("speed", "extend"), "Effect is entirely inside a cut")
+        if e["op"] not in ("cut", "speed", "extend") and not any(e in p[4] for p in parts):
+            cuts = [c for c in spans if c["op"] == "cut" and c["start"] < e["end"] and c["end"] > e["start"]]
+            raise EditConflict("Effect is entirely inside a cut", edits, [e, *cuts])
     return parts

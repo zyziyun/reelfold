@@ -51,6 +51,10 @@ test('review ten clips, keep notes through reload, compare edits and pass the la
     await page.evaluate(async () => {
       await window.desk.setSettings({ lang: 'en' });
     });
+    await page.evaluate(
+      (files) => sessionStorage.setItem('v4.composer', JSON.stringify({ prompt: 'Keep me', files: files.slice(0, 2) })),
+      files,
+    );
     await page.reload();
     await app.evaluate(({ dialog }, paths) => {
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: paths })) as typeof dialog.showOpenDialog;
@@ -76,6 +80,11 @@ test('review ten clips, keep notes through reload, compare edits and pass the la
     await get('save').click();
     await expect(page.locator('.sr-notes')).toContainText('Trim the opening');
     await page.reload();
+    await expect(page.locator('.sr-notes')).toContainText('Trim the opening');
+    for (const choice of ['both', 'accept', 'original']) {
+      await get(choice).click();
+      await expect(get(choice)).toHaveAttribute('aria-pressed', 'true');
+    }
     await expect(page.locator('.sr-notes')).toContainText('Trim the opening');
     await page.getByRole('button', { name: 'Remove edit', exact: true }).click();
     for (let i = 0; i < 10; i++) {
@@ -124,6 +133,8 @@ test('review ten clips, keep notes through reload, compare edits and pass the la
     await get('row-6').click();
     await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(2.67, 1);
     await get('revise').click();
+    // Entering a new pass mounts the editing player after the engine confirms the revision.
+    await expect(get('cut')).toBeVisible();
     await seek(1);
     await app.evaluate(({ dialog }, f) => {
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [f] })) as typeof dialog.showOpenDialog;
@@ -141,6 +152,9 @@ test('review ten clips, keep notes through reload, compare edits and pass the la
     await expect(page.locator('.sr-screen')).toContainText('no matching frame');
     await get('home').click();
     await expect(page.getByTestId('composer-files').locator('.file')).toHaveCount(10);
+    const draft = await page.evaluate(() => JSON.parse(sessionStorage.getItem('v4.composer') || '{}'));
+    expect(draft.prompt).toBe('Keep me');
+    expect(draft.files.some((f: string) => files.includes(f))).toBe(false);
     for (const f of files) expect(fs.existsSync(f)).toBe(true);
   } finally {
     await closeApp(app);
