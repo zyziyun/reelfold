@@ -550,6 +550,8 @@ class Api:
         self.goals = Goals(engine.data_dir, bus, self.intake, self.history, runner if real else None, engine.mode,
                            outputs=self.outputs)
         self.inbox = Inbox(engine.data_dir, self.history, runner, engine.mode, bus)
+        from .source_review import Reviews
+        self.reviews = Reviews(engine.data_dir, self.history)
         self.inbox.outputs = self.outputs
         self.autopilot = K["Autopilot"](self.history, runner if real else None, bus, intake=self.intake)
         self.project_ask.autopilot = self.autopilot
@@ -1276,7 +1278,14 @@ class Api:
         parts = [p for p in path.split("/") if p][1:]          # drop "api"
         if method == "GET" and parts == ["health"]:
             from .inbox import background
-            return dict(ok=True, **e.health(), background=background())
+            return dict(ok=True, **e.health(), background=background() + self.reviews.background())
+        if parts == ["source-review"]:
+            if method == "GET":
+                return self.reviews.get()
+            if method == "POST":
+                return self.reviews.update(body or {})
+        if parts == ["source-review", "dictate"] and method == "POST":
+            return self.inbox.learning.dictate(None, (body or {}).get("session_dir"))
         if method == "GET" and parts == ["recipes"]:
             return e.recipes()
         if method == "GET" and parts == ["roots"]:

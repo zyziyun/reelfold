@@ -264,7 +264,8 @@ class Learning:
 
     def dictate(self, ident, session_dir):
         """Local ASR only, on the mic session the user explicitly recorded; no rewrite of their words."""
-        self._project(ident)
+        if ident is not None:
+            self._project(ident)
         from vstudio import asr
         from vstudio.create import record, store
         need(isinstance(session_dir,str) and os.path.isabs(session_dir),'select a saved recording')
@@ -275,6 +276,10 @@ class Learning:
         ready={r['provider'] for r in asr.providers() if r['kind']=='local' and r['ready']}
         backend=next((k for k in ('mlx','faster') if k in ready),None)
         self.inbox.history.allow_media([path])
+        if ident is None:
+            need(backend, 'install a local speech model in Settings to dictate here')
+            got = asr.transcribe(path, language='auto', backend=backend, cache=False)
+            return dict(text=got.get('text') or '', audio=path)
         with _LOCK:
             p=self._project(ident)
             doc=read_json(os.path.join(p.dir,'learning.json'),{})

@@ -62,5 +62,6 @@ tonemap
 tpad
 trim
 unsharp
+v360
 volume
 xfade
