@@ -69,7 +69,6 @@ export function SourceReview() {
   const [capture, setCapture] = useState(false);
   const [error, setError] = useState('');
   const [hideClips, setHideClips] = useState(localStorage.getItem('sr-hide-clips') === 'yes');
-  const [collapsed, setCollapsed] = useState(localStorage.getItem('sr-menu') === 'hidden');
   const [auto, setAuto] = useState(localStorage.getItem('sr-screen') !== 'off');
   const [saved, setSaved] = useState('');
   const [resume, setResume] = useState(localStorage.getItem('sr-resume') !== 'off');
@@ -203,7 +202,6 @@ export function SourceReview() {
     <div
       className="scroll source-review"
       data-testid="source-workspace"
-      data-collapsed={collapsed}
       data-own-drop
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -213,19 +211,6 @@ export function SourceReview() {
       }}
     >
       <header>
-        <button
-          className="btn ghost sm"
-          data-testid="sr-menu"
-          aria-expanded={!collapsed}
-          title={t(collapsed ? 'sr.expand' : 'sr.collapse')}
-          aria-label={t(collapsed ? 'sr.expand' : 'sr.collapse')}
-          onClick={() => {
-            localStorage.setItem('sr-menu', collapsed ? 'shown' : 'hidden');
-            setCollapsed(!collapsed);
-          }}
-        >
-          {collapsed ? <PanelLeftOpen className="ico" /> : <PanelLeftClose className="ico" />}
-        </button>
         <h2>{t('sr.title')}</h2>
         <label className="sr-ai-toggle" title={t('sr.localHint')}>
           <input

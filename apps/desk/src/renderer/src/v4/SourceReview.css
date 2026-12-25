@@ -407,9 +407,6 @@
 }
 @container (max-width:670px) {.sr-layout {grid-template-columns:minmax(0,1fr)}}
 
-.v4.app:has(.source-review[data-collapsed="true"]) {grid-template-columns: minmax(0,1fr)}
-.v4.app:has(.source-review[data-collapsed="true"]) > nav.side {display:none}
-.source-review[data-collapsed="true"] header {padding-left:78px;-webkit-app-region:drag}
 .source-review header > * {-webkit-app-region:no-drag}
 .sr-ai-toggle {display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:var(--fs-12)}
 .sr-ai-toggle input {accent-color:var(--accent)}
