@@ -173,6 +173,57 @@ class ReviewTests(unittest.TestCase):
         self.act("recut", 2)
         self.assertEqual(self.batch["rows"][2]["versions"][0]["duration"], 1.5)
 
+    def test_reject_restore_and_archive_completed_batches(self):
+        import zipfile
+        from pathlib import Path
+        self.act("note", at=1, op="cut", start=0, end=1)
+        self.act("reject")
+        self.act("undoReject")
+        self.assertEqual(len(self.batch["rows"][0]["notes"]), 1)
+        self.act("submit")
+        self.wait()
+        self.act("reject", 1)
+        self.act("next")
+        self.assertEqual(self.batch["rows"][1]["state"], "rejected")
+        self.act("keep")
+        first = self.batch
+        second = self.api.update(dict(action="new", paths=[self.extra, self.path]))["batches"][0]
+        self.batch = second
+        req = {"action": "archive", "batches": [first["id"], second["id"]], "continue": True, "directory": self.root}
+        with self.assertRaises(BadRequest):
+            self.api.update(req)
+        self.act("keep")
+        self.act("reject", 1)
+        data = self.api.update(req)
+        self.assertEqual(data["batches"][0]["id"], data["nextBatch"])
+        rows = data["batches"][0]["rows"]
+        self.assertEqual(len(rows), 2)
+        with zipfile.ZipFile(Path(data["archived"]) / "Originals.zip") as z:
+            self.assertEqual(z.read("Originals/001-002/portrait.mp4"), Path(self.extra).read_bytes())
+            self.assertEqual(z.read("Originals/002-002/take.mp4"), Path(self.path).read_bytes())
+        self.assertAlmostEqual(rows[0]["versions"][0]["duration"], 5, delta=.05)
+        for r in rows:
+            self.assertEqual(r["state"], "open")
+            self.assertTrue(Path(r["versions"][0]["path"]).is_file())
+        Path(self.extra).touch()
+        with self.assertRaises(BadRequest):
+            self.api.update(req)
+        self.assertEqual(len(list(Path(self.root).glob("Reelfold-*"))), 1)
+
+    def test_whole_clip_warning_does_not_remove_anything(self):
+        from desk_engine import source_screen
+        path = os.path.join(self.root, "blank.mp4")
+        media.run(["ffmpeg", "-f", "lavfi", "-i", "color=black:s=180x320:r=24:d=2",
+                   *media.delivery_args(audio=False), path])
+        with patch.object(source_screen, "_model", return_value=None):
+            hints, _ = source_screen.screen(source_edits.inspect(path), lambda: False, lambda items: None)
+        self.assertEqual(hints[0]["edit"]["op"], "reject")
+        with patch.object(source_screen, "_model", return_value="vision"), patch.object(
+                source_screen, "_obstruction", return_value="left"):
+            hints, _ = source_screen.screen(source_edits.inspect(self.path), lambda: False, lambda items: None)
+        self.assertTrue(any(h["reason"] == "blocked" for h in hints))
+        self.assertEqual(self.batch["rows"][0]["state"], "open")
+
     def test_batch_versions_and_clock(self):
         self.act("note", at=1, op="cut", start=0, end=1)
         self.act("note", at=2, op="speed", start=1, end=3, value=2)

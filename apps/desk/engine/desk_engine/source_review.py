@@ -134,8 +134,37 @@ class Reviews:
             self.history.allow_media(paths)
             return copy.deepcopy(self.data)
 
+    def archive(self, b):
+        from .source_archive import pack
+        ids = b.get("batches")
+        need(isinstance(ids, list) and ids and all(isinstance(x, str) for x in ids), "Choose completed batches")
+        with self.lock:
+            by_id = {batch["id"]: batch for batch in self.data["batches"]}
+            need(len(set(ids)) == len(ids) and all(x in by_id for x in ids), "Check the selected batches")
+            groups = copy.deepcopy([by_id[x] for x in ids])
+            need(all(r["state"] in ("done", "rejected") for batch in groups for r in batch["rows"]),
+                 "Finish the selected batches first")
+        try:
+            folder, clips = pack(groups, b.get("directory"))
+        except OSError as exc:
+            raise BadRequest("Check the original files, destination and free space") from exc
+        with self.lock:
+            new_id = None
+            if clips and b.get("continue") is True:
+                rows = [dict(id=uid(), state="open", versions=[clip], notes=[]) for clip in clips]
+                new_id = uid()
+                self.data["batches"].insert(0, dict(id=new_id, rows=rows, round=1))
+                try:
+                    self.save()
+                except OSError:
+                    self.data["batches"].pop(0)
+                    raise
+            return dict(self.get(), archived=folder, nextBatch=new_id)
+
     def update(self, b):
         action = b.get("action")
+        if action == "archive":
+            return self.archive(b)
         if action in ("new", "add"):
             paths = b.get("paths")
             need(isinstance(paths, list) and 0 < len(paths) <= 200
@@ -193,8 +222,17 @@ class Reviews:
                 batch["skipped"] = skipped
                 if action == "new":
                     self.data["batches"].insert(0, batch)
+            elif action in ("reject", "undoReject"):
+                target = next((r for r in rows if r["id"] == b.get("row")), None)
+                need(target, "Select a clip")
+                if action == "reject":
+                    need(target["state"] in ("open", "failed", "done"), "Wait for processing to finish")
+                    target.update(priorState=target["state"], state="rejected")
+                else:
+                    need(target["state"] == "rejected", "Select an excluded clip")
+                    target["state"] = target.pop("priorState", "open")
             elif action in ("next", "revise", "restore", "recut"):
-                targets = rows if action == "next" else [r for r in rows if r["id"] == b.get("row")]
+                targets = [r for r in rows if r["state"] != "rejected" and (action == "next" or r["id"] == b.get("row"))]
                 need(targets and all(r["state"] == "done" for r in targets), "Finish the selected clips first")
                 if action == "restore":
                     idx = b.get("version")
@@ -202,7 +240,7 @@ class Reviews:
                          and targets[0]["versions"][idx].get("kind") != "photo", "Choose a video version")
                     targets[0]["selected"] = idx
                 else:
-                    bump = action == "next" or all(r["state"] == "done" for r in rows)
+                    bump = action == "next" or all(r["state"] in ("done", "rejected") for r in rows)
                     for r in targets:
                         previous = current(r)
                         pending = []

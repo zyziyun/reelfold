@@ -111,6 +111,13 @@ def screen(source, stopped, publish):
         result.append(dict(id=uuid.uuid4().hex[:12], at=round(min(duration, at), 3),
                            reason=reason, edit=decision(edit, duration)))
 
+    def reject(reason):
+        result.append(dict(id=uuid.uuid4().hex[:12], at=duration/2, reason=reason,
+                           edit=dict(op="reject", start=0, end=duration)))
+
+    if np.percentile(light, 98) < 10 or np.percentile(light, 2) > 248:
+        reject("blank")
+
     # Ignore isolated exposure changes. Require sustained rapid oscillations.
     block = max(5, round(fps))
     changes = np.abs(np.diff(light, n=2))
@@ -148,6 +155,7 @@ def screen(source, stopped, publish):
             # Emit one suggestion per run of consecutive observations on the same side.
             run = []
             side = None
+            blocked = 0
             half = min(1.5, step / fps / 2)
             for at, frame in [*samples, (duration, None)]:
                 if stopped():
@@ -161,6 +169,9 @@ def screen(source, stopped, publish):
                     side, run = edge, []
                 if edge:
                     run.append(at)
+                    blocked += 1
+            if len(samples) >= 3 and blocked == len(samples) and not any(h["reason"] == "blank" for h in result):
+                reject("blocked")
     except (OSError, http.client.HTTPException, KeyError, TypeError, ValueError, AttributeError):
         model = None
     return sorted(result, key=lambda x: x["at"]), bool(model)
