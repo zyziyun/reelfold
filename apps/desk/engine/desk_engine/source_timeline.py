@@ -11,9 +11,12 @@ def number(x, low, high):
     return x
 
 
+IMAGE_TYPES = (".png", ".jpg", ".jpeg", ".heic", ".heif", ".webp")
+
+
 def image(path):
     need(isinstance(path, str) and os.path.isabs(path) and os.path.isfile(path)
-         and os.path.splitext(path)[1].lower() in (".png", ".jpg", ".jpeg", ".heic", ".heif", ".webp"),
+         and os.path.splitext(path)[1].lower() in IMAGE_TYPES,
          "Choose a JPG, PNG, HEIC or WebP photo")
     st = os.stat(path)
     return dict(path=path, stamp=f"{st.st_size}/{st.st_mtime_ns}")

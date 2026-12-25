@@ -137,6 +137,42 @@ class ReviewTests(unittest.TestCase):
         self.assertLess(edges[0]["edit"]["start"], edges[0]["at"])
         self.assertGreater(edges[0]["edit"]["end"], edges[0]["at"])
 
+    def test_mixed_review_posters_submission_and_rotation(self):
+        from PIL import Image
+        photo = os.path.join(self.root, "portrait.JPG")
+        Image.new("RGB", (121, 251), "green").save(photo)
+        self.act("add", paths=[self.path, photo, photo, self.path + ".jpg"])
+        self.assertEqual(len(self.batch["rows"]), 3)
+        self.assertEqual(len(self.batch["skipped"]), 1)
+        original = self.batch["rows"][2]["versions"][0]
+        self.assertEqual(original["kind"], "photo")
+        self.assertEqual(original["duration"], 3)
+        self.assertTrue(os.path.isfile(original["poster"]))
+        for bad in [dict(motion="spin"), dict(duration=0), dict(turns=4)]:
+            with self.assertRaises(BadRequest):
+                self.act("configure", 2, **bad)
+        self.act("configure", 2, motion="pulse", duration=1.5, turns=1)
+        self.assertFalse(self.api.background())
+        self.act("submit", 2)
+        self.act("configure", turns=3)
+        self.act("submit")
+        result = self.wait()["versions"][-1]
+        self.assertEqual((result["width"], result["height"]), (180, 320))
+        version = self.batch["rows"][2]["versions"][-1]
+        self.assertEqual((version["width"], version["height"]), (250, 120))
+        self.assertAlmostEqual(version["duration"], 1.5, delta=.04)
+        with self.assertRaises(BadRequest):
+            self.act("restore", 2, version=0)
+        self.act("recut", 2)
+        self.assertEqual(self.batch["rows"][2]["turns"], 1)
+        self.act("configure", 2, duration=2, motion="still", turns=0)
+        self.act("submit", 2)
+        self.wait()
+        self.assertAlmostEqual(self.batch["rows"][2]["versions"][-1]["duration"], 2, delta=.04)
+        self.act("restore", 2, version=1)
+        self.act("recut", 2)
+        self.assertEqual(self.batch["rows"][2]["versions"][0]["duration"], 1.5)
+
     def test_batch_versions_and_clock(self):
         self.act("note", at=1, op="cut", start=0, end=1)
         self.act("note", at=2, op="speed", start=1, end=3, value=2)

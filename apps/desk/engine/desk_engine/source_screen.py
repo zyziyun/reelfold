@@ -100,7 +100,7 @@ def screen(source, stopped, publish):
         light.append(float(gray.mean()))
         sharp.append(cv2.Laplacian(gray, cv2.CV_32F).var())
         if i % step == step // 2 and len(samples) < 12:
-            samples.append((i / fps, frame.copy()))
+            samples.append((i / fps, np.rot90(frame, -source.get("turns", 0)).copy()))
     if not light:
         raise ValueError("No frames")
     if duration < .3:

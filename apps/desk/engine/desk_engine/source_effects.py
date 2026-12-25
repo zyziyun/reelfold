@@ -5,7 +5,7 @@ from .common import need
 from .source_timeline import image
 
 
-def motion(kind, value, w, h, count, fps, begin=0, finish=1):
+def motion(kind, value, w, h, count, fps, begin=0, finish=1, repeat=1):
     """Progress follows source position even across an overlapping speed change."""
     amount = value / 100
     def progress(frame):
@@ -28,7 +28,7 @@ def motion(kind, value, w, h, count, fps, begin=0, finish=1):
     if kind in ("pulse", "push"):
         p = progress("on")
         ease = f"(1-cos({2 if kind == 'pulse' else 1}*PI*{p}))/2"
-        return [f"zoompan=z='1+{amount}*{ease}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s={w}x{h}:fps={fps:.8f}"]
+        return [f"zoompan=z='1+{amount}*{ease}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={repeat}:s={w}x{h}:fps={fps:.8f}"]
     return []
 
 

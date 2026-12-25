@@ -2,17 +2,23 @@
 import copy
 import os
 import threading
+import subprocess
 import time
 import uuid
 from pathlib import Path
 
 from . import source_edits as edits
-from .source_timeline import EditConflict, image
+from .source_timeline import EditConflict, IMAGE_TYPES, image, number
+from .source_photos import inspect_photo
 from .common import BadRequest, need, read_json, write_json
 
 
 def uid():
     return uuid.uuid4().hex[:12]
+
+
+def needs_scan(row):
+    return row["state"] == "open" and current(row).get("kind") != "photo" and not current(row).get("scan")
 
 
 def current(row):
@@ -61,7 +67,7 @@ class Reviews:
         batch = next((b for b in self.data["batches"] if b["id"] == self.screen_batch), None)
         if batch:
             for row in sorted(batch["rows"], key=lambda r: r["id"] != self.priority):
-                if row["state"] == "open" and not current(row).get("scan"):
+                if needs_scan(row):
                     return row
         return None
 
@@ -82,7 +88,7 @@ class Reviews:
                 with self.lock:
                     focused = next((r for r in self.data["batches"] if r["id"] == batch), None)
                     urgent = focused and self.priority != row["id"] and any(
-                        r["id"] == self.priority and r["state"] == "open" and not current(r).get("scan")
+                        r["id"] == self.priority and needs_scan(r)
                         for r in focused["rows"])
                     return (urgent or batch != self.screen_batch or row["state"] != "open"
                             or current(row) is not source or source.get("scan") is not scan)
@@ -94,7 +100,7 @@ class Reviews:
                         self.data["revision"] += 1
 
             try:
-                hints, vision = screen(source, stopped, publish)
+                hints, vision = screen(dict(source, turns=row.get("turns", 0)), stopped, publish)
                 state = "ready"
             except Exception:
                 # A failed preflight must not prevent manual review or stop the next clip.
@@ -124,7 +130,7 @@ class Reviews:
 
     def get(self):
         with self.lock:
-            paths = [v["path"] for b in self.data["batches"] for r in b["rows"] for v in r["versions"]]
+            paths = [v.get("poster", v["path"]) for b in self.data["batches"] for r in b["rows"] for v in r["versions"]]
             self.history.allow_media(paths)
             return copy.deepcopy(self.data)
 
@@ -132,15 +138,28 @@ class Reviews:
         action = b.get("action")
         if action in ("new", "add"):
             paths = b.get("paths")
-            need(isinstance(paths, list) and 0 < len(paths) <= 100, "Select up to 100 videos")
+            need(isinstance(paths, list) and 0 < len(paths) <= 200
+                 and all(isinstance(p, str) for p in paths), "Select up to 200 videos and photos")
             clips, skipped = [], []
             from vstudio.media import FFmpegError
-            for path in dict.fromkeys(paths):
+            from concurrent.futures import ThreadPoolExecutor
+
+            def inspect_one(path):
                 try:
-                    clips.append(edits.inspect(path))
-                except (BadRequest, OSError, FFmpegError):
-                    skipped.append(os.path.basename(path))
-            need(clips, "No playable videos found")
+                    if Path(path).suffix.lower() in IMAGE_TYPES:
+                        return inspect_photo(path, self.path.parent / "posters")
+                    return edits.inspect(path)
+                except (ValueError, OSError, FFmpegError, subprocess.SubprocessError):
+                    return None
+
+            unique = list(dict.fromkeys(paths))
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                for path, clip in zip(unique, pool.map(inspect_one, unique)):
+                    if clip:
+                        clips.append(clip)
+                    else:
+                        skipped.append(os.path.basename(path))
+            need(clips, "No playable videos or photos found")
         if action == "note" and b.get("op") == "photo":
             paths = b.get("paths")
             need(isinstance(paths, list) and 1 <= len(paths) <= 6, "Choose one to six photos")
@@ -179,7 +198,8 @@ class Reviews:
                 need(targets and all(r["state"] == "done" for r in targets), "Finish the selected clips first")
                 if action == "restore":
                     idx = b.get("version")
-                    need(type(idx) is int and 0 <= idx < len(targets[0]["versions"]), "Choose a version")
+                    need(type(idx) is int and 0 <= idx < len(targets[0]["versions"])
+                         and targets[0]["versions"][idx].get("kind") != "photo", "Choose a video version")
                     targets[0]["selected"] = idx
                 else:
                     bump = action == "next" or all(r["state"] == "done" for r in rows)
@@ -187,7 +207,7 @@ class Reviews:
                         previous = current(r)
                         pending = []
                         if action == "recut":
-                            need(previous.get("notes"), "Choose an edited version")
+                            need(previous.get("notes") or previous.get("settings"), "Choose an edited version")
                             pending = copy.deepcopy(previous["notes"])
                             if b.get("cutInstead") is not None:
                                 i = b["cutInstead"]
@@ -197,6 +217,10 @@ class Reviews:
                                 pending[i] = dict(id=uid(), at=effect["start"], op="cut", text=pending[i]["text"],
                                                   start=effect["start"], end=effect["end"])
                             r["selected"] = previous.get("parent", r["versions"].index(previous)-1)
+                            r["turns"] = previous.get("settings", {}).get("turns", 0)
+                            if current(r).get("kind") == "photo":
+                                current(r).update({k: previous["settings"][k] for k in ("duration", "motion")})
+                            current(r).pop("scan", None)
                         r.update(state="open", notes=pending, error=None,
                                  editingRound=max(batch["round"]+int(bump), max(v.get("round", 0) for v in r["versions"])+1))
                     batch["round"] += int(bump)
@@ -204,13 +228,26 @@ class Reviews:
                 row = next((r for r in rows if r["id"] == b.get("row")), None)
                 need(row and row["state"] in ("open", "failed"), "This clip has already been submitted")
                 notes = row["notes"]
+                still = current(row).get("kind") == "photo"
+                need(not still or action in ("configure", "submit"), "Submit the photo before editing the resulting clip")
                 duration = current(row)["duration"]
                 scan = current(row).get("scan", {})
                 hint = None
                 if b.get("hint"):
                     hint = next((h for h in scan.get("hints", []) if h["id"] == b["hint"]), None)
                     need(hint and action in ("note", "dismiss"), "Refresh the suggestions")
-                if action == "note":
+                if action == "configure":
+                    turns = b.get("turns", row.get("turns", 0))
+                    need(type(turns) is int and 0 <= turns < 4, "Choose an orientation")
+                    if still:
+                        motion = b.get("motion", current(row)["motion"])
+                        need(motion in ("still", "pulse", "push"), "Choose a photo animation")
+                        length = number(b.get("duration", duration), .1, 60)
+                        current(row).update(duration=length, motion=motion)
+                    if turns != row.get("turns", 0):
+                        current(row).pop("scan", None)
+                    row.update(turns=turns, state="open", error=None)
+                elif action == "note":
                     text = b.get("text", "")
                     need(isinstance(text, str) and len(text) <= 1000, "Use up to 1000 characters")
                     note = dict(id=uid(), at=edits.number(b.get("at"), 0, duration), text=text.strip())
@@ -251,10 +288,10 @@ class Reviews:
                 elif action == "remove":
                     row.update(notes=[n for n in notes if n["id"] != b.get("note")], state="open", error=None)
                 elif action == "keep":
-                    need(not notes, "Remove pending edits before keeping this version")
+                    need(not notes and not row.get("turns"), "Remove pending edits before keeping this version")
                     row.update(state="done", error=None)
                 elif action == "submit":
-                    need(notes, "Add at least one edit")
+                    need(notes or still or row.get("turns"), "Add at least one edit")
                     row.update(state="queued", queued=time.time_ns(), error=None, resumed=False)
                 else:
                     need(False, "Unknown review action")
@@ -306,6 +343,7 @@ class Reviews:
                 row["state"] = "running"
                 source, notes = current(row), copy.deepcopy(row["notes"])
                 parent = row["versions"].index(source)
+                source = dict(source, turns=row.get("turns", 0))
                 generation = row.get("editingRound", batch["round"])
                 self.save()
             dest = self.path.parent / batch["id"] / (row["id"] + "-" + uid() + ".mp4")
@@ -326,6 +364,9 @@ class Reviews:
                 os.replace(temp, dest)
                 version = dict(edits.inspect(str(dest)), notes=notes, edits=ops, mapping=mapping, round=generation, parent=parent)
                 with self.lock:
+                    if source["turns"] or source.get("kind") == "photo":
+                        version["settings"] = {k: source[k] for k in ("turns", "motion", "duration") if k in source}
+                    row.pop("turns", None)
                     row["versions"].append(version)
                     row.update(state="done", notes=[], error=None, selected=len(row["versions"])-1)
             except EditConflict as exc:

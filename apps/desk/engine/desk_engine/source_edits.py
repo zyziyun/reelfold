@@ -18,7 +18,7 @@ def inspect(path):
     info = media.probe(path)
     need(info["has_video"] and info["duration"] > 0, "This video has no playable duration")
     stat = os.stat(path)
-    return dict(path=path, duration=info["duration"], fps=info["fps"] or 30, stamp=f"{stat.st_size}/{stat.st_mtime_ns}")
+    return dict(path=path, width=info["display_w"], height=info["display_h"], duration=info["duration"], fps=info["fps"] or 30, stamp=f"{stat.st_size}/{stat.st_mtime_ns}")
 
 
 def scene_hint(source, at):
@@ -116,6 +116,9 @@ def prepare(notes, source):
 
 def render(source, edits, output):
     with tempfile.TemporaryDirectory(prefix="reelfold-stills-") as folder:
+        if source.get("kind") == "photo":
+            from .source_photos import render_photo
+            return render_photo(source, output, folder)
         return _render(source, edits, output, folder)
 
 
@@ -130,6 +133,8 @@ def _render(source, edits, output, folder):
             info[path] = media.probe(path)
     base = info[source["path"]]
     w, h = (int(base[k]) // 2 * 2 for k in ("display_w", "display_h"))
+    if source.get("turns", 0) % 2:
+        w, h = h, w
     fps = min(120, base["fps"] or 30)
     cmd = ["ffmpeg", "-filter_complex_threads", "2"]
     graph, labels = [], []
@@ -150,6 +155,8 @@ def _render(source, edits, output, folder):
         frames += count
         length = count / fps
         video = [f"setpts=(PTS-STARTPTS)/{rate or 1:.10f}", media.hdr_to_sdr_args(transfer=meta["transfer"]),
+                 *[[], ["transpose=clock"], ["transpose=clock", "transpose=clock"],
+                   ["transpose=cclock"]][clip.get("turns", 0)],
                  f"scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2",
                  f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2", "setsar=1"]
         video.append("format=yuv420p")
