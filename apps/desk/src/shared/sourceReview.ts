@@ -36,6 +36,8 @@ export interface ReviewHint {
 }
 export interface SourceNote extends SourceEdit {
   scope?: ReviewHint['scope'];
+  audio?: string;
+  voice?: 'queued' | 'running' | 'failed' | 'silence';
   origin?: ReviewHint['reason'];
   hint?: string;
   id: string;
@@ -68,7 +70,7 @@ export interface ReviewRow {
   editingRound?: number;
   selected?: number;
   state: 'open' | 'queued' | 'running' | 'failed' | 'done' | 'rejected';
-  error?: 'plan' | 'render' | 'interrupted' | 'clarify' | 'conflict';
+  error?: 'speech' | 'plan' | 'render' | 'interrupted' | 'clarify' | 'conflict';
   detail?: string;
   versions: ReviewVersion[];
   notes: SourceNote[];

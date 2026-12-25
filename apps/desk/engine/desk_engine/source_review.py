@@ -26,23 +26,54 @@ def current(row):
     return row["versions"][row.get("selected", -1)]
 
 
+def describe(note, duration):
+    scope = note.get("scope")
+    # Text-only, no inference, scene scan or media work while watching.
+    try:
+        if not scope and WHOLE.search(note["text"]) and edits.bounds(note, duration) == (0, duration):
+            note["scope"] = "clip"
+        proposal = edits.suggest(note, duration)
+        if proposal:
+            note["proposal"] = edits.decision(proposal, duration)
+            if not scope and proposal["op"] == "denoise" and proposal.get("start") == 0 and proposal.get("end") == duration:
+                note["scope"] = "clip"
+    except (ValueError, OverflowError):
+        note["review"] = True
+
+
+def waiting_for_voice(row):
+    return any(n.get("voice") for n in row["notes"])
+
+
+def voice_failed(note):
+    return note.get("voice") in ("failed", "silence")
+
+
 class Reviews:
-    def __init__(self, data_dir, history):
+    def __init__(self, data_dir, history, dictate=None):
         self.path = Path(data_dir) / "source-review" / "batches.json"
         self.history = history
         self.lock = threading.RLock()
         self.data = read_json(self.path, {"batches": [], "revision": 0})
         self.active = False
+        self.dictate = dictate
+        self.transcribing = False
         self.screening = False
         self.priority = None
         self.screen_batch = None
         # Resume already-submitted local work once. Never repeat a model request after a crash.
         for batch in self.data["batches"]:
             for row in batch["rows"]:
+                for note in row["notes"]:
+                    if note.get("voice") in ("queued", "running"):
+                        note["voice"] = "queued"
+                        self.transcribing = True
                 for version in row["versions"]:
                     if version.get("scan", {}).get("state") == "checking":
                         self._interrupt_scan(version)
                 if row["state"] not in ("queued", "running"):
+                    continue
+                if row["state"] == "queued" and waiting_for_voice(row):
                     continue
                 if row.get("resumed") or (row["state"] == "running" and any(
                         n["op"] == "ai" and n.get("choice") not in ("accept", "both") for n in row["notes"])):
@@ -50,8 +81,11 @@ class Reviews:
                 else:
                     row.update(state="queued", resumed=True)
                     self.active = True
-        if self.active:
-            threading.Thread(target=self.worker, daemon=True).start()
+        with self.lock:
+            if self.active:
+                threading.Thread(target=self.worker, daemon=True).start()
+            if self.transcribing:
+                threading.Thread(target=self._transcribe, daemon=True).start()
 
     @staticmethod
     def _interrupt_scan(version):
@@ -123,7 +157,7 @@ class Reviews:
 
     def background(self):
         with self.lock:
-            return int(self.active)
+            return int(self.active) + int(self.transcribing)
 
     def save(self):
         self.data["revision"] += 1
@@ -132,6 +166,8 @@ class Reviews:
     def get(self):
         with self.lock:
             paths = [v.get("poster", v["path"]) for b in self.data["batches"] for r in b["rows"] for v in r["versions"]]
+            paths.extend(n["audio"] for b in self.data["batches"] for r in b["rows"] for n in r["notes"]
+                         if n.get("audio"))
             self.history.allow_media(paths)
             return copy.deepcopy(self.data)
 
@@ -164,6 +200,9 @@ class Reviews:
 
     def update(self, b):
         action = b.get("action")
+        if action == "voice":
+            from .learning import voice_path
+            audio = voice_path(b.get("session_dir"))
         if action == "archive":
             return self.archive(b)
         if action in ("new", "add"):
@@ -286,28 +325,30 @@ class Reviews:
                     if turns != row.get("turns", 0):
                         current(row).pop("scan", None)
                     row.update(turns=turns, state="open", error=None)
-                elif action == "note":
+                elif action == "retryVoice":
+                    note = next((n for n in notes if n["id"] == b.get("note")), None)
+                    need(note and voice_failed(note), "Select an unfinished voice note")
+                    note.update(voice="queued", recorded=time.time_ns())
+                    if row.get("error") == "speech":
+                        row.update(state="open", error=None)
+                elif action in ("note", "voice"):
+                    spoken = action == "voice"
+                    if spoken and any(n.get("audio") == audio for n in notes):
+                        return self.get()  # retry after the acknowledgement was lost
                     text = b.get("text", "")
                     need(isinstance(text, str) and len(text) <= 1000, "Use up to 1000 characters")
-                    note = dict(id=uid(), at=edits.number(b.get("at"), 0, duration), text=text.strip())
-                    if b.get("op") == "ai":
-                        need(note["text"], "Describe an edit")
+                    note = dict(id=uid(), at=number(b.get("at"), 0, duration), text=text.strip())
+                    if spoken or b.get("op") == "ai":
                         note["op"] = "ai"
                         scope = b.get("scope")
                         need(scope in (None, "point", "clip"), "Choose a time or the whole clip")
                         if scope:
                             note["scope"] = scope
-                        # Text-only, no inference, scene scan or media work while watching.
-                        try:
-                            if not scope and WHOLE.search(note["text"]) and edits.bounds(note, duration) == (0, duration):
-                                note["scope"] = "clip"
-                            proposal = edits.suggest(note, duration)
-                            if proposal:
-                                note["proposal"] = edits.decision(proposal, duration)
-                                if not scope and proposal["op"] == "denoise" and proposal.get("start") == 0 and proposal.get("end") == duration:
-                                    note["scope"] = "clip"
-                        except BadRequest:
-                            note["review"] = True
+                        if spoken:
+                            note.update(audio=audio, recorded=time.time_ns(), voice="queued")
+                        else:
+                            need(note["text"], "Describe an edit")
+                            describe(note, duration)
                     else:
                         note.update(edits.decision(dict(b, clip=clip if b.get("op") == "insert" else None,
                                                         photos=photos if b.get("op") == "photo" else None), duration))
@@ -316,8 +357,14 @@ class Reviews:
                     if b.get("replace"):
                         index = next((i for i, n in enumerate(notes) if n["id"] == b["replace"]), None)
                         need(index is not None, "Select an existing note")
-                        if notes[index].get("origin"):
-                            note["origin"] = notes[index]["origin"]
+                        prior = notes[index]
+                        need(prior.get("voice") not in ("queued", "running"), "Wait for this voice note")
+                        if spoken:
+                            note["previous"] = prior.get("previous", prior)
+                        elif prior.get("audio"):
+                            note["audio"] = prior["audio"]
+                        if prior.get("origin"):
+                            note["origin"] = prior["origin"]
                         notes[index] = note
                     else:
                         need(len(notes) < 40, "Apply these edits before adding more")
@@ -335,12 +382,20 @@ class Reviews:
                     note.update(choice=choice, review=False)
                     row.update(state="open", error=None)
                 elif action == "remove":
-                    row.update(notes=[n for n in notes if n["id"] != b.get("note")], state="open", error=None)
+                    for index, note in enumerate(notes):
+                        if note["id"] == b.get("note"):
+                            if note.get("previous"):
+                                notes[index] = note["previous"]
+                            else:
+                                notes.pop(index)
+                            break
+                    row.update(state="open", error=None)
                 elif action == "keep":
                     need(not notes and not row.get("turns"), "Remove pending edits before keeping this version")
                     row.update(state="done", error=None)
                 elif action == "submit":
                     need(notes or still or row.get("turns"), "Add at least one edit")
+                    need(not any(voice_failed(n) for n in notes), "Retry or replace failed voice notes")
                     if still:
                         current(row)["duration"] = number(b.get("duration", duration), .1, 60)
                     row.update(state="queued", queued=time.time_ns(), error=None, resumed=False)
@@ -364,10 +419,61 @@ class Reviews:
                         current_row.clear()
                         current_row.update(saved)
                 raise
-            if action == "submit" and not self.active:
-                self.active = True
-                threading.Thread(target=self.worker, daemon=True).start()
+            if action in ("voice", "retryVoice") and not self.transcribing:
+                self.transcribing = True
+                threading.Thread(target=self._transcribe, daemon=True).start()
+            if action == "submit" and not waiting_for_voice(row):
+                self._start_render()
             return self.get()
+
+    def _start_render(self):
+        if not self.active:
+            self.active = True
+            threading.Thread(target=self.worker, daemon=True).start()
+
+    def _transcribe(self):
+        """One local decoder owns the model. Never hold the review lock during inference."""
+        while True:
+            with self.lock:
+                pending = [(n["recorded"], r, n) for b in self.data["batches"] for r in b["rows"]
+                           for n in r["notes"] if n.get("voice") == "queued"]
+                if not pending:
+                    self.transcribing = False
+                    return
+                _, row, note = min(pending, key=lambda x: x[0])
+                note["voice"] = "running"
+                self.data["revision"] += 1
+                ident, audio = note["id"], note["audio"]
+            try:
+                result = self.dictate(None, os.path.dirname(audio))
+                words = result["text"].strip()
+                failure = None if words else "silence"
+            except Exception:
+                failure = "failed"
+            with self.lock:
+                # The creator may have removed the slot or changed clips while we listened.
+                note = next((n for n in row["notes"] if n["id"] == ident and n.get("voice") == "running"), None)
+                if not note:
+                    continue
+                if failure:
+                    note["voice"] = failure
+                    if row["state"] == "queued":
+                        row.update(state="failed", error="speech")
+                else:
+                    note["text"] = " ".join(filter(None, (note["text"], words)))
+                    note.pop("voice")
+                    note.pop("recorded")
+                    note.pop("previous", None)
+                    describe(note, current(row)["duration"])
+                try:
+                    self.save()
+                except OSError:
+                    # Do not render a request that could not be committed to disk.
+                    if row["state"] != "rejected":
+                        row.update(state="failed", error="interrupted")
+                    self.data["revision"] += 1
+                if row["state"] == "queued" and not waiting_for_voice(row):
+                    self._start_render()
 
     def worker(self):
         try:
@@ -386,7 +492,7 @@ class Reviews:
         while True:
             with self.lock:
                 pending = [(r["queued"], b, r) for b in self.data["batches"]
-                           for r in b["rows"] if r["state"] == "queued"]
+                           for r in b["rows"] if r["state"] == "queued" and not waiting_for_voice(r)]
                 if not pending:
                     self.active = False
                     return

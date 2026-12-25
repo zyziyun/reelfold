@@ -26,4 +26,17 @@ __all__ = ["KINDS", "MockAutopilot", "MockCreateApi", "MockEngine", "MockHistory
 def make_api(engine, bus, token, origins):
     """The engine API over the test engine: the same routes, every part in its in-memory version."""
     studio = MockStudio(engine, engine.data_dir, bus, Capabilities(fixed=set()))
-    return Api(engine, bus, token, origins, studio=studio, kinds=KINDS)
+    api = Api(engine, bus, token, origins, studio=studio, kinds=KINDS)
+    api.reviews.dictate = _voice_note
+    return api
+
+
+def _voice_note(_, directory):
+    # The Electron mic produces beeps. A test can hold a result until it has switched clips.
+    import time
+    from pathlib import Path
+    gate = Path(directory).parent.parent / "hold-dictation"
+    limit = time.monotonic() + 30
+    while gate.exists() and time.monotonic() < limit:
+        time.sleep(.05)
+    return dict(text="Freeze here", audio=str(Path(directory) / "mic.webm"))

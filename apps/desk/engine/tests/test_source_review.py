@@ -264,6 +264,141 @@ class ReviewTests(unittest.TestCase):
         with patch("vstudio.llm.complete", return_value={"json": {"edits": [edit]}}):
             self.assertEqual(source_edits.plan([note], 6), [dict(op="speed", start=0, end=6, value=1.5)])
 
+    def mic(self, name):
+        from vstudio.create import store
+        from pathlib import Path
+        directory = Path(store.recordings_root()) / (os.path.basename(self.root) + "-" + name)
+        directory.mkdir(parents=True)
+        (directory / "session.json").write_text("{}")
+        (directory / "mic.webm").write_bytes(b"synthetic fixture")
+        return str(directory)
+
+    def test_voice_slots_survive_switching_and_cancel_without_resurrection(self):
+        started, release = threading.Event(), threading.Event()
+
+        def recognize(_, directory):
+            started.set()
+            release.wait(10)
+            return dict(text="右侧裁掉百分之十" if directory.endswith("one") else "定格三秒")
+
+        self.api.dictate = Mock(side_effect=recognize)
+        with patch.object(source_edits, "render") as render:
+            try:
+                first = self.mic("one")
+                self.act("voice", at=4, scope="clip", text="整片", session_dir=first)
+                self.assertTrue(started.wait(3))
+                self.act("voice", at=4, scope="clip", session_dir=first)
+                self.act("note", at=1, op="cut", start=0, end=1)
+                self.act("voice", 1, at=.5, scope="point", session_dir=self.mic("two"))
+                self.act("voice", at=3, session_dir=self.mic("cancel"))
+                self.act("remove", note=self.batch["rows"][0]["notes"][-1]["id"])
+                notes = self.batch["rows"][0]["notes"]
+                self.assertEqual(len(notes), 2)
+                self.assertEqual(notes[0]["voice"], "running")
+                self.assertEqual(self.batch["rows"][1]["notes"][0]["voice"], "queued")
+            finally:
+                release.set()
+            row = self.wait()
+            self.assertEqual([n["id"] for n in row["notes"]], [n["id"] for n in notes])
+            self.assertEqual(row["notes"][0]["text"], "整片 右侧裁掉百分之十")
+            self.assertEqual(row["notes"][0]["proposal"], dict(op="crop", start=0, end=6, side="right", value=10))
+            self.assertEqual(self.batch["rows"][1]["notes"][0]["proposal"]["start"], .5)
+            self.assertEqual(self.api.dictate.call_count, 2)
+            render.assert_not_called()
+
+    def test_late_voice_cannot_replace_newer_edits(self):
+        started, release = threading.Event(), threading.Event()
+
+        def recognize(*args):
+            started.set()
+            release.wait(10)
+            return dict(text="定格三秒")
+
+        self.api.dictate = recognize
+        self.act("note", at=2, op="ai", text="降噪")
+        original = self.batch["rows"][0]["notes"][0]
+        try:
+            self.act("voice", at=2, replace=original["id"], session_dir=self.mic("replace"))
+            self.assertTrue(started.wait(3))
+            note = self.batch["rows"][0]["notes"][0]
+            self.act("remove", note=note["id"])
+            self.act("note", at=1, op="ai", text="去闪烁")
+        finally:
+            release.set()
+        notes = self.wait()["notes"]
+        self.assertEqual(notes[0], original)
+        self.assertEqual(notes[1]["text"], "去闪烁")
+
+    def test_submit_with_voice_waits_for_own_words_only(self):
+        started, release = threading.Event(), threading.Event()
+
+        def recognize(*args):
+            started.set()
+            release.wait(20)
+            return dict(text="定格三秒")
+
+        self.api.dictate = recognize
+        try:
+            self.act("voice", at=2, session_dir=self.mic("slow"))
+            self.assertTrue(started.wait(3))
+            self.act("submit")
+            self.act("note", 1, op="freeze", at=.5, start=.5, value=1)
+            self.act("submit", 1)
+            limit = time.monotonic() + 15
+            while self.api.active and time.monotonic() < limit:
+                time.sleep(.05)
+            first, second = self.api.get()["batches"][0]["rows"]
+            self.assertEqual(first["state"], "queued")
+            self.assertEqual(second["state"], "done")
+        finally:
+            release.set()
+        first = self.wait()
+        self.assertEqual(first["state"], "done")
+        self.assertAlmostEqual(first["versions"][1]["duration"], 9, delta=.15)
+
+    def test_voice_failure_can_retry_after_restart(self):
+        self.api.dictate = Mock(return_value=dict(text=" "))
+        self.act("voice", at=2, session_dir=self.mic("retry"))
+        note = self.wait()["notes"][0]
+        self.assertEqual(note["voice"], "silence")
+        with self.assertRaises(BadRequest):
+            self.act("submit")
+        self.api = Reviews(self.root, Mock(), Mock(side_effect=[OSError(), dict(text="定格三秒")]))
+        self.act("retryVoice", note=note["id"])
+        self.assertEqual(self.wait()["notes"][0]["voice"], "failed")
+        self.act("retryVoice", note=note["id"])
+        result = self.wait()["notes"]
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["id"], note["id"])
+        self.assertEqual(result[0]["proposal"]["start"], 2)
+
+    def test_submitted_voice_failure_stops_only_its_clip(self):
+        release = threading.Event()
+        self.api.dictate = Mock(side_effect=lambda *_: (release.wait(5), dict(text=" "))[1])
+        try:
+            self.act("voice", at=1, session_dir=self.mic("silent"))
+            self.act("submit")
+        finally:
+            release.set()
+        row = self.wait()
+        self.assertEqual(row["error"], "speech")
+        self.assertEqual(len(row["versions"]), 1)
+        self.api.dictate = Mock(return_value=dict(text="定格三秒"))
+        self.act("retryVoice", note=row["notes"][0]["id"])
+        row = self.wait()
+        self.assertEqual(row["state"], "open")
+        self.assertIsNone(row["error"])
+        self.assertEqual(row["notes"][0]["proposal"]["start"], 1)
+
+    def test_resume_queued_voice_before_render_after_restart(self):
+        with patch("threading.Thread.start"):
+            self.act("voice", at=3, session_dir=self.mic("restart"))
+            self.act("submit")
+        self.api = Reviews(self.root, Mock(), Mock(return_value=dict(text="定格三秒")))
+        row = self.wait()
+        self.assertEqual(row["state"], "done")
+        self.assertEqual(row["versions"][1]["edits"][0]["start"], 3)
+
     def test_batch_versions_and_clock(self):
         self.act("note", at=1, op="cut", start=0, end=1)
         self.act("note", at=2, op="speed", start=1, end=3, value=2)

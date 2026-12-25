@@ -551,7 +551,7 @@ class Api:
                            outputs=self.outputs)
         self.inbox = Inbox(engine.data_dir, self.history, runner, engine.mode, bus)
         from .source_review import Reviews
-        self.reviews = Reviews(engine.data_dir, self.history)
+        self.reviews = Reviews(engine.data_dir, self.history, self.inbox.learning.dictate)
         self.inbox.outputs = self.outputs
         self.autopilot = K["Autopilot"](self.history, runner if real else None, bus, intake=self.intake)
         self.project_ask.autopilot = self.autopilot
