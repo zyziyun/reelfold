@@ -132,6 +132,63 @@ class ReviewTests(unittest.TestCase):
         with self.assertRaises(BadRequest):
             source_edits.timeline(dict(duration=60), [edit, dict(edit, start=10, end=20)])
 
+    def test_explicit_and_implicit_minutes(self):
+        for text in ("剪掉1分20秒到90秒", "删掉一分二十秒到三十秒", "剪掉01:20到01:30",
+                     "删除第80到90秒", "剪掉1分20秒到1分30秒"):
+            self.assertEqual(source_edits.suggest(dict(at=95, text=text), 180),
+                             dict(op="cut", start=80, end=90), text)
+        self.assertEqual(source_edits.suggest(dict(at=95, text="剪掉1:20.5–1:30"), 180)["start"], 80.5)
+        self.assertEqual(source_edits.unambiguous(dict(at=50, text="这个场景拉长十秒", scene=[47, 54]), 180),
+                         dict(op="extend", start=47, end=54, value=10))
+
+    def test_deferred_proposals_and_branch(self):
+        with patch.object(source_edits, "render") as render, patch.object(source_edits, "scene_hint") as scan:
+            self.act("note", at=2, op="ai", text="这个镜头快一点")
+            n = self.batch["rows"][0]["notes"][0]
+            self.assertEqual(n["proposal"]["value"], 1.25)
+            self.act("choice", note=n["id"], choice="original")
+            scan.assert_not_called()
+            scan.return_value = None
+            self.act("submit")
+            row = self.wait()
+            self.assertEqual(row["error"], "clarify")
+            render.assert_not_called()
+        self.act("choice", note=n["id"], choice="both")
+        self.act("submit")
+        row = self.wait()
+        self.assertEqual(row["state"], "done")
+        self.assertEqual(len(row["versions"][1]["edits"]), 1)
+        self.assertEqual(row["versions"][1]["notes"][0]["text"], n["text"])
+        self.assertEqual(self.batch["rows"][1]["state"], "open")
+        self.act("restore", version=0)
+        self.act("revise")
+        self.act("note", at=1, op="ai", text="从开始到现在删掉")
+        self.act("submit")
+        v = self.wait()["versions"][2]
+        self.assertEqual(v["parent"], 0)
+        self.assertAlmostEqual(v["duration"], 5, delta=.06)
+
+    def test_photo_motion_layers_and_repair(self):
+        from PIL import Image
+        photo = os.path.join(self.root, "pic.png")
+        Image.new("RGB", (110, 150), "red").save(photo)
+        self.act("note", at=0, op="ai", text="整个视频降噪")
+        self.act("note", at=0, op="crop", start=0, end=2, side="left", value=15)
+        self.act("note", at=0, op="speed", start=0, end=2, value=2)
+        self.act("note", at=0, op="tilt", motion="rotate", start=0, end=2)
+        self.act("note", at=2, op="ai", text="这里停一下延长三秒钟，放大再缩小")
+        self.act("note", at=3, op="photo", paths=[photo]*3, start=3, value=3)
+        self.act("note", at=4, op="deflicker", start=4, end=5)
+        self.act("note", at=5, op="insert", path=self.extra, start=5, trimIn=.1, trimOut=.6)
+        self.act("submit")
+        row = self.wait()
+        self.assertEqual(row["state"], "done", row)
+        self.assertAlmostEqual(row["versions"][1]["duration"], 11.5, delta=.08)
+        self.act("recut", cutInstead=6)
+        self.assertEqual(self.batch["rows"][0]["notes"][6]["op"], "cut")
+        self.act("submit")
+        self.assertAlmostEqual(self.wait()["versions"][2]["duration"], 10.5, delta=.08)
+
 
 if __name__ == "__main__":
     unittest.main()

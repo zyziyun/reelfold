@@ -1,0 +1,92 @@
+"""Clip-local filter chains for review edits. All assets stay on this machine."""
+import os
+
+from .common import need
+from .source_timeline import image
+
+
+def motion(kind, value, w, h, count, fps, begin=0, finish=1):
+    """Progress follows source position even across an overlapping speed change."""
+    amount = value / 100
+    def progress(frame):
+        return f"({begin}+({finish-begin})*{frame}/{max(count-1, 1)})"
+    if kind == "tilt":
+        return [f"v360=input=flat:output=flat:ih_fov=90:iv_fov=75:h_fov=64:v_fov=52:yaw={value*.33}:w={w}:h={h}"]
+    if kind == "rotate":
+        # Overscan keeps all four corners covered even on a portrait shot.
+        pad = 1 + max(w/h, h/w) * amount * .45
+        return [f"scale={int(w*pad)//2*2}:{int(h*pad)//2*2}",
+                f"rotate='{amount*.4}*sin(PI*{progress('n')})'", f"crop={w}:{h}", "setsar=1"]
+    if kind == "parallax":
+        # Perspective sweep. Update absolute camera angle, never accumulate rotation.
+        steps = min(count, 90)
+        commands = ";".join(f"{i*count/fps/steps:.6f} v360 yaw "
+                            f"{(2*(begin+(finish-begin)*i/max(steps-1, 1))-1)*amount*30:.4f}"
+                            for i in range(steps))
+        return [f"sendcmd=c='{commands}'",
+                f"v360=input=flat:output=flat:reset_rot=1:ih_fov=90:iv_fov=75:h_fov=64:v_fov=52:w={w}:h={h}"]
+    if kind in ("pulse", "push"):
+        p = progress("on")
+        ease = f"(1-cos({2 if kind == 'pulse' else 1}*PI*{p}))/2"
+        return [f"zoompan=z='1+{amount}*{ease}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s={w}x{h}:fps={fps:.8f}"]
+    return []
+
+
+def effects(video, fx, hold, a, b, w, h, count, fps):
+    for e in fx:
+        if e["op"] == "crop":
+            side = e["side"]
+            frac = 1 - e["value"]/100
+            cw, ch = int(w*frac)//2*2, int(h*frac)//2*2
+            x = {"left": w-cw, "right": 0}.get(side, (w-cw)//2)
+            y = {"top": h-ch, "bottom": 0}.get(side, (h-ch)//2)
+            video.extend([f"crop={cw}:{ch}:{x}:{y}", f"scale={w}:{h}", "setsar=1"])
+        if e["op"] == "deflicker" and count >= 5:
+            video.append("deflicker=size=5:mode=am")
+    video.append(f"fps={fps:.8f}")
+    if hold:
+        video.append("trim=end_frame=1")
+    video.extend(["tpad=stop_mode=clone:stop=-1", f"trim=end_frame={count}", "setpts=PTS-STARTPTS"])
+    for e in fx:
+        if e["op"] == "tilt":
+            length = e["end"] - e["start"]
+            video.extend(motion(e["motion"], e["value"], w, h, count, fps,
+                                (a-e["start"])/length, (b-e["start"])/length))
+    if hold and hold["op"] == "freeze":
+        video.extend(motion(hold["motion"], 18, w, h, count, fps))
+
+
+def overlays(folder, cmd, graph, hold, i, index, w, h, length, fps):
+    from PIL import Image, ImageOps
+    from vstudio.project.adapters.photo_inputs import _readable
+    photos = hold["photos"]
+    cols = min(len(photos), 3)
+    rows = (len(photos)+cols-1)//cols
+    side = hold["side"]
+    width = .44 if side != "center" else (.54 if cols == 1 else .82)
+    cx = {"left": .26, "center": .5, "right": .74}[side]
+    label = f"bg{i}"
+    for j, photo in enumerate(photos):
+        need(image(photo["path"]) == photo, "Photo changed. Select it again.")
+        key = f"still{i}_{j}"
+        with Image.open(_readable(photo["path"], folder, key)) as source:
+            img = ImageOps.exif_transpose(source).convert("RGBA")
+            img.thumbnail((int(w*width/cols*.96), int(h*.72/rows)), Image.Resampling.LANCZOS)
+            path = os.path.join(folder, key + ".png")
+            img.save(path)
+        cmd.extend(["-i", path])
+        x = w * (cx + ((j % cols) - (min(cols, len(photos)-j//cols*cols)-1)/2)*width/cols)
+        y = h * (.5 + (j//cols - (rows-1)/2)*.77/rows)
+        offset = ""
+        filters = f"format=rgba,tpad=stop_mode=clone:stop_duration={length+.2},fps={fps:.8f}"
+        if hold["animate"]:
+            delay = min(.11, length*.06)*j
+            duration = min(.32, length*.28)
+            filters += f",fade=t=in:st={delay}:d={duration}:alpha=1"
+            offset = f"+{h*.08}*pow(1-clip((t-{delay})/{duration},0,1),3)"
+        graph.append(f"[{index}:v]{filters}[{key}]")
+        target = f"v{i}" if j == len(photos)-1 else f"layer{i}_{j}"
+        graph.append(f"[{label}][{key}]overlay=x='{x}-w/2':y='{y}-h/2{offset}':shortest=1,trim=end_frame={round(length*fps)},setpts=N/({fps:.8f}*TB)[{target}]")
+        label = target
+        index += 1
+    return index

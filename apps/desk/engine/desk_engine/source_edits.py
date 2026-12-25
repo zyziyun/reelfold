@@ -1,16 +1,13 @@
 """One source clock per pass. The model can only propose bounded edit decisions."""
 import json
-import math
+import tempfile
 import os
 import re
 
 from .common import need
-
-
-def number(x, low, high):
-    need(type(x) in (float, int) and math.isfinite(x) and low <= x <= high,
-         f"Choose a value between {low:g} and {high:g}")
-    return x
+from .source_intent import anchor, suggest, unambiguous, bounds, SCENE
+from .source_timeline import number, decision, timeline
+from .source_effects import effects, overlays
 
 
 def inspect(path):
@@ -21,24 +18,7 @@ def inspect(path):
     info = media.probe(path)
     need(info["has_video"] and info["duration"] > 0, "This video has no playable duration")
     stat = os.stat(path)
-    return dict(path=path, duration=info["duration"], stamp=f"{stat.st_size}/{stat.st_mtime_ns}")
-
-
-def decision(n, duration):
-    op = n.get("op")
-    need(op in ("cut", "speed", "extend", "tilt", "insert"), "Choose an edit for each note")
-    start = number(n.get("start"), 0, duration)
-    if op == "insert":
-        need(n.get("clip"), "Choose a clip to insert")
-        return dict(op=op, start=start, clip=n["clip"])
-    end = number(n.get("end"), 0, duration)
-    need(end - start >= .1 - 1e-8, "Select at least 0.1 seconds")
-    item = dict(op=op, start=start, end=end)
-    if op == "speed":
-        item["value"] = number(n.get("value"), .25, 4)
-    if op == "extend":
-        item["value"] = number(n.get("value"), .1, 60)
-    return item
+    return dict(path=path, duration=info["duration"], fps=info["fps"] or 30, stamp=f"{stat.st_size}/{stat.st_mtime_ns}")
 
 
 def scene_hint(source, at):
@@ -54,46 +34,6 @@ def scene_hint(source, at):
     if cuts and start is not None and end is not None:
         return [round(start, 3), round(end, 3)]
     return None
-
-
-_NUM = r"(?:\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千]+)"
-_RANGE = re.compile(rf"(?<![\d:.])({_NUM})\s*(?:秒|s(?:econds?)?)?\s*(?:到|至|–|-|to|à)\s*第?\s*"
-                    rf"({_NUM})\s*(?:秒|s(?:econds?|econdes?)?\b)", re.I)
-
-
-def seconds(value):
-    if value[0].isdigit():
-        return float(value)
-    units = {"十": 10, "百": 100, "千": 1000}
-    total, digit = 0, None
-    for char in value.replace("两", "二").replace("〇", "零"):
-        if char in units:
-            total += (digit or 1) * units[char]
-            digit = None
-        else:
-            digit = "零一二三四五六七八九".index(char)
-    return total + (digit or 0)
-
-
-def anchor(note, edit):
-    """The model interprets intent. Explicit source times and quantities stay authoritative."""
-    text = note["text"]
-    ranges = _RANGE.findall(text)
-    need(len(ranges) <= 1, "Use a separate note for each range")
-    if ranges:
-        edit["start"], edit["end"] = map(seconds, ranges[0])
-    elif re.search(r"(?:开头|开始|起点)\s*(?:到|至)\s*(?:现在|这里|此处)|from (?:the )?start to (?:here|now)", text, re.I):
-        edit.update(start=0, end=note["at"])
-    elif note.get("scene") and not re.search(rf"{_NUM}\s*秒|[0-9]:", text):
-        edit["start"], edit["end"] = note["scene"]
-    if edit.get("op") == "extend":
-        delta = re.search(rf"(?:拉长|延长|增加|加长|extend by)\s*({_NUM})\s*(?:秒|s)", text, re.I)
-        if delta:
-            edit["value"] = seconds(delta[1])
-    if edit.get("op") == "speed":
-        rate = re.search(rf"(?:调到|速度为|加速到|放慢到|变成|speed to)\s*({_NUM})\s*[倍x×]", text, re.I)
-        if rate:
-            edit["value"] = seconds(rate[1])
 
 
 def plan(notes, duration, source=None):
@@ -131,41 +71,49 @@ def plan(notes, duration, source=None):
         for note in pending:
             anchor(note, proposed[note["id"]])
         # Only the file picker can supply a path.
-        need(all(e.get("op") != "insert" for e in edits), "Choose a clip to insert")
+        need(all(e.get("op") in ("cut", "speed", "extend", "tilt") for e in edits), "Check the proposed action")
     return [decision(proposed.get(n["id"], n), duration) for n in notes]
 
 
-def timeline(source, edits):
-    """Split at original boundaries. Reject conflicting instructions before encoding."""
-    spans = sorted((e for e in edits if e["op"] != "insert"), key=lambda e: e["start"])
-    inserts = [e for e in edits if e["op"] == "insert"]
-    parts = []
-    pos = 0
-
-    def plain(end):
-        nonlocal pos
-        if end > pos:
-            parts.append((source, pos, end, 1, False))
-        pos = end
-
-    for e in sorted(inserts + spans, key=lambda e: e["start"]):
-        need(e["start"] >= pos, "Overlapping edits. Adjust the ranges or move the insertion point.")
-        plain(e["start"])
-        op = e["op"]
-        if op == "insert":
-            parts.append((e["clip"], 0, e["clip"]["duration"], 1, False))
+def prepare(notes, source):
+    """Analyze once on submission. Keep speculative choices separate from raw notes."""
+    duration = source["duration"]
+    ready, pending = {}, []
+    for n in notes:
+        if n["op"] != "ai":
+            ready[n["id"]] = decision(n, duration)
             continue
-        length = e["end"] - pos
-        if op != "cut":
-            rate = length / (length + e["value"]) if op == "extend" else e.get("value", 1)
-            parts.append((source, pos, e["end"], rate, op == "tilt"))
-        pos = e["end"]
-    plain(source["duration"])
-    need(parts, "Keep at least one shot")
-    return parts
+        if n.get("choice") in ("accept", "both") and n.get("proposal"):
+            ready[n["id"]] = decision(n["proposal"], duration)
+            continue
+        raw = dict(n)
+        if SCENE.search(n["text"]) and not bounds(n, duration):
+            raw["scene"] = scene_hint(source, n["at"])
+        direct = unambiguous(raw, duration)
+        if direct:
+            ready[n["id"]] = decision(direct, duration)
+        elif suggest(raw, duration):
+            n["proposal"] = decision(suggest(raw, duration), duration)
+            n["review"] = True
+        else:
+            pending.append(n)
+    if pending:
+        for n, result in zip(pending, plan(pending, duration)):
+            n.update(proposal=result, review=True)
+    if len(ready) < len(notes):
+        for n in notes:
+            if n["id"] in ready and n["op"] == "ai":
+                n["proposal"] = ready[n["id"]]
+        return None
+    return [ready[n["id"]] for n in notes]
 
 
 def render(source, edits, output):
+    with tempfile.TemporaryDirectory(prefix="reelfold-stills-") as folder:
+        return _render(source, edits, output, folder)
+
+
+def _render(source, edits, output, folder):
     from vstudio import media
     parts = timeline(source, edits)
     info = {}
@@ -182,32 +130,42 @@ def render(source, edits, output):
     total = 0
     frames = 0
     mapping = []
-    for i, (clip, a, b, rate, tilt) in enumerate(parts):
+    index = 0
+    for i, (clip, a, b, rate, fx, hold) in enumerate(parts):
         path = clip["path"]
         meta = info[path]
-        cmd.extend(["-threads", "2", "-ss", f"{a:.8f}", "-t", f"{b-a:.8f}", "-i", path])
-        total += (b-a) / rate
+        # A paused HTML video displays the frame at or just before the playhead.
+        seek = max(0, int(min(a, clip["duration"]-.5/fps)*fps + .0001)/fps - .00001) if hold else a
+        span = 3/fps if hold else b-a
+        cmd.extend(["-threads", "2", "-ss", f"{seek:.8f}", "-t", f"{span:.8f}", "-i", path])
+        total += hold["value"] if hold else (b-a) / rate
         count = max(1, round(total * fps) - frames)
         mapping.append(dict(offset=frames/fps, start=a, rate=rate, inserted=clip is not source))
         frames += count
         length = count / fps
-        video = [f"setpts=(PTS-STARTPTS)/{rate:.10f}", media.hdr_to_sdr_args(transfer=meta["transfer"]),
+        video = [f"setpts=(PTS-STARTPTS)/{rate or 1:.10f}", media.hdr_to_sdr_args(transfer=meta["transfer"]),
                  f"scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2",
                  f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2", "setsar=1"]
-        if tilt:
-            # Rectilinear camera yaw, with a tighter output field to keep edges in frame.
-            video.append(f"v360=input=flat:output=flat:ih_fov=90:iv_fov=75:h_fov=70:v_fov=56:yaw=8:w={w}:h={h}")
-        video.extend(["format=yuv420p", f"fps={fps:.8f}", "tpad=stop_mode=clone:stop=-1",
-                      f"trim=end_frame={count}", "setpts=PTS-STARTPTS"])
-        graph.append(f"[{i}:v:0]" + ",".join(filter(None, video)) + f"[v{i}]")
-        audio = (f"[{i}:a:0]aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo"
-                 if meta["has_audio"] else "anullsrc=r=48000:cl=stereo")
-        if rate != 1 and meta["has_audio"]:
+        video.append("format=yuv420p")
+        effects(video, fx, hold, a, b, w, h, count, fps)
+        photos = hold and hold["op"] == "photo"
+        label = "bg" if photos else "v"
+        graph.append(f"[{index}:v:0]" + ",".join(filter(None, video)) + f"[{label}{i}]")
+        audio = (f"[{index}:a:0]aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo"
+                 if meta["has_audio"] and not hold else "anullsrc=r=48000:cl=stereo")
+        for effect in fx:
+            if effect["op"] == "denoise":
+                need(meta["has_audio"], "There is no audio to clean")
+                audio += f",highpass=f=75,afftdn=nr={effect['value']}:nf=-36:tn=1"
+        if rate and rate != 1 and meta["has_audio"]:
             audio += "," + media.atempo_chain(rate)
+        index += 1
+        if photos:
+            index = overlays(folder, cmd, graph, hold, i, index, w, h, length, fps)
         graph.append(audio + f",apad,atrim=end={length:.9f},asetpts=PTS-STARTPTS[a{i}]")
         labels.append(f"[v{i}][a{i}]")
     graph.append("".join(labels) + f"concat=n={len(parts)}:v=1:a=1[v][a]")
-    media.run(cmd + ["-filter_complex", ";".join(graph), "-map", "[v]", "-map", "[a]",
+    media.run(cmd + [*media.filter_complex_args(";".join(graph), folder), "-map", "[v]", "-map", "[a]",
                      *media.delivery_args(crf=16, preset="fast"), output])
     result = media.probe(output)
     need(result["has_video"] and result["has_audio"] and abs(result["duration"] - frames/fps) < .15,

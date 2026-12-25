@@ -7,6 +7,7 @@ import uuid
 from pathlib import Path
 
 from . import source_edits as edits
+from .source_timeline import image
 from .common import BadRequest, need, read_json, write_json
 
 
@@ -15,7 +16,7 @@ def uid():
 
 
 def current(row):
-    return row["versions"][-1]
+    return row["versions"][row.get("selected", -1)]
 
 
 class Reviews:
@@ -49,7 +50,18 @@ class Reviews:
         if action in ("new", "add"):
             paths = b.get("paths")
             need(isinstance(paths, list) and 0 < len(paths) <= 100, "Select up to 100 videos")
-            clips = [edits.inspect(path) for path in dict.fromkeys(paths)]
+            clips, skipped = [], []
+            from vstudio.media import FFmpegError
+            for path in dict.fromkeys(paths):
+                try:
+                    clips.append(edits.inspect(path))
+                except (BadRequest, OSError, FFmpegError):
+                    skipped.append(os.path.basename(path))
+            need(clips, "No playable videos found")
+        if action == "note" and b.get("op") == "photo":
+            paths = b.get("paths")
+            need(isinstance(paths, list) and 1 <= len(paths) <= 6, "Choose one to six photos")
+            photos = [image(path) for path in paths]
         if action == "note" and b.get("op") == "insert":
             clip = edits.inspect(b.get("path"))
         with self.lock:
@@ -65,15 +77,35 @@ class Reviews:
                 new = [dict(id=uid(), state="open", versions=[v], notes=[]) for v in clips if v["path"] not in known]
                 need(new, "These clips are already in this review")
                 rows.extend(new)
+                batch["skipped"] = skipped
                 if action == "new":
                     self.data["batches"].insert(0, batch)
-            elif action in ("next", "revise"):
-                need(all(r["state"] == "done" for r in rows), "Finish every clip before starting another pass")
+            elif action in ("next", "revise", "restore", "recut"):
                 targets = rows if action == "next" else [r for r in rows if r["id"] == b.get("row")]
-                need(targets, "Choose a clip to revise")
-                batch["round"] += 1
-                for r in targets:
-                    r.update(state="open", notes=[], error=None)
+                need(targets and all(r["state"] == "done" for r in targets), "Finish the selected clips first")
+                if action == "restore":
+                    idx = b.get("version")
+                    need(type(idx) is int and 0 <= idx < len(targets[0]["versions"]), "Choose a version")
+                    targets[0]["selected"] = idx
+                else:
+                    bump = action == "next" or all(r["state"] == "done" for r in rows)
+                    for r in targets:
+                        previous = current(r)
+                        pending = []
+                        if action == "recut":
+                            need(previous.get("notes"), "Choose an edited version")
+                            pending = copy.deepcopy(previous["notes"])
+                            if b.get("cutInstead") is not None:
+                                i = b["cutInstead"]
+                                need(type(i) is int and 0 <= i < len(pending), "Select a repair")
+                                effect = previous["edits"][i]
+                                need(effect["op"] == "deflicker", "Choose a deflicker edit")
+                                pending[i] = dict(id=uid(), at=effect["start"], op="cut", text=pending[i]["text"],
+                                                  start=effect["start"], end=effect["end"])
+                            r["selected"] = previous.get("parent", r["versions"].index(previous)-1)
+                        r.update(state="open", notes=pending, error=None,
+                                 editingRound=max(batch["round"]+int(bump), max(v.get("round", 0) for v in r["versions"])+1))
+                    batch["round"] += int(bump)
             else:
                 row = next((r for r in rows if r["id"] == b.get("row")), None)
                 need(row and row["state"] in ("open", "failed"), "This clip has already been submitted")
@@ -86,8 +118,16 @@ class Reviews:
                     if b.get("op") == "ai":
                         need(note["text"], "Describe an edit")
                         note["op"] = "ai"
+                        # Text-only, no inference, scene scan or media work while watching.
+                        try:
+                            hint = edits.suggest(note, duration)
+                            if hint:
+                                note["proposal"] = edits.decision(hint, duration)
+                        except BadRequest:
+                            note["review"] = True
                     else:
-                        note.update(edits.decision(dict(b, clip=clip if b.get("op") == "insert" else None), duration))
+                        note.update(edits.decision(dict(b, clip=clip if b.get("op") == "insert" else None,
+                                                        photos=photos if b.get("op") == "photo" else None), duration))
                     if b.get("replace"):
                         index = next((i for i, n in enumerate(notes) if n["id"] == b["replace"]), None)
                         need(index is not None, "Select an existing note")
@@ -95,6 +135,13 @@ class Reviews:
                     else:
                         need(len(notes) < 40, "Apply these edits before adding more")
                         notes.append(note)
+                    row.update(state="open", error=None)
+                elif action == "choice":
+                    note = next((n for n in notes if n["id"] == b.get("note")), None)
+                    need(note and note.get("proposal"), "Choose a suggestion")
+                    choice = b.get("choice")
+                    need(choice in ("accept", "original", "both"), "Check your choice")
+                    note.update(choice=choice, review=False)
                     row.update(state="open", error=None)
                 elif action == "remove":
                     row.update(notes=[n for n in notes if n["id"] != b.get("note")], state="open", error=None)
@@ -114,6 +161,7 @@ class Reviews:
                 else:
                     # Restore rows in place so the current worker keeps its references.
                     batch["round"] = old["round"]
+                    batch["skipped"] = old.get("skipped", [])
                     del rows[len(old["rows"]):]
                     for current_row, saved in zip(rows, old["rows"]):
                         current_row.clear()
@@ -147,21 +195,28 @@ class Reviews:
                     return
                 _, batch, row = min(pending, key=lambda x: x[0])
                 row["state"] = "running"
-                source, notes = current(row), row["notes"]
+                source, notes = current(row), copy.deepcopy(row["notes"])
+                parent = row["versions"].index(source)
+                generation = row.get("editingRound", batch["round"])
                 self.save()
             dest = self.path.parent / batch["id"] / (row["id"] + "-" + uid() + ".mp4")
             temp = dest.with_suffix(".partial.mp4")
             stage = "plan"
             try:
-                ops = edits.plan(notes, source["duration"], source)
+                ops = edits.prepare(notes, source)
+                if ops is None:
+                    with self.lock:
+                        row.update(notes=notes, state="failed", error="clarify", detail="")
+                    continue
+                edits.timeline(source, ops)
                 stage = "render"
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 mapping = edits.render(source, ops, str(temp))
                 os.replace(temp, dest)
-                version = dict(edits.inspect(str(dest)), notes=notes, edits=ops, mapping=mapping, round=batch["round"])
+                version = dict(edits.inspect(str(dest)), notes=notes, edits=ops, mapping=mapping, round=generation, parent=parent)
                 with self.lock:
                     row["versions"].append(version)
-                    row.update(state="done", notes=[], error=None)
+                    row.update(state="done", notes=[], error=None, selected=len(row["versions"])-1)
             except Exception as exc:
                 with self.lock:
                     row.update(state="failed", error=stage, detail=str(exc) if isinstance(exc, BadRequest) else "")

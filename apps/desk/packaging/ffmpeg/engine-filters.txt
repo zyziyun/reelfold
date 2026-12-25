@@ -48,6 +48,7 @@ null
 overlay
 pad
 palettegen
+rotate
 scale
 select
 sendcmd
@@ -65,3 +66,4 @@ unsharp
 v360
 volume
 xfade
+zoompan
