@@ -1,0 +1,319 @@
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp, Film, Image as PhotoIcon, X } from 'lucide-react';
+import type { ReviewBatch, ReviewRow, ReviewVersion, SourceNote } from '../../../shared/sourceReview';
+import { fmtClock, t } from '../i18n';
+import { Thumb, media } from './kit';
+
+export const fileName = (path: string) => path.split(/[\\/]/).pop() || path;
+export const dragType = 'application/x-reelfold-review-id';
+export const finished = (batch: ReviewBatch) => batch.rows.every((r) => r.state === 'done' || r.state === 'rejected');
+
+export function Poster({ item, className }: { item: ReviewVersion; className?: string }) {
+  // Don't allocate a decoder for every off-screen movie in a large batch.
+  const box = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { rootMargin: '60px' });
+    observer.observe(box.current!);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={box} className={'sr-thumb ' + (className ?? '')}>
+      {visible && <Thumb src={item.poster} video={item.poster ? null : item.path} ratio="4/3" v={item.path} />}
+    </div>
+  );
+}
+
+export function MediaShelf({
+  rows,
+  enabled,
+  onAdd,
+}: {
+  rows: ReviewRow[];
+  enabled: boolean;
+  onAdd: (v: ReviewVersion) => void;
+}) {
+  const [closed, setClosed] = useState(() => localStorage.getItem('sr-shelf') === 'closed');
+  const [filter, setFilter] = useState('all');
+  const items = rows.filter((r) => r.state !== 'rejected');
+  const pictures = items.filter((r) => r.versions[0].kind === 'photo').length;
+  return (
+    <section className="sr-shelf" data-closed={closed}>
+      <button
+        className="sr-shelf-toggle"
+        data-testid="sr-shelf"
+        aria-expanded={!closed}
+        onClick={() => {
+          localStorage.setItem('sr-shelf', closed ? 'open' : 'closed');
+          setClosed(!closed);
+        }}
+      >
+        <b>
+          {t('sr.library')} · {items.length}
+        </b>
+        {closed ? <ChevronUp className="ico" /> : <ChevronDown className="ico" />}
+      </button>
+      {!closed && (
+        <>
+          <div className="sr-choices">
+            {(['all', 'pictures', 'movies'] as const).map((f) => (
+              <button key={f} data-testid={'sr-filter-' + f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                {t(`sr.${f}`)} {f === 'all' ? '' : f === 'pictures' ? pictures : items.length - pictures}
+              </button>
+            ))}
+          </div>
+          {enabled && <small>{t('sr.drag')}</small>}
+          <div className="sr-tiles">
+            {items.map((r) => {
+              const v = r.versions[0],
+                photo = v.kind === 'photo';
+              if (filter !== 'all' && photo !== (filter === 'pictures')) return null;
+              return (
+                <button
+                  key={r.id}
+                  draggable={enabled}
+                  disabled={!enabled}
+                  data-testid="sr-asset"
+                  data-kind={photo ? 'photo' : 'video'}
+                  title={fileName(v.path)}
+                  aria-label={fileName(v.path)}
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = 'copy';
+                    e.dataTransfer.setData(dragType, r.id);
+                  }}
+                  onClick={() => onAdd(v)}
+                >
+                  <Poster item={v} />
+                  <span>
+                    {photo ? (
+                      <PhotoIcon size={12} />
+                    ) : (
+                      <>
+                        <Film size={11} />
+                        {fmtClock(v.duration, v.duration < 1)}
+                      </>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+export function Attachments({
+  note,
+  rows,
+  remove,
+}: {
+  note: Partial<SourceNote>;
+  rows: ReviewRow[];
+  remove?: (path: string) => void;
+}) {
+  const items = note.photos ?? (note.clip ? [note.clip] : []);
+  if (!items.length) return null;
+  return (
+    <div className="sr-attached">
+      {items.map(({ path }, i) => {
+        const item = rows.find((r) => r.versions[0].path === path)?.versions[0];
+        return (
+          <div key={path + i} title={fileName(path)} data-testid="sr-attached">
+            {item ? <Poster item={item} /> : <small>{fileName(path)}</small>}
+            {remove && (
+              <button aria-label={t('sr.detach') + ' ' + fileName(path)} onClick={() => remove(path)}>
+                <X size={12} />
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function ArchiveBatches({
+  batches,
+  current,
+  busy,
+  act,
+}: {
+  batches: ReviewBatch[];
+  current: string;
+  busy: boolean;
+  act: (v: Record<string, unknown>) => Promise<boolean>;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [ids, setIds] = useState<string[]>([]);
+  const [again, setAgain] = useState(true);
+  const [packing, setPacking] = useState(false);
+  const groups = batches.filter(finished);
+  if (!groups.length) return null;
+  const kept = (batch: ReviewBatch) => batch.rows.filter((r) => r.state === 'done').length;
+  const count = groups.filter((b) => ids.includes(b.id)).reduce((n, b) => n + kept(b), 0);
+  async function pack() {
+    const directory = await window.desk.exportFolder();
+    if (!directory) return;
+    setPacking(true);
+    try {
+      await act({ action: 'archive', batches: ids, directory, continue: again && count > 0 });
+    } finally {
+      setPacking(false);
+      dialog.current?.close();
+    }
+  }
+  return (
+    <>
+      <button
+        className="btn sm"
+        data-testid="sr-archive"
+        disabled={busy}
+        onClick={() => {
+          setIds([groups.find((b) => b.id === current)?.id ?? groups[0].id]);
+          dialog.current?.showModal();
+        }}
+      >
+        {t('sr.archive')}
+      </button>
+      <dialog
+        className="sr-archive"
+        ref={dialog}
+        onCancel={(e) => {
+          if (packing) e.preventDefault();
+        }}
+      >
+        <h2>{t('sr.archive')}</h2>
+        <p>{t('sr.archiveInfo')}</p>
+        <div className="sr-archives">
+          {groups.map((b) => (
+            <label key={b.id}>
+              <input
+                type="checkbox"
+                checked={ids.includes(b.id)}
+                disabled={packing}
+                data-testid="sr-pack-batch"
+                onChange={(e) => setIds(e.target.checked ? [...ids, b.id] : ids.filter((id) => id !== b.id))}
+              />
+              <span>
+                {t('sr.batchNo', { n: batches.length - batches.indexOf(b) })} · {fileName(b.rows[0].versions[0].path)}
+                <small>
+                  {t('sr.chosen')} {kept(b)} · {t('sr.rejected')} {b.rows.length - kept(b)}
+                </small>
+              </span>
+            </label>
+          ))}
+        </div>
+        <label>
+          <input
+            type="checkbox"
+            checked={again && count > 0}
+            disabled={packing || !count}
+            onChange={(e) => setAgain(e.target.checked)}
+          />
+          {t('sr.continueBatch')} · {count}
+        </label>
+        {packing ? (
+          <p role="status">{t('sr.packing')}</p>
+        ) : (
+          <div className="sr-line">
+            <span className="sp" />
+            <button className="btn" onClick={() => dialog.current?.close()}>
+              {t('sr.cancel')}
+            </button>
+            <button
+              className="btn primary"
+              data-testid="sr-pack"
+              disabled={!ids.length || busy}
+              onClick={() => void pack()}
+            >
+              {t('sr.pack')}
+            </button>
+          </div>
+        )}
+      </dialog>
+    </>
+  );
+}
+
+export function PhotoPlayer({
+  item,
+  turns,
+  disabled,
+  act,
+}: {
+  item: ReviewVersion;
+  turns: number;
+  disabled: boolean;
+  act: (v: Record<string, unknown>) => Promise<boolean>;
+}) {
+  const [replay, setReplay] = useState(0);
+  const [text, setText] = useState(String(item.duration));
+  const duration = Number(text);
+  const valid = duration >= 0.1 && duration <= 60;
+  const ratio = (item.width ?? 1) / (item.height ?? 1);
+  const aspect = turns % 2 ? 1 / ratio : ratio;
+  return (
+    <>
+      <div className="sr-screen sr-still" data-portrait={aspect < 1}>
+        <div style={{ aspectRatio: String(aspect), width: 'min(100cqw,' + 100 * aspect + 'cqh)' }}>
+          <img
+            key={replay + '-' + text + '-' + item.motion + '-' + turns}
+            data-testid="sr-photo"
+            src={media(item.poster)}
+            alt={fileName(item.path)}
+            data-motion={item.motion}
+            style={{
+              animationDuration: (valid ? duration : item.duration) + 's',
+              rotate: turns * 90 + 'deg',
+              width: (turns % 2 ? ratio * 100 : 100) + '%',
+              height: (turns % 2 ? aspect * 100 : 100) + '%',
+            }}
+          />
+        </div>
+      </div>
+      <div className="sr-line sr-photo-options">
+        <label>
+          {t('sr.length')}{' '}
+          <input
+            type="number"
+            disabled={disabled}
+            min={0.1}
+            max={60}
+            step=".1"
+            value={text}
+            data-testid="sr-photo-length"
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+            }}
+            onBlur={() => {
+              if (!valid) setText(String(item.duration));
+              else if (duration !== item.duration)
+                void act({ action: 'configure', duration }).then((ok) => {
+                  if (!ok) setText(String(item.duration));
+                });
+            }}
+          />
+        </label>
+        <select
+          aria-label={t('sr.motion')}
+          data-testid="sr-photo-motion"
+          disabled={disabled}
+          value={item.motion}
+          onChange={(e) => void act({ action: 'configure', motion: e.target.value })}
+        >
+          {(['still', 'push', 'pulse'] as const).map((m) => (
+            <option key={m} value={m}>
+              {t(`sr.${m}`)}
+            </option>
+          ))}
+        </select>
+        <button className="btn sm" onClick={() => setReplay(replay + 1)}>
+          {t('sr.preview')}
+        </button>
+      </div>
+    </>
+  );
+}

@@ -75,7 +75,10 @@ export function registerV02Ipc(handle: Handle, d: V02Deps) {
   handle('dialog:openFiles', async (p) => {
     const w = d.win();
     // 'any': the composer takes any material (video, audio, photos, pdf / docx / pptx / md, subtitles)
-    const filters = p.kind === 'any' ? [] : [{ name: 'Video', extensions: ['mp4', 'mov', 'm4v', 'mkv', 'webm'] }];
+    const videos = ['mp4', 'mov', 'm4v', 'mkv', 'webm'];
+    const filters = p.kind === 'any' ? [] : p.kind === 'review'
+      ? [{ name: 'Videos & photos', extensions: [...videos, 'heic', 'heif', 'jpg', 'jpeg', 'png', 'webp'] }]
+      : [{ name: 'Video', extensions: videos }];
     const opts = { properties: ['openFile', 'multiSelections'] as ('openFile' | 'multiSelections')[], filters };
     const r = d.pick ? await d.pick(opts) : w ? await dialog.showOpenDialog(w, opts) : await dialog.showOpenDialog(opts);
     return r.canceled ? [] : p.kind === 'review' ? r.filePaths : r.filePaths.slice(0, p.kind === 'any' ? 200 : 20);

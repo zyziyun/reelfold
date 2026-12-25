@@ -2,7 +2,18 @@
 export const asksForInsert = (text: string) => /插入|加一段|插一段|\binsert\b|insérer|加一个.*片段/i.test(text);
 
 export type EditOp =
-  'ai' | 'cut' | 'speed' | 'extend' | 'tilt' | 'insert' | 'photo' | 'denoise' | 'crop' | 'deflicker' | 'freeze';
+  | 'ai'
+  | 'cut'
+  | 'speed'
+  | 'extend'
+  | 'tilt'
+  | 'insert'
+  | 'photo'
+  | 'denoise'
+  | 'crop'
+  | 'deflicker'
+  | 'freeze'
+  | 'reject';
 export interface SourceEdit {
   op: EditOp;
   start?: number;
@@ -19,7 +30,7 @@ export interface SourceEdit {
 export interface ReviewHint {
   id: string;
   at: number;
-  reason: 'edge' | 'rumble' | 'soft' | 'flicker';
+  reason: 'edge' | 'rumble' | 'soft' | 'flicker' | 'blank' | 'blocked';
   edit: SourceEdit;
 }
 export interface SourceNote extends SourceEdit {
@@ -33,6 +44,12 @@ export interface SourceNote extends SourceEdit {
   review?: boolean;
 }
 export interface ReviewVersion {
+  kind?: 'photo';
+  poster?: string;
+  width?: number;
+  height?: number;
+  motion?: 'push' | 'pulse' | 'still';
+  settings?: { turns: number; duration: number; motion?: string };
   scan?: { state: 'checking' | 'ready' | 'failed'; vision?: boolean; hints: ReviewHint[] };
   path: string;
   duration: number;
@@ -45,9 +62,10 @@ export interface ReviewVersion {
 }
 export interface ReviewRow {
   id: string;
+  turns?: number;
   editingRound?: number;
   selected?: number;
-  state: 'open' | 'queued' | 'running' | 'failed' | 'done';
+  state: 'open' | 'queued' | 'running' | 'failed' | 'done' | 'rejected';
   error?: 'plan' | 'render' | 'interrupted' | 'clarify' | 'conflict';
   detail?: string;
   versions: ReviewVersion[];
@@ -60,11 +78,18 @@ export interface ReviewBatch {
   rows: ReviewRow[];
 }
 export interface ReviewData {
+  archived?: string;
+  nextBatch?: string;
   revision: number;
   batches: ReviewBatch[];
 }
 
 export const asksForPhoto = (text: string) => /照片|相片|图片|相册|叠图|photo|image|picture/i.test(text);
+export const asksForVideo = (text: string) => /视频|片段|vlog|video|vidéo|clip/i.test(text);
+export const asksToExclude = (text: string) =>
+  /^(?:我)?(?:整个?|这(?:一)?(?:个|条|段|部)?|这整条)(?:视频|片子?|素材)?(?:都|就)?(?:不要了?|删掉|弃用|扔掉)[。！!\s]*$|^(?:删除|删掉|去掉|不要|弃用)(?:这)?(?:一|整)(?:条|段|个|部)(?:视频|素材|片子?)?[。！!\s]*$|^(?:discard|reject|exclude|drop) (?:this|the whole|this entire) (?:clip|video)[.!\s]*$/i.test(
+    text.trim(),
+  );
 export function photoOptions(words: string) {
   // Do not turn the position ("在第50秒") into the hold duration.
   const text = words.replace(

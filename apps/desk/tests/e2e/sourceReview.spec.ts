@@ -185,3 +185,111 @@ test('review ten clips, keep notes through reload, compare edits and save the ch
     await closeApp(app);
   }
 });
+
+test('mix photos and clips, attach assets to a note, rotate, exclude and archive two batches', async () => {
+  test.setTimeout(100000);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mixed-review-'));
+  const clip = path.join(root, 'landscape.mp4'),
+    pic = path.join(root, 'still.png'),
+    extra = path.join(root, 'extra.png');
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=30:d=3', '-c:v', 'libx264', clip]);
+  execFileSync('ffmpeg', ['-v', 'error', '-i', clip, '-frames:v', '1', pic]);
+  fs.copyFileSync(pic, extra);
+  const app = await electron.launch({
+    args: [path.resolve(import.meta.dirname, '../..')],
+    env: {
+      ...process.env,
+      DESK_USER_DATA: path.join(root, 'profile'),
+      VSTUDIO_HOME: path.join(root, 'home'),
+      VSTUDIO_DEFAULT_PERSONA: '1',
+      VSTUDIO_CACHE: path.join(root, 'cache'),
+      DESK_HISTORY_WATCH: '',
+      DESK_ENGINE_MOCK: '',
+      DESK_CREATE: '1',
+      DESK_HIDE_WINDOW: '1',
+      DESK_SKIP_FIRST_RUN: '1',
+      VITE_DEV_SERVER_URL: '',
+      VSTUDIO_LLM_PROVIDER: 'none',
+      VSTUDIO_LLM_OUTPUT_EDIT_PROVIDER: 'none',
+    },
+  });
+  try {
+    const page = await app.firstWindow();
+    await page.waitForURL(new RegExp('^app://desk/'));
+    const get = (id: string) => page.getByTestId('sr-' + id);
+    const choose = async (paths: string[]) =>
+      app.evaluate(({ dialog }, paths) => {
+        dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: paths })) as typeof dialog.showOpenDialog;
+      }, paths);
+    await page.evaluate(async () => {
+      await window.desk.setSettings({ lang: 'en' });
+    });
+    await page.reload();
+    await expect(page.locator('nav.side').getByTestId('sr-menu')).toBeVisible();
+    await get('menu').click();
+    await page.getByTestId('source-review').click();
+    await expect(page.locator('nav.side')).toBeHidden();
+    await get('menu').click();
+    await get('screen-switch').uncheck();
+    await choose([clip, pic, extra]);
+    await get('choose').click();
+    await expect(get('asset')).toHaveCount(3);
+    await get('shelf').click();
+    await expect(get('asset')).toHaveCount(0);
+    await get('shelf').click();
+    await get('filter-pictures').click();
+    await expect(get('asset')).toHaveCount(2);
+    await get('cw').click();
+    await expect(get('orientation')).toHaveText('Portrait');
+    await page.locator('.source-review textarea').fill('Insert photos on the left for 2 seconds');
+    await get('save').click();
+    await get('asset').first().dragTo(get('note'));
+    await expect(get('attached')).toHaveCount(1);
+    await get('asset').last().dragTo(get('note'));
+    await expect(get('attached')).toHaveCount(2);
+    await get('attached').last().getByRole('button').click();
+    await expect(get('attached')).toHaveCount(1);
+    await page.reload();
+    await expect(get('attached')).toHaveCount(1);
+    await expect(get('orientation')).toHaveText('Portrait');
+    await get('submit').click();
+    await expect(get('photo-length')).toHaveValue('3');
+    await get('photo-length').fill('1.5');
+    await get('photo-length').press('Enter');
+    await get('photo-motion').selectOption('pulse');
+    await get('submit').click();
+    await expect(get('row-2')).toHaveAttribute('aria-current', 'true');
+    await get('reject').click();
+    await get('row-2').click();
+    await get('undo-reject').click();
+    await get('reject').click();
+    await expect(get('save-all')).toContainText('2 separate files', { timeout: 30000 });
+    await get('row-0').click();
+    await expect.poll(() => get('video').evaluate((v: HTMLVideoElement) => v.videoHeight)).toBe(320);
+    await expect.poll(() => get('video').evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(5, 1);
+    await get('row-1').click();
+    await expect.poll(() => get('video').evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(1.5, 1);
+    await choose([clip]);
+    await get('new').click();
+    await expect(get('asset')).toHaveCount(1);
+    await get('submit').click();
+    await expect(get('save-all')).toBeVisible();
+    await choose([root]);
+    await get('archive').click();
+    await expect(get('pack-batch')).toHaveCount(2);
+    await get('pack-batch').last().check();
+    await get('pack').click();
+    await expect(get('saved')).toContainText('Archive verified');
+    await expect(get('asset')).toHaveCount(3);
+    await expect(get('note')).toHaveCount(0);
+    const folder = path.join(
+      root,
+      fs.readdirSync(root).find((f) => f.startsWith('Reelfold-'))!,
+    );
+    expect(fs.readdirSync(path.join(folder, 'Selected'))).toHaveLength(3);
+    expect(fs.statSync(path.join(folder, 'Originals.zip')).size).toBeGreaterThan(0);
+    expect(fs.readFileSync(pic).equals(fs.readFileSync(extra))).toBe(true);
+  } finally {
+    await closeApp(app);
+  }
+});
