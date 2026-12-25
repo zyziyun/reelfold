@@ -33,6 +33,10 @@ def clock(value):
     return seconds(parts[0]) * 60 + rest
 
 
+WHOLE = re.compile(r"全片|全程|整片|整条|整部|整段(?:视频|素材|片子)?|整个(?:视频|片子|素材|短片)|全部视频|"
+                   r"从头到尾|全局|整体|\b(?:whole|entire) (?:video|clip|shot|film)|throughout|tout le (?:clip|plan)|toute la vidéo", re.I)
+
+
 def bounds(note, duration=None):
     text = note["text"]
     pairs = _RANGE.findall(text)
@@ -51,7 +55,7 @@ def bounds(note, duration=None):
     head = re.search(rf"(?:开头|开始|片头|从头)\s*(?:到|至)\s*第?({_CLOCK})", text)
     if head:
         return 0, clock(head[1])
-    if duration and re.search("全片|全程|整段|整个视频|全部视频|whole (?:video|clip)|entire", text, re.I):
+    if duration and (note.get("scope") == "clip" or (not note.get("scope") and WHOLE.search(text))):
         return 0, duration
     if note.get("scene"):
         return tuple(note["scene"])
@@ -63,9 +67,12 @@ def amount(text, default):
     return seconds(m[1]) if m else default
 
 
-def anchor(note, edit):
+def anchor(note, edit, duration=None):
     text = note["text"]
-    span = bounds(note)
+    span = bounds(note, duration)
+    if note.get("scope") == "clip":
+        need(span == (0, duration) and edit.get("op") not in ("cut", "freeze", "insert", "photo"),
+             "Choose a time for this edit")
     if span:
         edit["start"], edit["end"] = span
     if edit.get("op") == "extend":
@@ -89,18 +96,20 @@ def suggest(note, duration):
         return None
     if has("定格|停一下|停留|暂停|freeze|hold here") or (
             not span and has("延长|拉长") and has("放大|缩小|zoom")):
+        need(note.get("scope") != "clip", "Choose a frame to freeze")
         return dict(op="freeze", start=at, value=amount(re.split("延长|定格|暂停|停留|freeze", text)[-1], 3),
                     motion="pulse" if has("放大|缩小|zoom") else "still")
     if has("降噪|杂音|噪音|噪声|denoise|noise reduction"):
         action = dict(op="denoise", value=12)
-        span = span or ((0, duration) if not SCENE.search(text) else None)
+        span = span or ((0, duration) if note.get("scope") != "point" and not SCENE.search(text) else None)
     elif has("去闪|频闪|闪烁|闪闪|deflicker|flicker") and (has("尝试|消除|去闪|变没|去掉闪|deflicker|remove flicker") or not has("剪掉|裁掉|删")):
         action = dict(op="deflicker")
     elif has("crop|裁边|裁切|裁掉|裁剪") and has("左|右|上边|下边|手|crop|裁边"):
         size = re.search(r"(\d+(?:\.\d+)?)\s*[%％]", text)
+        spoken = re.search(rf"百分之\s*({_NUM})", text)
         side = next((key for key, pattern in [("left", "左|left"), ("right", "右|right"),
                     ("top", "上边|顶部|top"), ("bottom", "下边|底部|bottom")] if has(pattern)), None)
-        action = dict(op="crop", side=side or "right", value=float(size[1]) if size else 15)
+        action = dict(op="crop", side=side or "right", value=float(size[1]) if size else seconds(spoken[1]) if spoken else 15)
     elif has("剪掉|删|干掉|去掉|裁掉|剪去|cut out|remove|trim .*here"):
         action = dict(op="cut")
     elif has("快一|慢一|加速|变速|放慢|倍速|变快|变慢|速度调|faster|slower|speed"):
@@ -114,7 +123,7 @@ def suggest(note, duration):
     else:
         return None
     action["start"], action["end"] = span or (max(0, min(at, duration - .1)), min(duration, at + 3))
-    anchor(note, action)
+    anchor(note, action, duration)
     return action
 
 
@@ -133,7 +142,7 @@ def unambiguous(note, duration):
         return action
     if not bounds(note, duration):
         return None
-    if op == "crop" and not (re.search("左|右|上边|下边|left|right|top|bottom", text, re.I) and re.search("[%％]", text)):
+    if op == "crop" and not (re.search("左|右|上边|下边|left|right|top|bottom", text, re.I) and re.search("[%％]|百分之", text)):
         return None
     if op == "speed" and not re.search(r"倍|[×x]|快一点|慢一点|faster|slower", text, re.I):
         return None

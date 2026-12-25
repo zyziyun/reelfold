@@ -8,6 +8,7 @@ import uuid
 from pathlib import Path
 
 from . import source_edits as edits
+from .source_intent import WHOLE
 from .source_timeline import EditConflict, IMAGE_TYPES, image, number
 from .source_photos import inspect_photo
 from .common import BadRequest, need, read_json, write_json
@@ -58,7 +59,7 @@ class Reviews:
         # Preserve its identity, and never resurrect a dismissed/accepted suggestion.
         scan = version["scan"]
         if scan.get("hints") or scan.get("consumed"):
-            scan.update(state="ready", vision=any(h["reason"] == "edge" for h in scan["hints"]))
+            scan.update(state="ready", vision=any(h["reason"] in ("edge", "edgeAll", "blocked") for h in scan["hints"]))
             scan.pop("consumed", None)
         else:
             version.pop("scan")
@@ -292,16 +293,26 @@ class Reviews:
                     if b.get("op") == "ai":
                         need(note["text"], "Describe an edit")
                         note["op"] = "ai"
+                        scope = b.get("scope")
+                        need(scope in (None, "point", "clip"), "Choose a time or the whole clip")
+                        if scope:
+                            note["scope"] = scope
                         # Text-only, no inference, scene scan or media work while watching.
                         try:
+                            if not scope and WHOLE.search(note["text"]) and edits.bounds(note, duration) == (0, duration):
+                                note["scope"] = "clip"
                             proposal = edits.suggest(note, duration)
                             if proposal:
                                 note["proposal"] = edits.decision(proposal, duration)
+                                if not scope and proposal["op"] == "denoise" and proposal.get("start") == 0 and proposal.get("end") == duration:
+                                    note["scope"] = "clip"
                         except BadRequest:
                             note["review"] = True
                     else:
                         note.update(edits.decision(dict(b, clip=clip if b.get("op") == "insert" else None,
                                                         photos=photos if b.get("op") == "photo" else None), duration))
+                    if note.get("start") == 0 and note.get("end") == duration:
+                        note["scope"] = "clip"
                     if b.get("replace"):
                         index = next((i for i, n in enumerate(notes) if n["id"] == b["replace"]), None)
                         need(index is not None, "Select an existing note")

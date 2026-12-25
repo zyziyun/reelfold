@@ -126,7 +126,7 @@ class ReviewTests(unittest.TestCase):
             hints, vision = source_screen.screen(source_edits.inspect(file), lambda: False, lambda items: None)
             request.assert_called_once_with("tags")
         self.assertFalse(vision)
-        self.assertTrue(any(h["reason"] == "rumble" and h["edit"]["op"] == "denoise" for h in hints))
+        self.assertTrue(any(h["reason"] == "rumble" and h["edit"]["op"] == "denoise" and h["scope"] == "clip" for h in hints))
         with patch.object(source_screen, "_model", return_value="vision"), patch.object(
                 source_screen, "_obstruction", side_effect=["right", "right", None, "left", None]):
             hints, vision = source_screen.screen(source_edits.inspect(self.path), lambda: False, lambda items: None)
@@ -134,6 +134,7 @@ class ReviewTests(unittest.TestCase):
         edges = [h for h in hints if h["reason"] == "edge"]
         self.assertEqual(len(edges), 1)
         self.assertEqual(edges[0]["edit"]["side"], "right")
+        self.assertEqual(edges[0]["scope"], "point")
         self.assertLess(edges[0]["edit"]["start"], edges[0]["at"])
         self.assertGreater(edges[0]["edit"]["end"], edges[0]["at"])
 
@@ -223,8 +224,45 @@ class ReviewTests(unittest.TestCase):
         with patch.object(source_screen, "_model", return_value="vision"), patch.object(
                 source_screen, "_obstruction", return_value="left"):
             hints, _ = source_screen.screen(source_edits.inspect(self.path), lambda: False, lambda items: None)
-        self.assertTrue(any(h["reason"] == "blocked" for h in hints))
+        self.assertTrue(any(h["reason"] == "blocked" and h["scope"] == "clip" for h in hints))
+        crop = next(h for h in hints if h["reason"] == "edgeAll")
+        self.assertEqual(crop["scope"], "clip")
+        self.assertEqual(crop["edit"], dict(op="crop", start=0, end=6, side="left", value=25))
+        self.assertTrue(0 < crop["at"] < 6)
         self.assertEqual(self.batch["rows"][0]["state"], "open")
+
+    def test_whole_clip_and_point_edits_share_one_pass(self):
+        self.act("note", at=4, op="ai", scope="clip", text="降低背景噪音")
+        self.act("note", at=2, op="ai", text="定格三秒")
+        first, second = self.batch["rows"][0]["notes"]
+        self.assertEqual(first["proposal"], dict(op="denoise", start=0, end=6, value=12))
+        self.assertEqual(first["scope"], "clip")
+        self.assertEqual(second["proposal"]["start"], 2)
+        self.act("submit")
+        row = self.wait()
+        self.assertEqual(row["state"], "done")
+        self.assertAlmostEqual(row["versions"][1]["duration"], 9, delta=.15)
+        self.assertEqual(row["versions"][1]["notes"][0]["scope"], "clip")
+        self.assertEqual(len(self.batch["rows"][1]["versions"]), 1)
+
+    def test_whole_clip_inference_and_explicit_scope(self):
+        self.act("note", at=4, op="ai", text="整个片子右边裁掉百分之十五")
+        self.act("note", at=3, op="ai", text="整片加速到2倍速")
+        self.act("note", at=1, op="ai", text="降噪", scope="point")
+        self.act("note", at=3, op="ai", scope="clip", text="第1秒到2秒去闪烁")
+        crop, speed, local, conflict = self.batch["rows"][0]["notes"]
+        self.assertEqual(crop["scope"], "clip")
+        self.assertEqual(crop["proposal"], dict(op="crop", start=0, end=6, side="right", value=15))
+        self.assertEqual(speed["proposal"], dict(op="speed", start=0, end=6, value=2))
+        self.assertEqual(local["proposal"]["start"], 1)
+        self.assertTrue(conflict["review"])
+        self.assertNotIn("proposal", conflict)
+        self.act("submit")
+        self.assertEqual(self.wait()["error"], "clarify")
+        note = dict(id="one", op="ai", at=4, text="More energy", scope="clip")
+        edit = dict(id="one", op="speed", start=4, end=5, value=1.5)
+        with patch("vstudio.llm.complete", return_value={"json": {"edits": [edit]}}):
+            self.assertEqual(source_edits.plan([note], 6), [dict(op="speed", start=0, end=6, value=1.5)])
 
     def test_batch_versions_and_clock(self):
         self.act("note", at=1, op="cut", start=0, end=1)

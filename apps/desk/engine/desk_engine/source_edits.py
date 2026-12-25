@@ -4,7 +4,7 @@ import tempfile
 import os
 import re
 
-from .common import need
+from .common import BadRequest, need
 from .source_intent import anchor, suggest, unambiguous, bounds, SCENE
 from .source_timeline import number, decision, timeline
 from .source_effects import effects, overlays
@@ -38,7 +38,7 @@ def scene_hint(source, at):
 
 def plan(notes, duration, source=None):
     from vstudio import llm
-    pending = [{k: n[k] for k in ("id", "at", "text")} for n in notes if n["op"] == "ai"]
+    pending = [{k: n[k] for k in ("id", "at", "text", "scope") if k in n} for n in notes if n["op"] == "ai"]
     proposed = {}
     if pending:
         if source:
@@ -58,6 +58,7 @@ def plan(notes, duration, source=None):
         extend adds seconds by slowing a range (0.1-60), tilt applies 3D perspective. For 'here' without
         boundaries use up to 3 seconds starting at at, clamped to duration. For this shot/scene
         without explicit times use the supplied scene [start,end] if available. Use value 0 when unused.
+        For scope clip, use the whole video from 0 to duration. Never cut the entire clip.
         Unsupported, ambiguous, multiple actions, or missing media: op unclear. Never invent other edits."""
         r = llm.complete("output_edit", system, json.dumps(dict(duration=duration, notes=pending),
                          ensure_ascii=False), schema=schema, timeout=120, cli_timeout=120, retries=0, temperature=0)
@@ -71,7 +72,7 @@ def plan(notes, duration, source=None):
                               and (k != "value" or e.get("op") in ("speed", "extend"))} for e in edits}
         need(set(proposed) == {n["id"] for n in pending}, "The AI did not match every note")
         for note in pending:
-            anchor(note, proposed[note["id"]])
+            anchor(note, proposed[note["id"]], duration)
         # Only the file picker can supply a path.
         need(all(e.get("op") in ("cut", "speed", "extend", "tilt") for e in edits), "Check the proposed action")
     return [decision(proposed.get(n["id"], n), duration) for n in notes]
@@ -91,18 +92,21 @@ def prepare(notes, source):
         if re.search(r"图片|照片|相片|相册|叠图|插入|插一段|加一段|加一个.*片段|\binsert\b|photo|picture|image|insérer", n["text"], re.I):
             n["review"] = True
             continue
-        raw = dict(n)
-        if SCENE.search(n["text"]) and not bounds(n, duration):
-            raw["scene"] = scene_hint(source, n["at"])
-        # Detected boundaries are proposals, never part of the original request.
-        direct = unambiguous(n, duration)
-        if direct:
-            ready[n["id"]] = decision(direct, duration)
-        elif suggest(raw, duration):
-            n["proposal"] = decision(suggest(raw, duration), duration)
+        try:
+            raw = dict(n)
+            if SCENE.search(n["text"]) and not bounds(n, duration):
+                raw["scene"] = scene_hint(source, n["at"])
+            # Detected boundaries are proposals, never part of the original request.
+            direct = unambiguous(n, duration)
+            if direct:
+                ready[n["id"]] = decision(direct, duration)
+            elif candidate := suggest(raw, duration):
+                n["proposal"] = decision(candidate, duration)
+                n["review"] = True
+            else:
+                pending.append(n)
+        except BadRequest:
             n["review"] = True
-        else:
-            pending.append(n)
     if pending:
         for n, result in zip(pending, plan(pending, duration)):
             n.update(proposal=result, review=True)

@@ -109,10 +109,11 @@ def screen(source, stopped, publish):
 
     def add(at, reason, **edit):
         result.append(dict(id=uuid.uuid4().hex[:12], at=round(min(duration, at), 3),
-                           reason=reason, edit=decision(edit, duration)))
+                           reason=reason, scope="clip" if edit["start"] == 0 and edit["end"] == duration else "point",
+                           edit=decision(edit, duration)))
 
     def reject(reason):
-        result.append(dict(id=uuid.uuid4().hex[:12], at=duration/2, reason=reason,
+        result.append(dict(id=uuid.uuid4().hex[:12], at=duration/2, reason=reason, scope="clip",
                            edit=dict(op="reject", start=0, end=duration)))
 
     if np.percentile(light, 98) < 10 or np.percentile(light, 2) > 248:
@@ -129,7 +130,10 @@ def screen(source, stopped, publish):
             a -= block
         while b + block in flicker:
             b += block
-        add((a + block / 2) / fps, "flicker", op="deflicker", start=a / fps, end=min(duration, (b + block) / fps))
+        # Extend only a continuous run covering every full measurement window.
+        throughout = a == 0 and b + 2 * block > len(changes) and (b + block) / fps >= duration * .9
+        add((a + block / 2) / fps, "flicker", op="deflicker", start=a / fps,
+            end=duration if throughout else min(duration, (b + block) / fps))
     # Limit trim suggestions to an unusually dark or blurred lead-in/out, never an interior cut.
     baseline = np.median(sharp)
     for tail in (False, True):
@@ -156,6 +160,7 @@ def screen(source, stopped, publish):
             run = []
             side = None
             blocked = 0
+            covers_clip = len(samples) >= 3 and samples[-1][0] + step / fps >= duration
             half = min(1.5, step / fps / 2)
             for at, frame in [*samples, (duration, None)]:
                 if stopped():
@@ -163,15 +168,19 @@ def screen(source, stopped, publish):
                 edge = _obstruction(frame, model, stopped) if frame is not None else None
                 if edge != side:
                     if len(run) >= 2:
-                        add(run[(len(run)-1)//2], "edge", op="crop", side=side, value=25,
-                            start=max(0, run[0]-half), end=min(duration, run[-1]+half))
+                        # A consistent edge at the beginning, middle and end is a
+                        # whole-clip crop candidate. Keep a representative seek point.
+                        entire = covers_clip and len(run) == len(samples)
+                        add(run[(len(run)-1)//2], "edgeAll" if entire else "edge", op="crop", side=side, value=25,
+                            start=0 if entire else max(0, run[0]-half),
+                            end=duration if entire else min(duration, run[-1]+half))
                         publish(list(result))
                     side, run = edge, []
                 if edge:
                     run.append(at)
                     blocked += 1
-            if len(samples) >= 3 and blocked == len(samples) and not any(h["reason"] == "blank" for h in result):
+            if covers_clip and blocked == len(samples) and not any(h["reason"] == "blank" for h in result):
                 reject("blocked")
     except (OSError, http.client.HTTPException, KeyError, TypeError, ValueError, AttributeError):
         model = None
-    return sorted(result, key=lambda x: x["at"]), bool(model)
+    return sorted(result, key=lambda x: (x["scope"] != "clip", x["at"])), bool(model)

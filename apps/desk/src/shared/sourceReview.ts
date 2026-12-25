@@ -28,12 +28,14 @@ export interface SourceEdit {
   trimOut?: number;
 }
 export interface ReviewHint {
+  scope?: 'point' | 'clip';
   id: string;
   at: number;
-  reason: 'edge' | 'rumble' | 'soft' | 'flicker' | 'blank' | 'blocked';
+  reason: 'edge' | 'edgeAll' | 'rumble' | 'soft' | 'flicker' | 'blank' | 'blocked';
   edit: SourceEdit;
 }
 export interface SourceNote extends SourceEdit {
+  scope?: ReviewHint['scope'];
   origin?: ReviewHint['reason'];
   hint?: string;
   id: string;
