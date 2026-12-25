@@ -52,7 +52,7 @@ export const ipcSchemas = {
   'engine:info': z.undefined(),
   'engine:restart': z.undefined(),
   'dialog:openFile': z.strictObject({ kind: z.enum(['video', 'segments', 'persona', 'python', 'board', 'image']) }),
-  'dialog:openFiles': z.strictObject({ kind: z.enum(['video', 'any']) }),
+  'dialog:openFiles': z.strictObject({ kind: z.enum(['video', 'any', 'review']) }),
   'dialog:openFolder': z.undefined(),
   /** the export card's save location: a folder picked once and remembered (opens at the last one) */
   'export:pickFolder': z.strictObject({ defaultPath: absPath.optional() }),

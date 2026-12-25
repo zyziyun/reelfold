@@ -21,6 +21,7 @@ import { applyTheme, type AccentName, type ThemePref } from './theme/tokens';
 import { CalendarScreen } from './v4/Calendar';
 import { Channels } from './v4/Channels';
 import { Focus } from './v4/Focus';
+import { SourceReview } from './v4/SourceReview';
 import { Home } from './v4/Home';
 import { InboxScreen } from './v4/Inbox';
 import { OutputEditor } from './v4/OutputEditor';
@@ -179,6 +180,8 @@ function Screen({ r, onSettings }: { r: Route; onSettings: (s: SettingsMsg) => v
   switch (r.name) {
     case 'studio':
       return <Studio id={r.id} clip={r.clip} />;
+    case 'source-review':
+      return <SourceReview />;
     case 'home':
       return <Home />;
     case 'inbox':

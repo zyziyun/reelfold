@@ -375,6 +375,11 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
             </div>
           )}
         </div>
+        <div className="row" style={{ justifyContent: 'center', marginTop: 12 }}>
+          <a className="btn ghost sm" href={href({ name: 'source-review' })} data-testid="source-review">
+            <Film className="ico" />{t('sr.title')} <ArrowRight className="ico" />
+          </a>
+        </div>
         <HomeStartFrom scrollTo={startFrom} onPick={fill} />
         {!planning && files.length > 0 && !wp.plan && (
           <div className="ux-weekrow">

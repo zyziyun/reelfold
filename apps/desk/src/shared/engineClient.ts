@@ -826,6 +826,12 @@ export class EngineClient {
   captureLearning(id: string, session_dir: string) {
     return this.req<LearningWorkspace>('POST', `/api/create/learning/${bid(id)}/capture`, { session_dir });
   }
+  sourceReview(change?: Record<string, unknown>) {
+    return this.req<import('./sourceReview').ReviewData>(change ? 'POST' : 'GET', '/api/source-review', change);
+  }
+  dictateSource(session_dir: string) {
+    return this.req<{ text: string; audio: string }>('POST', '/api/source-review/dictate', { session_dir });
+  }
   dictateLearning(id: string, session_dir: string) {
     return this.req<{ text: string; audio: string }>('POST', `/api/create/learning/${bid(id)}/dictate`, { session_dir });
   }

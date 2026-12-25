@@ -28,7 +28,7 @@ function finishVoice(a: VoiceCapture): Promise<void> {
 }
 
 /** A voice input tool, not an agent prompt: plain local transcription returns to the editable note field. */
-export function VoiceNote({ id, onText, onStart, disabled }: { id: string; onText: (text: string, audio: string) => void; onStart: () => void; disabled: boolean }) {
+export function VoiceNote({ id, onText, onStart, onCapture, disabled }: { onCapture?: (busy: boolean) => void; id: string | null; onText: (text: string, audio: string) => void; onStart: () => void; disabled: boolean }) {
   const { client } = useEngine();
   const active = useRef<VoiceCapture | null>(null);
   const mounted = useRef(true);
@@ -46,6 +46,7 @@ export function VoiceNote({ id, onText, onStart, disabled }: { id: string; onTex
       if (a) void finishVoice(a).catch(() => undefined);
     };
   }, []);
+  useEffect(() => { onCapture?.(state !== 'idle'); }, [state, onCapture]);
   const toggle = async () => {
     if (state === 'busy' || state === 'opening' || (!client && !active.current)) return;
     setError('');
@@ -59,8 +60,9 @@ export function VoiceNote({ id, onText, onStart, disabled }: { id: string; onTex
         active.current = null;
         saved.current = old.dir; setAudio(`${old.dir}/mic.webm`);
         if (!client) throw new Error(t('learning.voiceEngineWait'));
-        const result = await client.dictateLearning(id, old.dir);
+        const result = await (id === null ? client.dictateSource(old.dir) : client.dictateLearning(id, old.dir));
         if (!mounted.current) return;
+        if (id === null && !result.text.trim()) throw new Error(t('sr.silence'));
         onText(result.text, result.audio);
         setState('idle');
         return;
@@ -102,13 +104,14 @@ export function VoiceNote({ id, onText, onStart, disabled }: { id: string; onTex
     }
   };
   return <div>
-    <button className="btn" disabled={state === 'busy' || state === 'opening' || (state !== 'recording' && state !== 'save-error' && (disabled || !client))} onClick={() => void toggle()} data-testid="learning-dictate"><Mic className="ico" />{state === 'save-error' ? t('rec.retrySave') : state === 'recording' ? t('learning.stopDictation') : state === 'busy' ? t('learning.transcribing') : state === 'opening' ? t('learning.openingMic') : t('learning.dictate')}</button>
+    <button className="btn" disabled={state === 'busy' || state === 'opening' || (state !== 'recording' && state !== 'save-error' && (disabled || !client))} onClick={() => void toggle()} data-testid="learning-dictate"><Mic className="ico" />{state === 'save-error' ? t('rec.retrySave') : state === 'recording' ? t('learning.stopDictation') : state === 'busy' ? t('learning.transcribing') : state === 'opening' ? t('learning.openingMic') : id === null ? t('sr.mic') : t('learning.dictate')}</button>
     {error && <p role="alert">{error}</p>}
     {audio && <audio controls src={media(audio)} style={{ maxWidth: '100%', marginTop: 8 }} />}
     {error && saved.current && state !== 'save-error' && <button className="btn ghost sm" disabled={state !== 'idle' || !client} onClick={() => void (async () => {
       if (!client || !saved.current) return;
       setState('busy');
-      try { const r = await client.dictateLearning(id, saved.current); if (mounted.current) { onText(r.text, r.audio); setError(''); } }
+      try { const r = await (id === null ? client.dictateSource(saved.current) : client.dictateLearning(id, saved.current)); if (id === null && !r.text.trim()) throw new Error(t('sr.silence'));
+        if (mounted.current) { onText(r.text, r.audio); setError(''); } }
       catch (e) { if (mounted.current) setError(errText(e)); } finally { if (mounted.current) setState('idle'); }
     })()}>{t('fail.retry')}</button>}
   </div>;

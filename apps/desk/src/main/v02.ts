@@ -78,7 +78,7 @@ export function registerV02Ipc(handle: Handle, d: V02Deps) {
     const filters = p.kind === 'any' ? [] : [{ name: 'Video', extensions: ['mp4', 'mov', 'm4v', 'mkv', 'webm'] }];
     const opts = { properties: ['openFile', 'multiSelections'] as ('openFile' | 'multiSelections')[], filters };
     const r = d.pick ? await d.pick(opts) : w ? await dialog.showOpenDialog(w, opts) : await dialog.showOpenDialog(opts);
-    return r.canceled ? [] : r.filePaths.slice(0, p.kind === 'any' ? 200 : 20);
+    return r.canceled ? [] : p.kind === 'review' ? r.filePaths : r.filePaths.slice(0, p.kind === 'any' ? 200 : 20);
   });
   handle('file:saveText', async (p) => {
     const w = d.win();

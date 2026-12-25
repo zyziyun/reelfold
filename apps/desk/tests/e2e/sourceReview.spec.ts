@@ -1,0 +1,148 @@
+import { _electron as electron, expect, test } from '@playwright/test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { closeApp } from './closeApp';
+
+test('review ten clips, keep notes through reload, compare edits and pass the latest versions to Home', async () => {
+  test.setTimeout(150000);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'reelfold-review-'));
+  const files = Array.from({ length: 10 }, (_, i) => path.join(root, 'Vlog-' + (i + 1) + '.mp4'));
+  execFileSync('ffmpeg', [
+    '-v',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc2=s=480x270:r=30:d=4',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=600:duration=4',
+    '-c:v',
+    'libx264',
+    '-c:a',
+    'aac',
+    files[0],
+  ]);
+  files.slice(1).forEach((f) => fs.copyFileSync(files[0], f));
+  const app = await electron.launch({
+    args: [path.resolve(import.meta.dirname, '../..')],
+    env: {
+      ...process.env,
+      DESK_USER_DATA: path.join(root, 'profile'),
+      VSTUDIO_HOME: path.join(root, 'home'),
+      VSTUDIO_DEFAULT_PERSONA: '1',
+      VSTUDIO_CACHE: path.join(root, 'cache'),
+      DESK_HISTORY_WATCH: '',
+      DESK_ENGINE_MOCK: '',
+      DESK_CREATE: '1',
+      DESK_HIDE_WINDOW: '1',
+      DESK_SKIP_FIRST_RUN: '1',
+      VITE_DEV_SERVER_URL: '',
+      VSTUDIO_LLM_PROVIDER: 'none',
+      VSTUDIO_LLM_OUTPUT_EDIT_PROVIDER: 'none',
+    },
+  });
+  try {
+    const page = await app.firstWindow();
+    await page.waitForURL(/^app:\/\/desk\//);
+    await page.evaluate(async () => {
+      await window.desk.setSettings({ lang: 'en' });
+    });
+    await page.reload();
+    await app.evaluate(({ dialog }, paths) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: paths })) as typeof dialog.showOpenDialog;
+    }, files);
+    const get = (id: string) => page.getByTestId('sr-' + id);
+    await page.getByTestId('source-review').click();
+    await expect(get('choose')).toBeVisible({ timeout: 15000 });
+    await get('choose').click();
+    const movie = get('video');
+    const seek = async (s: number) => {
+      await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(0);
+      await movie.evaluate((v: HTMLVideoElement, t) => {
+        v.pause();
+        v.currentTime = t;
+      }, s);
+      await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(s, 1);
+    };
+    await expect(get('row-9')).toBeVisible();
+    await seek(1);
+    await movie.evaluate((v: HTMLVideoElement) => v.play());
+    await page.locator('.source-review textarea').fill('Trim the opening to here');
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+    await get('save').click();
+    await expect(page.locator('.sr-notes')).toContainText('Trim the opening');
+    await page.reload();
+    await expect(page.locator('.sr-notes')).toContainText('Trim the opening');
+    await page.getByRole('button', { name: 'Remove edit', exact: true }).click();
+    for (let i = 0; i < 10; i++) {
+      await expect(get('row-' + i)).toHaveAttribute('aria-current', 'true');
+      await seek(1);
+      await get('cut').click();
+      await expect(page.locator('.sr-jump')).toHaveCount(1);
+      await get('submit').click();
+    }
+    await expect(get('again')).toBeVisible({ timeout: 60000 });
+    await expect(page.locator('.sr-clip.done')).toHaveCount(10);
+    await get('compare').selectOption('0');
+    await seek(1);
+    await expect
+      .poll(() =>
+        page
+          .locator('.sr-screen video')
+          .first()
+          .evaluate((v: HTMLVideoElement) => v.currentTime),
+      )
+      .toBeCloseTo(2, 1);
+    await get('again').click();
+    await expect(get('cut')).toBeVisible();
+    await seek(1);
+    await get('cut').click();
+    await expect(page.locator('.sr-jump')).toHaveCount(1);
+    await get('submit').click();
+    for (let i = 1; i < 10; i++) {
+      await expect(get('row-' + i)).toHaveAttribute('aria-current', 'true');
+      await get('submit').click();
+    }
+    await expect(get('home')).toBeVisible({ timeout: 30000 });
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(2, 1);
+    await get('row-6').click();
+    await get('revise').click();
+    await expect(page.locator('.sr-clip.done')).toHaveCount(9);
+    await seek(0.5);
+    await page.keyboard.press('i');
+    await seek(1.5);
+    await page.keyboard.press('o');
+    await get('op-speed').click();
+    await get('save').click();
+    await expect(page.locator('.sr-jump')).toContainText('1.5×');
+    await get('submit').click();
+    await expect(get('home')).toBeVisible({ timeout: 30000 });
+    await get('row-6').click();
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(2.67, 1);
+    await get('revise').click();
+    await seek(1);
+    await app.evaluate(({ dialog }, f) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [f] })) as typeof dialog.showOpenDialog;
+    }, files[4]);
+    await page.locator('.source-review textarea').fill('Insert a new clip here');
+    await page.getByRole('button', { name: /Choose insert/ }).click();
+    await get('save').click();
+    await expect(page.locator('.sr-jump')).toContainText('Vlog-5.mp4');
+    await get('submit').click();
+    await expect(get('home')).toBeVisible({ timeout: 30000 });
+    await get('row-6').click();
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(6.67, 1);
+    await get('compare').selectOption('0');
+    await seek(2);
+    await expect(page.locator('.sr-screen')).toContainText('no matching frame');
+    await get('home').click();
+    await expect(page.getByTestId('composer-files').locator('.file')).toHaveCount(10);
+    for (const f of files) expect(fs.existsSync(f)).toBe(true);
+  } finally {
+    await closeApp(app);
+  }
+});
