@@ -330,6 +330,8 @@ class Reviews:
                     row.update(state="done", error=None)
                 elif action == "submit":
                     need(notes or still or row.get("turns"), "Add at least one edit")
+                    if still:
+                        current(row)["duration"] = number(b.get("duration", duration), .1, 60)
                     row.update(state="queued", queued=time.time_ns(), error=None, resumed=False)
                 else:
                     need(False, "Unknown review action")

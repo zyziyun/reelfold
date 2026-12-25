@@ -238,18 +238,21 @@ export function ArchiveBatches({
 }
 
 export function PhotoPlayer({
+  text,
+  setText,
   item,
   turns,
   disabled,
   act,
 }: {
+  text: string;
+  setText: (value: string) => void;
   item: ReviewVersion;
   turns: number;
   disabled: boolean;
   act: (v: Record<string, unknown>) => Promise<boolean>;
 }) {
   const [replay, setReplay] = useState(0);
-  const [text, setText] = useState(String(item.duration));
   const duration = Number(text);
   const valid = duration >= 0.1 && duration <= 60;
   const ratio = (item.width ?? 1) / (item.height ?? 1);
@@ -287,13 +290,6 @@ export function PhotoPlayer({
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') e.currentTarget.blur();
-            }}
-            onBlur={() => {
-              if (!valid) setText(String(item.duration));
-              else if (duration !== item.duration)
-                void act({ action: 'configure', duration }).then((ok) => {
-                  if (!ok) setText(String(item.duration));
-                });
             }}
           />
         </label>

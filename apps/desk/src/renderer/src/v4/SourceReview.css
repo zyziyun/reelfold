@@ -451,7 +451,7 @@
 }
 .sr-shelf .sr-choices { margin: 0; }
 .sr-shelf .sr-choices button { flex: 1; padding-inline: 1px; white-space: nowrap; }
-.sr-tiles { display: grid; grid-template-columns: repeat(auto-fill,minmax(62px,1fr)); gap: 5px; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
+.sr-tiles { display: grid; grid-template-columns: repeat(auto-fill,minmax(68px,1fr)); grid-auto-rows: 61px; gap: 5px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
 .sr-tiles button { position: relative; border: none; background: var(--surface-3); padding: 0; cursor: grab; min-width: 0; border-radius: 6px; overflow: hidden; }
 .sr-tiles button:disabled { cursor: default; }
 .sr-tiles button:enabled:hover { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -504,5 +504,4 @@
 }
 
 .sr-notes article[data-op=insert] .sr-jump { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sr-tiles { grid-template-columns: repeat(auto-fill,minmax(68px,1fr)); }
-.sr-tiles button { aspect-ratio: 4/3; }
+.sr-tiles button, .sr-tiles .sr-thumb { width: 100%; height: 100%; aspect-ratio: auto; }

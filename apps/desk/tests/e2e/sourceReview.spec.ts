@@ -234,6 +234,13 @@ test('mix photos and clips, attach assets to a note, rotate, exclude and archive
     await choose([clip, pic, extra]);
     await get('choose').click();
     await expect(get('asset')).toHaveCount(3);
+    await expect
+      .poll(() =>
+        get('asset')
+          .first()
+          .evaluate((el) => el.clientHeight),
+      )
+      .toBeGreaterThan(45);
     await get('shelf').click();
     await expect(get('asset')).toHaveCount(0);
     await get('shelf').click();
@@ -254,9 +261,10 @@ test('mix photos and clips, attach assets to a note, rotate, exclude and archive
     await expect(get('orientation')).toHaveText('Portrait');
     await get('submit').click();
     await expect(get('photo-length')).toHaveValue('3');
-    await get('photo-length').fill('1.5');
-    await get('photo-length').press('Enter');
     await get('photo-motion').selectOption('pulse');
+    await get('photo-length').fill('0');
+    await expect(get('submit')).toBeDisabled();
+    await get('photo-length').fill('1.5');
     await get('submit').click();
     await expect(get('row-2')).toHaveAttribute('aria-current', 'true');
     await get('reject').click();

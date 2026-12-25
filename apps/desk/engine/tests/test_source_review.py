@@ -165,8 +165,10 @@ class ReviewTests(unittest.TestCase):
             self.act("restore", 2, version=0)
         self.act("recut", 2)
         self.assertEqual(self.batch["rows"][2]["turns"], 1)
-        self.act("configure", 2, duration=2, motion="still", turns=0)
-        self.act("submit", 2)
+        self.act("configure", 2, motion="still", turns=0)
+        with self.assertRaises(BadRequest):
+            self.act("submit", 2, duration=-2)
+        self.act("submit", 2, duration=2)
         self.wait()
         self.assertAlmostEqual(self.batch["rows"][2]["versions"][-1]["duration"], 2, delta=.04)
         self.act("restore", 2, version=1)

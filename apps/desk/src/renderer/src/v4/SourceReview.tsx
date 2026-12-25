@@ -450,8 +450,10 @@ export function SourceReview() {
                     <div>
                       <b title={r.versions[0].path}>{name(r.versions[0].path)}</b>
                       <small>
-                        {latest(r).duration < 1 ? clock(latest(r).duration) : fmtClock(latest(r).duration)} ·{' '}
-                        {t(`sr.${r.state}`)}
+                        {latest(r).duration < 1 || latest(r).poster
+                          ? clock(latest(r).duration)
+                          : fmtClock(latest(r).duration)}{' '}
+                        · {t(`sr.${r.state}`)}
                         {auto && r.state === 'open' && latest(r).scan?.state === 'checking' && ' · …'}
                         {auto &&
                           r.state === 'open' &&
@@ -504,8 +506,11 @@ function ReviewDesk({ rows, auto, resume, autoplay, setResume, row, rate, setRat
   const [error, setError] = useState('');
   const [capture, recording] = useState(false);
   const spoken = useRef(false);
+  const photoKey = 'photo-duration-' + row.id;
+  const [photoLength, setPhotoLength] = useState(() => sessionStorage.getItem(photoKey) ?? String(version.duration));
   const still = version.kind === 'photo';
   const editing = available(row) && !still;
+  const validLength = !still || (Number(photoLength) >= 0.1 && Number(photoLength) <= 60);
   const turns = row.turns ?? 0;
   const [natural, setNatural] = useState([version.width ?? 0, version.height ?? 0]);
   const [w, h] = turns % 2 ? [natural[1], natural[0]] : natural;
@@ -932,7 +937,17 @@ function ReviewDesk({ rows, auto, resume, autoplay, setResume, row, rate, setRat
           </button>
         </div>
         {still ? (
-          <PhotoPlayer item={version} turns={turns} disabled={locked || !available(row)} act={act} />
+          <PhotoPlayer
+            item={version}
+            turns={turns}
+            disabled={locked || !available(row)}
+            act={act}
+            text={photoLength}
+            setText={(v) => {
+              setPhotoLength(v);
+              sessionStorage.setItem(photoKey, v);
+            }}
+          />
         ) : (
           <>
             <div className="sr-screen" data-portrait={portrait}>
@@ -1708,14 +1723,20 @@ function ReviewDesk({ rows, auto, resume, autoplay, setResume, row, rate, setRat
         )}
         {available(row) ? (
           <>
+            {!validLength && <small role="alert">0.1 – 60 s</small>}
             {pending && <small>{t('sr.draft')}</small>}
             <button
               className={'btn ' + (render ? 'primary' : '')}
               data-testid="sr-submit"
-              disabled={locked || pending}
+              disabled={locked || pending || !validLength}
               onClick={() => {
                 pause();
-                void act({ action: render ? 'submit' : 'keep' });
+                void act({
+                  action: render ? 'submit' : 'keep',
+                  ...(still ? { duration: Number(photoLength) } : {}),
+                }).then((ok) => {
+                  if (ok && still) sessionStorage.removeItem(photoKey);
+                });
               }}
             >
               {t(still ? 'sr.makePhoto' : render ? 'sr.submit' : 'sr.keep')}
