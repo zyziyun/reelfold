@@ -108,6 +108,14 @@ for (const [url, { f, html }] of pages) {
 
   // Hero actions should still reach the localized demo with scripts disabled.
   if (/^\/(?:zh\/|fr\/|es\/)?$/.test(url)) {
+    const scenes = [...body.matchAll(/<a\b[^>]*\sdata-path="([^"]+)"[^>]*>/g)];
+    if (scenes.length !== 4 || scenes[0][1] !== '/media/tour-review') err(f, 'missing footage review or existing tour scenes');
+    for (const [tag, base] of scenes) {
+      const file = resolve(base + '.mp4');
+      if (!file || !resolve(base + '.jpg') || attr(tag, 'href') !== base + '.mp4') err(f, 'missing tour media for ' + base);
+      else if (statSync(file).size > 25 * 1024 * 1024) err(f, 'tour scene exceeds static asset limit');
+      if (!body.includes('id="' + attr(tag, 'aria-controls') + '"')) err(f, 'tour scene needs a chapter list');
+    }
     const triggers = [...body.matchAll(/<a\b[^>]*\sdata-demo\b[^>]*>/g)];
     if (triggers.length < 2 || triggers.some(([tag]) => attr(tag, 'href') !== `${url}demo/`)) {
       err(f, 'hero recording and demo action must link to the localized watch page');
