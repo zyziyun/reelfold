@@ -14,10 +14,35 @@ interface State {
   updating: string[];
 }
 
+// The quick auth check skips local servers and reports agents as installed. Their
+// model-list response already contains the result of a real, prompt-free connection.
+let rawStatus: AuthStatusMsg | null = null;
+function resolvedStatus(status: AuthStatusMsg | null, models: ModelsMsg | null): AuthStatusMsg | null {
+  if (!status || !models) return status;
+  const providers = status.providers.map((row): AuthRow => {
+    const catalog = models.providers.find(m => m.provider === row.provider);
+    if (catalog?.source === 'server' && row.kind === 'local' && catalog.models.length) {
+      return { ...row, state: 'ready', ready: true, models: catalog.models.map(m => m.id) };
+    }
+    if (row.state === 'installed' && catalog?.source === 'agent') {
+      return { ...row, state: 'logged-in', ready: true, verified: true, models: catalog.models.map(m => m.id) };
+    }
+    if (row.state === 'installed' && catalog?.problem?.code.startsWith('agent-')) {
+      const issue = catalog.problem.params?.issue;
+      return { ...row, ready: false, state: issue === 'sign-in' ? 'not-logged-in' : 'error',
+        issue: issue === 'sign-in' || issue === 'region' || issue === 'timeout' || issue === 'update' ? issue : 'error' };
+    }
+    return row;
+  });
+  return { ...status, providers };
+}
+
 let state: State = { routes: null, status: null, checking: false, models: null, updating: [] };
 const subs = new Set<() => void>();
 function set(patch: Partial<State>) {
+  if (patch.status !== undefined) rawStatus = patch.status;
   state = { ...state, ...patch };
+  if (patch.status !== undefined || patch.models !== undefined) state.status = resolvedStatus(rawStatus, state.models);
   subs.forEach((f) => f());
 }
 const subscribe = (f: () => void) => {
@@ -189,6 +214,7 @@ export async function routesNow(): Promise<AiRoutesMsg | null> {
 
 /** test hook */
 export function _resetAiStore() {
+  rawStatus = null;
   checked.clear();
   pending.clear();
   state = { routes: null, status: null, checking: false, models: null, updating: [] };

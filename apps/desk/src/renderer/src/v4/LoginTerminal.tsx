@@ -8,7 +8,7 @@ import '@xterm/xterm/css/xterm.css';
 import { providerName, type ProviderId } from '../../../shared/aiRoutes';
 import { AlertTriangle, Check, ChevronDown, ChevronRight, Sparkles, TerminalSquare } from 'lucide-react';
 import { t } from '../i18n';
-import { refreshAccounts } from '../lib/ai';
+import { refreshAccounts, rowOf, useAi } from '../lib/ai';
 import { dark } from '../theme/radix';
 
 export interface LoginReq {
@@ -81,9 +81,13 @@ export function LoginTerminal({ req, onClose }: { req: LoginReq; onClose: () => 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const { status, models } = useAi();
+  const account = rowOf(status, req.provider);
+  const issue = models?.providers.find(p => p.provider === req.provider)?.problem;
   const name = providerName(req.provider);
   const running = id && exit === undefined;
-  const failed = exit !== undefined && exit !== 0 && exit !== null;
+  const failed = (exit !== undefined && exit !== 0 && exit !== null) ||
+    (checked && req.action === 'login' && (!account?.ready || issue?.code.startsWith('agent-')));
   const interactive = req.provider === 'gemini-cli';
   const login = req.action === 'login';
   const send = () => {
