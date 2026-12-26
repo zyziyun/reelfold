@@ -28,15 +28,15 @@ Code: `lib/vstudio/intake/` (inventory, docs, rules, plan, estimate, apply, cli)
 ## 2. Inventory (`analyze`)
 
 Folders are walked recursively (hidden files, VCS / dependency / `state` / `exports` folders and symlinks
-skipped; 2000 files, depth 8). Inputs are read-only: nothing is written next to them (ASR samples are decoded to a
+skipped, depth 8). Inputs are read-only: nothing is written next to them (ASR samples are decoded to a
 temp folder; the cache lives under `$VSTUDIO_CACHE/intake/`, keyed by a content hash + the analyzer version, so a
 second analyze / plan / revise is instant).
 
 | kind | facts |
 |---|---|
-| video | duration, size, orientation, fps, HDR, audio; speech from a short ASR sample (one 20 s window, three for files over 75 s; `--asr full` = whole track, transcript cached); on 6 frames: faces per frame (`vstudio.face`), talking head, multi-person, screen share (low saturation + flat UI), burned-in captions (bright text with a dark outline concentrated in the lower / middle band, absent elsewhere); filename hints (zoom / meet / recording / 录屏 / final / 成片 / 课 / 培训). The first 40 videos get the heavy checks, the rest probe facts only |
+| video | duration, size, orientation, fps, HDR, audio; speech from a short ASR sample (one 20 s window, three for files over 75 s; `--asr full` = whole track, transcript cached); on 6 frames: faces per frame (`vstudio.face`), talking head, multi-person, screen share (low saturation + flat UI), burned-in captions (bright text with a dark outline concentrated in the lower / middle band, absent elsewhere); filename hints (zoom / meet / recording / 录屏 / final / 成片 / 课 / 培训) |
 | audio | duration, speech vs music |
-| image | size, orientation, EXIF capture time, coarse GPS (1 decimal, about 10 km), faces on up to 12 images; a folder of photos / clips becomes one group (count, time span, faces share) |
+| image | size, orientation, EXIF capture time, coarse GPS (1 decimal, about 10 km), face detection; a folder of photos / clips becomes one group (count, time span, faces share) |
 | text | pdf (pypdf or PyMuPDF), docx (python-docx), pptx (python-pptx), md / txt / srt / vtt / ass / json: title, up to 12 headings, a 300-char excerpt, language, shape (`script` 剧本 with scenes + dialogue, `slides`, `outline`, `notes`, `article`, `subtitles`), episode count, URLs found (listed, never fetched). A missing extractor is a note, not an error |
 
 Every material also gets a **role** (what the rule planner keys on): `call`, `lecture`, `screen-recording`,
