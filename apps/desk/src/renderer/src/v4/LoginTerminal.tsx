@@ -8,7 +8,7 @@ import '@xterm/xterm/css/xterm.css';
 import { providerName, type ProviderId } from '../../../shared/aiRoutes';
 import { AlertTriangle, Check, ChevronDown, ChevronRight, Sparkles, TerminalSquare } from 'lucide-react';
 import { t } from '../i18n';
-import { refreshStatus } from '../lib/ai';
+import { refreshAccounts } from '../lib/ai';
 import { dark } from '../theme/radix';
 
 export interface LoginReq {
@@ -26,7 +26,7 @@ export function LoginTerminal({ req, onClose }: { req: LoginReq; onClose: () => 
   const [checked, setChecked] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [code, setCode] = useState('');
-  const [details, setDetails] = useState(false);
+  const [details, setDetails] = useState(req.provider === 'gemini-cli');
 
   useEffect(() => {
     if (!box.current) return;
@@ -44,8 +44,8 @@ export function LoginTerminal({ req, onClose }: { req: LoginReq; onClose: () => 
     let earlyExit: { id: string; code: number | null } | null = null;
     const onExit = (x: { id: string; code: number | null }) => {
       setExit(x.code);
-      // the login changed (or not): check this provider again, with the real round-trip
-      void refreshStatus({ refresh: true, providers: [req.provider] }).finally(() => alive && setChecked(true));
+      // Discard the old account’s models, even if an earlier read is still pending.
+      void refreshAccounts([req.provider], true).finally(() => alive && setChecked(true));
     };
     const offExit = window.desk.on('term:exit', (m) => {
       const x = m as { id: string; code: number | null };
@@ -84,6 +84,7 @@ export function LoginTerminal({ req, onClose }: { req: LoginReq; onClose: () => 
   const name = providerName(req.provider);
   const running = id && exit === undefined;
   const failed = exit !== undefined && exit !== 0 && exit !== null;
+  const interactive = req.provider === 'gemini-cli';
   const login = req.action === 'login';
   const send = () => {
     if (!id || !code.trim()) return;
@@ -95,12 +96,12 @@ export function LoginTerminal({ req, onClose }: { req: LoginReq; onClose: () => 
       <div className="sheet col s2-signin" role="dialog" aria-label={login ? t('s2.si.title', { name }) : t('s2.si.titleOut', { name })} data-testid="login-terminal">
         <span className={`s2-pico ${req.provider}`}>{req.provider === 'codex' ? <TerminalSquare className="ico" /> : <Sparkles className="ico" />}</span>
         <h2>{login ? t('s2.si.title', { name }) : t('s2.si.titleOut', { name })}</h2>
-        {login && <p className="muted">{t('s2.si.body')}</p>}
+        {login && <p className="muted">{t(interactive ? 'mdl.google' : 's2.si.body')}</p>}
         <div className={`s2-wait ${exit !== undefined ? (failed ? 'bad' : 'ok') : ''}`} data-testid={exit !== undefined ? 'term-exit' : 'term-wait'}>
           {exit === undefined ? (
             <>
               <i className="s2-spin" />
-              {!id ? t('s2.si.starting') : login ? t('s2.si.wait') : t('s2.si.waitOut')}
+              {!id ? t('s2.si.starting') : interactive ? 'Gemini CLI' : login ? t('s2.si.wait') : t('s2.si.waitOut')}
             </>
           ) : failed ? (
             <>
@@ -114,7 +115,7 @@ export function LoginTerminal({ req, onClose }: { req: LoginReq; onClose: () => 
             </>
           )}
         </div>
-        {login && running && (
+        {login && !interactive && running && (
           <label className="col" style={{ gap: 8 }}>
             <span className="muted">{t('s2.si.code')}</span>
             <span className="row" style={{ gap: 8 }}>

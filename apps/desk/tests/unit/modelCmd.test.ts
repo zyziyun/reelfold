@@ -39,3 +39,29 @@ describe('soonOrListed', () => {
     }
   });
 });
+
+it('a login invalidates a slow previous read and never restores it after failure', async () => {
+  vi.resetModules();
+  const api = await import('../../src/renderer/src/lib/ai');
+  const results: ((value: unknown) => void)[] = [];
+  const models = () => new Promise(resolve => results.push(resolve));
+  vi.stubGlobal('window', { desk: { ai: { models } } });
+  try {
+    const read = () => api.loadModels({ providers: ['codex'], invalidate: true, refresh: true });
+    const answer = (id: string) => ({ providers: [{ provider: 'codex', models: [{ id, label: id }] }] });
+    const slow = read();
+    const fresh = read();
+    results[1](answer('new'));
+    await fresh;
+    results[0](answer('old'));
+    await slow;
+    expect(api.catalogOf('codex')[0].id).toBe('new');
+    const failed = read();
+    expect(api.catalogOf('codex')).toEqual([]);
+    results[2]({ providers: [], error: 'timeout' });
+    await failed;
+    expect(api.catalogOf('codex')).toEqual([]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

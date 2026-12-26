@@ -3,6 +3,8 @@ import { ArrowLeftRight } from 'lucide-react';
 import {
   STAGES,
   availableProviders,
+  agentIssue,
+  issuePill,
   changePrimary,
   effective,
   offerable,
@@ -27,7 +29,7 @@ const recognizers = { mlx: 'MLX Whisper', faster: 'faster-whisper' } satisfies R
 
 export function AiStages({ routes }: { routes: AiRoutes }) {
   const ui = useUi();
-  const { status } = useAi();
+  const { status, models: catalogs } = useAi();
   const [saving, setSaving] = useState(false);
   async function save(next: AiRoutes) {
     setSaving(true);
@@ -59,10 +61,11 @@ export function AiStages({ routes }: { routes: AiRoutes }) {
     );
     const option = (p: ProviderId) => {
       const row = rowOf(status, p);
+      const issue = agentIssue(row, catalogs?.providers.find(x => x.provider === p)?.problem);
       return (
         <option key={p} value={p}>
           {name(p)}
-          {row && !row.ready ? ' · ' + tk(pill(row).key) : ''}
+          {issue ? ' · ' + tk(issuePill(issue).key) : row && !row.ready ? ' · ' + tk(pill(row).key) : ''}
         </option>
       );
     };
@@ -89,7 +92,7 @@ export function AiStages({ routes }: { routes: AiRoutes }) {
                 {t('mdl.label')} · {routes.models?.[primary] ?? t('aiacc.followDefault')}
               </option>
               {current.model && !models.some((m) => m.id === current.model) && (
-                <option value={current.model}>{current.model}</option>
+                <option value={current.model}>{t('mdl.unlisted', { model: current.model })}</option>
               )}
               {models.map((m) => (
                 <option key={m.id} value={m.id!}>

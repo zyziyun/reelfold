@@ -1,7 +1,7 @@
 // Shared AI accounts state for the renderer: the routes (which provider each task uses) and the last provider
 // status, kept in one small store so the settings page, the 让 AI 改 chip and the composer chip agree.
 import { useEffect, useSyncExternalStore } from 'react';
-import { changePrimary, effective, type AiRoutes, type AiTask, type AuthRow, type AuthStatusMsg, type ProviderId, type Region, type RouteChoice } from '../../../shared/aiRoutes';
+import { availableProviders, changePrimary, effective, type AiRoutes, type AiTask, type AuthRow, type AuthStatusMsg, type ProviderId, type Region, type RouteChoice } from '../../../shared/aiRoutes';
 import type { AiRoutesMsg } from '../../../shared/deskApi';
 import { modelsOf, withModel, withProviderModel, type ModelInfo, type ModelsMsg } from '../../../shared/aiModels';
 
@@ -11,9 +11,10 @@ interface State {
   checking: boolean;
   /** the models each provider can use (vstudio.llm models) */
   models: ModelsMsg | null;
+  updating: string[];
 }
 
-let state: State = { routes: null, status: null, checking: false, models: null };
+let state: State = { routes: null, status: null, checking: false, models: null, updating: [] };
 const subs = new Set<() => void>();
 function set(patch: Partial<State>) {
   state = { ...state, ...patch };
@@ -73,22 +74,61 @@ export async function switchProvider(task: AiTask | 'default', provider: Provide
   await saveRoutes(next);
 }
 
-let modelsLoading: Promise<ModelsMsg | null> | null = null;
-/** The models each provider can use (main caches them; refresh after a sign-in). */
-export function loadModels(opts: { refresh?: boolean } = {}): Promise<ModelsMsg | null> {
-  if (!window.desk?.ai?.models) return Promise.resolve(null);
-  if (state.models && !opts.refresh) return Promise.resolve(state.models);
-  modelsLoading ??= window.desk.ai
-    .models(opts)
-    .then((m) => (set({ models: m }), m))
-    .catch(() => null)
-    .finally(() => {
-      modelsLoading = null;
+const pending = new Map<string, Promise<void>>();
+const checked = new Map<string, number>();
+const subscriptions = ['codex', 'claude-code', 'gemini-cli', 'antigravity'];
+
+/** Give each login its own request. Slow agents must not hold up the primary model picker.
+ * A new login can supersede an in-flight read. Only the latest request for each provider may publish. */
+export async function loadModels(opts: { refresh?: boolean; providers?: string[]; invalidate?: boolean } = {}) {
+  if (!window.desk?.ai?.models) return null;
+  const ids = availableProviders().filter(p => !opts.providers || opts.providers.includes(p));
+  const waits = new Set<Promise<void>>();
+  const needed = ids.filter(p => {
+    const active = pending.get(p);
+    if (active && !opts.invalidate) {
+      waits.add(active);
+      return false;
+    }
+    return opts.refresh || Date.now() - (checked.get(p) ?? 0) > 60_000;
+  });
+  const groups = [
+    ...needed.filter(p => subscriptions.includes(p)).map(p => [p]),
+    needed.filter(p => !subscriptions.includes(p)),
+  ];
+  for (const providers of groups) {
+    if (!providers.length) continue;
+    const job = window.desk.ai.models({ refresh: true, providers }).catch(() => null).then(result => {
+      const current = providers.filter(p => pending.get(p) === job);
+      if (!current.length) return;
+      const rows = (state.models?.providers ?? []).filter(r => !current.some(p => p === r.provider));
+      for (const p of current) {
+        pending.delete(p);
+        checked.set(p, Date.now());
+        rows.push(result?.providers.find(r => r.provider === p) ?? { provider: p, source: 'unavailable', models: [] });
+      }
+      set({ models: { providers: rows, at: Date.now(), error: result?.error }, updating: [...pending.keys()] });
     });
-  return modelsLoading;
+    for (const p of providers) pending.set(p, job);
+    waits.add(job);
+  }
+  if (needed.length) {
+    const models = opts.invalidate && state.models
+      ? { ...state.models, providers: state.models.providers.filter(r => !needed.some(p => p === r.provider)) }
+      : state.models;
+    set({ updating: [...pending.keys()], models });
+  }
+  await Promise.all(waits);
+  return state.models;
 }
 
-/** The models a provider offers (the Claude list until the engine has answered). */
+export function refreshAccounts(providers?: string[], invalidate = false) {
+  return Promise.all([
+    refreshStatus({ refresh: true, probe: false, providers }),
+    loadModels({ refresh: true, providers, invalidate }),
+  ]);
+}
+
 export function catalogOf(p: string): ModelInfo[] {
   return modelsOf(state.models, p);
 }
@@ -149,5 +189,7 @@ export async function routesNow(): Promise<AiRoutesMsg | null> {
 
 /** test hook */
 export function _resetAiStore() {
-  state = { routes: null, status: null, checking: false, models: null };
+  checked.clear();
+  pending.clear();
+  state = { routes: null, status: null, checking: false, models: null, updating: [] };
 }

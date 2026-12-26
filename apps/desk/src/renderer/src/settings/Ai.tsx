@@ -11,7 +11,7 @@ import type { AiTestMsg, SecretsStatusMsg } from '../../../shared/deskApi';
 import { AiStages } from './AiStages';
 import { AI_TASK_IDS, changePrimary, sameChoice } from '../../../shared/aiRoutes';
 import { fmtAgo, getLang, has, t, tk } from '../i18n';
-import { catalogOf, loadModels, pickModel, refreshStatus, rowOf, saveRoutes, setProviderModel, setRegion, switchProvider, useAi } from '../lib/ai';
+import { catalogOf, loadModels, pickModel, refreshAccounts, rowOf, saveRoutes, setProviderModel, setRegion, switchProvider, useAi } from '../lib/ai';
 import { modelItems } from '../v4/AiChip';
 import { missingRow, RouteRow, RoutesEditor } from '../v4/AIAccounts';
 import { LoginTerminal, type LoginReq } from '../v4/LoginTerminal';
@@ -53,7 +53,7 @@ function StatePill({ row, working, issue }: { row: AuthRow | undefined; working?
 
 export function AiSection({ sub }: SettingsCtx) {
   const ui = useUi();
-  const { status, checking, routes, models } = useAi();
+  const { status, checking, routes, models, updating } = useAi();
   const [login, setLogin] = useState<LoginReq | null>(null);
   const [keys, setKeys] = useState<SecretsStatusMsg | null>(null);
   const [sheet, setSheet] = useState<'order' | 'keys' | 'local' | null>(null);
@@ -62,11 +62,21 @@ export function AiSection({ sub }: SettingsCtx) {
   const focus = sub && sub !== 'jobs' && sub !== 'more' ? sub : undefined;
   const more = sub === 'more';
   useEffect(() => {
-    void refreshStatus({ refresh: true });
-    void loadModels({ refresh: true });
+    void refreshAccounts();
+    const onFocus = () => { if (!document.hidden) void refreshAccounts(); };
+    window.addEventListener('focus', onFocus);
+    const timer = window.setInterval(() => {
+      if (!document.hidden && document.hasFocus() && !document.querySelector('.s2-model select:focus')) {
+        void loadModels({ refresh: true, providers: ['codex', 'claude-code', 'gemini-cli', 'antigravity'] });
+      }
+    }, 60_000);
     void window.desk.secrets.status().then(setKeys);
     const p = takePendingSignIn();
     if (p) setLogin({ provider: p, action: 'login' });
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.clearInterval(timer);
+    };
   }, []);
   useEffect(() => {
     // "Set up more…": the other accounts and the agents she can install, in view
@@ -122,7 +132,8 @@ export function AiSection({ sub }: SettingsCtx) {
     const cur = routes.routes.models?.[p] ?? (primary ? routes.routes.default.model : null) ?? null;
     const items = modelItems(p, cur);
     const mrow = models?.providers.find((x) => x.provider === p);
-    if (items.length <= 1 && !catalogOf(p).length) return null;
+    if (!cur && !catalogOf(p).length && !primary && !CLI.includes(p) && !['gemini-cli', 'antigravity'].includes(p)) return null;
+    const unknown = cur && mrow && !catalogOf(p).some(m => m.id === cur);
     return (
       <label className="s2-model row" style={{ gap: 8 }} title={mrow?.source === 'cli' ? t('mdl.fromCli', { provider: providerName(p) }) : undefined}>
         <span className="s2-rhint">{t('mdl.label')}</span>
@@ -139,7 +150,7 @@ export function AiSection({ sub }: SettingsCtx) {
           aria-label={`${providerName(p)} · ${t('mdl.label')}`}
           data-testid={`model-select-${p}`}
         >
-          {cur && !items.some((m) => m.id === cur) && <option value={cur}>{cur}</option>}
+          {cur && !items.some((m) => m.id === cur) && <option value={cur}>{unknown ? t('mdl.unlisted', { model: cur }) : cur}</option>}
           {items.map((m) => (
             <option key={m.id ?? ''} value={m.id ?? ''}>
               {m.id === null && mrow?.problem && !mrow.problem.code.startsWith('agent-')
@@ -150,6 +161,7 @@ export function AiSection({ sub }: SettingsCtx) {
             </option>
           ))}
         </select>
+        {!cur && mrow?.source === 'unavailable' && !updating.includes(p) && <span className="s2-rhint">{t('mdl.empty')}</span>}
       </label>
     );
   };
@@ -178,7 +190,7 @@ export function AiSection({ sub }: SettingsCtx) {
   );
   const SignIn = ({ p, primary }: { p: ProviderId; primary?: boolean }) => {
     const r = row(p);
-    if (PROVIDERS[p].kind !== 'subscription-cli' || r?.ready || r?.can_login === false || r?.state === 'not-installed' || !r) return null;
+    if (PROVIDERS[p].kind !== 'subscription-cli' || (r?.ready && agentIssue(r, problemOf(p)) !== 'sign-in') || r?.can_login === false || r?.state === 'not-installed' || !r) return null;
     return (
       <button className={`btn ${primary ? 'primary' : ''}`} onClick={() => setLogin({ provider: p, action: 'login' })} data-testid={`login-${p}`}>
         {r.state === 'expired' ? t('s2.ai.signInAgain') : t('s2.ai.signIn')}
@@ -216,6 +228,7 @@ export function AiSection({ sub }: SettingsCtx) {
         </div>
       )}
       <LiteAiNote />
+      {CAPS.cliLogins && <div className="s2-rhint" style={{ marginBottom: 12 }}>{t('mdl.subscription')}</div>}
       {restart.what === 'key' && <RestartBar text={t('s2.ai.keyRestart')} onRestart={() => window.desk.restartEngine().then(() => markRestart(null))} />}
       <div className="s2-card s2-current" data-testid={cur ? `provider-${cur}` : 'provider-none'} data-provider-card={cur ?? 'none'}>
         <div className="s2-curtop">
@@ -223,7 +236,7 @@ export function AiSection({ sub }: SettingsCtx) {
           <div className="s2-rtext">
             <div className="row" style={{ gap: 10 }}>
               <b className="s2-curname">{cur ? providerName(cur) : t('aiacc.none')}</b>
-              {cur && <StatePill row={curRow} working />}
+              {cur && <StatePill row={curRow} working issue={agentIssue(curRow, problemOf(cur))} />}
             </div>
             <span className="s2-rhint" data-testid="provider-account">
               {cur ? tk(PROVIDERS[cur].kind === 'subscription-cli' ? `aiacc.desc.${cur}` : PROVIDERS[cur].kind === 'api' ? 'aiacc.desc.api' : 'aiacc.desc.local') : t('s2.st.aiNoneBody')}
@@ -255,6 +268,9 @@ export function AiSection({ sub }: SettingsCtx) {
         {cur && (
           <div className="s2-curmodel" data-testid="ai-current-model">
             <ModelSelect p={cur} primary />
+            <button type="button" className="s2-link" disabled={updating.includes(cur)} data-testid="model-refresh" onClick={() => void refreshAccounts([cur])}>
+              {t(updating.includes(cur) ? 's2.ai.checking' : 'mdl.refresh')}
+            </button>
             <span className="s2-rhint">{t('mdl.hint', { provider: providerName(cur) })}</span>
           </div>
         )}
@@ -294,8 +310,8 @@ export function AiSection({ sub }: SettingsCtx) {
         title={t('s2.ai.others')}
         testId="ai-others"
         action={
-          <button className="s2-link" onClick={() => void refreshStatus({ refresh: true })} disabled={checking} data-testid="ai-refresh">
-            {checking ? t('s2.ai.checking') : t('s2.ai.check')}
+          <button className="s2-link" onClick={() => void refreshAccounts()} disabled={checking || !!updating.length} data-testid="ai-refresh">
+            {checking || updating.length ? t('s2.ai.checking') : t('s2.ai.check')}
           </button>
         }
       >
@@ -398,11 +414,11 @@ export function AiSection({ sub }: SettingsCtx) {
                 region={routes?.routes.regions?.[p] ?? 'cn'}
                 onRegion={(r) =>
                   void setRegion(p, r)
-                    .then(() => refreshStatus({ refresh: true, probe: false, providers: [p] }))
+                    .then(() => refreshAccounts([p], true))
                     .then(() => ui.toast(t('agents.region.saved', { name: providerName(p), region: t(r === 'cn' ? 'agents.region.cn' : 'agents.region.intl') })))
                     .catch((err) => ui.toast(clean(err), { error: true }))
                 }
-                onKeys={(k) => (setKeys(k), markRestart('key'), void refreshStatus({ refresh: true, probe: false, providers: [p] }))}
+                onKeys={(k) => (setKeys(k), markRestart('key'), void refreshAccounts([p], true))}
               />
             ))}
           </div>
@@ -604,7 +620,7 @@ function AgentsGroup({
                     </>
                   )}
                   {(issue === 'timeout' || issue === 'error') && (
-                    <button className="btn" onClick={() => void refreshStatus({ refresh: true, providers: [p] })} data-testid={`recheck-${p}`}>
+                    <button className="btn" onClick={() => void refreshAccounts([p])} data-testid={`recheck-${p}`}>
                       {t('agents.act.retry')}
                     </button>
                   )}

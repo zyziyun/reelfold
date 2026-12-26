@@ -269,3 +269,23 @@ test('choose primary and backup per stage, swap, inherit, reload and unify', asy
   await page.getByTestId('ai-vision').selectOption('edit');
   await expect.poll(() => file().vision).toBe('edit');
 });
+
+test('model refresh follows the current login and preserves a saved, unlisted model', async () => {
+  const versions = (id: string) => fs.writeFileSync(path.join(mock, 'models.json'), JSON.stringify({
+    providers: [
+      { provider: 'codex', source: 'cli', models: [{ id, label: id }] },
+      { provider: 'claude-code', source: 'cli', models: [{ id: 'opus', label: 'Opus 5.6' }] },
+    ],
+  }));
+  versions('gpt-6.3-astra');
+  await page.getByTestId('ai-refresh').click();
+  const select = page.getByTestId('model-select-codex');
+  await expect(page.getByTestId('model-select-claude-code')).toContainText('Opus 5.6');
+  await select.selectOption('gpt-6.3-astra');
+  await expect(select).toHaveValue('gpt-6.3-astra');
+  versions('gpt-next');
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(select).toContainText('gpt-next');
+  await expect(select).toHaveValue('gpt-6.3-astra');
+  await expect(select.locator('option:checked')).not.toHaveText('gpt-6.3-astra');
+});
