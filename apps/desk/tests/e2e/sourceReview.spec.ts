@@ -444,18 +444,29 @@ test('Home sends only footage for review and receives the selected versions with
     const get = (id: string) => page.getByTestId(id);
     const script = path.join(root, 'notes.txt');
     fs.writeFileSync(script, 'Travel notes');
-    await page.evaluate(async (draft) => {
+    await page.evaluate(async () => {
       await window.desk.setSettings({ lang: 'en' });
       localStorage.setItem('sr-screen', 'off');
-      sessionStorage.setItem('v4.composer', JSON.stringify(draft));
-    }, { prompt: 'A short trip', files: [files[0], script, files[1]] });
+    });
     await page.reload();
     await expect(get('source-review')).toBeInViewport();
     await expect(get('home-import')).toBeInViewport();
+    // Exercise the real composer. Writing sessionStorage while Home mounts can race its initial draft save.
+    await app.evaluate(({ dialog }, paths) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: paths })) as typeof dialog.showOpenDialog;
+    }, [files[0], script, files[1]]);
+    await get('composer-input').fill('A short trip');
+    await get('composer-attach').click();
+    await get('add-files').click();
+    await expect(get('composer-files').locator('.file')).toHaveCount(3);
+    await expect(get('review-attached')).toContainText('(2)');
+    await page.reload();
+    await expect(get('composer-input')).toHaveValue('A short trip');
     await expect(get('review-attached')).toContainText('(2)');
     await get('review-attached').click();
     await expect(get('nav-review')).toHaveAttribute('aria-current', 'page');
     await expect(get('sr-asset')).toHaveCount(2);
+    await expect.poll(() => get('sr-video').evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(0);
     await get('sr-op-freeze').click();
     await get('sr-save').click();
     await expect(get('sr-note')).toBeVisible();
@@ -483,5 +494,6 @@ test('Home sends only footage for review and receives the selected versions with
     for (const f of files) expect(fs.existsSync(f)).toBe(true);
   } finally {
     await closeApp(app);
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });
