@@ -18,8 +18,7 @@ import { useCreateEnabled, useExperimental } from '../create/flag';
 import { useWeekPlan } from '../weekplan/useWeekPlan';
 import { PlatformChip } from './Home';
 import { ManyToggle } from './ManyToggle';
-import { aiState, refreshStatus, rowOf, useAi } from '../lib/ai';
-import { cleanAi, effectiveAi } from '../../../shared/projectAi';
+import { useAi } from '../lib/ai';
 import { errText } from './msg';
 import { useUi } from './ui';
 import { openImport, pickImport, useImportHint } from './imports/Import';
@@ -109,20 +108,14 @@ export function Composer({ compact = false, autoFocus = false, onSent, onClose }
     setBusy(true);
     try {
       const auto = (await window.desk.getSettings()).autopilot !== false && !reviewPlan;
-      const chosenRoutes = aiRoutes ?? await window.desk.ai.routes();
-      // the AI is chosen in Settings only: the request keeps the default it was sent with
-      const chosen = cleanAi(effectiveAi(null, chosenRoutes.routes));
-      // a provider that is not connected (no CLI signed in, no key) is not this request's AI: the project would
-      // claim it ("ai: claude-code") while every step runs on the rules
-      if (chosen && !aiState().status) await refreshStatus({ probe: false }).catch(() => undefined);
-      const pickedAi = chosen && rowOf(aiState().status, chosen.provider)?.ready !== false ? chosen : null;
+      // A project-wide default would hide the configured route of each later step.
+      if (!aiRoutes) await window.desk.ai.routes();
       const r = await client.startIntake(p.prompt, p.files, platforms ?? undefined, getLang(), {
         mode: auto ? 'autopilot' : 'ask',
         sampleName: p.sample ? t('sample.projectName') : undefined,
         // a fixed intent (the sample): no planning call
         recipe: p.sample ? 'talkinghead' : undefined,
         ...(many && !p.sample ? { goal: true } : {}),
-        ...(pickedAi && !p.sample ? { ai: pickedAi } : {}),
         ...(originItem ? { originItem, goal: false } : {}),
       });
       sessionStorage.removeItem(DRAFT);

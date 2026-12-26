@@ -22,6 +22,37 @@ Type what you want in plain words and add files or a folder (drop them anywhere 
 
 The box has no AI picker. Every request uses the AI you set in **Settings › AI**; see [AI providers](/docs/concepts/ai-providers/).
 
+## Review footage before building a video
+
+Open **Review footage** under the Home composer. Choose or drop up to 200 videos and photos together. On Mac this includes HEIC and HEIF photos. Each clip has its own edit list. The playback speed menu changes only how fast you watch.
+
+The player reads the display orientation of each item. Use the curved arrows to turn a sideways shot 90° in either direction. The correction takes effect in the new video when you submit it. For a photo, choose **Hold still**, **Push in**, or **Zoom in and back** and set the length from 0.1 to 60 seconds. The default is a three-second push in. Use **Create clip & continue** to make a separate silent video.
+
+Click a clip in the queue or a thumbnail in **Batch media** to switch without submitting. Return in the same window to resume at the previous frame with your draft and panel intact. Each clip has a separate edit list. When you stop dictation, a row appears in the edit list. Keep watching, dictate again or switch clips. The transcript fills that row on the original clip with its original time or whole-clip scope.
+
+**Auto check** starts with the selected clip and checks the others in the background. Click a time in **Suggestions** to pause there. Use **←** and **→** to move one second or **,** and **.** to step a frame. Choose **Add to edits**, **Adjust**, or **Dismiss**. Unselected suggestions do not change the video. Use the button at the top right of the sidebar to hide it across pages. You can also hide the clip list and collapse **Batch media** independently.
+
+Signal checks flag possible flicker, low rumble, and dark or blurry ends. Use **AI settings** to opt into edge obstruction checks with local Ollama or your editing AI. The latter requires confirmation and shares up to 12 thumbnails per clip with Codex or Claude Code. The original video and audio stay local. For a clip already checked, use **Retry check**. The proposed crop is a starting point. Check it before adding it.
+
+Choose **Whole clip** beside the time to apply a request to just this video. You can also say “Speed up the whole clip 1.5x.” Click the time to return to a local edit. Both kinds of requests share one edit list. Persistent low rumble or a possible obstruction along the same edge across all sampled frames can prompt a **Whole clip** suggestion. Click it to check a representative moment.
+
+1. Press **M** to pause and type, then press Enter. Click **Dictate** once to start and again to stop, or hold to talk and release to stop. The playhead is pinned on press. Local transcription saves the note when you stop. With **Resume playback** on, you can keep watching while it transcribes. All times refer to the version you started watching. Recording notes does not start a render.
+2. Check the numbered list on the right. At 0:13, try “Remove everything from the start to here.” A suggestion shows the action and range. Choose **Accept**, **Original note** or **Keep both**. Keeping both saves both descriptions and applies the edit once. Click the suggestion to adjust it. Use **I** and **O** for precise boundaries.
+3. **Extend** slows a range. **Freeze** adds a silent hold at the playhead, optionally zooming in and back. Overlay one to six photos on a hold, choose left, center or right, and turn animation on or off. To insert part of another video, choose it and set its in and out times.
+4. Choose **Process & continue** once per clip. You can submit during transcription. Only this clip waits for its voice notes. Other ready clips can render first. If transcription fails, replay the audio, retry, type the correction or remove the note, then submit again. Keep the app open while it processes in the background. Manual edits and clear local commands work without a model. Notes that need the configured editing model send text and timings. If a range is uncertain or conflicts with another edit, check the highlighted notes and resubmit.
+5. Compare the result with an earlier version. Check **Reduce noise** by ear. **Reduce flicker** may leave some flashes. If needed, use **Still flickering? Cut this range** and check the new list before submitting. Use **Crop** to trim a distracting edge.
+6. Select **Use this version** to restore an earlier result, or reopen its edit list. Choose **Save this clip** as soon as it is ready. Once the batch is ready, start another pass or save the selected versions as **separate files** in a folder. Keeping an original copies it unchanged. The batch stays separate and the Home draft stays intact.
+
+### Attach media to a note
+
+At the desired frame, add a note like “Show two photos on the left for two seconds.” Drag photos from **Batch media** onto the note one by one. Use the pencil to adjust the timing or placement. Drag a video onto an insert note to attach a single clip. Click **+** on a thumbnail to add it at the playhead. Dropping media on an unaccepted suggestion creates a separate edit at its time and leaves the suggestion for you to review.
+
+### Exclude a clip and archive completed batches
+
+Use **Exclude clip** to skip an item in exports and later passes. Select the dimmed item and choose **Restore to batch** to undo. A nearly blank clip or a possible obstruction in every sampled frame can prompt this option. You decide whether to exclude it. Media you have already attached to other edits stays in those edits.
+
+Choose **Archive batches**, select one or more completed batches and choose a destination with room for both copies. **Originals.zip** contains the imported originals, including excluded files, and a list of selections. **Selected** contains the kept versions as separate videos. Leave the new batch option checked to review those copies next. Keep Reelfold open until verification finishes. Your originals stay in place.
+
 ## Start from
 
 Under the box is one row of starting points. **Creator workspace** opens the [learning and commentary workspace](/docs/guides/learning-commentary/). The other entries start a new series in one format, and **Write a script** lets the AI plan one from a sentence. On the very first launch the row is joined by a sample project you can try.

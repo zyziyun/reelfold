@@ -78,6 +78,7 @@ Cost: ``PRICES`` (USD per million tokens) x usage for API providers (unknown API
 """
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -690,7 +691,58 @@ def _exe_names(name, windows):
     return [name + e for e in exts if e in (".exe", ".cmd", ".bat", ".com")]
 
 
+_BUNDLED_CODEX = (
+    "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
+    "/Applications/Codex.app/Contents/Resources/codex",
+)
+
+
+@functools.lru_cache(maxsize=12)
+def _codex_version(path, stamp, bundled):
+    """Only consider signed OpenAI app binaries. Recheck on replacement, including an app update."""
+    try:
+        if bundled:
+            requirement = 'anchor apple generic and certificate leaf[subject.OU] = "2DC432GLL2"'
+            subprocess.run(["/usr/bin/codesign", "--verify", "-R=" + requirement, path],
+                           capture_output=True, check=True, timeout=3)
+        r = subprocess.run([path, "--version"], env=_cli_env(CODEX_STRIP_ENV, {}), capture_output=True,
+                           check=True, text=True, timeout=3)
+        version = re.search(r"\b(\d+)\.(\d+)\.(\d+)", r.stdout)
+        return tuple(map(int, version.groups())) if version else ()
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        return ()
+
+
+def _desktop_codex(exe):
+    if (sys.platform != "darwin" or os.environ.get("VSTUDIO_DESK_CODEX") != "1" or not cli_allowed()
+            or "VSTUDIO_CLI_EXTRA_DIRS" in os.environ
+            or exe not in (None, "/opt/homebrew/bin/codex", "/usr/local/bin/codex")):
+        return exe
+
+    def version(path):
+        try:
+            st = os.stat(path)
+        except OSError:
+            return ()
+        return _codex_version(path, (st.st_ino, st.st_mtime_ns), path in _BUNDLED_CODEX)
+
+    best = exe
+    for candidate in _BUNDLED_CODEX:
+        v = version(candidate)
+        if v and (not best or v > version(best)):
+            best = candidate
+    return best
+
+
 def find_cli(name, opts=None):
+    """Use one binary for login, model discovery and execution. Respect explicit paths and custom installs."""
+    exe = _installed_cli(name, opts)
+    if name == "codex" and not (opts or {}).get("cli"):
+        return _desktop_codex(exe)
+    return exe
+
+
+def _installed_cli(name, opts=None):
     """Absolute path of a CLI: route option ``cli``, PATH, then where installers usually put it (on Windows
     ``claude.exe`` / ``claude.cmd`` in npm's prefix, ~/.local/bin, ...). Run it through ``cli_argv``."""
     if (opts or {}).get("cli"):
@@ -1304,6 +1356,16 @@ def _complete(task, system, prompt, schema=None, provider=None, model=None, max_
     if p == "none":
         return out
     fn = _fn(p)
+    if p == "ollama" and os.environ.get("VSTUDIO_LLM_ROUTES_FILE"):
+        from . import local_ollama
+        try:
+            mdl = local_ollama.choose(_routes_file(), model=r.model)
+        except (OSError, ValueError, TypeError) as exc:
+            raise LLMError("Local Ollama unavailable") from exc
+        if not mdl:
+            raise LLMError("No matching enabled local Ollama model")
+        out["model"] = mdl
+        fn = local_ollama.chat
     sysp = _with_instruction(system, schema)
 
     def call(sys_, prompt_):

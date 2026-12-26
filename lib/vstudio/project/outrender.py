@@ -241,7 +241,7 @@ def plan(rec, doc, st, tg, quality, watermark=None):
             audio["voice"].update(engine=engine, voice=speaker)
             if engine == "system":
                 from vstudio import tts
-                audio["voice"]["system_preference"] = tts.prefs().get("system_voice")
+                audio["voice"]["system_preference"] = tts.system_preference(tg["lang"])
         if not audio["music"]:
             audio["music"] = dict(mood="calm", sig=["mood", "calm"], duck_db=-8, music_lufs=-26)
     vos = []

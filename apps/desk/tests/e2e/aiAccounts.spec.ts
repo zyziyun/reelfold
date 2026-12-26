@@ -107,7 +107,7 @@ test('settings -> AI: expired Claude login, Codex logged in, keys / local server
   await expect(card('claude-code').getByTestId('provider-pill')).toHaveText(/Login expired/);
   await expect(card('claude-code').getByTestId('login-claude-code')).toHaveText('Sign in again');
   await expect(card('codex').getByTestId('provider-pill')).toHaveAttribute('data-state', 'logged-in');
-  await expect(page.getByTestId('ai-fallback-sentence')).toHaveText(/tries Codex → simple rules/);
+  await expect(page.getByTestId('ai-fallback-sentence')).toHaveText(/tries Codex and tells you/);
   // API keys and local models live in their sheets
   await page.getByTestId('ai-add-key').click();
   await expect(card('deepseek').getByTestId('provider-pill')).toHaveText('Not set up');
@@ -149,6 +149,8 @@ test('Sign in runs the CLI login in the sign-in sheet (code pasted in the sheet)
 test('switching the default provider is explicit and shows up where AI runs', async () => {
   await page.getByTestId('ai-order').click();
   await page.getByTestId('route-default-provider').selectOption('codex');
+  await expect(page.getByTestId('route-default-fallbacks').getByTestId('fallback-item')).toHaveText(/Claude Code/);
+  await page.getByTestId('route-default-fallbacks').getByTestId('fallback-item').getByRole('button').click();
   await expect(page.getByTestId('route-default-fallbacks').getByTestId('fallback-item')).toHaveCount(0);
   await page.getByTestId('route-default-add-fallback').selectOption('claude-code');
   await expect(page.getByTestId('route-default-fallbacks').getByTestId('fallback-item')).toHaveText(/Claude Code/);
@@ -209,9 +211,116 @@ for (const lang of ['zh-CN', 'en'] as const) {
     await page.waitForURL(/^app:\/\/desk\//);
     await hash('#/settings/ai/codex');
     await expect(card('codex').getByTestId('provider-pill')).toHaveAttribute('data-state', 'logged-in', { timeout: 15000 });
-    if (lang === 'zh-CN') await expect(page.getByTestId('ai-accounts')).toContainText('和你一起规划');
+    if (lang === 'zh-CN') await expect(page.getByTestId('ai-accounts')).toContainText('按环节选择 AI');
     const missing = await page.evaluate(() => document.body.innerText.match(/⟦[^⟧]+⟧|\baiacc\.[\w.-]+/g));
     expect(missing).toBeNull();
     await page.evaluate(() => localStorage.removeItem('i18n.strict'));
   });
 }
+
+test('choose primary and backup per stage, swap, inherit, reload and unify', async () => {
+  await hash('#/settings/ai');
+  const pick = (stage: string, field: string) => page.getByTestId(`stage-${stage}-${field}`);
+  const file = () => JSON.parse(fs.readFileSync(path.join(tmp, 'profile', 'llm-routes.json'), 'utf8'));
+  await expect(page.getByTestId('ai-stages')).toBeVisible();
+  await pick('default', 'primary').selectOption('codex');
+  await pick('default', 'backup').selectOption('claude-code');
+  await pick('speech', 'swap').click();
+  await expect.poll(() => file().tasks.script.provider).toBe('claude-code');
+  await pick('speech', 'model').selectOption('claude-sonnet-5-5');
+  await expect.poll(() => file().tasks.proofread.model).toBe('claude-sonnet-5-5');
+  await pick('video', 'primary').selectOption('codex');
+  await pick('video', 'backup').selectOption('');
+  await pick('publish', 'primary').selectOption('openai');
+  await pick('publish', 'backup').selectOption('codex');
+  await page.getByTestId('ai-dictation').selectOption('faster');
+  await page.getByTestId('ai-vision').selectOption('ollama');
+  await expect.poll(() => file().vision).toBe('ollama');
+  await page.reload();
+  await hash('#/settings/ai');
+  await expect(pick('publish', 'primary')).toHaveValue('openai');
+  await expect(pick('speech', 'backup')).toHaveValue('codex');
+  await expect(pick('speech', 'model')).toHaveValue('claude-sonnet-5-5');
+  await expect(page.getByTestId('ai-dictation')).toHaveValue('faster');
+  const r = file();
+  for (const k of ['script', 'proofread', 'glossary']) expect(r.tasks[k]).toMatchObject({ provider: 'claude-code', fallback: [expect.anything()] });
+  for (const k of ['planner', 'segment_plan', 'intake', 'output_edit']) {
+    expect(r.tasks[k].provider).toBe('codex');
+    expect(r.tasks[k].fallback).toBeUndefined();
+  }
+  expect(r.tasks.copy.provider).toBe('openai');
+  await pick('speech', 'primary').selectOption('inherit');
+  await expect.poll(() => file().tasks.script).toEqual(file().default);
+  page.once('dialog', d => d.dismiss());
+  await page.getByTestId('stage-unify').click();
+  expect(file().tasks.copy.provider).toBe('openai');
+  page.once('dialog', d => d.accept());
+  await page.getByTestId('stage-unify').click();
+  await expect(pick('video', 'primary')).toHaveValue('inherit');
+  for (const entry of Object.values(file().tasks)) expect(entry).toEqual(file().default);
+  expect(file().vision).toBe('ollama');
+  await pick('default', 'swap').click();
+  await expect(pick('default', 'primary')).toHaveValue('claude-code');
+  await expect(pick('default', 'backup')).toHaveValue('codex');
+  page.once('dialog', d => d.dismiss());
+  await page.getByTestId('ai-vision').selectOption('edit');
+  await expect(page.getByTestId('ai-vision')).toHaveValue('ollama');
+  page.once('dialog', d => d.accept());
+  await page.getByTestId('ai-vision').selectOption('edit');
+  await expect.poll(() => file().vision).toBe('edit');
+});
+
+test('model refresh follows the current login and preserves a saved, unlisted model', async () => {
+  const versions = (id: string) => fs.writeFileSync(path.join(mock, 'models.json'), JSON.stringify({
+    providers: [
+      { provider: 'codex', source: 'cli', models: [{ id, label: id }] },
+      { provider: 'claude-code', source: 'cli', models: [{ id: 'opus', label: 'Opus 5.6' }] },
+    ],
+  }));
+  versions('gpt-6.3-astra');
+  await page.getByTestId('ai-refresh').click();
+  const select = page.getByTestId('model-select-codex');
+  await expect(page.getByTestId('model-select-claude-code')).toContainText('Opus 5.6');
+  await select.selectOption('gpt-6.3-astra');
+  await expect(select).toHaveValue('gpt-6.3-astra');
+  versions('gpt-next');
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(select).toContainText('gpt-next');
+  await expect(select).toHaveValue('gpt-6.3-astra');
+  await expect(select.locator('option:checked')).not.toHaveText('gpt-6.3-astra');
+});
+
+test('Ollama screens locally with an independent vision model and saved allowlist', async () => {
+  const file = () => JSON.parse(fs.readFileSync(path.join(tmp, 'profile', 'llm-routes.json'), 'utf8'));
+  const original = file().default;
+  const local = (ids: string[]) => fs.writeFileSync(path.join(mock, 'models.json'), JSON.stringify({
+    providers: [{ provider: 'ollama', source: 'server', models: ids.map(id => ({
+      id, label: id, vision: id.startsWith('vision'), size: 2_500_000_000,
+    })) }],
+  }));
+  local(['text:4b', 'vision:8b', 'vision:2b']);
+  await page.getByTestId('ai-refresh').click();
+  await page.getByTestId('ai-vision').selectOption('ollama');
+  const picker = page.getByTestId('ai-vision-model');
+  await expect(picker).toContainText('vision:8b');
+  await expect(picker).not.toContainText('text:4b');
+  await picker.selectOption('vision:8b');
+  await expect.poll(() => file().visionModel).toBe('vision:8b');
+  await page.getByTestId('ai-local-setup').click();
+  const sheet = page.getByTestId('ollama-models');
+  await sheet.getByTestId('ollama-text-model').selectOption('text:4b');
+  await expect.poll(() => file().models.ollama).toBe('text:4b');
+  await expect(sheet.getByRole('switch', { name: 'vision:8b' })).toBeDisabled();
+  await sheet.getByRole('switch', { name: 'vision:2b' }).click();
+  await expect.poll(() => file().ollamaModels).toEqual(['text:4b', 'vision:8b']);
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await hash('#/settings/ai');
+  await expect(picker).toHaveValue('vision:8b');
+  await expect(picker).not.toContainText('vision:2b');
+  local(['text:4b', 'vision:2b', 'vision:new']);
+  await page.getByTestId('ai-refresh').click();
+  await expect(picker.locator('option:checked')).toHaveText(/Unavailable.*vision:8b/i);
+  await expect(picker).not.toContainText('vision:new');
+  expect(file().default).toEqual(original);
+});

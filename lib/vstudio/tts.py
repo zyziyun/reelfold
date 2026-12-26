@@ -197,8 +197,8 @@ def installed(engine):
         return platform.system() == "Darwin" and platform.machine() == "arm64" and \
             bool(importlib.util.find_spec("mlx_audio"))
     if engine == "system":
-        from .system_voice import chinese_voices
-        return bool(chinese_voices())
+        from .system_voice import narration_voices
+        return bool(narration_voices())
     if engine == "edge":
         return bool(importlib.util.find_spec("edge_tts") or shutil.which("edge-tts"))
     return True
@@ -221,6 +221,33 @@ def qwen_ready():
     if os.environ.get(QWEN_OFF_ENV, "").strip().lower() in ("off", "0", "false", "no"):
         return False
     return installed("qwen") and (os.path.isdir(qwen_model()) or not os.environ.get(MANAGED_ENV))
+
+
+def english_engine(engine="auto"):
+    """Keep explicit project engines. A local selection wins over credentials in automatic mode."""
+    if str(engine or "auto").lower() == "auto":
+        selected = prefs().get("en_engine")
+        if selected in ("kokoro", "system"):
+            return selected
+    return available_engine(engine)
+
+
+def system_preference(language):
+    base = str(language).lower().replace("_", "-").split("-")[0]
+    return prefs().get("system_en_voice" if base == "en" else "system_voice")
+
+
+def system_speaker(language):
+    from .system_voice import voice_for
+    preferred = system_preference(language)
+    base = str(language).lower().replace("_", "-").split("-")[0]
+    if preferred and base in ("en", "zh"):
+        from .system_voice import narration_voices
+        choices = [v for v in narration_voices() if v["lang"].startswith("en-") == (base == "en")]
+        if not any(v["id"] == preferred for v in choices):
+            raise RuntimeError("The selected macOS voice is not installed. Choose another voice in Settings > Voice.")
+        return preferred
+    return voice_for(language, preferred=preferred)
 
 
 def zh_engine(engine):
@@ -275,7 +302,7 @@ def providers(probe=True):
             dict(provider="elevenlabs", kind="api", ready=bool(os.environ.get("ELEVENLABS_API_KEY")),
                  detail="key set" if os.environ.get("ELEVENLABS_API_KEY") else "needs ELEVENLABS_API_KEY (optional)")]
     rows.append(dict(provider="system", kind="local", ready=installed("system"),
-                     detail="Installed macOS Chinese voices (offline)"))
+                     detail="Installed macOS narration voices (offline)"))
     sc = server_config()
     if sc["base_url"]:
         up = False
@@ -629,6 +656,10 @@ def synth(text, engine="openai", voice=None, speed=1.0, instructions=None, out=N
     clone only: ref_wav / ref_text / language (default persona tts.clone.*), seed (reproducible take; part
     of the cache key).
     """
+    if engine == "auto" and str(language or "").lower().replace("_", "-").split("-")[0] == "en":
+        selected = prefs().get("en_engine")
+        if selected in ("kokoro", "system"):
+            engine = selected
     engine = pick_engine(engine)
     if engine not in DEFAULT_VOICE:
         raise ValueError(f"unknown TTS engine {engine!r}")
@@ -639,8 +670,7 @@ def synth(text, engine="openai", voice=None, speed=1.0, instructions=None, out=N
         voice = f"ref:{ccfg['ref_hash']}:{ccfg['language'] or 'auto'}:{seed if seed is not None else '-'}"
     else:
         if engine == "system" and language and not voice:
-            from .system_voice import voice_for
-            voice = voice_for(language, preferred=prefs().get("system_voice"))
+            voice = system_speaker(language)
         voice = _voice(engine, voice)
         model = kokoro_model(model) if engine == "kokoro" else qwen_model(model) if engine == "qwen" else \
             model or (server_config()["model"] if engine == "openai-compatible" else None) or DEFAULT_MODEL[engine]

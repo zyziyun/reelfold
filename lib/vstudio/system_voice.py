@@ -18,12 +18,18 @@ def voices():
         if m:
             name, lang = m.groups()
             out.append(dict(id=name.strip(), name=name.strip(), lang=lang.replace('_', '-')))
-    return out
+    return list({v["id"]: v for v in out}.values())
+
+
+def narration_voices():
+    """Only languages available for system narration in desk settings."""
+    return sorted([v for v in voices() if v['lang'].startswith(('zh-', 'yue-', 'en-'))],
+                  key=lambda v: ('Premium' not in v['name'], v['lang'] not in ('zh-CN', 'en-US'),
+                                 not v['name'].startswith(('Samantha', 'Tingting')), v['name']))
 
 
 def chinese_voices():
-    return sorted([v for v in voices() if v['lang'].startswith(('zh-', 'yue-'))],
-                  key=lambda v: ('Premium' not in v['name'], v['lang'] != 'zh-CN', v['name']))
+    return [v for v in narration_voices() if not v['lang'].startswith('en-')]
 
 
 def voice_for(language, preferred=None):

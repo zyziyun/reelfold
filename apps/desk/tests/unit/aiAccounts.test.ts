@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { effective, fallbackNotice, normalizeRoutes, pill, routesFile, routesFromEngine, stripEnv, type AiRoutes } from '../../src/shared/aiRoutes';
+import { AI_TASK_IDS, STAGES, changePrimary, stageChoice, withStage, effective, fallbackNotice, normalizeRoutes, pill, routesFile, routesFromEngine, stripEnv, type AiRoutes } from '../../src/shared/aiRoutes';
 import { validateIpc } from '../../src/shared/ipc';
 import { routesFilePath, runLlm, writeRoutesFile } from '../../src/main/aiAccounts';
 import { scriptCommand, startTerminal, windowsCommand } from '../../src/main/terminal';
@@ -27,7 +27,32 @@ describe('routes', () => {
     expect(r.tasks).toEqual({});
     const r2 = routesFromEngine({ ...persona, proofread: { provider: 'ollama', model: 'qwen3:8b', fallback: [] } });
     expect(r2.tasks.proofread).toEqual({ provider: 'ollama', model: 'qwen3:8b', fallback: [] });
-    expect(routesFromEngine(null).default.provider).toBe('claude-code');
+    expect(routesFromEngine(null).default.provider).toBe('codex');
+  });
+
+  it('every job belongs to one stage, swaps are reversible, inheritance follows later changes', () => {
+    expect(Object.values(STAGES).flat().sort()).toEqual([...AI_TASK_IDS].sort());
+    const base = routesFromEngine({default:{provider:'anthropic', source:'legacy-auto'}});
+    expect(base.default).toEqual({ provider:'codex', model:null, fallback:['claude-code'] });
+    const video = withStage(base, 'video', changePrimary(base.default, 'claude-code'));
+    expect(stageChoice(video, 'video')).toEqual({provider:'claude-code', fallback:['codex']});
+    expect(stageChoice(video, 'speech')).toBe('inherit');
+    const changed = withStage(video,'speech',{provider:'openai',fallback:['kimi','codex']});
+    expect(changePrimary(effective(changed,'script'),'kimi')).toEqual({provider:'kimi',fallback:['openai','codex']});
+    expect(effective(changed, 'copy')).toEqual(base.default);
+    expect(stageChoice({...video,tasks:{...video.tasks, edit:base.default}}, 'video')).toBe('mixed');
+    expect(withStage(video,'video',null)).toEqual(base);
+    expect(base.tasks).toEqual({});
+  });
+
+  it('settings to engine keeps explicit media choices only and rejects unknown providers', () => {
+    const base = routesFromEngine(null);
+    const media = { ...base, vision:'edit', dictation:'mlx' };
+    expect(validateIpc('ai:setRoutes',{routes:media})).toBeTruthy();
+    expect(routesFile(normalizeRoutes(media))).toMatchObject({vision:'edit',dictation:'mlx'});
+    expect(routesFile(normalizeRoutes(base))).not.toHaveProperty('vision');
+    expect(() => validateIpc('ai:setRoutes',{routes:{...base,vision:'cloud'}})).toThrow();
+    expect(() => validateIpc('ai:setRoutes',{routes:{...base,dictation:'codex'}})).toThrow();
   });
 
   it('settings -> engine routes file: every task explicit (the persona must not win over "same as default")', () => {

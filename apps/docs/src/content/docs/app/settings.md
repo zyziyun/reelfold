@@ -21,7 +21,7 @@ Pair a phone to watch runs, answer questions, play finished videos and stop or r
 
 ## AI
 
-The AI that plans and edits with you: your default, whether it is working, when it was last checked, and **Switch AI…**. Pick another AI for one request with the AI chip in the composer, or switch a project's AI on its page.
+In **AI by stage**, set the primary provider and backup for all tasks or choose separately for narration and captions, planning and editing, and post copy. Use the arrows to swap providers. To use one service throughout, select **No backup**, then **Apply default to all stages** and confirm.
 
 - **Sign in** to Claude Code or Codex (your browser opens; paste a code if asked), **Test**, **Sign out**.
 - **Model**: the model of each provider, for example Opus 5.5 or Sonnet 5.5 for Claude Code.
@@ -29,7 +29,8 @@ The AI that plans and edits with you: your default, whether it is working, when 
 - **API keys**: DeepSeek, Qwen, Kimi, OpenAI, Anthropic and more. Kept in the system keychain; Reelfold only ever learns whether a key is set. Qwen, Kimi, GLM and Doubao keys have an **Endpoint**: Mainland China or International. A changed key needs an engine restart (the page offers it).
 - **Models on this computer**: Ollama, LM Studio or vLLM, found when they run.
 - **Change order**: which AI is tried next when the first doesn't answer. Reelfold tells you whenever it switches.
-- **Advanced: a different AI for specific jobs**: planning, picking segments, captions, post copy, AI edit.
+- **Models and backup order by task** lets you set the provider, model and backup list for individual tasks.
+- **Dictation and footage review** lets you choose a local speech recognizer and opt into edge obstruction checks.
 
 Details and troubleshooting: [AI providers](/docs/concepts/ai-providers/).
 

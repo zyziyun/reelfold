@@ -501,3 +501,19 @@ a.pb-cliplink:hover { text-decoration: underline; }
 .ux-tilegrid .ux-run .tx { padding: 12px; gap: 6px; }
 .ux-tilegrid .ux-run .ux-readygo { align-self: stretch; justify-content: center; margin-top: 4px; }
 .ux-tilegrid .ux-run .row1.muted { flex-wrap: wrap; row-gap: 4px; }
+
+/* Keep the restore control outside the content and below macOS window controls on narrow rails. */
+.v4.app > .side { position: relative; }
+.v4.app .sidebar-toggle {
+  background: transparent; color: var(--text-muted); border: none; border-radius: 7px;
+  width: 30px; height: 28px; cursor: pointer; display: grid; place-items: center;
+  -webkit-app-region: no-drag;
+}
+.v4.app .sidebar-toggle:hover { color: var(--text); background: var(--surface-3); }
+.v4.app > .side .sidebar-toggle { position: absolute; top: 6px; right: 9px; }
+.v4.app.rail > .side .sidebar-toggle { position: static; flex-shrink: 0; margin-bottom: 6px; }
+.v4.app[data-sidebar=hidden] { grid-template-columns: 36px minmax(0, 1fr); }
+.v4.app[data-sidebar=hidden] > .side { display: none; }
+.v4.app .sidebar-handle { padding: 38px 2px 0; background: var(--sidebar); border-right: 1px solid var(--border); -webkit-app-region: drag; }
+.v4.app[data-sidebar=hidden] > .main { padding-top: 30px; -webkit-app-region: drag; }
+.v4.app[data-sidebar=hidden] > .main > * { -webkit-app-region: no-drag; }

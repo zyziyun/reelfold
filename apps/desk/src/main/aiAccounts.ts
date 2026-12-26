@@ -104,7 +104,6 @@ export function statusErrorCode(msg: string): 'engine' | 'timeout' | 'failed' {
 
 let term: TermSession | null = null;
 let lastStatus: AuthStatusMsg | null = null;
-let lastModels: ModelsMsg | null = null;
 
 export function registerAiIpc(handle: Handle, d: AiDeps) {
   const send = (ch: string, data: unknown) => {
@@ -137,7 +136,7 @@ export function registerAiIpc(handle: Handle, d: AiDeps) {
       }
       const rows = r.providers ?? [];
       // a partial refresh (one provider) updates that row only
-      const merged = p?.providers?.length && lastStatus ? lastStatus.providers.map((x) => rows.find((y) => y.provider === x.provider) ?? x) : rows;
+      const merged = p?.providers?.length && lastStatus ? [...lastStatus.providers.filter((x) => !rows.some((y) => y.provider === x.provider)), ...rows] : rows;
       lastStatus = { providers: merged, at: Date.now(), ...(probeTimedOut ? { probeTimedOut } : {}) };
     } catch (e) {
       // never the raw text (a Python traceback with paths): a code the page words itself
@@ -148,25 +147,17 @@ export function registerAiIpc(handle: Handle, d: AiDeps) {
     return lastStatus;
   });
 
-  // the models each provider can use (vstudio.llm_models): Codex's catalog comes from its CLI (`codex debug models`,
-  // under a second), API lists from the provider when a key is set; kept until refresh (a sign-in / key change)
+  // The renderer owns the short-lived per-provider cache. Never merge a previous login's catalog here.
   handle('ai:models', async (p) => {
-    if (lastModels && !p?.refresh && !lastModels.error) {
-      const want = p?.providers ?? [];
-      if (!want.length || want.every((x) => lastModels!.providers.some((r) => r.provider === x))) return lastModels;
-    }
     const mock = readMock<{ providers: ModelsMsg['providers'] }>('models.json');
     try {
       const r = mock ?? ((await runLlm(d.python(), ['models', '--json', ...(p?.providers ?? []).flatMap((x) => ['--provider', x])], 45000)) as { providers: ModelsMsg['providers'] });
-      const rows = r.providers ?? [];
-      const merged = lastModels && p?.providers?.length ? [...lastModels.providers.filter((x) => !rows.some((y) => y.provider === x.provider)), ...rows] : rows;
-      lastModels = { providers: merged, at: Date.now() };
+      return { providers: r.providers ?? [], at: Date.now() };
     } catch (e) {
       const code = statusErrorCode((e as Error).message);
       d.log(`[ai] models: ${code}`);
-      lastModels = { providers: lastModels?.providers ?? [], at: Date.now(), error: code };
+      return { providers: [], at: Date.now(), error: code };
     }
-    return lastModels;
   });
 
   handle('ai:test', async (p) => {
@@ -204,8 +195,7 @@ export function registerAiIpc(handle: Handle, d: AiDeps) {
       onData: (data) => send('term:data', { id: session.id, data }),
       onExit: (code) => {
         if (term?.id === session.id) term = null;
-        lastStatus = null; // the next status call re-checks
-        lastModels = null; // another login can use other models
+        // LoginTerminal refreshes this account on exit. Keep unrelated accounts in the partial update.
         send('term:exit', { id: session.id, code, provider: p.provider, action: p.action });
       },
     }, os.homedir(), d.python().python);
@@ -237,33 +227,35 @@ export function registerAiIpc(handle: Handle, d: AiDeps) {
       return null;
     }
   };
-  let initial: AiRoutes | null = null;
-  handle('ai:routes', async () => {
+  let initial: Promise<AiRoutes> | undefined;
+  const defaults = () => (initial ??= engineRoutes().then(r => routesFromEngine(r)));
+  const current = async () => {
+    const base = await defaults();
     const saved = d.settings().get().aiRoutes ?? null;
-    initial ??= routesFromEngine(await engineRoutes());
-    return { saved, initial, routes: saved ?? initial };
-  });
+    return { saved, initial: base, routes: saved ?? base };
+  };
+  handle('ai:routes', current);
   handle('ai:setRoutes', async (p) => {
     const routes = p.routes === null ? null : normalizeRoutes(p.routes);
-    d.settings().set({ aiRoutes: routes ?? undefined });
-    writeRoutesFile(d.userData, routes);
-    initial ??= routesFromEngine(await engineRoutes());
-    if (!routes) writeRoutesFile(d.userData, initial); // back to the defaults: the engine follows what is shown
-    const msg = { saved: routes, initial, routes: routes ?? initial };
+    const base = await defaults();
+    const old = d.settings().get().aiRoutes ?? base;
+    writeRoutesFile(d.userData, routes ?? base);
+    try {
+      d.settings().set({ aiRoutes: routes ?? undefined });
+    } catch (error) {
+      writeRoutesFile(d.userData, old);
+      throw error;
+    }
+    const msg = { saved: routes, initial: base, routes: routes ?? base };
     send('ai:routes', msg);
     return msg;
   });
-  /** Fresh profile (nothing saved): the engine follows the routes the page shows (persona values, else Claude Code
-   * with Codex as fallback), instead of "none" while the page claims Claude Code (P1-6). */
   return {
     primeRoutes: async () => {
       if (d.settings().get().aiRoutes) return;
-      initial ??= routesFromEngine(await engineRoutes());
-      try {
-        writeRoutesFile(d.userData, initial);
-      } catch {
-        /* read-only profile */
-      }
+      const base = await defaults();
+      // A late probe must never undo a selection made while the app was opening.
+      if (!d.settings().get().aiRoutes) writeRoutesFile(d.userData, base);
     },
   };
 }
