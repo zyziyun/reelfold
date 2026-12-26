@@ -117,7 +117,10 @@ class Imports:
 
     def get(self, jid):
         need(jid in self.jobs, "no such import")
-        return {k: v for k, v in self.jobs[jid].items() if k != "inputs"}
+        # Keep the polling handle returned by start() on every progress response.
+        snapshot = self.jobs[jid].copy()
+        snapshot.pop("inputs", None)
+        return dict(snapshot, job=jid)
 
     def _run(self, job, title, reviewed=None, audio=None):
         args = ["import", *job["inputs"]]

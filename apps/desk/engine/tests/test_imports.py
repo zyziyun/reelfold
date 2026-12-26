@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import threading
 import unittest
 from unittest import mock
 
@@ -96,6 +97,15 @@ class ImportApiTest(unittest.TestCase):
             if ev["type"] == kind and pred(ev):
                 return ev
         self.fail(f"no {kind} event")
+
+    def test_copying_job_can_be_polled_more_than_once(self):
+        with mock.patch.object(threading.Thread, "start"):
+            result = self.im.start([self.out])
+        for _ in range(3):
+            result = self.im.get(result["job"])
+            self.assertEqual(result["state"], "copying")
+            self.assertNotIn("inputs", result)
+        self.assertEqual(result["job"], result["id"])
 
     def test_check_import_open_match_swap(self):
         chk = self.im.check([self.out, self.raw])
