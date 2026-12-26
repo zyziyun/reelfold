@@ -1,5 +1,5 @@
 // A local hint for opening the file picker. The model never chooses a path.
-export const asksForInsert = (text: string) => /插入|加一段|插一段|\binsert\b|insérer|加一个.*片段/i.test(text);
+export const asksForInsert = (text: string) => /插入|穿插|[插加]一小?段|\binsert\b|insérer|加一个.*片段/i.test(text);
 
 export type EditOp =
   | 'ai'

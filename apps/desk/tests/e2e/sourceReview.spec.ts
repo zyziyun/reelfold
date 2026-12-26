@@ -166,6 +166,8 @@ test('review ten clips, keep notes through reload, compare edits and save the ch
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [f] })) as typeof dialog.showOpenDialog;
     }, files[4]);
     await page.locator('.source-review textarea').fill('Insert a new clip here');
+    await expect(page.getByRole('button', { name: /Choose insert/ })).toBeVisible();
+    await page.locator('.source-review textarea').fill('穿插一小段视频');
     await page.getByRole('button', { name: /Choose insert/ }).click();
     await get('save').click();
     await expect(page.locator('.sr-jump')).toContainText('Vlog-5.mp4');

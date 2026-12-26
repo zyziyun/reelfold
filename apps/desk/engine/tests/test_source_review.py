@@ -184,11 +184,24 @@ class ReviewTests(unittest.TestCase):
             ask.side_effect = ["se", "pattern"]
             self.assertIsNone(source_screen._local_accent(samples, "local", lambda: False, stats))
 
+    def test_spoken_corner_directions_and_insertions_stay_anchored(self):
+        from desk_engine.source_review import describe
+        with patch("vstudio.llm.complete") as llm:
+            for words, key in [("向左上靠近", "nw"), ("往右上角慢慢靠近", "ne"),
+                               ("朝左下角靠近", "sw"), ("向右下靠近", "se")]:
+                note = dict(id="n", at=2, op="ai", text=f"这里把画面慢慢{words}一点")
+                describe(note, 6)
+                self.assertEqual(note["proposal"], dict(op="tilt", motion=key, start=2, end=5, value=12))
+                self.assertIsNone(source_edits.prepare([note], dict(duration=6)))
+                self.assertTrue(note["review"])
+            llm.assert_not_called()
+
     def test_composite_requests_do_not_turn_into_cuts_speed_or_zoom(self):
         source = source_edits.inspect(self.path)
         with patch("vstudio.llm.complete") as llm:
             for text in ["把人抠出来放大三倍，从右下角依次出现", "把代码图抠出来放大", "左侧邮箱裁掉",
                          "右下角做个蒙版贴在下一段", "这里和下一条做对比", "放大震惊表情", "剪贴画磨皮",
+                         "穿插一小段视频", "加一小段视频并加速", "插一小段 vlog", "向左上靠近再往右下靠近",
                          "从角落放大", "三屏加暖色", "三屏再去掉开头", "放大三倍",
                          "cut out the person and zoom", "hide email from clipboard", "blur code and zoom"]:
                 n = dict(id="n", at=1, text=text, op="ai")
