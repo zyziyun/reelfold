@@ -421,6 +421,7 @@ class Outputs:
         self.dir = os.path.join(data_dir, "outputs")
         self.history, self.runner, self.bus = history, runner, bus
         self._lock = threading.Lock()
+        self._list_locks = {}
         self._lists = {}
         self._edited = {}
         self._jobs = {}
@@ -453,11 +454,25 @@ class Outputs:
             raise EngineMessage(dict(e.info)) from e
         return json.loads(json.dumps(r, ensure_ascii=False, default=str))
 
+    def _list_lock(self, key):
+        with self._lock:
+            return self._list_locks.setdefault(key, threading.Lock())
+
+    def _invalidate_list(self, e):
+        # Wait out an in-flight read so it cannot put pre-edit state back in the cache.
+        key = os.path.realpath(e["dir"])
+        with self._list_lock(key):
+            self._lists.pop(key, None)
+
     def _engine_list(self, e):
         """``output list`` for a project / work folder (cached per owner for a few seconds) -> {abs file: id}."""
         if not self.real() or e["kind"] == "batch":
             return None
         k = os.path.realpath(e["dir"])
+        with self._list_lock(k):
+            return self._cached_list(e, k)
+
+    def _cached_list(self, e, k):
         hit = self._lists.get(k)
         if hit and time.time() - hit[0] < 5:
             return hit[1]
@@ -806,6 +821,7 @@ class Outputs:
         if sig:
             args += ["--sig", sig]
         r = self._cli(args, timeout=1800)
+        self._invalidate_list(e)
         self._publish(item_id, clip_id)
         return dict(ok=True, step=r.get("step"), pickup=r.get("pickup"), doc=self.show(item_id, clip_id))
 
@@ -866,6 +882,7 @@ class Outputs:
                 raise
             plain = [{k: v for k, v in o.items() if k not in ("words", "sig")} for o in ops]
             r = self._cli(args + ["--ops", json.dumps(plain, ensure_ascii=False)] + tail)
+        self._invalidate_list(e)
         self._publish(item_id, clip_id)
         return dict(ok=True, step=r.get("step"), values=r.get("values"), warnings=r.get("warnings") or [])
 
@@ -956,6 +973,7 @@ class Outputs:
         e, c = self._clip(item_id, clip_id)
         oid = self._owned(e, c)
         r = self._cli(["revert", "--project", e["dir"], "--output", oid, "--step", step_id])
+        self._invalidate_list(e)
         self._publish(item_id, clip_id)
         return dict(ok=True, step=r.get("step"), reverted=step_id)
 
@@ -982,8 +1000,11 @@ class Outputs:
         e, c = self._clip(item_id, clip_id)
         need(isinstance(steps, int) and not isinstance(steps, bool) and 0 < steps <= 200, "steps: 1-200")
         oid = self._owned(e, c)
-        for _ in range(steps):
-            self._cli(["redo" if redo else "undo", "--project", e["dir"], "--output", oid])
+        try:
+            for _ in range(steps):
+                self._cli(["redo" if redo else "undo", "--project", e["dir"], "--output", oid])
+        finally:
+            self._invalidate_list(e)
         self._publish(item_id, clip_id)
         return dict(ok=True)
 

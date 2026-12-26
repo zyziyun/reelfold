@@ -1,5 +1,5 @@
 // Model choice per AI provider (pure: main, renderer, tests): the models a provider can use (the engine's
-// `python -m vstudio.llm models --json`; the Claude list below until it answers), her words -> one model ("5.5" ->
+// `python -m vstudio.llm models --json`), her words -> one model ("5.5" ->
 // Opus 5.5, "sonnet" -> the newest Sonnet; the same rules as vstudio.llm_models.resolve), and the routes change a
 // pick makes (the provider's model for every job, or a job's own choice).
 import { effective, PROVIDERS, providerName, type AiRoutes, type AiTask, type ProviderId, type RouteChoice } from './aiRoutes';
@@ -11,6 +11,8 @@ export interface ModelInfo {
   version?: string;
   aliases?: string[];
   older?: boolean;
+  vision?: boolean;
+  size?: number;
   note?: string;
 }
 
@@ -39,8 +41,7 @@ export interface ModelsMsg {
   error?: string;
 }
 
-/** The current Claude models (mirror of vstudio.llm_models.CLAUDE_MODELS: the list the pickers show before the engine
- * answers; a unit test keeps the two in step). */
+/** The current Claude models (mirror of vstudio.llm_models.CLAUDE_MODELS: labels for historical IDs only). */
 export const CLAUDE_MODELS: ModelInfo[] = [
   { id: 'claude-opus-5-5', label: 'Opus 5.5', family: 'opus', version: '5.5', aliases: ['opus'] },
   { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', family: 'sonnet', version: '5.5', aliases: ['sonnet'] },
@@ -51,14 +52,9 @@ export const CLAUDE_MODELS: ModelInfo[] = [
 ];
 const FAMILY_RANK = ['opus', 'sonnet', 'haiku', 'fable'];
 
-/** What a provider offers before the engine has answered. */
-export function baseModels(p: string): ModelInfo[] {
-  return p === 'claude-code' || p === 'anthropic' ? CLAUDE_MODELS : [];
-}
-
 export function modelsOf(msg: ModelsMsg | null | undefined, p: string): ModelInfo[] {
   const row = msg?.providers.find((x) => x.provider === p);
-  return row?.models.length ? row.models : baseModels(p);
+  return row?.models ?? [];
 }
 
 // ---------------------------------------------------------------- her words -> a model
@@ -128,7 +124,7 @@ export function resolveModel(query: string, catalog: ModelInfo[]): ModelInfo | '
 /** "Opus 5.5" for a known id, the id itself otherwise; null -> null (the caller says "CLI default"). */
 export function modelLabel(id: string | null | undefined, catalog: ModelInfo[] = CLAUDE_MODELS): string | null {
   if (!id) return null;
-  return catalog.find((m) => m.id === id || (m.aliases ?? []).includes(id))?.label ?? id;
+  return catalog.find((m) => m.id === id || (catalog !== CLAUDE_MODELS && (m.aliases ?? []).includes(id)))?.label ?? id;
 }
 
 // ---------------------------------------------------------------- routes

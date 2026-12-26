@@ -13,6 +13,7 @@ export type Route =
   /** #/studio[/<project>[/<clip>]]: every video in one list, one page per video (the Studio flag; with it on, Home,
    * the Inbox, All projects, a project's clips and the clip editor land here) */
   | { name: 'studio'; id?: string; clip?: string }
+  | { name: 'source-review' }
   | { name: 'home' }
   | { name: 'inbox' }
   | { name: 'projects' }
@@ -74,6 +75,7 @@ export function toStudio(r: Route): Route {
 function parseOwn(p: string[]): Route {
   if (!p.length || p[0] === 'home') return { name: 'home' };
   if (p[0] === 'studio') return p[1] && ID.test(p[1]) ? (p[2] ? { name: 'studio', id: p[1], clip: p[2] } : { name: 'studio', id: p[1] }) : { name: 'studio' };
+  if (p[0] === 'source-review') return { name: 'source-review' };
   if (p[0] === 'inbox') return { name: 'inbox' };
   if (p[0] === 'projects' || p[0] === 'batches') return { name: 'projects' };
   if (p[0] === 'work') return p[1] && ID.test(p[1]) ? { name: 'project', id: p[1] } : { name: 'projects' };
@@ -109,6 +111,8 @@ export function href(r: Route): string {
   switch (r.name) {
     case 'studio':
       return `#/studio${r.id ? `/${r.id}${r.clip ? `/${encodeURIComponent(r.clip)}` : ''}` : ''}`;
+    case 'source-review':
+      return '#/source-review';
     case 'home':
       return '#/';
     case 'settings':

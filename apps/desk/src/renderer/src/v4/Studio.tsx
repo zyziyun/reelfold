@@ -425,7 +425,7 @@ export function Studio({ id, clip }: { id?: string; clip?: string }) {
   };
   useEffect(() => {
     const on = (event: HashChangeEvent) => {
-      const hash = new URL(event.newURL).hash;
+      const hash = event.newURL ? new URL(event.newURL).hash : location.hash;
       if (/^#\/(?:studio|inbox|projects)(?:\?|$)/.test(hash)) browseList.current();
     };
     window.addEventListener('hashchange', on);

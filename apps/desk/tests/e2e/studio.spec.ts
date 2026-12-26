@@ -117,6 +117,15 @@ test('All projects is the Studio: every video in one list, grouped; what needs h
   await page.getByTestId('nav-projects').click();
   await expect(page.getByTestId('studio')).toBeVisible({ timeout: 30000 });
   await expect(page).toHaveURL(/#\/studio/);
+  const errors = await page.evaluate(() => {
+    const errors: string[] = [];
+    const capture = (e: ErrorEvent) => errors.push(e.message);
+    window.addEventListener('error', capture);
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    window.removeEventListener('error', capture);
+    return errors;
+  });
+  expect(errors).toEqual([]);
   await page.getByTestId('studio-f-all').click(); // the item opens on Needs you while something waits for her
   await expect(page.getByTestId('nav-projects')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByTestId('nav-home')).not.toHaveAttribute('aria-current', 'page');

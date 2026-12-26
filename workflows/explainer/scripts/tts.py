@@ -78,7 +78,15 @@ def take(n, text, out, **kw):
     except Exception as e:  # noqa: BLE001
         return f"{first}; split in two: {_why(e)}"
 
+root = pathlib.Path(a.project)
+blocks = re.split(r"\n## Line ", (root / "SCRIPT.md").read_text())[1:]
 engine = tts.available_engine(a.engine)
+languages = {text_lang(spoken_of(b)) for b in blocks}
+if languages == {"en"}:
+    engine = tts.english_engine(a.engine)
+elif a.engine == "auto" and tts.prefs().get("zh_engine") == "system":
+    if languages == {"zh"} or tts.english_engine() == "system":
+        engine = "system"
 free = tts.local_engine() is not None
 if tts.missing_key(engine):
     sys.exit(str(tts.MissingKey(engine, free=free)))  # before any take: the service, and the fix, in plain words
@@ -91,9 +99,7 @@ voice = a.voice if engine == "openai" or a.voice not in OPENAI_VOICES else None
 print(f"voice: {engine}" + (f" ({voice})" if voice else ""), flush=True)
 model = a.model if engine == "openai" or a.model != "gpt-4o-mini-tts" else None
 
-root = pathlib.Path(a.project)
 (root / "audio/vo").mkdir(parents=True, exist_ok=True)
-blocks = re.split(r"\n## Line ", (root / "SCRIPT.md").read_text())[1:]
 warned_zh = False
 for b in blocks:
     n = int(b.split(" ", 1)[0])
@@ -107,12 +113,20 @@ for b in blocks:
     fresh = a.fresh
     # a Chinese line on the free voice: the free Chinese voice (qwen) when it is here; a voice she named stays hers
     eng = tts.zh_engine(engine) if lang == "zh" and not voice else engine
+    if lang == "en" and a.engine == "auto" and a.voice in OPENAI_VOICES:
+        eng = tts.english_engine()
+    if lang == "zh" and a.engine == "auto" and a.voice in OPENAI_VOICES:
+        eng = tts.zh_engine(engine)
     if lang == "zh" and eng == "kokoro" and not voice and not tts.zh_local_opt_in() and not warned_zh:
         # her script is Chinese, so it is read as written - but say why a Chinese version is usually English
         print("note: " + tts.ZH_LOCAL_NOTE["en"], flush=True)
         warned_zh = True
     for attempt in range(1 + max(0, a.retries)):
         v = voice or (tts.zh_voice(eng) if lang == "zh" else None)
+        if eng != "openai" and v in OPENAI_VOICES:
+            v = None
+        if eng == "system" and not v:
+            v = tts.system_speaker(lang)
         err = take(n, text, out, engine=eng, voice=v, speed=a.speed,
                    instructions=instr if eng in ("openai", "openai-compatible") else None,
                    model=model, cache=not fresh)

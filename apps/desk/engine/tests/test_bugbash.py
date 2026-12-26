@@ -209,6 +209,20 @@ class InboxPollIsCheap(unittest.TestCase):
                     return ""
             return S()
 
+    def test_pilot_exit_invalidates_a_pending_publish_snapshot(self):
+        from desk_engine import inbox as IB
+        from vstudio.project import inbox as PI
+        ib = IB.Inbox(tempfile.mkdtemp(), self.Hist(), self.Runner(), "real")
+        row = dict(kind="project", id="new", pilot={"started": 1}, live=dict(state="running"))
+        with mock.patch.object(PI, "inbox", side_effect=[dict(entries=[dict(kind="publish")]), dict(entries=[])]) as read:
+            self.assertTrue(ib._engine_inbox([row])["entries"])
+            row["live"]["heartbeat"] = 2
+            self.assertTrue(ib._engine_inbox([row])["entries"])
+            row.pop("pilot")
+            row["live"]["state"] = "done"
+            self.assertEqual(ib._engine_inbox([row])["entries"], [])
+            self.assertEqual(read.call_count, 2)
+
     def test_engine_inbox_is_read_in_process_and_cached(self):
         from desk_engine import inbox as IB
         from vstudio.project import inbox as PI

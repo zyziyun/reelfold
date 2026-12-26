@@ -31,6 +31,11 @@ if a[:1] == ["--version"]:
     print("9.9.9 (Claude Code)"); sys.exit(0)
 if a[:2] == ["auth", "status"]:
     print(json.dumps({"loggedIn": True, "authMethod": "claude.ai", "subscriptionType": "max"})); sys.exit(0)
+if "--input-format" in a:
+    request = json.loads(sys.stdin.readline())
+    models = [{"value":"claude-opus-5-5","displayName":"Opus 5.5"}]
+    print(json.dumps({"type":"control_response","response":{"request_id":request["request_id"],"subtype":"success","response":{"models":models}}}))
+    sys.exit(0)
 prompt = sys.stdin.read()
 if "Reply with: ok" not in prompt:                  # the login check of Settings is not an AI request
     with open(${JSON.stringify(LOG)}, "a", encoding="utf-8") as f:
@@ -112,6 +117,7 @@ test.beforeAll(async () => {
   await page.evaluate(async () => {
     localStorage.setItem('i18n.strict', '1');
     await window.desk.setSettings({ lang: 'en' });
+    await window.desk.ai.setRoutes({ default: { provider: 'claude-code', fallback: ['codex'] }, tasks: {} });
   });
   await page.reload();
   await page.waitForURL(/^app:\/\/desk\//);

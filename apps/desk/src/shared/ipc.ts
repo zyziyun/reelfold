@@ -37,10 +37,15 @@ const routeChoice = z.strictObject({
   model: z.string().max(120).nullable().optional(),
   fallback: z.array(provider).max(4),
 });
+const modelId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,119}$/);
 const aiRoutes = z.strictObject({
   default: routeChoice,
+  dictation: z.enum(['mlx', 'faster']).optional(),
+  vision: z.enum(['edit', 'ollama']).optional(),
+  visionModel: modelId.optional(),
+  ollamaModels: z.array(modelId).max(1024).optional(),
   tasks: z.strictObject(Object.fromEntries(AI_TASK_IDS.map((k) => [k, routeChoice.optional()])) as Record<(typeof AI_TASK_IDS)[number], z.ZodOptional<typeof routeChoice>>),
-  models: z.partialRecord(provider, z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,119}$/)).optional(),
+  models: z.partialRecord(provider, modelId).optional(),
   regions: z.partialRecord(provider, z.enum(['cn', 'intl'])).optional(),
 });
 const usageInt = z.number().int().min(0).max(100_000);
@@ -52,7 +57,7 @@ export const ipcSchemas = {
   'engine:info': z.undefined(),
   'engine:restart': z.undefined(),
   'dialog:openFile': z.strictObject({ kind: z.enum(['video', 'segments', 'persona', 'python', 'board', 'image']) }),
-  'dialog:openFiles': z.strictObject({ kind: z.enum(['video', 'any']) }),
+  'dialog:openFiles': z.strictObject({ kind: z.enum(['video', 'any', 'review']) }),
   'dialog:openFolder': z.undefined(),
   /** the export card's save location: a folder picked once and remembered (opens at the last one) */
   'export:pickFolder': z.strictObject({ defaultPath: absPath.optional() }),
@@ -87,6 +92,8 @@ export const ipcSchemas = {
     zhLocal: z.boolean().optional(),
     zhEngine: z.enum(['qwen', 'system']).optional(),
     systemZhVoice: z.string().min(1).max(200).optional(),
+    enEngine: z.enum(['auto', 'kokoro', 'system']).optional(),
+    systemEnVoice: z.string().min(1).max(200).optional(),
   }),
   // opt-in anonymous usage counts (main/usage.ts): small integers only, never text
   'usage:status': z.undefined(),

@@ -17,6 +17,19 @@ VIDEO = {'.mp4', '.mov', '.m4v', '.webm', '.mkv'}
 PAGE = {'.png', '.jpg', '.jpeg', '.webp'}
 
 
+def voice_path(session_dir):
+    """Only finished mic tracks in this app's own recording store can be queued or replayed."""
+    from vstudio.create import record, store
+    need(isinstance(session_dir, str) and os.path.isabs(session_dir), 'select a saved recording')
+    d = record.need_session(session_dir)
+    need(os.path.dirname(os.path.realpath(d)) == os.path.realpath(store.recordings_root()),
+         "select this app's saved voice note")
+    path = os.path.join(d, 'mic.webm')
+    need(os.path.isfile(path) and not os.path.islink(path) and not os.path.exists(os.path.join(d, 'recording.lock')),
+         'finish the voice note first')
+    return path
+
+
 class Learning:
     def __init__(self, inbox):
         self.inbox = inbox
@@ -264,17 +277,19 @@ class Learning:
 
     def dictate(self, ident, session_dir):
         """Local ASR only, on the mic session the user explicitly recorded; no rewrite of their words."""
-        self._project(ident)
-        from vstudio import asr
-        from vstudio.create import record, store
-        need(isinstance(session_dir,str) and os.path.isabs(session_dir),'select a saved recording')
-        d=record.need_session(session_dir)
-        need(os.path.dirname(os.path.realpath(d))==os.path.realpath(store.recordings_root()), 'select this app\'s saved voice note')
-        path=os.path.join(d,'mic.webm')
-        need(os.path.isfile(path) and not os.path.exists(os.path.join(d,'recording.lock')), 'finish the voice note first')
-        ready={r['provider'] for r in asr.providers() if r['kind']=='local' and r['ready']}
-        backend=next((k for k in ('mlx','faster') if k in ready),None)
+        if ident is not None:
+            self._project(ident)
+        from vstudio import asr, llm
+        path = voice_path(session_dir)
+        ready = {r['provider'] for r in asr.providers(probe=False) if r['kind'] == 'local' and r['ready']}
+        preference = llm._routes_file().get('dictation')
+        choices = (preference,) if preference in ('mlx', 'faster') else ('mlx', 'faster')
+        backend = next((k for k in choices if k in ready), None)
         self.inbox.history.allow_media([path])
+        if ident is None:
+            need(backend, 'install a local speech model in Settings to dictate here')
+            got = asr.transcribe(path, language='auto', backend=backend, cache=False)
+            return dict(text=got.get('text') or '', audio=path)
         with _LOCK:
             p=self._project(ident)
             doc=read_json(os.path.join(p.dir,'learning.json'),{})

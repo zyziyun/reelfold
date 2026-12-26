@@ -1,7 +1,7 @@
 // App-wide overlays: undo toasts, right-click menus, the ⌘K command palette, the ? shortcut sheet, drop-anywhere
 // (files dropped on the window start a new request on Home), and the global keyboard shortcuts.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowRight, Bot, Calendar, CalendarClock, FolderOpen, Home, Inbox, Keyboard, Languages, LayoutGrid, Moon, Pause, Search, Send, Settings, Sparkles, Sun, Undo2, Video } from 'lucide-react';
+import { ArrowRight, Bot, Calendar, CalendarClock, FolderOpen, Home, Inbox, Keyboard, Languages, LayoutGrid, Moon, Pause, Scissors, Search, Send, Settings, Sparkles, Sun, Undo2, Video } from 'lucide-react';
 import { LANGS, LOCALES, fmtTime as fmtTimeOf, getLang, t, type MessageKey } from '../i18n';
 import { platformName } from '../lib/platformName';
 import { useEngine } from '../lib/engine';
@@ -383,6 +383,7 @@ function Palette({ onClose, openSheet, theme, onTheme, onLang }: { onClose: () =
     const other = resolveTheme(theme) === 'studio-dark' ? 'notebook-light' : 'studio-dark';
     const list: Cmd[] = [
       goC('home', 'nav.home', { name: 'home' }, <Home className="ico" />, keyHint('⌘1')),
+      goC('source-review', 'sr.title', { name: 'source-review' }, <Scissors className="ico" />),
       goC('inbox', 'nav.inbox', { name: 'inbox' }, <Inbox className="ico" />, keyHint('⌘2')),
       goC('projects', 'nav.projects', { name: 'projects' }, <LayoutGrid className="ico" />, keyHint('⌘3')),
       goC('publish', 'nav.publishTop', { name: 'calendar' }, <Calendar className="ico" />, keyHint('⌘4')),

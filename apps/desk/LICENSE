@@ -9,8 +9,8 @@ to the extent the licensors hold the relevant rights. It applies to copies
 offered under this license. Separately licensed material is excluded. In
 particular, the website, documentation site, relay and telemetry workspaces
 are licensed under the MIT text at the end of this file. Third-party
-components, models, fonts, media and
-sample assets retain their respective terms. See THIRD_PARTY_NOTICES.md and
+components, models, fonts, media and sample assets retain their respective
+terms. See THIRD_PARTY_NOTICES.md and
 apps/desk/THIRD_PARTY_LICENSES.md in the repository.
 
 2. Free use for creators and organizations
@@ -65,7 +65,7 @@ ARISING FROM OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.
 ------------------------------------------------------------------------
 MIT license for the excluded workspaces and previously MIT-licensed material.
 The following grant continues for that material, including the repository
-snapshot f569013f56ee9879c8f90e83bf3748e540a45212 and release v0.3.1.
+snapshot df67052cf0e602df21297493a90365d00bdef931 and earlier MIT releases.
 It does not grant MIT rights in new Community License changes.
 ------------------------------------------------------------------------
 MIT License

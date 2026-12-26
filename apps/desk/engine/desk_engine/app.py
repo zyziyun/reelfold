@@ -550,6 +550,8 @@ class Api:
         self.goals = Goals(engine.data_dir, bus, self.intake, self.history, runner if real else None, engine.mode,
                            outputs=self.outputs)
         self.inbox = Inbox(engine.data_dir, self.history, runner, engine.mode, bus)
+        from .source_review import Reviews
+        self.reviews = Reviews(engine.data_dir, self.history, self.inbox.learning.dictate)
         self.inbox.outputs = self.outputs
         self.autopilot = K["Autopilot"](self.history, runner if real else None, bus, intake=self.intake)
         self.project_ask.autopilot = self.autopilot
@@ -722,14 +724,17 @@ class Api:
         if parts == ["system-voices"] and method == "GET":
             if self.engine.mode == "mock":
                 return {"voices": []}
-            from vstudio.system_voice import chinese_voices
-            return {"voices": chinese_voices()}
+            from vstudio.system_voice import narration_voices
+            return {"voices": narration_voices()}
         if parts == ["system-voices", "preview"] and method == "POST":
             from vstudio import tts
-            from vstudio.system_voice import chinese_voices
+            from vstudio.system_voice import narration_voices
             voice = b.get("voice")
-            need(isinstance(voice, str) and voice in {v["id"] for v in chinese_voices()}, "Choose an installed Chinese system voice")
-            path = tts.synth("你好，这是系统中文配音。把你的想法，变成有故事的视频。", engine="system", voice=voice)
+            selected = next((v for v in narration_voices() if v["id"] == voice), None)
+            need(selected is not None, "Choose an installed narration voice")
+            text = ("Every great story begins with a single shot. Let's make it yours."
+                    if selected["lang"].startswith("en-") else "你好，这是系统中文配音。把你的想法，变成有故事的视频。")
+            path = tts.synth(text, engine="system", voice=voice)
             self.history.allow_media([path])
             return {"path": path}
         if parts[:1] == ["effects"] and method == "GET":
@@ -1276,7 +1281,16 @@ class Api:
         parts = [p for p in path.split("/") if p][1:]          # drop "api"
         if method == "GET" and parts == ["health"]:
             from .inbox import background
-            return dict(ok=True, **e.health(), background=background())
+            return dict(ok=True, **e.health(), background=background() + self.reviews.background())
+        if method == "GET" and parts == ["source-review", "progress"]:
+            return dict(progress=self.reviews.progress((query.get("batch") or [None])[0]))
+        if parts == ["source-review"]:
+            if method == "GET":
+                return self.reviews.get()
+            if method == "POST":
+                return self.reviews.update(body or {})
+        if parts == ["source-review", "dictate"] and method == "POST":
+            return self.inbox.learning.dictate(None, (body or {}).get("session_dir"))
         if method == "GET" and parts == ["recipes"]:
             return e.recipes()
         if method == "GET" and parts == ["roots"]:

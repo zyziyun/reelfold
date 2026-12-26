@@ -6,7 +6,7 @@
 //   1. the composer's AI chip: Kimi for THIS request -> the plan is made by Kimi (Claude is never asked), the request
 //      shows Kimi on its row and its run page, and the chip is back to her default for the next request
 //   2. no per-project AI chip (the clip chat, the project page): a clip chat request runs on her default (Claude)
-//   3. a request keeps the default it was sent with even when the intake task has an older route
+//   3. per-task choices survive Home creating a new project
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -134,6 +134,7 @@ test.beforeAll(async () => {
   await page.evaluate(async () => {
     localStorage.setItem('i18n.strict', '1');
     await window.desk.setSettings({ lang: 'en', autopilot: false });
+    await window.desk.ai.setRoutes({default:{ provider:'claude-code', fallback:[] },tasks:{}});
   });
   await page.reload();
   await page.waitForURL(/^app:\/\/desk\//);
@@ -179,7 +180,7 @@ test('the AI is chosen in Settings only: no AI chip in the composer or on the ru
     if (job?.state === 'error') throw new Error(job.error || 'Intake failed');
     return job?.state;
   }, { timeout: 180000 }).toBe('done');
-  expect((await open())?.ai).toMatchObject({ provider: 'claude-code' });
+  expect((await open())?.ai ?? null).toBeNull();
   // its run page names no model
   await hash('#/studio');
   await page.locator('[data-testid=studio-row][data-kind=request]').first().click({ timeout: 30000 });
@@ -213,11 +214,12 @@ test('no per-project AI chip: the clip chat and the project page name no model; 
   await noMissing();
 });
 
-test('the composer default is saved for this request even when the intake task has an older route', async () => {
+test('the chosen planning AI is used without pinning every step to the default', async () => {
   test.setTimeout(180000);
   await page.evaluate(async () => {
     const doc = await window.desk.ai.routes();
-    await window.desk.ai.setRoutes({...doc.routes, default:{provider:'claude-code', fallback:[]}, tasks:{...doc.routes.tasks, plan:{provider:'none', fallback:[]}}});
+    await window.desk.ai.setRoutes({ ...doc.routes, default: { provider: 'none', fallback: [] },
+      tasks: { plan: { provider: 'claude-code', fallback: [] } } });
   });
   await hash('#/');
   await page.evaluate(f => sessionStorage.setItem('v4.composer', JSON.stringify({prompt:'Plan first: cut this talk into a short clip', files:[f]})), path.join(tmp,'media','talk.mp4'));
@@ -226,5 +228,5 @@ test('the composer default is saved for this request even when the intake task h
   const before = claudeCalls().filter(x=>x.intake).length;
   await page.getByTestId('make-plan').click();
   await expect.poll(()=>claudeCalls().filter(x=>x.intake).length, {timeout:120000}).toBeGreaterThan(before);
-  await expect.poll(async () => (await api<{items:{ai?:{provider:string}; prompt:string}[]}>('/api/intake/open')).items.some(x=>x.prompt.startsWith('Plan first:') && x.ai?.provider==='claude-code')).toBe(true);
+  await expect.poll(async () => (await api<{items:{ai?:{provider:string}; prompt:string}[]}>('/api/intake/open')).items.some(x=>x.prompt.startsWith('Plan first:') && !x.ai)).toBe(true);
 });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BarChart3, Calendar, Home as HomeIcon, LayoutGrid, Settings as SettingsIcon } from 'lucide-react';
+import { BarChart3, Calendar, Home as HomeIcon, LayoutGrid, PanelLeftClose, PanelLeftOpen, Scissors, Settings as SettingsIcon } from 'lucide-react';
 import type { SettingsMsg } from '../../shared/deskApi';
 import { AssetsBanner } from './components/assets';
 import { UpdatePill, UpdateProvider } from './components/update';
@@ -21,6 +21,7 @@ import { applyTheme, type AccentName, type ThemePref } from './theme/tokens';
 import { CalendarScreen } from './v4/Calendar';
 import { Channels } from './v4/Channels';
 import { Focus } from './v4/Focus';
+import { SourceReview } from './v4/SourceReview';
 import { Home } from './v4/Home';
 import { InboxScreen } from './v4/Inbox';
 import { OutputEditor } from './v4/OutputEditor';
@@ -81,8 +82,20 @@ function useRunNotifications() {
   }, []);
 }
 
-function Shell({ onSettings }: { onSettings: (s: SettingsMsg) => void }) {
+function Shell({ onSettings, tour }: { tour: boolean; onSettings: (s: SettingsMsg) => void }) {
   const r = useRoute();
+  const [folded, setCollapsed] = useState(() => localStorage.getItem('sidebar') === 'hidden');
+  const collapsed = folded && !tour;
+  const menuLabel = t(collapsed ? 'sr.expand' : 'sr.collapse');
+  const toggle = (
+    <button className="sidebar-toggle" data-testid="sr-menu" title={menuLabel} aria-label={menuLabel}
+      aria-expanded={!collapsed} aria-controls="app-navigation" onClick={() => {
+        localStorage.setItem('sidebar', collapsed ? 'visible' : 'hidden');
+        setCollapsed(!collapsed);
+      }}>
+      {collapsed ? <PanelLeftOpen className="ico" /> : <PanelLeftClose className="ico" />}
+    </button>
+  );
   const { info, error } = useEngine();
   const { live } = useHistory();
   const inbox = useInbox();
@@ -100,8 +113,9 @@ function Shell({ onSettings }: { onSettings: (s: SettingsMsg) => void }) {
   // Settings opens inside the same shell: the app sidebar stays, its sections are a second column
   const inSettings = r.name === 'settings' || r.name === 'aiAccounts';
   return (
-    <div className={`v4 app ${r.name === 'clip' || r.name === 'studio' ? 'rail' : ''}`}>
-      <nav className="side" aria-label={t('nav.main')}>
+    <div inert={tour} data-sidebar={collapsed ? 'hidden' : 'visible'} className={`v4 app ${r.name === 'clip' || r.name === 'studio' ? 'rail' : ''}`}>
+      <nav id="app-navigation" className="side" aria-label={t('nav.main')}>
+        {!collapsed && toggle}
         {/* solo creator first: the app itself, no workspace / account switcher */}
         <div className="brand" title={t('app.name')} data-testid="app-brand">
           <BrandSymbol size={30} />
@@ -114,6 +128,7 @@ function Shell({ onSettings }: { onSettings: (s: SettingsMsg) => void }) {
             waits for her (the badge says how many), else on everything (the Inbox is that list's filter; without the
             Studio the item opens All projects and #/inbox stays the Inbox page) */}
         {nav({ name: 'home' }, 'nav.home', r.name === 'home' || r.name === 'create', <HomeIcon className="ico" />, 'nav-home')}
+        {nav({ name: 'source-review' }, 'sr.title', r.name === 'source-review', <Scissors className="ico" />, 'nav-review')}
         {nav(
           studioOn && nIn > 0 ? { name: 'inbox' } : { name: 'projects' },
           'nav.projects',
@@ -144,6 +159,7 @@ function Shell({ onSettings }: { onSettings: (s: SettingsMsg) => void }) {
           )}
         </div>
       </nav>
+      {collapsed && <div className="sidebar-handle">{toggle}</div>}
       <main className="main">
         {inSettings ? (
           // Settings works with the engine down (that is where she fixes it), without the banners above
@@ -179,6 +195,8 @@ function Screen({ r, onSettings }: { r: Route; onSettings: (s: SettingsMsg) => v
   switch (r.name) {
     case 'studio':
       return <Studio id={r.id} clip={r.clip} />;
+    case 'source-review':
+      return <SourceReview />;
     case 'home':
       return <Home />;
     case 'inbox':
@@ -267,8 +285,8 @@ export function App() {
           <StudioProvider>
             <UiProvider theme={settings?.theme ?? 'notebook-light'} onTheme={onTheme} onLang={onLang}>
               <UpdateProvider>
-                <Shell key={settings?.lang} onSettings={apply} />
-                {!first && <SupportLayer key={`sup-${settings?.lang}`} />}
+                <Shell tour={first || replay} key={settings?.lang} onSettings={apply} />
+                {!first && !replay && <SupportLayer key={`sup-${settings?.lang}`} />}
                 <ImportHost />
                 {settings && (first || replay) && (
                   <FirstRun

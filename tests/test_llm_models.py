@@ -70,6 +70,14 @@ def _codex_cli(monkeypatch, tmp_path, cfg_model, catalog=CATALOG, reject=None):
 
     def run(cmd, input=None, capture_output=None, text=None, cwd=None, timeout=None, env=None, **kw):
         calls.append(cmd)
+        if "--input-format" in cmd:
+            assert json.loads(input)["request"] == {"subtype": "initialize"}
+            assert "--safe-mode" in cmd and "--no-session-persistence" in cmd and cwd
+            rows = [{"value": m["id"], "displayName": m["label"]} for m in CLAUDE]
+            rows[:0] = [{"value": "default"}, {"value": "opus", "displayName": "Opus 5.6"},
+                        {"value": "--bad"}, {"value": "opus"}]
+            response = dict(subtype="success", request_id="model-list", response=dict(models=rows))
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(dict(type="control_response", response=response)), "")
         if cmd[1:3] == ["debug", "models"]:
             return subprocess.CompletedProcess(cmd, 0, json.dumps(catalog), "")
         model = cmd[cmd.index("--model") + 1] if "--model" in cmd else cfg_model
@@ -169,7 +177,8 @@ def test_models_cli_json(monkeypatch, tmp_path, capsys):
     assert llm.main(["models", "--provider", "claude-code", "--provider", "codex", "--json"]) == 0
     doc = json.loads(capsys.readouterr().out)
     rows = {r["provider"]: r for r in doc["providers"]}
-    assert rows["claude-code"]["models"][0]["id"] == "claude-opus-5-5"
+    assert rows["claude-code"]["models"][0] == dict(id="opus", label="Opus 5.6", family="opus", version="5.6")
+    assert len(rows["claude-code"]["models"]) == len(CLAUDE) + 1
     assert {m["id"] for m in rows["claude-code"]["models"]} >= {"claude-sonnet-5-5", "claude-haiku-5-5",
                                                                 "claude-fable-5-1"}
     assert rows["codex"]["problem"]["code"] == "codex-model-unsupported"
@@ -188,3 +197,57 @@ def test_api_lists_offline_and_local(monkeypatch):
         {"id": "gpt-4.1"}, {"id": "text-embedding-3-small"}, {"id": "gpt-4o-audio-preview"}, {"id": "o4-mini"}]})
     r = llm_models.models("openai")
     assert r["source"] == "api" and [m["id"] for m in r["models"]] == ["gpt-4.1", "o4-mini"]
+
+
+def test_live_catalog_failure_and_sandbox(monkeypatch):
+    def timeout(*args, **kw):
+        raise subprocess.TimeoutExpired("claude", 15)
+    monkeypatch.setattr(llm, "find_cli", lambda name: "/opt/bin/" + name)
+    monkeypatch.setattr(subprocess, "run", timeout)
+    assert llm_models.models("claude-code")["models"] == []
+    monkeypatch.setenv("VSTUDIO_LLM_NO_CLI", "1")
+    monkeypatch.setattr(llm, "find_cli", lambda name: pytest.fail("cannot run CLIs"))
+    for name in ("claude-code", "codex", "gemini-cli", "antigravity"):
+        assert not llm_models.models(name)["models"]
+
+
+def test_desktop_codex_same_verified_executable(monkeypatch, tmp_path):
+    system = "/opt/homebrew/bin/codex"
+    app = tmp_path / "codex"
+    app.touch()
+    monkeypatch.setattr(llm, "_BUNDLED_CODEX", (str(app),))
+    monkeypatch.setattr(llm.shutil, "which", lambda n: system)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setenv("VSTUDIO_DESK_CODEX", "1")
+    monkeypatch.delenv("VSTUDIO_CLI_EXTRA_DIRS", raising=False)
+    signed = False
+
+    def run(cmd, **kw):
+        if cmd[0] == "/usr/bin/codesign":
+            assert cmd[-1] == str(app)
+            if not signed:
+                raise subprocess.CalledProcessError(1, cmd)
+        if cmd[1:] == ["debug", "models"]:
+            assert cmd[0] == str(app)
+            return subprocess.CompletedProcess(cmd, 0, '{"models":[{"slug":"gpt-6.3-astra"}]}')
+        version = "0.181.0" if cmd[0] == str(app) else "0.160.1"
+        return subprocess.CompletedProcess(cmd, 0, "codex-cli " + version)
+    monkeypatch.setattr(subprocess, "run", run)
+    assert llm.find_cli("codex") == system
+    signed = True
+    llm._codex_version.cache_clear()
+    assert llm.find_cli("codex") == str(app)
+    assert llm_models.models("codex")["models"][0]["id"] == "gpt-6.3-astra"
+    assert llm.find_cli("codex", {"cli": system}) == system
+    monkeypatch.setenv("VSTUDIO_CLI_EXTRA_DIRS", "")
+    assert llm.find_cli("codex") == system
+
+
+def test_google_login_and_session_ignore_ambient_api_keys(monkeypatch):
+    from vstudio import llm_auth
+    monkeypatch.setattr(llm.acp, "find", lambda p: "/bin/agent")
+    for key in ("GOOGLE_API_KEY", "GEMINI_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS", "GOOGLE_GENAI_USE_VERTEXAI"):
+        monkeypatch.setenv(key, "not-a-subscription")
+        for provider in ("antigravity", "gemini-cli"):
+            assert key not in llm.acp.environment(provider)
+            assert key in llm_auth._agent_command(provider, "login")["env_unset"]

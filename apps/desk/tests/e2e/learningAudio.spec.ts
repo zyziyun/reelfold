@@ -75,8 +75,11 @@ test('material playback audio is captured from this app, without system loopback
       }
       return sum / windows;
     };
-    // Chromium's mixer scales playback gain; verify identity and a usable signal, not device gain.
-    expect(magnitude(500)).toBeGreaterThan(0.02);
-    expect(magnitude(400)).toBeLessThan(0.005);
+    // Chromium's mixer changes gain between runs. Keep the usable-signal
+    // minimum, and require 20 dB rejection of the unrelated tone regardless
+    // of output gain; an absolute noise ceiling incorrectly tests the mixer.
+    const signal = magnitude(500);
+    expect(signal).toBeGreaterThan(0.02);
+    expect(magnitude(400) / signal).toBeLessThan(0.1);
   } finally { await closeApp(app); }
 });

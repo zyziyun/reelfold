@@ -64,3 +64,53 @@ button.ux-sf { cursor: pointer; font-family: inherit; }
 .ux-run .ux-runopen { display: inline-flex; align-items: center; gap: 2px; color: var(--accent-ink); font-size: var(--fs-14); flex: none; }
 .ux-run .ux-runopen .ico { width: 13px; height: 13px; }
 .ux-run .ux-readygo { align-self: flex-start; margin-top: 4px; pointer-events: none; }
+
+/* The tools act on media. Format chips below the composer only fill in a request. */
+.home-tools {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 22px 0 20px;
+}
+.home-tool {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: start;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 14px;
+  padding: 16px;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+.home-tool.review {
+  border-color: var(--accent-line);
+  background: color-mix(in srgb, var(--accent-soft) 64%, var(--surface));
+}
+.home-tool:hover, .home-tool:focus-visible { border-color: var(--accent); box-shadow: var(--shadow); }
+.home-tool > svg { color: var(--accent-ink); width: 23px; height: 23px; flex: none; }
+.home-tool > svg:last-child { width: 16px; height: 16px; margin-inline-start: auto; align-self: flex-start; }
+.home-tool strong { font-size: var(--fs-18); font-weight: 600; }
+.home-tool small { display: block; font-size: var(--fs-14); color: var(--text-muted); line-height: 1.4; margin-top: 4px; }
+.ux-home .ux-composer .foot { flex-wrap: wrap; }
+.ux-home .ux-composer .files { max-height: 136px; overflow-y: auto; }
+@media (max-width: 1100px) {
+  .home-tools { gap: 8px; }
+  .home-tool { padding: 12px; gap: 8px; }
+  .home-tool > svg:last-child { display: none; }
+}
+@media (max-width: 780px) {
+  .home-tools { grid-auto-flow: row; }
+}
+.ux-home .ux-make { margin-inline-start: auto; }
+.ux-home .ux-startfrom { flex-wrap: wrap; overflow: visible; }
+.ux-home .ux-startfrom .lbl { white-space: nowrap; }
+@media (max-width: 1200px) {
+  .home-tool > svg:last-child, .ux-home .ux-make kbd { display: none; }
+  .ux-home .ux-composer .foot { gap: 6px; }
+  .ux-home .ux-composer .foot .btn { padding-inline: 8px; }
+}

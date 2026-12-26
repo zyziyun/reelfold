@@ -170,3 +170,35 @@ def test_translation_rejects_unavailable_native_voice(monkeypatch):
     monkeypatch.setattr(voicecast, 'rule_cast', lambda *args: None)
     with pytest.raises(outputs.OutputError, match='No installed narration voice for ko'):
         outrender._voice_for('ko')
+
+
+def test_independent_english_narration_engine_and_speaker(monkeypatch, tmp_path):
+    from vstudio.project import outvoice, outrender
+    from vstudio.project.adapters import explainer
+    options = dict(en_engine='system', system_en_voice='Samantha', zh_engine='system', system_voice='Tingting')
+    monkeypatch.setattr(tts, 'prefs', lambda: options)
+    monkeypatch.setattr(S, 'voices', lambda: [
+        dict(id='Tingting', name='Tingting', lang='zh-CN'), dict(id='Samantha', name='Samantha', lang='en-US')])
+    monkeypatch.setenv('OPENAI_API_KEY', 'unused-test-value')
+    assert narration.voice_plan('en-GB')['voice'] == 'Samantha'
+    assert narration.voice_plan('en')['engine'] == 'system'
+    assert narration.voice_plan('en', 'kokoro')['engine'] == 'kokoro'
+    assert voicecast.narration_engine('en_US') == 'system'
+    assert outrender._voice_for('en') == ('system', None)
+    assert tts.system_speaker('zh') == 'Tingting'
+    assert tts.system_speaker('en') == 'Samantha'
+    monkeypatch.setattr(explainer, 'spoken_minutes', lambda *args: (0.1, 5, 0, 'en'))
+    payload = explainer.voice_payload(SimpleNamespace(item_dir=str(tmp_path), params={}), None)
+    assert payload['default']['voice'] == 'Samantha' and not payload['paid']
+    monkeypatch.setattr(tts, '_cache_dir', lambda: str(tmp_path))
+    chosen = []
+    monkeypatch.setattr(S, 'synth', lambda text, voice, raw, tmp: chosen.append(voice))
+    monkeypatch.setattr(tts.media, 'run', lambda args: _write_audio(args[-1]))
+    outvoice._tts_line(dict(lang='en', voice={}), 'A story', str(tmp_path/'en.wav'), str(tmp_path), 0)
+    assert chosen == ['Samantha']
+    options['system_en_voice'] = 'Tingting'
+    with pytest.raises(RuntimeError, match='not installed'):
+        tts.system_speaker('en')
+    options['en_engine'] = 'kokoro'
+    assert narration.voice_plan('en')['engine'] == 'kokoro'
+    assert narration.voice_plan('zh')['engine'] == 'system'

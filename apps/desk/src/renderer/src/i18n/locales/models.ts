@@ -3,6 +3,12 @@
 
 export const modelsEn = {
   'mdl.label': 'Model',
+  'mdl.refresh': 'Refresh models',
+  'mdl.unlisted': '{model} (unverified)',
+  'mdl.empty': 'No model list available',
+  'mdl.subscription': 'Use your existing Codex, Claude Code, Gemini CLI or Antigravity login. Local commands may send requests to the provider and use your plan quota.',
+  'mdl.google': 'In the terminal, enter /auth, choose Google sign-in, then enter /quit to return.',
+  'mdl.voice': 'Voice generation uses a separate speech engine. Choose local voices by language.',
   'mdl.cliDefault': 'CLI default',
   'mdl.cliDefaultIs': 'CLI default ({model})',
   'mdl.providerDefault': 'Provider default',
@@ -35,6 +41,12 @@ export const modelsEn = {
 
 export const modelsZh: Record<keyof typeof modelsEn, string> = {
   'mdl.label': '模型',
+  'mdl.refresh': '刷新模型',
+  'mdl.unlisted': '{model}（未确认）',
+  'mdl.empty': '暂未获取到模型列表',
+  'mdl.subscription': '可使用本机已登录的 Codex、Claude Code、Gemini CLI 或 Antigravity。请求可能发往服务商，并占用账号额度。',
+  'mdl.google': '在终端输入 /auth，选择用 Google 登录。完成后输入 /quit 返回。',
+  'mdl.voice': '配音使用独立的语音合成引擎。可按语言选择本机声音。',
   'mdl.cliDefault': 'CLI 默认',
   'mdl.cliDefaultIs': 'CLI 默认（{model}）',
   'mdl.providerDefault': '服务默认',
@@ -67,6 +79,12 @@ export const modelsZh: Record<keyof typeof modelsEn, string> = {
 
 export const modelsFr: Record<keyof typeof modelsEn, string> = {
   'mdl.label': 'Modèle',
+  'mdl.refresh': 'Actualiser les modèles',
+  'mdl.unlisted': '{model} (non vérifié)',
+  'mdl.empty': 'Liste de modèles indisponible',
+  'mdl.subscription': 'Utilisez votre connexion à Codex, Claude Code, Gemini CLI ou Antigravity. Les commandes locales peuvent envoyer des requêtes au fournisseur et consommer votre quota.',
+  'mdl.google': 'Dans le terminal, saisissez /auth, connectez-vous avec Google, puis saisissez /quit pour revenir.',
+  'mdl.voice': 'La synthèse vocale utilise un moteur distinct. Choisissez les voix locales par langue.',
   'mdl.cliDefault': 'Par défaut (CLI)',
   'mdl.cliDefaultIs': 'Par défaut (CLI) ({model})',
   'mdl.providerDefault': 'Par défaut du service',

@@ -7,15 +7,14 @@
     llm_models.resolve("5.5", llm_models.models("claude-code")["models"])   # -> the Opus 5.5 entry
 
 Sources per provider:
-  claude-code  the Claude Code CLI has no "list models" command: a maintained list of the current Claude models
-               (``CLAUDE_MODELS``, passed as ``claude --model <id>``); "CLI default" = no ``--model``
+  claude-code  Claude Code's initialize response (no user turn), including rolling aliases and their current labels
   codex        ``codex debug models``: the catalog of the model ids THIS Codex login can use (a ChatGPT login cannot
                use every API model); the model Codex's own config.toml picks is checked against it - not in it
                (her ``gpt-6-astra`` on a ChatGPT login) -> ``problem`` code ``codex-model-unsupported`` with a fix
-  anthropic    the same maintained Claude list (+ the API's own ``/v1/models`` when a key is set and probe=True)
+  anthropic    the key's /v1/models, with presets only in explicit offline mode
   openai / openrouter / deepseek / qwen / kimi / glm / doubao
                the provider's ``/models`` when its key is set (probe=True, at the endpoint of the chosen region),
-               else a short maintained list / the preset's default
+               offline presets only when explicitly requested with --no-probe
   ACP agents   (gemini-cli, qwen-code, kimi-cli, codebuddy, opencode, ...) the models the agent itself offers this
                sign-in: an ACP session is opened and closed (``vstudio.acp.probe``, no prompt); without the probe a
                short maintained list where there is one (else only "the agent's default")
@@ -29,6 +28,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import urllib.request
 
 # The current Claude models, newest first within a family. ``aliases`` are what the CLI also accepts / what she types.
@@ -69,10 +69,55 @@ def _problem(code, message, message_zh, **params):
     return dict(code=code, params=params, message=message, message_zh=message_zh)
 
 
+def claude_catalog(timeout=15):
+    """Ask the installed CLI for its picker, without sending a prompt or persisting a chat."""
+    from . import llm
+    exe = llm.find_cli("claude")
+    if not exe:
+        return []
+    cmd = [*llm.cli_argv(exe), "-p", "--safe-mode", "--no-session-persistence", "--strict-mcp-config",
+           "--tools", "", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json"]
+    req = dict(type="control_request", request_id="model-list", request=dict(subtype="initialize"))
+    try:
+        with tempfile.TemporaryDirectory() as cwd:
+            r = subprocess.run(cmd, input=json.dumps(req) + "\n", cwd=cwd, timeout=timeout, capture_output=True,
+                               text=True, encoding="utf-8", errors="replace",
+                               env=llm.strip_claude_session_env(llm._cli_env(llm.CLI_STRIP_ENV, {})))
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    if r.returncode:
+        return []
+    for line in r.stdout.splitlines():
+        try:
+            msg = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(msg, dict) or msg.get("type") != "control_response":
+            continue
+        reply = msg.get("response")
+        if not isinstance(reply, dict) or reply.get("request_id") != req["request_id"] or reply.get("subtype") != "success":
+            continue
+        data = reply.get("response")
+        rows = data.get("models") if isinstance(data, dict) else None
+        found = {}
+        for row in rows if isinstance(rows, list) else []:
+            mid = row.get("value") if isinstance(row, dict) else None
+            if (not isinstance(mid, str) or mid in ("default", "auto") or mid in found
+                    or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/@-]{0,119}", mid)):
+                continue
+            label = row.get("displayName")
+            label = label.strip()[:120] if isinstance(label, str) else mid
+            family = next((f for f in FAMILY_RANK if f in label.lower()), None)
+            found[mid] = _entry(mid, label, family=family, version=_version_of(label))
+        return list(found.values())
+    return []
+
+
 # ------------------------------------------------------------------ codex
 def codex_config_model(path=None):
     """The ``model = "..."`` Codex's own config.toml sets at its top level (None when unset / unreadable)."""
-    p = os.path.expanduser(path or os.environ.get("VSTUDIO_CODEX_CONFIG") or CODEX_CONFIG)
+    p = os.path.expanduser(path or os.environ.get("VSTUDIO_CODEX_CONFIG") or
+                           os.path.join(os.environ.get("CODEX_HOME") or os.path.dirname(CODEX_CONFIG), "config.toml"))
     try:
         with open(p, encoding="utf-8") as f:
             for ln in f:
@@ -174,13 +219,22 @@ def models(provider, probe=True):
     out = dict(provider=p, source="list", models=[], cli_default=None, problem=None)
     if p == "none":
         return out
+    if probe:
+        out["source"] = "unavailable"
+        if (p in ("claude-code", "codex") or p in llm.acp.AGENTS) and not llm.cli_allowed():
+            return out
     if p in ("claude-code", "anthropic"):
-        out["models"] = [dict(m) for m in CLAUDE_MODELS]
-        if p == "anthropic" and probe:
+        if not probe:
+            out["models"] = [dict(m) for m in CLAUDE_MODELS]
+        elif p == "claude-code":
+            out["models"] = claude_catalog()
+            if out["models"]:
+                out["source"] = "cli"
+        else:
             ids = _live_ids(p)
             if ids:
-                known = {m["id"] for m in CLAUDE_MODELS}
-                out["models"] += [_entry(i) for i in ids if i not in known]
+                known = {m["id"]: m["label"] for m in CLAUDE_MODELS}
+                out["models"] = [_entry(i, known.get(i)) for i in ids]
                 out["source"] = "api"
         return out
     if p == "codex":
@@ -194,11 +248,11 @@ def models(provider, probe=True):
         return out
     if p == "openai":
         ids = _live_ids(p) if probe else None
-        out["models"] = [_entry(i) for i in (ids or OPENAI_MODELS)]
-        out["source"] = "api" if ids else "list"
+        out["models"] = [_entry(i) for i in (ids or ([] if probe else OPENAI_MODELS))]
+        out["source"] = "api" if ids else out["source"]
         return out
     if p in llm.acp.AGENTS:
-        out["models"] = [_entry(i) for i in AGENT_MODELS.get(p, ())]
+        out["models"] = [_entry(i) for i in (() if probe else AGENT_MODELS.get(p, ()))]
         if probe:
             r = llm.acp.probe(p)
             if r["models"]:
@@ -220,8 +274,17 @@ def models(provider, probe=True):
     preset = llm.PRESETS.get(p)
     if preset and preset["kind"] == "api":
         ids = _live_ids(p) if probe else None
-        out["models"] = [_entry(i) for i in (ids or PRESET_MODELS.get(p) or [preset["model"]])]
-        out["source"] = "api" if ids else "list"
+        out["models"] = [_entry(i) for i in (ids or ([] if probe else PRESET_MODELS.get(p) or [preset["model"]]))]
+        out["source"] = "api" if ids else out["source"]
+        return out
+    if p == "ollama" and probe and (os.environ.get("VSTUDIO_LLM_ROUTES_FILE")
+                                     or llm.compatible_target(p, {})[0] == llm.PRESETS[p]["base_url"]):
+        from . import local_ollama
+        try:
+            out["models"] = local_ollama.catalog()
+            out["source"] = "server"
+        except (OSError, ValueError, TypeError):
+            pass
         return out
     c = llm.check(p, probe=probe)                              # local servers: what they list
     out["models"] = [_entry(i) for i in c.get("models") or []]

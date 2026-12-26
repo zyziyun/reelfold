@@ -99,6 +99,8 @@ export interface SettingsMsg {
   zhVoice?: string;
   zhEngine?: 'qwen' | 'system';
   systemZhVoice?: string;
+  enEngine?: 'auto' | 'kokoro' | 'system';
+  systemEnVoice?: string;
   /** Settings > Voice: the built-in (Kokoro) Chinese voice until the free one is downloaded */
   zhLocal?: boolean;
 }
@@ -178,8 +180,8 @@ export interface DeskApi {
   openLogs(): Promise<void>;
   copyText(text: string): Promise<void>;
   getSettings(): Promise<SettingsMsg>;
-  setSettings(patch: Partial<Pick<SettingsMsg, 'enginePath' | 'python' | 'lang' | 'theme' | 'accent' | 'background' | 'defaultPlatforms' | 'cleanupDays' | 'experimental' | 'askAiEdits' | 'autopilot' | 'createPage' | 'createLocalGen' | 'studio' | 'usagePings' | 'openAtLogin' | 'zhVoice' | 'zhLocal' | 'zhEngine' | 'systemZhVoice'>>): Promise<SettingsMsg>;
-  openFiles(kind: 'video' | 'any'): Promise<string[]>;
+  setSettings(patch: Partial<Pick<SettingsMsg, 'enginePath' | 'python' | 'lang' | 'theme' | 'accent' | 'background' | 'defaultPlatforms' | 'cleanupDays' | 'experimental' | 'askAiEdits' | 'autopilot' | 'createPage' | 'createLocalGen' | 'studio' | 'usagePings' | 'openAtLogin' | 'zhVoice' | 'zhLocal' | 'zhEngine' | 'systemZhVoice' | 'enEngine' | 'systemEnVoice'>>): Promise<SettingsMsg>;
+  openFiles(kind: 'video' | 'any' | 'review'): Promise<string[]>;
   /** absolute path of a file dropped on the window (Electron webUtils; '' when unavailable) */
   pathForFile(file: File): string;
   /** system notification (only when the window is in the background); clicking it focuses the app at `route` */

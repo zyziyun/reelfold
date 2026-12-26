@@ -58,6 +58,11 @@ e2e_real_smoke:
 
 # Specs for code the trace cannot follow (main process, engine). Added to what the trace finds.
 e2e:
+  apps/desk/engine/desk_engine/source_*.py: [sourceReview.spec.ts]
+  apps/desk/src/shared/sourceReview.ts: [sourceReview.spec.ts]
+  apps/desk/src/renderer/src/v4/SourceReview.*: [sourceReview.spec.ts]
+  apps/desk/src/renderer/src/v4/HomeTools.tsx: [sourceReview.spec.ts, homeReal.spec.ts, create.spec.ts]
+  apps/desk/src/renderer/src/v4/reviewDraft.ts: [sourceReview.spec.ts]
   lib/vstudio/source_identity.py: [draftReview.spec.ts]
   lib/vstudio/audio_joins.py: [inboxReal.spec.ts]
   apps/desk/src/renderer/src/v4/ReferenceStudy.tsx: [studioReal.spec.ts]

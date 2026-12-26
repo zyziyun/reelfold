@@ -1,9 +1,9 @@
 ---
 title: AI providers
-description: Bring your own AI to Reelfold, from your Claude Code or Codex login, a coding agent you signed in to, an API key, or a local model. Pick the AI per request or project, route each task, set fallbacks and see what each step costs.
+description: Bring your own AI to Reelfold, from your Claude Code or Codex login, a coding agent you signed in to, an API key, or a local model. Pick the AI by stage, route each task, set fallbacks and see what each step costs.
 ---
 
-Reelfold doesn't come with its own AI. It uses one you already have: your logged-in Claude Code or Codex CLI, another coding agent you installed and signed in to, an API key from a provider you choose, or a model running on your own machine. You set a default, and you can pick a different AI for one request, one project or one task.
+Reelfold doesn't come with its own AI. It uses one you already have: your logged-in Claude Code or Codex CLI, another coding agent you installed and signed in to, an API key from a provider you choose, or a model running on your own machine. Choose a single provider or a different one for each stage.
 
 ## Why it matters
 
@@ -27,7 +27,7 @@ Speech recognition and voice are separate: transcription runs locally by default
 
 | Way | Providers | Notes |
 |---|---|---|
-| CLI login, no API key | Claude Code, Codex | Uses the plan you are logged into. Runs with no tools, in an empty temporary folder; nothing is written to your project |
+| CLI login, no API key | Claude Code, Codex | Uses the plan you are logged into. Runs in a temporary folder. Claude Code uses read-only access for image analysis |
 | Coding agent (ACP), no API key | Gemini CLI, Cursor CLI, GitHub Copilot CLI, OpenCode, Claude Code and Codex through their ACP adapters, Qwen Code (Alibaba), Kimi CLI (Moonshot), CodeBuddy (Tencent), iFlow CLI | Any agent you installed and signed in to yourself, driven over the Agent Client Protocol. Reelfold runs your own program with its own sign-in, in an empty folder, with every tool refused, and never sees your account |
 | API key | Anthropic, OpenAI, DeepSeek, Qwen, Kimi, GLM, Doubao, OpenRouter, Gemini; ElevenLabs for voice | Keys are referenced by environment variable name, never written into config files. Qwen, Kimi, GLM and Doubao keys use their mainland China or international endpoint |
 | Local | Ollama, LM Studio, vLLM, llama.cpp; local whisper; your own whisper or TTS server | Nothing leaves your machine |
@@ -40,18 +40,23 @@ Qwen Code, Kimi CLI and CodeBuddy work in mainland China; Settings › AI › **
 Claude Code and Codex logins come with their own usage limits and terms. Before using one to produce paid client work at volume, check the provider's current terms, and use an API key or a local model where they call for it.
 :::
 
-## Pick the AI for a request, a project or a group
+## AI by stage
 
-Settings › AI holds your **default**. You can change it for less than everything:
+Open **Settings → AI** to choose your default. With no configuration, the full edition starts with Codex and uses Claude Code as backup. Existing choices stay in place. Opening a coding tool does not switch your settings.
 
-- **One request.** The composer (Home, the Studio, "Several videos") has an AI chip next to the platforms. It shows your default (for example "Claude Code · Opus 5.5"); pick another ready AI and model for this request only. The project keeps it, and every AI step of that project uses it, falling back along your fallback order.
-- **One project.** Switch a project's AI on its run page, its page or its clip chat. It applies from the project's next AI step; a running step is never interrupted, and the switch goes into the decisions log. Lists show a project's own AI.
-- **`/model` in a project's chat** switches that project only and says so in the thread. **Make this my default** makes it your default for new requests.
-- **A goal group** ("Several videos") switches all its videos not made yet, or one of them; running ones switch from their next AI step.
+| Stage | Tasks |
+|---|---|
+| Narration & captions | Scripts, proofreading and glossary |
+| Planning & editing | Home plans, batch planning, segment picking and AI edits |
+| Post copy | Writing and adjusting text for posts. No post is sent by this setting. |
+
+For example, set Codex as the default and choose Claude Code for post copy. Use the arrows to swap the primary and backup in one row. **No backup** prevents that stage from trying another provider. **Same as default** restores inheritance. To remove individual choices, choose **Apply default to all stages** and confirm.
+
+Dictation, voice synthesis and video generation have separate engines. Choose a local speech recognizer under **Dictation and footage review**. Auto check runs local signal checks by default. Edge obstruction detection can use local Ollama. Choosing **Use editing AI** and confirming allows up to 12 thumbnails per clip to go to Codex or Claude Code as configured for AI edits. This permission follows subsequent editing AI changes. Select **Off** to stop future sharing.
 
 ## Models
 
-Settings › AI picks the **Model** of each provider: for Claude Code, Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.1 or the CLI default; for Codex, the models your login can use; for a coding agent, the agent's own model list; for an API key, the provider's list. A job can still have its own model, and the AI chip shows and switches it. In a clip's chat, `/model` shows what runs with a picker, and `/model 5.5` or `/model sonnet` switches. Slash commands are never sent to the model.
+Choose a model for a provider or a single stage in **Settings → AI**. Open **Models and backup order by task** for individual choices. A stage with differing task choices shows **Custom by task**. Choosing a provider at that stage replaces those choices. Older projects with a dedicated provider retain that choice.
 
 ## Routing and fallbacks
 
@@ -76,7 +81,7 @@ API calls are costed per token and reported with each step. Subscription CLIs an
 
 ## In the Mac app
 
-Settings › **AI** shows your default AI, whether it is working and when it was checked, with **Switch AI…**. From there you sign in to Claude Code or Codex (your browser opens), **Test** a provider, pick each provider's **Model**, add **API keys** (kept in the system keychain), find **Models on this computer**, **Change order** of the backups, and set **Advanced: a different AI for specific jobs**. **Coding agents** shows which agents are installed and signed in, whether each works in China, a one-click test, sign-in, the agent's own model list, and the install command of the others; any of them can be the AI of a job or a fallback (for example Claude Code, then Qwen Code, then a DeepSeek key). A changed key needs an engine restart; the page offers it. The [Mac App Store edition](/docs/help/editions/) offers Anthropic and OpenAI API keys and local models only, plus a Google Gemini key for Veo video.
+Settings › **AI** shows your default AI, whether it is working and when it was checked, with **Switch AI…**. From there you sign in to Claude Code or Codex (your browser opens), **Test** a provider, pick each provider's **Model**, add **API keys** (kept in the system keychain), find **Models on this computer**, **Change order** of the backups, and set **Models and backup order by task**. **Coding agents** shows which agents are installed and signed in, whether each works in China, a one-click test, sign-in, the agent's own model list, and the install command of the others; any of them can be the AI of a job or a fallback (for example Claude Code, then Qwen Code, then a DeepSeek key). A changed key needs an engine restart; the page offers it. The [Mac App Store edition](/docs/help/editions/) offers Anthropic and OpenAI API keys and local models only, plus a Google Gemini key for Veo video.
 
 ## Troubleshooting
 

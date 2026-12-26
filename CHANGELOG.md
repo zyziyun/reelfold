@@ -12,10 +12,15 @@ App releases are tagged `v*`; engine-only releases are tagged `engine-v*`.
 
 - The Reelfold Community License allows free video production, including paid work, and noncommercial development. Commercial software development requires permission. Earlier MIT grants remain in effect.
 
-## [0.3.2] - 2026-12-22
+## [0.3.2] - 2026-12-26
 
 ### Added
 
+- Review a batch of videos and photos one clip at a time. Dictate or type notes at the playhead, attach images or clips, then submit a separate edit for each source. Switch clips while transcription and rendering continue.
+- Check for flicker, low rumble, persistent tilt and bright highlights locally. Optional visual checks can suggest a crop, a push toward a detail or a triptych.
+- Adjust suggested edits in the same controls as manual ones. Preview leveling with a grid, ease into a turn, soften highlights or choose warm, cool or black-and-white tones.
+- Explore Home with a one-time guided tour. Replay the highlights from Settings without repeating setup.
+- Choose AI providers, models and backups by task. Refresh model lists from signed-in clients and configure local narration by language.
 - Roomier clip workspace, cut audition, paired-version playback, transition trials, fixed shot framing, local reference pacing and cover trials.
 - Guided practice, frame annotations, mobile review and Antigravity ACP support.
 
@@ -25,6 +30,7 @@ App releases are tagged `v*`; engine-only releases are tagged `engine-v*`.
 - Interface colours use the existing theme tokens; exported video styles retain their own palette.
 - FFmpeg 8 paired-stream rendering no longer stalls; Windows encoder failures keep the previous completed output and report the encoder error.
 - Returning from a clip reveals the project list again; transcript selection tools no longer cover words or shift an active drag.
+- Refresh pending review items when a run ends. Keep a single vlog with multiple planned shots in one project item.
 - Manual watermark choices survive background rendering. YouTube copy fields wait for their initial package before accepting edits, and system appearance is reconciled when its listener starts.
 
 
