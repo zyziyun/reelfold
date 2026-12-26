@@ -497,3 +497,26 @@ test('Home sends only footage for review and receives the selected versions with
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('choose a repeat strip and corner push, then render only after submitting', async () => {
+  test.setTimeout(90000);
+  const { files, app } = await reviewApp(1);
+  try {
+    const { page, get, seek } = await openReview(app, files);
+    await seek(0);
+    await get('more').selectOption('triptych');
+    await get('save').click();
+    await expect(page.locator('.sr-notes')).toContainText('Triptych');
+    await seek(3);
+    await get('more').selectOption('tilt');
+    await page.getByRole('combobox', { name: 'Motion', exact: true }).selectOption('se');
+    await get('save').click();
+    await expect(page.locator('.sr-notes')).toContainText('Zoom to bottom right');
+    await expect(page.locator('.sr-clip.done')).toHaveCount(0);
+    await get('submit').click();
+    await expect(get('again')).toBeVisible({ timeout: 50000 });
+    await expect(page.locator('.sr-clip.done')).toHaveCount(1);
+  } finally {
+    await closeApp(app);
+  }
+});

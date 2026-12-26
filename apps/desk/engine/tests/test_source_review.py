@@ -130,6 +130,84 @@ class ReviewTests(unittest.TestCase):
             self.assertNotIn("scan", row["versions"][0])
             self.assertEqual(row["notes"], [])
 
+    def test_motion_and_pattern_are_optional_only_on_stable_details(self):
+        import numpy as np
+        from desk_engine import source_screen
+        from desk_engine.source_review import describe
+        rng = np.random.default_rng(16)
+        frame = rng.integers(30, 200, (180, 320, 3), dtype=np.uint8)
+        source = source_edits.inspect(self.path)
+
+        def check(labels, change=False):
+            def frames(*_):
+                for i in range(90):
+                    yield i, frame if i != 17 or not change else frame // 2
+            with patch("vstudio.shots._frames", frames), patch.object(
+                    source_screen, "_check_frames", return_value=("codex", labels)):
+                hints, _ = source_screen.screen(source, lambda: False, lambda items: None)
+                return hints
+
+        for labels in [["ne", "sw", None, None, None], ["ne", "ne", "left", None, None]]:
+            self.assertEqual(check(labels), [])
+        self.assertEqual(check(["pattern", "pattern", None, None, None], True), [])
+        hint, = check(["pattern"] * 5)
+        self.assertEqual(hint["edit"]["op"], "triptych")
+        hint, = check(["ne"] * 5)
+        self.assertEqual(hint["edit"]["motion"], "ne")
+        self.assertEqual(hint["edit"]["value"], 8)
+        source["scan"] = dict(hints=[hint])
+        for at, match in [(5, False), (hint["at"], True)]:
+            n = dict(id="note", text="帮我想一下有没有适合的动画效果", at=at, op="ai")
+            describe(n, 6, source)
+            self.assertEqual("proposal" in n, match)
+            with patch("vstudio.llm.complete") as llm:
+                self.assertIsNone(source_edits.prepare([n], source))
+                llm.assert_not_called()
+        n["choice"] = "both"
+        self.assertEqual(source_edits.prepare([n], source), [hint["edit"]])
+
+    def test_composite_requests_do_not_turn_into_cuts_speed_or_zoom(self):
+        source = source_edits.inspect(self.path)
+        with patch("vstudio.llm.complete") as llm:
+            for text in ["把人抠出来放大三倍，从右下角依次出现", "把代码图抠出来放大", "左侧邮箱裁掉",
+                         "右下角做个蒙版贴在下一段", "这里和下一条做对比", "放大震惊表情", "剪贴画磨皮",
+                         "从角落放大", "三屏加暖色", "三屏再去掉开头", "放大三倍",
+                         "cut out the person and zoom", "hide email from clipboard", "blur code and zoom"]:
+                n = dict(id="n", at=1, text=text, op="ai")
+                self.assertIsNone(source_edits.suggest(n, 6))
+                self.assertIsNone(source_edits.prepare([n], source))
+                self.assertTrue(n["review"])
+                self.assertNotIn("proposal", n)
+            llm.assert_not_called()
+
+    def test_repeat_strips_color_and_corner_zooms_render_on_both_axes(self):
+        import cv2
+        import numpy as np
+        for direction, motion in zip(["左上角", "右上角", "左下角", "右下角", "中心"],
+                                     ["nw", "ne", "sw", "se", "push"]):
+            s = source_edits.suggest(dict(at=0, text="从" + direction + "放大"), 6)
+            self.assertEqual(s["motion"], motion)
+        for turn in (0, 1):
+            source = dict(source_edits.inspect(self.path), turns=turn)
+            notes = [dict(id=str(i), at=0, op="ai", text=t) for i, t in enumerate(
+                ["0到1秒三屏", "1到2秒加暖色滤镜", "2到3秒从右下角放大", "3到4秒左上角推进", "4到5秒右上角推进", "5到6秒左下角推进"])]
+            ops = source_edits.prepare(notes, source)
+            self.assertEqual([o["op"] for o in ops], ["triptych", "warm"] + ["tilt"]*4)
+            out = os.path.join(self.root, f"out{turn}.mp4")
+            source_edits.render(source, ops, out)
+            cap = cv2.VideoCapture(out)
+            try:
+                self.assertEqual(cap.get(cv2.CAP_PROP_FRAME_COUNT), 180)
+                ok, frame = cap.read()
+                self.assertTrue(ok)
+                if turn:
+                    frame = frame.transpose(1, 0, 2)
+                self.assertEqual(frame.shape, (180, 320, 3))
+                for start in [108, 216]:
+                    self.assertLess(np.mean(cv2.absdiff(frame[:, 8:96], frame[:, start+8:start+96])), 6)
+            finally:
+                cap.release()
+
     def test_ollama_edge_output_is_strict_and_one_frame_per_call(self):
         import numpy as np
         from desk_engine import source_screen

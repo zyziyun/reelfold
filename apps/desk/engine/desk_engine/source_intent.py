@@ -85,21 +85,67 @@ def anchor(note, edit, duration=None):
             edit["value"] = seconds(rate[1])
 
 
+# Do not flatten a compositing or privacy request into a destructive cut,
+# a speed change or a generic zoom. Keep its original wording for review.
+COMPOSITE = re.compile(
+    r"抠|剪贴|剪切板|邮箱|邮件|隐私|打码|马赛克|代码|磨皮|美颜|表情|蒙版|遮罩|对比|下一[条段个]|"
+    r"画中画|贴纸|换脸|分身|人像|二维码|截图|"
+    r"cut ?out (?:the |a )?(?:person|subject|face)|clipboard|e-?mail|redact|mask|sticker|portrait|skin|"
+    r"next clip|side.by.side|picture.in.picture|split.screen|\bcode\b", re.I)
+IDEA = re.compile(r"推荐|建议|想(?:一想|一下)|适合|合适|suggest|recommend", re.I)
+
+
+STRIPS = re.compile(r"三屏|3屏|triptych", re.I)
+WARM = re.compile(r"暖色|暖调|warm tone", re.I)
+CORNER = {"nw": "左上|top.left", "ne": "右上|top.right", "sw": "左下|bottom.left", "se": "右下|bottom.right"}
+
+
+def matching_accent(note, source):
+    """Reuse only an active suggestion at this playhead, from this version."""
+    if (note.get("scope") == "clip" or not IDEA.search(note["text"])
+            or COMPOSITE.search(note["text"]) or not needs_design(note["text"])
+            or re.search(r"别|不|删|剪|去掉|裁|放大|三屏|zoom|cut|do not|don't", note["text"], re.I)):
+        return None
+    for hint in (source.get("scan") or {}).get("hints", []):
+        edit = hint["edit"]
+        if hint["reason"] in ("pattern", "focus") and edit["start"] <= note["at"] < edit["end"]:
+            return edit
+    return None
+
+
+def needs_design(text):
+    if ("滤镜" in text and not WARM.search(text)) or (STRIPS.search(text) and WARM.search(text)):
+        return True
+    if (STRIPS.search(text) or WARM.search(text)) and re.search(
+            r"放大|裁|剪|去掉|加速|叠|定格|缩小|变速|同时|然后|或者|降噪|不同|分别|zoom|crop|cut|speed|freeze", text, re.I):
+        return True
+    if re.search(r"放大|推进|zoom", text, re.I):
+        anchors = sum(bool(re.search(p, text, re.I)) for p in CORNER.values())
+        if anchors > 1 or (not anchors and re.search("角落|角度|从角|corner", text, re.I)):
+            return True
+        if re.search(r"(?:放大|zoom).*?(?:倍|[0-9][x×])", text, re.I):
+            return True
+    return COMPOSITE.search(text) or (IDEA.search(text) and re.search(
+        r"动画|特效|运镜|效果|放大|三屏|zoom|effect|motion|animation", text, re.I))
+
+
 def suggest(note, duration):
     text, at = note["text"], note["at"]
     def has(pattern):
         return re.search(pattern, text, re.I)
-    if has(r"不要|不用|别删|不删|取消|保留|不想|don't|do not|\bkeep\b"):
+    if needs_design(text) or has(r"不要|不用|别删|不删|取消|保留|不想|don't|do not|\bkeep\b"):
         return None
     span = bounds(note, duration)
     if has("图片|照片|相片|photo|image|插入|插一段|insert"):
         return None
-    if has("定格|停一下|停留|暂停|freeze|hold here") or (
+    if STRIPS.search(text) or WARM.search(text):
+        action = dict(op="triptych" if STRIPS.search(text) else "warm")
+    elif has("定格|停一下|停留|暂停|freeze|hold here") or (
             not span and has("延长|拉长") and has("放大|缩小|zoom")):
         need(note.get("scope") != "clip", "Choose a frame to freeze")
         return dict(op="freeze", start=at, value=amount(re.split("延长|定格|暂停|停留|freeze", text)[-1], 3),
                     motion="pulse" if has("放大|缩小|zoom") else "still")
-    if has("降噪|杂音|噪音|噪声|denoise|noise reduction"):
+    elif has("降噪|杂音|噪音|噪声|denoise|noise reduction"):
         action = dict(op="denoise", value=12)
         span = span or ((0, duration) if note.get("scope") != "point" and not SCENE.search(text) else None)
     elif has("去闪|频闪|闪烁|闪闪|deflicker|flicker") and (has("尝试|消除|去闪|变没|去掉闪|deflicker|remove flicker") or not has("剪掉|裁掉|删")):
@@ -119,6 +165,8 @@ def suggest(note, duration):
     elif has("3d|透视|推进|旋转|视差|放大|zoom|parallax|rotate"):
         motion = next((key for key, pattern in [("rotate", "旋转|rotate"), ("parallax", "视差|parallax"),
                        ("pulse", "缩小"), ("push", "放大|推进|zoom")] if has(pattern)), "tilt")
+        if motion == "push":
+            motion = next((key for key, pattern in CORNER.items() if has(pattern)), motion)
         action = dict(op="tilt", motion=motion, value=12)
     else:
         return None

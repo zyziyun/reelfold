@@ -57,10 +57,10 @@ const clock = (s: number) => fmtClock(Math.round(s * 10) / 10, true);
 const label = (v: ReviewVersion) => (v.round ? t('sr.round', { n: v.round }) : t('sr.original'));
 const transcribing = (n: SourceNote) => n.voice === 'queued' || n.voice === 'running';
 const voiceFailed = (n: SourceNote) => n.voice === 'failed' || n.voice === 'silence';
-const modelHint = (reason: ReviewHint['reason']) => ['edge', 'edgeAll', 'blocked'].includes(reason);
+const modelHint = (reason: ReviewHint['reason']) => ['edge', 'edgeAll', 'blocked', 'focus', 'pattern'].includes(reason);
 const opText = (n: SourceEdit, whole = false) =>
   [
-    t(`sr.${n.op}`),
+    n.op === 'tilt' && n.motion !== 'tilt' ? t('sr.motion') : t(`sr.${n.op}`),
     !whole && n.start != null && clock(n.start),
     !whole && n.end != null && '– ' + clock(n.end),
     n.op === 'speed' && n.value + '×',
@@ -1284,15 +1284,15 @@ function ReviewDesk({
                 data-testid="sr-more"
                 aria-label={t('sr.more')}
                 disabled={locked}
-                value={['crop', 'tilt', 'denoise', 'deflicker', 'extend'].includes(op) ? op : ''}
+                value={['crop', 'tilt', 'triptych', 'warm', 'denoise', 'deflicker', 'extend'].includes(op) ? op : ''}
                 onChange={(e) => choose(e.target.value as EditOp)}
               >
                 <option value="" disabled>
                   {t('sr.more')}
                 </option>
-                {(['crop', 'tilt', 'denoise', 'deflicker', 'extend'] as const).map((x) => (
+                {(['crop', 'tilt', 'triptych', 'warm', 'denoise', 'deflicker', 'extend'] as const).map((x) => (
                   <option key={x} value={x}>
-                    {t(`sr.${x}`)}
+                    {x === 'tilt' ? t('sr.motion') : t(`sr.${x}`)}
                   </option>
                 ))}
               </select>
@@ -1391,7 +1391,7 @@ function ReviewDesk({
                   >
                     {(op === 'freeze'
                       ? (['still', 'pulse', 'push'] as const)
-                      : (['tilt', 'push', 'rotate', 'parallax', 'pulse'] as const)
+                      : (['tilt', 'push', 'nw', 'ne', 'sw', 'se', 'rotate', 'parallax', 'pulse'] as const)
                     ).map((x) => (
                       <option key={x} value={x}>
                         {t(`sr.${x}`)}

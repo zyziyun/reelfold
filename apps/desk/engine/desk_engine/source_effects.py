@@ -25,10 +25,12 @@ def motion(kind, value, w, h, count, fps, begin=0, finish=1, repeat=1):
                             for i in range(steps))
         return [f"sendcmd=c='{commands}'",
                 f"v360=input=flat:output=flat:reset_rot=1:ih_fov=90:iv_fov=75:h_fov=64:v_fov=52:w={w}:h={h}"]
-    if kind in ("pulse", "push"):
+    corners = {"nw": (0, 0), "ne": (1, 0), "sw": (0, 1), "se": (1, 1)}
+    if kind in ("pulse", "push") or kind in corners:
+        x, y = corners.get(kind, (.5, .5))
         p = progress("on")
         ease = f"(1-cos({2 if kind == 'pulse' else 1}*PI*{p}))/2"
-        return [f"zoompan=z='1+{amount}*{ease}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={repeat}:s={w}x{h}:fps={fps:.8f}"]
+        return [f"zoompan=z='1+{amount}*{ease}':x='{x}*(iw-iw/zoom)':y='{y}*(ih-ih/zoom)':d={repeat}:s={w}x{h}:fps={fps:.8f}"]
     return []
 
 
@@ -52,6 +54,17 @@ def effects(video, fx, hold, a, b, w, h, count, fps):
             length = e["end"] - e["start"]
             video.extend(motion(e["motion"], e["value"], w, h, count, fps,
                                 (a-e["start"])/length, (b-e["start"])/length))
+    for e in fx:
+        if e["op"] == "warm":
+            video.extend(["colorbalance=rm=.045:bm=-.035:pl=1", "format=yuv420p"])
+        if e["op"] == "triptych":
+            # Repeat the middle third. Round up to chroma alignment, then trim
+            # the outer edges so even non-divisible sizes keep their exact SAR.
+            if w >= h:
+                video.extend([f"crop={2*((w+5)//6)}:{h}", "split=3,hstack=inputs=3"])
+            else:
+                video.extend([f"crop={w}:{2*((h+5)//6)}", "split=3,vstack=inputs=3"])
+            video.extend([f"crop={w}:{h}", "setsar=1"])
     if hold and hold["op"] == "freeze":
         video.extend(motion(hold["motion"], 18, w, h, count, fps))
 

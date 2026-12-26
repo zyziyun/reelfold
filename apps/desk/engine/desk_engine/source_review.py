@@ -8,7 +8,7 @@ import uuid
 from pathlib import Path
 
 from . import source_edits as edits
-from .source_intent import WHOLE
+from .source_intent import WHOLE, matching_accent
 from .source_timeline import EditConflict, IMAGE_TYPES, image, number
 from .source_photos import inspect_photo
 from .common import BadRequest, need, read_json, write_json
@@ -26,13 +26,13 @@ def current(row):
     return row["versions"][row.get("selected", -1)]
 
 
-def describe(note, duration):
+def describe(note, duration, source=None):
     scope = note.get("scope")
     # Text-only, no inference, scene scan or media work while watching.
     try:
         if not scope and WHOLE.search(note["text"]) and edits.bounds(note, duration) == (0, duration):
             note["scope"] = "clip"
-        proposal = edits.suggest(note, duration)
+        proposal = edits.suggest(note, duration) or matching_accent(note, source or {})
         if proposal:
             note["proposal"] = edits.decision(proposal, duration)
             if not scope and proposal["op"] == "denoise" and proposal.get("start") == 0 and proposal.get("end") == duration:
@@ -94,7 +94,7 @@ class Reviews:
         scan = version["scan"]
         scan.pop("progress", None)
         if scan.get("hints") or scan.get("consumed"):
-            scan.update(state="ready", vision=any(h["reason"] in ("edge", "edgeAll", "blocked") for h in scan["hints"]))
+            scan.update(state="ready", vision=any(h["reason"] in ("edge", "edgeAll", "blocked", "focus", "pattern") for h in scan["hints"]))
             scan.pop("consumed", None)
         else:
             version.pop("scan")
@@ -372,7 +372,7 @@ class Reviews:
                             note.update(audio=audio, recorded=time.time_ns(), voice="queued")
                         else:
                             need(note["text"], "Describe an edit")
-                            describe(note, duration)
+                            describe(note, duration, current(row))
                     else:
                         note.update(edits.decision(dict(b, clip=clip if b.get("op") == "insert" else None,
                                                         photos=photos if b.get("op") == "photo" else None), duration))
@@ -488,7 +488,7 @@ class Reviews:
                     note.pop("voice")
                     note.pop("recorded")
                     note.pop("previous", None)
-                    describe(note, current(row)["duration"])
+                    describe(note, current(row)["duration"], current(row))
                 try:
                     self.save()
                 except OSError:

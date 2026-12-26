@@ -24,7 +24,7 @@ def image(path):
 
 def decision(n, duration):
     op = n.get("op")
-    need(op in ("cut", "speed", "extend", "tilt", "insert", "freeze", "photo", "crop", "denoise", "deflicker"),
+    need(op in ("cut", "speed", "extend", "tilt", "insert", "freeze", "photo", "crop", "denoise", "deflicker", "triptych", "warm"),
          "Choose an edit for each note")
     start = number(n.get("start"), 0, duration)
     item = dict(op=op, start=start)
@@ -59,7 +59,8 @@ def decision(n, duration):
         item["value"] = number(n.get("value", 12), 1, 30)
     if op == "tilt":
         item.update(motion=n.get("motion", "tilt"), value=number(n.get("value", 12), 1, 35))
-        need(item["motion"] in ("tilt", "push", "rotate", "parallax", "pulse"), "Choose a motion")
+        need(item["motion"] in ("tilt", "push", "rotate", "parallax", "pulse",
+                               "nw", "ne", "sw", "se"), "Choose a motion")
     return item
 
 

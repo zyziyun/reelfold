@@ -6,6 +6,8 @@ export type EditOp =
   | 'cut'
   | 'speed'
   | 'extend'
+  | 'triptych'
+  | 'warm'
   | 'tilt'
   | 'insert'
   | 'photo'
@@ -21,7 +23,7 @@ export interface SourceEdit {
   value?: number;
   clip?: { path: string; duration?: number };
   photos?: { path: string }[];
-  motion?: 'push' | 'pulse' | 'parallax' | 'rotate' | 'tilt' | 'still';
+  motion?: 'nw' | 'ne' | 'sw' | 'se' | 'push' | 'pulse' | 'parallax' | 'rotate' | 'tilt' | 'still';
   side?: 'left' | 'right' | 'top' | 'bottom' | 'center';
   animate?: boolean;
   trimIn?: number;
@@ -31,7 +33,7 @@ export interface ReviewHint {
   scope?: 'point' | 'clip';
   id: string;
   at: number;
-  reason: 'edge' | 'edgeAll' | 'rumble' | 'soft' | 'flicker' | 'blank' | 'blocked';
+  reason: 'focus' | 'pattern' | 'edge' | 'edgeAll' | 'rumble' | 'soft' | 'flicker' | 'blank' | 'blocked';
   edit: SourceEdit;
 }
 export interface SourceNote extends SourceEdit {

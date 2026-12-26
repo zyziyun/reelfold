@@ -5,7 +5,7 @@ import os
 import re
 
 from .common import BadRequest, need
-from .source_intent import anchor, suggest, unambiguous, bounds, SCENE
+from .source_intent import anchor, suggest, unambiguous, bounds, SCENE, needs_design, matching_accent
 from .source_timeline import number, decision, timeline
 from .source_effects import effects, overlays
 
@@ -89,7 +89,10 @@ def prepare(notes, source):
         if n.get("choice") in ("accept", "both") and n.get("proposal"):
             ready[n["id"]] = decision(n["proposal"], duration)
             continue
-        if re.search(r"图片|照片|相片|相册|叠图|插入|插一段|加一段|加一个.*片段|\binsert\b|photo|picture|image|insérer", n["text"], re.I):
+        if candidate := matching_accent(n, source):
+            n.update(proposal=decision(candidate, duration), review=True)
+            continue
+        if needs_design(n["text"]) or re.search(r"图片|照片|相片|相册|叠图|插入|插一段|加一段|加一个.*片段|\binsert\b|photo|picture|image|insérer", n["text"], re.I):
             n["review"] = True
             continue
         try:
