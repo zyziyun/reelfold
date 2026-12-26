@@ -5,9 +5,9 @@ sidebar:
 description: "Reelfold's Home screen: start a video in one sentence or from one row of starting points, then see what needs you, what is running, what is ready to post and what goes out today."
 ---
 
-Home is where Reelfold opens. At the top is the box where you start a new video in one sentence, with one row of starting points under it. Below that, Home answers four questions: what needs you, what is running, what is ready to post, and what goes out today.
+Choose **Review footage** to work through raw clips, **Record yourself** to open the teleprompter, or **Edit a finished video** to revise an existing cut. To start from an idea, describe your video in the box below the tools. The format buttons fill in an editable request.
 
-The sidebar has **Home**, **All projects**, **Publish** and **Settings**. Waiting questions and reviews live in All projects; its badge shows how many need you. Use ⌘K to jump to a project, clip, post or setting.
+The sidebar links to **Home**, **Review footage**, **All projects**, **Publish**, **Your numbers** and **Settings**. The badge on All projects counts items waiting for you. Press ⌘K and type “Review footage” to return to a batch, even with the sidebar collapsed.
 
 ## Start a video
 
@@ -24,7 +24,7 @@ The box has no AI picker. Every request uses the AI you set in **Settings › AI
 
 ## Review footage before building a video
 
-Open **Review footage** under the Home composer. Choose or drop up to 200 videos and photos together. On Mac this includes HEIC and HEIF photos. Each clip has its own edit list. The playback speed menu changes only how fast you watch.
+Open **Review footage** at the top of Home or in the sidebar. The Home tile shows progress for the last batch you opened. If the files are already in your draft, click **Review attached media** to start a new batch with just the videos and photos. Choose or drop up to 200 videos and photos together. On Mac this includes HEIC and HEIF photos. Each clip has its own edit list. The playback speed menu changes only how fast you watch.
 
 The player reads the display orientation of each item. Use the curved arrows to turn a sideways shot 90° in either direction. The correction takes effect in the new video when you submit it. For a photo, choose **Hold still**, **Push in**, or **Zoom in and back** and set the length from 0.1 to 60 seconds. The default is a three-second push in. Use **Create clip & continue** to make a separate silent video.
 
@@ -42,6 +42,10 @@ Choose **Whole clip** beside the time to apply a request to just this video. You
 4. Choose **Process & continue** once per clip. You can submit during transcription. Only this clip waits for its voice notes. Other ready clips can render first. If transcription fails, replay the audio, retry, type the correction or remove the note, then submit again. Keep the app open while it processes in the background. Manual edits and clear local commands work without a model. Notes that need the configured editing model send text and timings. If a range is uncertain or conflicts with another edit, check the highlighted notes and resubmit.
 5. Compare the result with an earlier version. Check **Reduce noise** by ear. **Reduce flicker** may leave some flashes. If needed, use **Still flickering? Cut this range** and check the new list before submitting. Use **Crop** to trim a distracting edge.
 6. Select **Use this version** to restore an earlier result, or reopen its edit list. Choose **Save this clip** as soon as it is ready. Once the batch is ready, start another pass or save the selected versions as **separate files** in a folder. Keeping an original copies it unchanged. The batch stays separate and the Home draft stays intact.
+
+### Move the selected versions into a draft
+
+Click **Use in a new video** after the batch finishes. Each selected version replaces its source in the Home draft. Excluded clips drop out. Your prompt and unrelated attachments stay in place. Nothing starts or merges automatically. For example, choose **Make a vlog**, adjust the request, then submit it when ready.
 
 ### Attach media to a note
 
