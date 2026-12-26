@@ -211,7 +211,15 @@ def _render(source, edits, output, folder):
         if with_audio:
             graph.append(audio + f",apad,atrim=end={length:.9f},asetpts=PTS-STARTPTS[a{i}]")
         labels.append(f"[v{i}]" + (f"[a{i}]" if with_audio else ""))
-    graph.append("".join(labels) + f"concat=n={len(parts)}:v=1:a={int(with_audio)}[v]" + ("[a]" if with_audio else ""))
+    cover = source.get("firstCover")
+    label = "[body]" if cover else "[v]"
+    graph.append("".join(labels) + f"concat=n={len(parts)}:v=1:a={int(with_audio)}" + label + ("[a]" if with_audio else ""))
+    if cover:
+        # Keep the selected cover outside all edits. Replace frame zero only.
+        cmd.extend(["-i", cover])
+        graph.append(f"[{index}:v:0]scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2,"
+                     f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1[cover]")
+        graph.append("[body][cover]overlay=enable='eq(n,0)':eof_action=pass[v]")
     cmd.extend([*media.filter_complex_args(";".join(graph), folder), "-map", "[v]"])
     if separate:
         cmd.extend([*media.delivery_args(crf=16, preset="fast", audio=False), output,

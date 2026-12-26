@@ -599,6 +599,41 @@ class ReviewTests(unittest.TestCase):
         self.assertTrue(0 < crop["at"] < 6)
         self.assertEqual(self.batch["rows"][0]["state"], "open")
 
+    def test_finished_review_snapshots_resume_and_preserve_the_cover(self):
+        import cv2
+        import numpy as np
+        from pathlib import Path
+        cover = os.path.join(self.root, "cover.jpg")
+        cv2.imwrite(cover, np.full((180, 320, 3), 255, np.uint8))
+        args = ("a" * 12, "main", self.path, "A day away", cover)
+        result = self.api.from_output(*args)
+        self.batch = result["batches"][0]
+        self.assertEqual(self.batch["id"], result["nextBatch"])
+        self.assertEqual(self.api.from_output(*args)["nextBatch"], self.batch["id"])
+        self.act("note", at=1, op="cut", start=0, end=1)
+        self.act("note", at=2, op="speed", start=0, end=6, value=2)
+        Path(self.path).write_bytes(Path(self.extra).read_bytes())
+        Path(cover).unlink()
+        self.act("submit")
+        row = self.wait()
+        self.assertEqual(row["state"], "done", row)
+        version = row["versions"][-1]
+        self.assertAlmostEqual(version["duration"], 2.5, delta=.06)
+        cap = cv2.VideoCapture(version["path"])
+        try:
+            self.assertGreater(cap.read()[1].mean(), 245)
+            self.assertLess(cap.read()[1].mean(), 180)
+        finally:
+            cap.release()
+        request = dict(batch=self.batch["id"], row=row["id"], round=1, path=version["path"])
+        with self.assertRaises(BadRequest):
+            self.api.open_editor(dict(request, path=self.path), Mock())
+        imports = Mock()
+        self.api.open_editor(request, imports)
+        imports.start.call_args.kwargs["reviewed"]("b" * 12, "new", self.extra)
+        self.assertEqual(self.api.open_editor(request, imports)["clip"], "new")
+        imports.start.assert_called_once()
+
     def test_plain_split_preserves_streams_and_silent_sources_stay_silent(self):
         def digest(path, stream):
             return media.run(["ffmpeg", "-v", "error", "-i", path, "-map", stream, "-c", "copy",
