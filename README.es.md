@@ -9,66 +9,53 @@
   </picture>
 </p>
 
-<p align="center"><b>El taller para creadores.</b><br>
-Una frase convierte tu material en una serie de vídeos listos para publicar en cada plataforma, en inglés y en chino.
-Gratis y todo en tu Mac.</p>
+<p align="center"><b>Reelfold · Editor de vídeo gratuito para Mac</b><br>
+Revisa las tomas una a una y convierte tu selección en vídeos con subtítulos para YouTube, TikTok y otras plataformas.</p>
 
 <p align="center">
-  <a href="https://reelfold.com/es/demo/">Ver la demo</a> ·
+  <a href="https://github.com/zyziyun/reelfold/releases/latest">Mac y versión preliminar para Windows</a> ·
+  <a href="https://reelfold.com/es/demo/">Demo de 30 segundos</a> ·
   <a href="https://reelfold.com/docs/es/">Documentación</a> ·
-  <a href="https://github.com/zyziyun/reelfold/releases/latest">Descargar para macOS</a> ·
-  <a href="https://reelfold.com">reelfold.com</a> ·
+  <a href="https://reelfold.com/es/">Web</a> ·
   <a href="docs/PRESS_KIT.md">Kit de prensa</a> ·
   <a href="LICENSE">Licencia</a>
 </p>
 
 <p align="center">
-  <a href="https://reelfold.com/es/demo/?utm_source=github&utm_medium=readme&utm_campaign=organic-discovery">
-    <img src="apps/site/public/media/reelfold-demo-en.jpg" alt="Ver la demo de 44 segundos" width="800">
-  </a>
+  <a href="https://reelfold.com/es/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=organic-discovery#tour">
+    <img src="apps/site/public/media/tour-review.jpg" alt="Reelfold con tres tomas a la izquierda, un corte en la línea de tiempo y fotos para adjuntar a la derecha" width="840">
+  </a><br>
+  <a href="https://reelfold.com/es/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=organic-discovery#tour"><b>▶ Ver la revisión de tomas en 20 segundos</b></a> ·
+  <a href="https://reelfold.com/docs/es/app/review-footage/">Guía paso a paso</a>
 </p>
 
-### Prueba un flujo y comparte tu experiencia
+## Revisa la siguiente toma mientras se procesa la anterior
 
-[Crear varios vídeos desde una carpeta](https://reelfold.com/docs/es/guides/several-videos/) ·
-[Grabar cámara y pantalla](https://reelfold.com/docs/es/guides/recording/) ·
-[Compartir un resultado](https://github.com/zyziyun/reelfold/discussions/new?category=show-and-tell) ·
-[Hacer una pregunta](https://github.com/zyziyun/reelfold/discussions/new?category=q-a)
+1. Abre **Home → Review footage** y selecciona vídeos y fotos juntos, incluidas las fotos HEIC. Cada toma tiene su propia lista de cambios. Los botones de la aplicación aparecen en inglés.
+2. En 0:13, pausa el vídeo y di o escribe «Corta desde el principio hasta aquí». Sigue viendo el vídeo. Para mostrar una foto a la derecha durante tres segundos, añade una nota y arrastra la foto encima.
+3. Pulsa una sugerencia para ir al instante exacto. Puedes aceptarla, ajustarla o descartarla. El vídeo se procesa cuando pulsas **Process & continue**.
+4. Pasa a la siguiente toma. Compara los resultados con los originales, haz otra ronda de ajustes o guarda las versiones elegidas en archivos separados. Puedes usarlas en un nuevo borrador.
 
-- **Toda una serie con una frase.** Indica una carpeta o una tarjeta SD y pide «unos 12 vídeos, cada uno con su tema».
-  Agrupa el material en historias, planifica la serie que pediste (de 10 a 20 vídeos, por ejemplo) y la hace en piloto
-  automático. Cientos de ediciones de una vez; cada decisión queda anotada con su motivo.
-- **Cada plataforma, su corte y su idioma.** YouTube, TikTok, Instagram, X y LinkedIn primero, luego Xiaohongshu,
-  Douyin, Bilibili y WeChat Channels: 20 plataformas, cada una con su tamaño, duración (un corte largo con capítulos
-  para YouTube, cortes breves para Shorts y TikTok), subtítulos, volumen, portada y texto. Inglés para YouTube y
-  TikTok, chino para Xiaohongshu y Bilibili.
-- **Tu material real, editado con oficio.** Una plantilla por tipo de vídeo, cortes al ritmo (Beat This!), detección
-  de planos, color igualado plano a plano, jump cuts suavizados y cámara lenta limpia (RIFE), recorte vertical que
-  sigue al sujeto y una biblioteca integrada de 52 temas CC0. La generación con IA solo cubre huecos, después de que
-  apruebes el precio.
-- **Portadas y controles.** Las portadas eligen un fotograma nítido, recortan al sujeto, lo amplían y dejan el título
-  lejos de las caras y los botones, con tres opciones A/B para YouTube. Cada archivo se revisa (parpadeo, encuadre,
-  volumen, idioma de los subtítulos, texto en pantalla); solo miras lo marcado.
-- **Sigue editando, venga de donde venga.** Importa un vídeo terminado para editarlo otra vez, conserva tus cambios
-  cuando la IA vuelve a renderizar, grábate con el teleprompter, añade tu marca de agua y envía cualquier clip a
-  Premiere Pro, DaVinci Resolve, CapCut u OpenTimelineIO.
-- **Publica desde un calendario.** YouTube sube y programa por su API oficial (Data API); para las demás plataformas,
-  Reelfold rellena la página de subida y tú pulsas publicar.
-- **Local, privado, gratis, tu IA.** El render, la transcripción y las voces gratis (Kokoro en inglés, Qwen3-TTS en
-  chino) funcionan en tu Mac. Claude Code, Codex, agentes de código ACP (Gemini CLI, Qwen Code, Kimi CLI…), claves de
-  API, incluidos proveedores que funcionan en China continental, o un modelo local; elige la IA y el modelo por
-  petición, o con `/model` en el chat.
+## De las tomas al calendario de publicación
+
+- **Edición por lotes.** Prepara una semana de vídeos cortos a partir de una clase, extrae fragmentos de un pódcast o monta un vlog de viaje. También puedes empezar con una grabación de pantalla o con apuntes.
+- **Transcripción y subtítulos.** Recorta pausas, corrige el texto y crea versiones en inglés y chino. Graba con teleprónter o añade una voz en off.
+- **Imagen y sonido.** Mantén al protagonista en el encuadre vertical, detecta parpadeos y reduce el ruido de fondo. Sincroniza los cortes con la música y elige entre 52 pistas CC0.
+- **Exportación para 20 plataformas.** Compara el encuadre de un vídeo de YouTube con el de un Short. Revisa los subtítulos, las portadas y los márgenes o exporta la línea de tiempo a Premiere Pro, DaVinci Resolve o CapCut.
+- **Publicación.** Programa vídeos en YouTube con la API oficial. En los sitios compatibles, Reelfold rellena el formulario para que lo revises y publiques.
 
 ![Vídeo a cámara · clips de una clase · historia con fotos · vlog al ritmo · pódcast con caras ocultas · vídeo explicativo](docs/demos/strip.jpg)
 
+[Crear varios vídeos](https://reelfold.com/docs/es/guides/several-videos/) ·
+[Grabar la pantalla](https://reelfold.com/docs/es/guides/recording/) ·
+[Compartir tu proceso](https://github.com/zyziyun/reelfold/discussions/new?category=show-and-tell) ·
+[Hacer una pregunta](https://github.com/zyziyun/reelfold/discussions/new?category=q-a)
+
 ## Instalación
 
-**App para Mac** (Apple Silicon, gratuita): firmada y notarizada, desde
-[Releases](https://github.com/zyziyun/reelfold/releases/latest), o
-[compílala desde el código fuente](https://reelfold.com/docs/es/start/install-mac/). En piloto automático, una
-frase basta para llegar a los clips terminados, con cada decisión anotada; Windows está en vista previa.
+[Descarga la última versión](https://github.com/zyziyun/reelfold/releases/latest). Para un Mac con chip de Apple, elige el DMG firmado y notarizado. La versión preliminar para Windows x64 se ofrece sin firmar. También puedes [compilar la aplicación para Mac](https://reelfold.com/docs/es/start/install-mac/).
 
-**Skill de Claude Code** (el mismo motor, todavía llamado `video-studio`):
+**Skill de Claude Code** · Instala el mismo motor de edición con el nombre `video-studio`.
 
 ```bash
 git clone https://github.com/zyziyun/reelfold ~/.claude/skills/video-studio
@@ -76,15 +63,13 @@ git clone https://github.com/zyziyun/reelfold ~/.claude/skills/video-studio
 cp ~/.claude/skills/video-studio/persona.example.yaml ~/.claude/skills/video-studio/persona.local.yaml
 ```
 
-La IA funciona con lo que ya tienes: tu sesión de Claude Code o Codex, otro agente de código ACP, tu propia clave de
-API o un modelo local.
+La edición y el renderizado se realizan en tu equipo. Usa Claude Code, Codex, otro agente ACP, tu clave API o un modelo local. Los proveedores de IA en la nube reciben los datos necesarios para la tarea y pueden cobrar por el uso.
 
-**Documentación → [reelfold.com/docs/es](https://reelfold.com/docs/es/)**
-
-## Pídelo así
+## Ejemplos de instrucciones
 
 | Quieres | Di algo como |
 |---|---|
+| Añadir una foto en este punto | «Muestra esta foto a la derecha durante tres segundos». Arrastra la foto a la nota. |
 | Varios vídeos de una tarjeta | "Haz varios vídeos con mi tarjeta DJI, cada uno con su tema, para YouTube e Instagram" |
 | Seguir editando un vídeo terminado | "Este es el vídeo de la semana pasada: ajusta el inicio, portada nueva y una versión vertical para TikTok" |
 | Un vídeo a cámara bien ajustado | «Quita las pausas, las muletillas y las repeticiones, acelera a 1,1×, añade subtítulos y una barra de progreso, y expórtalo para TikTok y Shorts» |
@@ -93,7 +78,7 @@ API o un modelo local.
 | Un vlog de viaje con ritmo | «Haz un vlog rápido, al ritmo de la música, con estas fotos y vídeos de Disneyland: días, lugares, efectos de sonido, 9:16» |
 | Un vídeo, varias plataformas | «Expórtalo para Instagram Reels, TikTok y YouTube Shorts, cada uno con sus zonas seguras y su volumen» |
 
-Más ejemplos: [ejemplos de peticiones](https://reelfold.com/docs/es/examples/).
+[Más ejemplos](https://reelfold.com/docs/es/examples/)
 
 ## Más información
 

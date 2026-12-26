@@ -1,26 +1,22 @@
-# Roadmap
+# Reelfold roadmap
 
-What we are working on and what comes next. **No dates**: this is a one-maintainer project, and the
-order changes with what real users hit. Items marked **help wanted** are good places to contribute; ask in the issue
-or in [Discussions](https://github.com/zyziyun/reelfold/discussions) before starting something big.
+## Available now
 
-Want something that isn't here? [Open a feature request](https://github.com/zyziyun/reelfold/issues/new/choose).
-
-## Now: first macOS release (0.2.0)
-
-- Signed and notarized Apple Silicon build on [Releases](https://github.com/zyziyun/reelfold/releases), with
-  auto-update.
-- Calmer first run: sign in with your AI subscription first, keys second, no developer settings in the way.
-- Clear progress while a plan or pilot runs (elapsed time, step, stop), and plain-language errors with a retry.
-- Layout and wording polish across Settings, the publish package page and narrow windows.
-- A short demo video and an examples gallery in the docs.
+- [Review footage](https://reelfold.com/docs/app/review-footage/) one clip at a time. Mix videos and photos, mark changes by voice or text and keep separate versions of each take.
+- [Create a batch](https://reelfold.com/docs/guides/several-videos/) from a folder, edit by transcript and compare platform crops before export.
+- [Download Reelfold](https://github.com/zyziyun/reelfold/releases/latest) for Apple Silicon Macs or try the unsigned Windows x64 preview.
+- [Watch the tour](https://reelfold.com/#tour) or check the [changelog](CHANGELOG.md) for shipped updates.
 
 ## Next
 
+These are areas for feedback. Priorities can change. Please [discuss larger contributions](https://github.com/zyziyun/reelfold/discussions) before starting work.
+
+**Footage review**
+- Let creators choose approved takes across batches and describe a sequence by voice or text, or start from a template. Assembly stays a separate step after review.
+
 **Platforms and publishing**
-- Assisted publishing for 小红书 and 抖音 (the profiles exist; the upload-page fill does not yet).
-- Verify the assisted-fill selectors for X, Instagram, 视频号 and B站 against live upload pages.
-- More platform profiles on request (Lemon8, Twitch clips, Naver Clip…). **help wanted**
+- Verify assisted upload forms for X, Instagram, Xiaohongshu, Douyin, WeChat Channels and Bilibili as their interfaces change.
+- Add or correct platform profiles based on [requests](https://github.com/zyziyun/reelfold/issues/new?template=platform_request.yml). **Help wanted**
 
 **Editing quality**
 - Format defaults flow into every plan, so a talking head, a podcast clip and a lecture slice each start with the
@@ -38,13 +34,12 @@ Want something that isn't here? [Open a feature request](https://github.com/zyzi
 
 ## Later
 
-- **Windows** build (the app is Electron and the bundled runtime already has Windows pieces; a tested build, packaging and signing are the
-  missing parts). **help wanted**
+- **Windows** testing and installer signing beyond the current unsigned preview. **Help wanted**
 - More app languages: Español next (the docs and website already have it), then Japanese and Korean. **help wanted**
 - Docs translations beyond en / zh / fr / es. **help wanted**
 - The Create page out of its settings flag: series studio for AI-generated video, with a spend gate.
 - Linux build of the app (the engine and skill already run on Linux).
 
-## Done recently
+## Suggest a change
 
-See the [changelog](CHANGELOG.md).
+[Describe the workflow](https://github.com/zyziyun/reelfold/issues/new/choose) and what you want the finished clip to look like.

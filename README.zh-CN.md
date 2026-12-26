@@ -9,58 +9,53 @@
   </picture>
 </p>
 
-<p align="center"><b>自媒体工作者工作台。</b><br>
-千剪：一句话，把你的素材批量剪成多平台、中英双语、可直接发布的成片，免费，全在本地。</p>
+<p align="center"><b>千剪 Reelfold · 给创作者的免费 Mac 视频剪辑工作台</b><br>
+一整天的素材，逐条拉片，分别精剪。选好镜头后，再批量制作带字幕、封面和发布文案的视频。</p>
 
 <p align="center">
-  <a href="https://reelfold.com/zh/demo/">观看演示</a> ·
+  <a href="https://github.com/zyziyun/reelfold/releases/latest">下载 Mac 版或 Windows 预览版</a> ·
+  <a href="https://reelfold.com/zh/demo/">30 秒看全流程</a> ·
   <a href="https://reelfold.com/docs/zh/">使用文档</a> ·
-  <a href="https://github.com/zyziyun/reelfold/releases/latest">下载 macOS 版</a> ·
   <a href="https://reelfold.com/zh/">官网</a> ·
   <a href="docs/PRESS_KIT.md">媒体资料</a> ·
   <a href="LICENSE">许可</a>
 </p>
 
 <p align="center">
-  <a href="https://reelfold.com/zh/demo/?utm_source=github&utm_medium=readme&utm_campaign=organic-discovery">
-    <img src="apps/site/public/media/reelfold-demo-zh.jpg" alt="观看 44 秒演示" width="800">
-  </a>
+  <a href="https://reelfold.com/zh/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=organic-discovery#tour">
+    <img src="apps/site/public/media/tour-review.jpg" alt="千剪素材初剪界面，左边逐条切换视频，右边是带时间点的要求清单和可拖入的照片" width="840">
+  </a><br>
+  <a href="https://reelfold.com/zh/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=organic-discovery#tour"><b>▶ 20 秒看素材拉片</b></a> ·
+  <a href="https://reelfold.com/docs/zh/app/review-footage/">图文指南</a>
 </p>
 
-### 试一个工作流，分享你的结果
+## 上一条在后台剪，下一条接着看
 
-[从文件夹批量剪视频](https://reelfold.com/docs/zh/guides/several-videos/) ·
-[录制摄像头和屏幕](https://reelfold.com/docs/zh/guides/recording/) ·
-[分享成片与过程](https://github.com/zyziyun/reelfold/discussions/new?category=show-and-tell) ·
-[提问](https://github.com/zyziyun/reelfold/discussions/new?category=q-a)
+1. 打开 **首页 → 素材初剪**，一次选中视频和照片，支持 HEIC。每条素材都有自己的要求清单。
+2. 看到 0:13，暂停说一句「从开头到这里剪掉」，记下后继续看。想叠图时，记一句「右边放张照片，停三秒」，再把照片拖到这条要求上。
+3. 点一下自动检查的建议，画面就跳到对应位置。可以采纳、修改或忽略。记要求时不渲染，整条看完再点 **后台处理，继续下一条**。
+4. 逐条对照原片复看，还能再改一轮。选中的版本分别保存，原片保留。想拼 Vlog 时，再把选好的素材带到新草稿。
 
-素材进来，剪辑、封面、每个平台和语言各出一版、发布：给自媒体和课程创作者的一站式工作台，按批量来做。
+## 从拍摄到发布
 
-- **一句话，做一整组。** 指向一个文件夹或一张 SD 卡，说“做 12 条左右，每条一个主题”。它把素材按故事分组，规划出你要的那一组
-  （比如 10 到 20 条），自动驾驶地几条几条做完。一次跑几百条剪辑；每个决定都记下理由，随时能改。
-- **每个平台，各剪一版、各用一种语言。** 先 YouTube、TikTok、Instagram、X、LinkedIn，再小红书、抖音、B站、视频号：20 个平台，
-  各自的尺寸、时长（YouTube 出带章节的长版，Shorts、TikTok 出短版）、字幕、响度、封面和文案。YouTube、TikTok 用英文，
-  小红书、B站用中文。
-- **剪你拍的真实素材，讲究手艺。** 按视频类型选模板，剪点卡在节拍上（Beat This!），自动找镜头，逐镜头统一色彩，
-  跳剪平滑、慢动作干净（RIFE），竖屏跟着主体走，内置 52 首 CC0 免费配乐。AI 生成只用来补缺，先报价，你同意才生成。
-- **封面和质检。** 封面挑清楚的一帧、抠出主体、放大清晰，标题避开人脸和各平台按钮，YouTube 给三个 A/B 封面。
-  每个文件检查闪烁、构图、响度、字幕语言和画面文字；讲解类旁白核对事实。你只看被标出来的。
-- **在哪做的都能接着改。** 导入做好的成片接着改；你亲手改的地方，AI 重新渲染也会保留；可以开提词器自己录、加水印，
-  任何片段都能导出到 Premiere Pro、DaVinci Resolve、剪映 / CapCut 或 OpenTimelineIO。
-- **在日历上发布。** YouTube 走官方 Data API 上传和定时发布；其他平台由千剪填好上传页，发布按钮由你自己点。你不点头，什么都不会发出去。
-- **本地、私密、免费，用你自己的 AI。** 渲染、转写和免费配音（英文 Kokoro，中文 Qwen3-TTS）都在你的 Mac 上跑。AI 用你自己的：
-  Claude Code、Codex、ACP 编程助手（Gemini CLI、Qwen Code、Kimi CLI 等）、API Key（包括国内可用的服务商），或本地模型；
-  每个请求都能换 AI 和模型，对话里输入 `/model` 也行。
+- **批量剪辑。** 用一节课做一周的短视频，从访谈里挑高光，或把旅途素材剪成 Vlog。也能从录屏或文字笔记开始。
+- **按文稿剪辑。** 删停顿、改字幕，分别做中英文版本。可开提词器录口播，也能后期补配音。
+- **画面和声音。** 竖屏裁切跟随主体，检查灯光闪烁，降低背景噪声。支持音乐卡点，内置 52 首 CC0 配乐。
+- **适配 20 个平台。** 对比 YouTube 横版、Shorts 竖版和小红书 3:4，检查字幕、封面和安全区。也可导出时间线到 Premiere Pro、DaVinci Resolve 或剪映继续剪。
+- **发布日历。** YouTube 走官方 API，支持定时发布。其他支持辅助填写的平台，由你核对上传页并点发布。
 
 ![口播 · 切片 · 文艺片 · 卡点 vlog · 播客遮脸 · 讲解短片](docs/demos/strip.jpg)
 
-## 安装
+[批量制作](https://reelfold.com/docs/zh/guides/several-videos/) ·
+[录制屏幕](https://reelfold.com/docs/zh/guides/recording/) ·
+[分享工作流](https://github.com/zyziyun/reelfold/discussions/new?category=show-and-tell) ·
+[提问](https://github.com/zyziyun/reelfold/discussions/new?category=q-a)
 
-**Mac 版**（Apple 芯片，免费）：从 [Releases](https://github.com/zyziyun/reelfold/releases/latest)
-下载已签名、已公证的版本，或者[从源码构建](https://reelfold.com/docs/zh/start/install-mac/)。自动驾驶下，
-一句话就能做到成片，每个选择都有记录；Windows 版是预览版。
+## 下载安装
 
-**Claude Code 技能**（同一套引擎，技能名仍是 `video-studio`）：
+打开 [GitHub 最新版本](https://github.com/zyziyun/reelfold/releases/latest)。Apple 芯片 Mac 选择已签名并公证的 DMG，Windows x64 提供未签名预览版。也可以[从源码构建 Mac 应用](https://reelfold.com/docs/zh/start/install-mac/)。
+
+**Claude Code 技能** · 用 `video-studio` 安装同一套剪辑引擎。
 
 ```bash
 git clone https://github.com/zyziyun/reelfold ~/.claude/skills/video-studio
@@ -68,23 +63,22 @@ git clone https://github.com/zyziyun/reelfold ~/.claude/skills/video-studio
 cp ~/.claude/skills/video-studio/persona.example.yaml ~/.claude/skills/video-studio/persona.local.yaml
 ```
 
-AI 用你已有的：Claude Code / Codex 登录、其他 ACP 编程助手、自己的 API key，或者本地模型。
+剪辑和渲染在本机完成。可以使用 Claude Code、Codex、其他 ACP 编程助手、自己的 API 密钥或本地模型。选择云端 AI 时，服务商会收到任务所需的输入，并可能另行收费。
 
-**使用文档 → [reelfold.com/docs/zh](https://reelfold.com/docs/zh/)**
-
-## 这样说就行
+## 可以这样说
 
 | 你想要 | 可以这样说 |
 |---|---|
+| 在当前画面叠图 | 「右边放这张照片，显示三秒。」把照片拖到这条要求上。 |
 | 一张卡剪出好几条 | 「把这张大疆卡里的素材做成几条视频，每条一个主题，发 YouTube 和小红书」 |
 | 成片导入接着改 | 「这是上周做好的视频：开头再紧一点，换个封面，再出一个抖音竖屏版」 |
 | 口播精剪 | 「把这个口播剪一下：去气口、去口头禅和重复，1.1 倍速，加字幕、记笔记、进度条，发小红书」 |
 | 长课切片 | 「这个 70 分钟的课切成 3 条竖屏短视频，每条一个知识点，代码放大，带封面和发布文案」 |
 | 播客切片 | 「从这个 Zoom 播客里找一段最有意思的 1 分钟，嘉宾遮脸、名字打码，竖屏」 |
 | 卡点 vlog | 「迪士尼照片和片段剪一个快节奏卡点 vlog，DAY 标签、地点、音效、弹字，9:16」 |
-| 一条发多平台 | 「同一条导出小红书 3:4、抖音、YouTube Shorts，各自的安全区和响度」 |
+| 一条发多平台 | 「同一条导出 YouTube Shorts、小红书 3:4、抖音，各自的安全区和响度」 |
 
-更多说法：[示例指令](https://reelfold.com/docs/zh/examples/)。
+[更多示例](https://reelfold.com/docs/zh/examples/)
 
 ## 了解更多
 
@@ -97,7 +91,7 @@ AI 用你已有的：Claude Code / Codex 登录、其他 ACP 编程助手、自�
 
 ## 许可
 
-任何个人或企业都可免费使用官方应用、引擎和技能制作视频，包括接单和变现。允许非商业复用代码和分享改版。商业二次开发和商业托管剪辑服务须另获书面许可。 此前按 MIT 授予的权利继续有效。 [Reelfold Community License 1.0](LICENSE)
+任何个人或企业都可免费使用官方应用、引擎和技能制作视频，包括接单和变现。允许非商业复用代码和分享改版。商业二次开发和商业托管剪辑服务须另获书面许可。此前按 MIT 授予的权利继续有效。[Reelfold Community License 1.0](LICENSE)
 
 字体和模型在安装时从上游下载，
 遵循各自的许可（SIL OFL 1.1、Apache-2.0）。HTML 转视频的工作流基于 [HyperFrames](https://hyperframes.heygen.com)。

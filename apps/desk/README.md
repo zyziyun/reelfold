@@ -1,13 +1,19 @@
-# Reelfold (千剪) desk app
+# Reelfold · 千剪 desktop video editor
 
-The Reelfold desktop app: an Electron workbench on the Reelfold engine (`python -m vstudio.batch`,
-`vstudio.project`; the Claude Code skill is still called `video-studio`), in `apps/desk/` of the
-[Reelfold monorepo](../../README.md). See the [Reelfold Community License](LICENSE) for video production and code reuse.
-Formerly "Daycut" and, before that, the separate `video-studio-desk` repo (history kept via git subtree).
-Sidebar: Home (composer, suggestions, Inbox top, running jobs, today's posts) · Inbox · All projects (every video
-in one list with search, filters, J/K/↵/E/S/X keys and bulk actions; beside it the live run page or the clip page with
-its chat) · Publish (calendar, assisted fill in the built-in browser). New projects run on Autopilot unless Settings ›
-General says Ask me first. User docs: [reelfold.com/docs/app/home](https://reelfold.com/docs/app/home/).
+[Download for Mac or try the Windows preview](https://github.com/zyziyun/reelfold/releases/latest) · [Watch the tour](https://reelfold.com/#tour) · [Desktop guide](https://reelfold.com/docs/app/home/)
+
+Open **Home → [Review footage](https://reelfold.com/docs/app/review-footage/)** to mark edits while you watch.
+Import videos and photos together, dictate a trim or drag a photo onto a note, then process each clip separately.
+Compare versions before using your picks in a new draft. You can also start a batch directly from Home.
+
+**All projects** lets you search and filter the batch, open a clip or check a running job.
+**Publish** holds the calendar and assisted uploads. New projects use Autopilot unless you choose **Ask me first** in Settings.
+
+## Development
+
+This Electron app lives in `apps/desk/` of the [Reelfold monorepo](../../README.md).
+It shares the Python editing engine with the `video-studio` Claude Code skill.
+See the [Reelfold Community License](LICENSE) for video production and code reuse.
 
 ```bash
 npm install          # here or at the repo root: one npm workspace install (node_modules at the repo root)
@@ -47,13 +53,13 @@ adapters included, is copied there on the first Reelfold launch). Selectors mark
 The app never clicks publish; there is no way to express a click in an adapter.
 Adapters may name `session.cookies` (signed in = one of them is set in the account's own partition
 `persist:<adapter>-<account>`, the one the browser panel uses; names only, values never read out) and `success`
-(URL / text regexes that show her publish click worked, plus `postUrl` for the new post's link). Selectors are CSS or
+(URL / text regexes that show the user completed publication, plus `postUrl` for the new post's link). Selectors are CSS or
 `css:has-text(…)` / `css:near-text(…)` (text or `/regex/`) for pages with hashed class names (小红书, 抖音).
 "Capture this page" (browser bar) writes a redacted DOM snapshot to `<userData>/captures/` for tuning selectors.
 
 Publish loop (`src/main/publish/scheduler.ts`): every 30 s (and at launch) due calendar rows get one "Time to post"
 notification; clicking opens `#/publish/post/<id>?go=1`, which fills the upload page (`postFill.ts`) and watches for
 the adapter's success signal -> `posted` (`via: assisted`). Overdue rows show as a banner on Publish / Home.
-Settings › Publishing: Open at login (menu-bar icon, `tray.ts`) and official APIs (`api/youtube.ts`: her own Google
+Settings › Publishing: Open at login (menu-bar icon, `tray.ts`) and official APIs (`api/youtube.ts`: the user’s Google
 OAuth client, PKCE + loopback in the system browser, refresh token in safeStorage via `api/vault.ts`; uploads ahead
 with `publishAt`). TikTok / X / Instagram are documented as not available (`shared/publish/apiPlatforms.ts`).
