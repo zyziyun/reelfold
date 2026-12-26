@@ -610,7 +610,7 @@ def _agent_command(p, action):
     display = _login_display(p)
     first_run = not spec["login"]
     return dict(ok=True, provider=p, action=action, command=[*L.cli_argv(exe), *spec["login"]], display=display,
-                env_unset=list(acp.STRIP_ENV), interactive=True, variants=[],
+                env_unset=list(acp.strip_for(p)), interactive=True, variants=[],
                 note="sign in when it asks, then /quit" if first_run else None,
                 message=msg("agent-login-first-run" if first_run else "login-command", display=display))
 

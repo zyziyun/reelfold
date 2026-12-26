@@ -149,12 +149,19 @@ def find(agent, opts=None):
     return None
 
 
+def strip_for(agent):
+    if agent in ("gemini-cli", "antigravity"):
+        return STRIP_ENV + ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS",
+                            "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_GENAI_USE_GCA")
+    return STRIP_ENV
+
+
 def environment(agent, opts=None):
     """The agent's environment: this one minus the API keys the desk / engine carries (unless ``inherit_env``) and a
     Claude Code session's own variables; an adapter is told where the user's own Claude Code / Codex is."""
     from . import llm
     o = opts or {}
-    env = dict(os.environ) if o.get("inherit_env") else llm.strip_env(os.environ, STRIP_ENV)
+    env = dict(os.environ) if o.get("inherit_env") else llm.strip_env(os.environ, strip_for(agent))
     env = llm.strip_claude_session_env(env)
     spec = AGENTS[agent]
     if spec.get("wraps"):
