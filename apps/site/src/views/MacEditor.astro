@@ -1,0 +1,61 @@
+---
+import Base from '../layouts/Base.astro';
+import Ctas from '../components/Ctas.astro';
+import { t, pathFor, type Lang } from '../i18n';
+import { useCase } from '../content/usecases';
+import { promo } from '../lib/promo';
+import { FACTS } from '../lib/facts';
+import { breadcrumbs, softwareApp } from '../lib/schema';
+import Measurement from '../components/Measurement.astro';
+const { lang } = Astro.props as { lang: Lang };
+const copy = {
+  en: ['Free AI video editor for Mac | Reelfold', 'Turn one recording into short clips.', 'Pick highlights with your own AI, review the cuts and export captioned videos for YouTube Shorts, TikTok and Reels. Your Mac renders each version locally.', 'Start with your footage', 'Bring your own AI subscription, API key or local model. Paid providers may charge for use.'],
+  zh: ['Mac 免费 AI 视频剪辑软件｜千剪 Reelfold', '一条长视频，剪出多条短片。', '用你自己的 AI 挑片段，逐条复看剪辑和字幕，在 Mac 本机导出适合抖音、小红书和 YouTube Shorts 的视频。', '你的素材怎么剪', '可用已有的 AI 订阅、API 密钥或本地模型。付费服务商可能另行收费。'],
+  fr: ['Montage vidéo gratuit sur Mac avec IA | Reelfold', 'Plusieurs clips à partir d’une seule vidéo.', 'Repérez les temps forts avec votre IA, vérifiez les coupes et exportez les clips sous-titrés pour Shorts, TikTok et Reels sur votre Mac.', 'Choisissez vos images', 'Utilisez votre abonnement IA, votre clé API ou un modèle local. Votre fournisseur peut facturer son service.'],
+  es: ['Editor de video gratis con IA para Mac | Reelfold', 'De una grabación a varios clips.', 'Elige los mejores momentos con tu IA, revisa los cortes y exporta clips con subtítulos para Shorts, TikTok y Reels en tu Mac.', 'Empieza con tu material', 'Usa tu suscripción de IA, tu clave API o un modelo local. Tu proveedor puede cobrar por el servicio.'],
+};
+const [title, headline, description, start, cost] = copy[lang];
+const c = t(lang);
+const film = promo(lang);
+const page = 'mac-video-editor';
+const cases = ['podcast-clips','talking-head','course-slicing'] as const;
+---
+<Base {lang} {page} {title} {description} jsonld={[breadcrumbs(lang, [[title, page]]), softwareApp(lang)]}>
+  <div class="wrap editor">
+    <article>
+      <p class="kick">Reelfold · Apple Silicon · macOS {FACTS.minMacos}+</p>
+      <h1>{headline}</h1>
+      <p class="lede">{description}</p>
+      <Ctas {lang} />
+    </article>
+    {film.available && <figure>
+      <div class="print"><video controls playsinline preload="none" poster="/media/tour-031-jobs.jpg" width="1920" height="1080" aria-label={film.title} aria-describedby="film-info">
+        <source src={film.src} type="video/mp4" />
+        {film.captions && <track kind="captions" src={film.captions} srclang={film.mediaLang === 'zh' ? 'zh-Hans' : 'en'} label={film.language} />}
+        <a href={pathFor(lang,'demo')}>{film.link}</a>
+      </video></div>
+      <figcaption id="film-info"><a href={pathFor(lang,'demo')}>{film.heading} ↗</a> {film.language} · {film.note}</figcaption>
+    </figure>}
+  </div>
+  <div class="wrap paths">
+    <h2>{start}</h2>
+    <ul>{cases.map(slug => <li><a href={pathFor(lang,slug)}>{useCase(slug,lang).nav} ↗</a></li>)}</ul>
+    <p>{cost} <a href={pathFor(lang,'download')}>{c.cta.more} →</a></p>
+  </div>
+  <Measurement {lang} />
+</Base>
+<style>
+  .editor { display:grid; grid-template-columns: 5fr 6fr; gap:clamp(24px,4vw,70px); align-items:center; padding-block:clamp(42px,6vw,86px); }
+  h1 { font-size:clamp(42px,4.6vw,68px); }
+  .kick { line-height:1.55; letter-spacing:.08em; }
+  article :global(.ctas) { justify-content:flex-start; margin-top:26px; }
+  video { display:block; width:100%; height:auto; }
+  figcaption,.paths p { margin:16px 0 0; color:var(--ink3); font-size:14px; }
+  a { text-decoration:underline; text-underline-offset:4px; }
+  figcaption a,.paths a { color:var(--teal); }
+  .paths { padding-bottom:64px; }
+  h2 { margin:0; max-width:none; padding-top:32px; border-top:1px solid var(--rule); font-size:clamp(30px,3vw,42px); }
+  ul { display:flex; flex-wrap:wrap; gap:16px 32px; list-style:none; margin:22px 0; padding:0; }
+  @media(max-width:940px) { .editor { grid-template-columns:1fr; } .lede { max-width: 62ch; } }
+  @media(max-width:560px) { .editor { padding-block:32px; } .kick { font-size:11px; } h1 { margin-top:14px; } .lede { margin-top:16px; font-size:16px; } }
+</style>

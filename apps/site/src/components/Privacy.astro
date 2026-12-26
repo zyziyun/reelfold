@@ -10,14 +10,14 @@ const mail = SITE.contactEmail;
   {lang === 'zh' ? (
     <Fragment>
       <h1>隐私政策</h1>
-      <p class="muted small">{c.legal.updated}：2026-10-15</p>
+      <p class="muted small">{c.legal.updated}：2026-12-26</p>
 
       <h2>1. 适用范围</h2>
       <p>本政策适用于本网站和千剪 Reelfold 开源软件（桌面应用和 video-studio 技能）。千剪免费、按 MIT 许可开源，由个人开发者 Yun Zi 维护。联系邮箱：<a href={`mailto:${mail}`}>{mail}</a>。</p>
 
       <h2>2. 浏览本网站</h2>
       <ul>
-        <li>本站是静态网站，不使用 cookie，不加载广告脚本，不从第三方加载字体，也没有表单。</li>
+        <li>本站默认不加载广告脚本或设置广告 cookie。若你从广告进入 Mac 视频剪辑页并同意衡量，提示中列出的 Google 或 OpenAI 可使用 cookie、读取包含广告点击标识的网址、设备和网络信息，并收到页面浏览和前往 GitHub 下载的点击事件。拒绝不影响下载。在本页点击“关闭广告衡量”可停止后续衡量。已发送的数据和已有 cookie 不会自动删除，可在浏览器清除网站数据。</li>
         <li>我们可能用 Cloudflare Web Analytics 统计浏览量。它不使用 cookie，不保存 IP 地址等个人信息，只给出页面浏览量、来源等合计数。</li>
         <li>托管服务商（Cloudflare）可能按其政策记录访问日志，例如 IP 地址和浏览器信息。我们不会用这些日志识别个人。</li>
       </ul>
@@ -51,14 +51,14 @@ const mail = SITE.contactEmail;
     <div lang={lang !== 'en' ? 'en' : undefined}>
       {lang !== 'en' && <p class="draft-banner" lang={lang} role="note">{c.legal.englishOnly}</p>}
       <h1>Privacy policy</h1>
-      <p class="muted small">{c.legal.updated}: 2026-10-15</p>
+      <p class="muted small">{c.legal.updated}: 2026-12-26</p>
 
       <h2>1. Scope</h2>
       <p>This policy covers this website and the Reelfold open-source software (the desktop app and the video-studio skill). Reelfold is free and open source under the MIT licence, maintained by Yun Zi, an individual developer. Contact: <a href={`mailto:${mail}`}>{mail}</a>.</p>
 
       <h2>2. Visiting this website</h2>
       <ul>
-        <li>This is a static site. It sets no cookies, loads no ad scripts, loads no third-party fonts and has no forms.</li>
+        <li>Ad scripts and ad cookies are off by default. If you land on the Mac editor page from an ad and accept measurement, the named provider (Google or OpenAI) may use cookies and receive the page URL including click identifiers, device and network details, page views and clicks to GitHub releases. Declining does not affect downloads. Use “Stop ad measurement” on that page to stop future events. This does not recall data or erase existing cookies. Clear site data in your browser to remove cookies.</li>
         <li>We may count page views with Cloudflare Web Analytics. It uses no cookies and stores no personal data such as IP addresses; we only see totals such as page views and referrers.</li>
         <li>The hosting provider (Cloudflare) may keep access logs, such as IP address and browser details, under its own policy. We do not use those logs to identify people.</li>
       </ul>
