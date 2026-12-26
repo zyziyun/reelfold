@@ -42,6 +42,9 @@ export function useReviewPlayback(video: RefObject<HTMLVideoElement | null>, rat
       }
     }
     const cancel = () => finish();
+    // In footage review the focused video has its own native arrow seek. In the
+    // editor, let splitters, scrubbers and menus consume keys before the player.
+    const capture = !tapRef.current;
     const down = (e: KeyboardEvent) => {
       if (
         (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') ||
@@ -50,6 +53,7 @@ export function useReviewPlayback(video: RefObject<HTMLVideoElement | null>, rat
         (e.target instanceof Element && e.target.closest('input, textarea, select, audio, [contenteditable=true], [role=slider], [role=separator]'))
       ) return;
       e.preventDefault();
+      if (capture) e.stopPropagation();
       if (e.repeat || key) return;
       key = e.key;
       timer = window.setTimeout(() => {
@@ -68,8 +72,7 @@ export function useReviewPlayback(video: RefObject<HTMLVideoElement | null>, rat
       e.preventDefault();
       finish(true);
     };
-    // Focused controls (splitters, scrubbers, menus) handle their arrows first.
-    window.addEventListener('keydown', down);
+    window.addEventListener('keydown', down, capture);
     window.addEventListener('keyup', up, true);
     window.addEventListener('blur', cancel);
     document.addEventListener('visibilitychange', cancel);
@@ -77,7 +80,7 @@ export function useReviewPlayback(video: RefObject<HTMLVideoElement | null>, rat
     player.addEventListener('ended', cancel);
     return () => {
       cancel();
-      window.removeEventListener('keydown', down);
+      window.removeEventListener('keydown', down, capture);
       window.removeEventListener('keyup', up, true);
       window.removeEventListener('blur', cancel);
       document.removeEventListener('visibilitychange', cancel);
