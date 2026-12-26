@@ -98,6 +98,9 @@ COMPOSITE = re.compile(
 IDEA = re.compile(r"推荐|建议|想(?:一想|一下)|适合|合适|suggest|recommend|sugg[èe]r|recommand|sugerir|sugiere|recomiend", re.I)
 
 
+ATTACHMENT = re.compile(
+    r"图片|(?<!像)照片|相片|相册|叠图|插入|穿插|[插加]一小?段|加一个.*片段|\binsert\b|photo|picture|image|insérer|foto|imagen|insertar", re.I)
+CORNER_PUSH = re.compile(r"(?:往|向|朝)(?:左|右)[上下](?:角)?(?:慢慢|逐渐|缓缓)?靠近")
 STRIPS = re.compile(r"三屏|3屏|三个一样的格子|triptych|triptyque|tríptico", re.I)
 CORNER = {
     "nw": "左上|top.left|en haut à gauche|arriba a la izquierda",
@@ -146,7 +149,7 @@ def rotation(text, measured=None):
 def matching_accent(note, source):
     """Reuse only an active suggestion on this version, honoring explicit time bounds."""
     text = note["text"]
-    if NEGATE.search(text) or COMPOSITE.search(text) or mixed(text) or re.search(r"转[两二三四五六七八九十]+圈", text):
+    if ATTACHMENT.search(text) or NEGATE.search(text) or COMPOSITE.search(text) or mixed(text) or re.search(r"转[两二三四五六七八九十]+圈", text):
         return None
     if LEVEL.search(text) and not ANGLE.search(TURN.sub("", text)):
         for hint in (source.get("scan") or {}).get("hints", []):
@@ -173,7 +176,7 @@ def mixed(text):
     styles = len(looks(text)) + bool(STRIPS.search(text)) + bool(LIGHTS.search(text))
     if styles + rotate > 1:
         return True
-    if styles and re.search(r"放大|推进|缩小|zoom|旋转|转圈|3D|视差|rotate|tourner|girar", text, re.I):
+    if styles and (CORNER_PUSH.search(text) or re.search(r"放大|推进|缩小|zoom|旋转|转圈|3D|视差|rotate|tourner|girar", text, re.I)):
         return True
     return (styles or rotate) and re.search(
         r"裁|剪|去掉(?!色彩)|删|加速|叠|定格|变速|或者|降噪|不同|分别|滤镜.*滤镜|crop|cut|speed|freeze|denoise|去闪|延长|拉长|recadrer|recortar|couper|cortar|supprimer|eliminar|figer|congelar|accélérer|acelerar|ralentir|ralentizar|bruit|ruido|scintillement|parpadeo", text, re.I)
@@ -186,7 +189,7 @@ def needs_design(text):
         return True
     if re.search(r"转[两二三四五六七八九十\d]+圈", text) and not TURN.search(text):
         return True
-    if re.search(r"放大|推进|zoom", text, re.I):
+    if CORNER_PUSH.search(text) or re.search(r"放大|推进|zoom", text, re.I):
         anchors = sum(bool(re.search(p, text, re.I)) for p in CORNER.values())
         if anchors > 1 or (not anchors and re.search("角落|角度|从角|corner", text, re.I)):
             return True
@@ -203,7 +206,7 @@ def suggest(note, duration):
     if needs_design(text):
         return None
     span = bounds(note, duration)
-    if has("图片|(?<!像)照片|相片|photo|image|foto|imagen|insérer|insertar|插入|插一段|insert"):
+    if ATTACHMENT.search(text):
         return None
     if TURN.search(text) or ANGLE.search(text) or LEVEL.search(text):
         action = rotation(text)
@@ -238,6 +241,8 @@ def suggest(note, duration):
         action = dict(op="speed", value=.75 if has("慢|slower|ralentir|ralentizar") else 1.25)
     elif has("延长|拉长|加长|extend|prolonger|alargar"):
         action = dict(op="extend", value=3)
+    elif CORNER_PUSH.search(text):
+        action = dict(op="tilt", motion=next(key for key, pattern in CORNER.items() if has(pattern)), value=12)
     elif has("3d|透视|推进|推近|旋转|视差|放大|zoom|parallax|rotate"):
         motion = next((key for key, pattern in [("rotate", "旋转|rotate"), ("parallax", "视差|parallax"),
                        ("pulse", "缩小"), ("push", "放大|推进|推近|zoom")] if has(pattern)), "tilt")
@@ -265,7 +270,7 @@ def unambiguous(note, duration):
         return None
     if re.search("如果|不行|或者|然后|顺便|同时|并且", text) and op not in ("freeze", "deflicker"):
         return None
-    if op in ("level", "highlights", "cool", "mono") or IDEA.search(text):
+    if op in ("level", "highlights", "cool", "mono") or IDEA.search(text) or CORNER_PUSH.search(text):
         return None
     if op == "extend" and not re.search(rf"(?:延长|拉长|加长|extend by|prolonger de|alargar)\s*{_NUM}\s*{_SECOND}", text, re.I):
         return None

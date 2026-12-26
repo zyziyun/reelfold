@@ -5,7 +5,7 @@ import os
 import re
 
 from .common import BadRequest, need
-from .source_intent import anchor, suggest, unambiguous, bounds, SCENE, needs_design, matching_accent
+from .source_intent import anchor, suggest, unambiguous, bounds, SCENE, ATTACHMENT, needs_design, matching_accent
 from .source_timeline import number, decision, timeline
 from .source_effects import effects, overlays
 from . import source_proposals as proposals
@@ -88,7 +88,7 @@ def prepare(notes, source):
         except BadRequest:
             n["review"] = True
             continue
-        if needs_design(n["text"]) or re.search(r"图片|(?<!像)照片|相片|相册|叠图|插入|插一段|加一段|加一个.*片段|\binsert\b|photo|picture|image|insérer|insertar|foto|imagen", n["text"], re.I):
+        if needs_design(n["text"]) or ATTACHMENT.search(n["text"]):
             n["review"] = True
             continue
         try:

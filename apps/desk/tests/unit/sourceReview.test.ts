@@ -17,7 +17,11 @@ describe('reviewing footage', () => {
     expect(asksToExclude('删掉这一段视频')).toBe(true);
     expect(asksToExclude('不要删掉这个片')).toBe(false);
     expect(asksToExclude('把开头这段删掉')).toBe(false);
-    expect(asksForVideo('这里插一小段 vlog')).toBe(true);
+    for (const text of ['这里插一小段 vlog', '穿插一小段视频', '加一段视频', 'Insert a new clip here']) {
+      expect(asksForVideo(text)).toBe(true);
+      expect(asksForInsert(text)).toBe(true);
+    }
+    expect(asksForInsert('这段视频慢一点')).toBe(false);
   });
   it('distinguishes the hold duration from the playhead position', () => {
     expect(asksForPhoto('在这一帧盖几张照片')).toBe(true);
