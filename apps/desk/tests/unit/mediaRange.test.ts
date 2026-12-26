@@ -18,6 +18,7 @@ describe('parseRange', () => {
     expect(parseRange('bytes=-0', 1000)).toBe('invalid');
   });
   it('content types', () => {
+    expect(mediaMime('/a/b.m4a')).toBe('audio/mp4');
     expect(mediaMime('/a/b.MP4')).toBe('video/mp4');
     expect(mediaMime('/a/sprite.jpg')).toBe('image/jpeg');
   });
