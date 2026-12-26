@@ -29,6 +29,8 @@ Review a folder of clips one at a time. Turn your picks into captioned videos fo
   <a href="https://reelfold.com/docs/app/review-footage/">Follow the guide</a>
 </p>
 
+<p align="center">⭐ If Reelfold helps you edit, <a href="https://github.com/zyziyun/reelfold">give it a star on GitHub</a>.</p>
+
 ## Edit one clip while the last one renders
 
 1. Open **Home → Review footage**. Select videos and photos together, including HEIC. Each clip gets its own edit list.

@@ -29,6 +29,8 @@
   <a href="https://reelfold.com/docs/zh/app/review-footage/">图文指南</a>
 </p>
 
+<p align="center">⭐ 如果千剪帮到了你，欢迎<a href="https://github.com/zyziyun/reelfold">在 GitHub 上给我们点个 Star</a>！</p>
+
 ## 上一条在后台剪，下一条接着看
 
 1. 打开 **首页 → 素材初剪**，一次选中视频和照片，支持 HEIC。每条素材都有自己的要求清单。

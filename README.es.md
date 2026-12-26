@@ -29,6 +29,8 @@ Revisa las tomas una a una y convierte tu selección en vídeos con subtítulos 
   <a href="https://reelfold.com/docs/es/app/review-footage/">Guía paso a paso</a>
 </p>
 
+<p align="center">⭐ Si Reelfold te ayuda a editar vídeos, <a href="https://github.com/zyziyun/reelfold">dale una estrella en GitHub</a>.</p>
+
 ## Revisa la siguiente toma mientras se procesa la anterior
 
 1. Abre **Home → Review footage** y selecciona vídeos y fotos juntos, incluidas las fotos HEIC. Cada toma tiene su propia lista de cambios. Los botones de la aplicación aparecen en inglés.

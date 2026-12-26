@@ -29,6 +29,8 @@ Visionnez vos plans un à un. À partir de votre sélection, préparez des vidé
   <a href="https://reelfold.com/docs/fr/app/review-footage/">Guide pas à pas</a>
 </p>
 
+<p align="center">⭐ Si Reelfold vous aide à monter vos vidéos, <a href="https://github.com/zyziyun/reelfold">donnez-lui une étoile sur GitHub</a> !</p>
+
 ## Passez au plan suivant pendant le rendu
 
 1. Ouvrez **Accueil → Dérushage** et sélectionnez vos vidéos et photos, y compris au format HEIC. Chaque plan a sa propre liste de retouches.
