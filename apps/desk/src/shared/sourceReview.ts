@@ -5,6 +5,7 @@ export type EditOp =
   | 'ai'
   | 'cut'
   | 'speed'
+  | 'separate'
   | 'extend'
   | 'triptych'
   | 'warm'
@@ -56,6 +57,8 @@ export interface SourceNote extends SourceEdit {
   review?: boolean;
 }
 export interface ReviewVersion {
+  hasAudio?: boolean;
+  track?: { path: string; stamp: string };
   kind?: 'photo';
   poster?: string;
   width?: number;
@@ -86,7 +89,7 @@ export interface ReviewRow {
   editingRound?: number;
   selected?: number;
   state: 'open' | 'queued' | 'running' | 'failed' | 'done' | 'rejected';
-  error?: 'speech' | 'plan' | 'render' | 'interrupted' | 'clarify' | 'conflict';
+  error?: 'speech' | 'plan' | 'render' | 'interrupted' | 'clarify' | 'conflict' | 'noAudio';
   detail?: string;
   versions: ReviewVersion[];
   notes: SourceNote[];
