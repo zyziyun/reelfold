@@ -328,6 +328,7 @@ class Inbox:
         self._real = None
         self._engine_doc = (0.0, None)
         self._engine_lock = threading.Lock()
+        self._engine_runs = None
         self.extra = []          # more sources: callables -> [item] (Create: takes to pick, paused runs ...)
         self.post = []           # filters: callables (items, history rows) -> items (goal mode: its group decides)
         self.outputs = None      # outputs.Outputs (app.py sets it): names the clip an engine question is about
@@ -351,13 +352,18 @@ class Inbox:
 
     ENGINE_TTL = 5.0
 
-    def _engine_inbox(self):
+    def _engine_inbox(self, hist=()):
         """``vstudio.project inbox`` (every project's pending checkpoints), read in this process and kept for a few
         seconds: the Inbox, Home and the sidebar badge poll it, and a CLI start per poll cost 1.5-4.5 s of CPU while
         the app sat idle. An answer / undo drops the copy."""
+        # A run can answer its last checkpoint and exit within the cache TTL.
+        # The exit event may be the last refresh, so do not reuse an in-flight
+        # snapshot after a run changes state. Ignore polling heartbeats.
+        runs = frozenset((r["id"], bool(r.get("pilot")), (r.get("live") or {}).get("state"))
+                         for r in hist if r.get("kind") == "project")
         with self._engine_lock:
             at, doc = self._engine_doc
-            if doc is not None and time.time() - at < self.ENGINE_TTL:
+            if doc is not None and runs == self._engine_runs and time.time() - at < self.ENGINE_TTL:
                 return doc
             from vstudio.project import inbox as PI
             from vstudio.project import home as PH
@@ -370,6 +376,7 @@ class Inbox:
                         dirs.add(os.path.realpath(row["dir"]))
             doc = json.loads(json.dumps(PI.inbox(projects=sorted(dirs)), ensure_ascii=False, default=str))   # the CLI's JSON, same shape
             self._engine_doc = (time.time(), doc)
+            self._engine_runs = runs
             return doc
 
     def _forget_engine(self):
@@ -461,7 +468,7 @@ class Inbox:
         engine_read = False
         if self.real():
             try:
-                doc = self._engine_inbox()
+                doc = self._engine_inbox(hist)
                 engine_read = True
                 by_dir = {os.path.realpath(e["dir"]): e for e in hist}
                 hidden = self._archived_dirs()
