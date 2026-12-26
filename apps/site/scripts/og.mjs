@@ -1,4 +1,4 @@
-// Open Graph / Twitter images, 1200x630 per language, rendered from the site design (paper, serif, the proof row).
+// Open Graph / Twitter images, 1200x630 per language, rendered from the site design (paper, bold headline, proof row).
 // No app screenshot: the app UI is being redesigned, and the old one showed the AI chip, engine log and chat panel.
 //   node scripts/og.mjs        -> public/og/{en,zh,fr,es}.png   (committed; re-run when the hero copy changes)
 // Uses the installed Google Chrome through Playwright (no browser download) and the self-hosted fonts in public/fonts.
@@ -45,11 +45,9 @@ body{width:1200px;height:630px;overflow:hidden;background:#F4F0E8;color:#1C1A17;
 .logo .zhn{display:flex;align-items:center;gap:12px;color:#78716c;font:600 23px/1 'PingFang SC',sans-serif;letter-spacing:.04em}
 .logo .zhn:before{content:"";width:1.5px;height:22px;background:currentColor;opacity:.55}
 .eyebrow{position:absolute;left:72px;top:150px;width:540px;font:500 13px/1.4 Inter,'PingFang SC';letter-spacing:.1em;text-transform:uppercase;color:#6B6359}
-h1{position:absolute;left:68px;top:188px;margin:0;width:540px;font:400 ${lang === 'en' ? 76 : 64}px/1 IS,serif;letter-spacing:-.025em}
-h1 em{font-style:italic}
-.zh h1{width:600px;font:600 ${[...c.hero.h1a].length > 6 ? 62 : 84}px/1.18 NS,'Songti SC',serif;letter-spacing:.02em}
-.zh h1 .ph{display:inline-block}
-.zh h1 em{font-style:normal;color:#0A7266}
+h1{position:absolute;left:68px;top:211px;margin:0;width:590px;font:700 72px/.99 Inter,'PingFang SC',sans-serif;letter-spacing:-.055em;text-transform:uppercase}
+h1 span{display:block;color:#0A7266}
+.zh h1{font-size:84px;line-height:1.13;letter-spacing:-.04em}
 .fine{position:absolute;left:72px;bottom:58px;font:400 18px/1.4 Inter,'PingFang SC';color:#4F4943}
 .fine b{color:#0A7266;font-weight:600}
 .facts{position:absolute;left:690px;top:96px;width:440px;margin:0;padding:0;list-style:none;border-top:1.5px solid #1C1A17}
@@ -61,7 +59,7 @@ h1 em{font-style:italic}
 </style></head><body class="${zhl ? 'zh' : ''}">
 <div class="logo">${symbol.replace(/<svg /, '<svg aria-hidden="true" ')}<span style="letter-spacing:-.02em">reelfold</span><span class="zhn">千剪</span></div>
 <div class="eyebrow">${c.hero.eyebrow}</div>
-<h1>${zhl ? c.hero.h1a.split(/(?<=、)/).map((p) => `<span class="ph">${p}</span>`).join('') : c.hero.h1a}<br><em>${c.hero.h1b}</em></h1>
+<h1>${c.hero.h1a}<span>${c.hero.h1b}</span>${c.hero.h1c}</h1>
 <div class="fine"><b>MIT</b> · github.com/zyziyun/reelfold</div>
 <ul class="facts">${facts.map((f) => `<li><b>${f.v}</b><span>${f.l}</span></li>`).join('')}</ul>
 </body></html>`;

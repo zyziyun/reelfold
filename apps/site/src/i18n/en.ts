@@ -6,7 +6,7 @@ export const en = {
     title: 'Reelfold: open-source creator workbench, from footage to posts',
     description:
       'Reelfold edits your own footage into a week of posts for 20 platforms, in English and Chinese, on your Mac. No render credits. Free and open source.',
-    ogAlt: 'Reelfold: your own footage in, a week of posts out. 20 platforms, English and Chinese versions from one project, no render credits, 52 free music tracks. MIT licensed.',
+    ogAlt: 'Reelfold: one folder in, a week of posts out. 20 platforms, English and Chinese versions from one project, no render credits, 52 free music tracks. MIT licensed.',
   },
   nav: {
     menu: 'Menu',
@@ -43,8 +43,11 @@ export const en = {
   },
   hero: {
     eyebrow: 'The open-source video workbench for creators',
-    h1a: 'Your own footage in.',
-    h1b: 'A week of posts out.',
+    h1a: 'One folder in.',
+    h1b: 'A week',
+    h1c: 'of posts out.',
+    watch: 'Watch demo',
+    close: 'Close demo',
     sub: 'Drop in a folder and describe the clips you want. Review the cuts on your Mac, then plan posts across {platforms} platforms.',
   },
   proof: {

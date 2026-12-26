@@ -7,7 +7,7 @@ export const es: Dict = {
     title: 'Reelfold: el taller de código abierto para creadores de video',
     description:
       'Reelfold edita tu propio material en una semana de publicaciones para 20 plataformas, en inglés y chino, en tu Mac. Sin créditos de render. Gratis.',
-    ogAlt: 'Reelfold: entra tu propio material, sale una semana de publicaciones. 20 plataformas, versiones en inglés y chino de un mismo proyecto, sin créditos de render. Licencia MIT.',
+    ogAlt: 'Reelfold: una carpeta, una semana de videos. 20 plataformas, versiones en inglés y chino de un mismo proyecto, sin créditos de render. Licencia MIT.',
   },
   nav: {
     menu: 'Menú',
@@ -44,8 +44,11 @@ export const es: Dict = {
   },
   hero: {
     eyebrow: 'El taller de video de código abierto para creadores',
-    h1a: 'Entra tu propio material.',
-    h1b: 'Sale una semana de publicaciones.',
+    h1a: 'Una carpeta.',
+    h1b: 'Una semana',
+    h1c: 'de videos.',
+    watch: 'Ver la demo',
+    close: 'Cerrar la demo',
     sub: 'Añade una carpeta y describe los videos que quieres. Revisa los cortes en tu Mac y programa publicaciones para {platforms} plataformas.',
   },
   proof: {

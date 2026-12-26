@@ -7,7 +7,7 @@ export const fr: Dict = {
     title: 'Reelfold : l’atelier open source des créateurs, des rushes au post',
     description:
       'Reelfold monte vos propres images en une semaine de posts pour 20 plateformes, en anglais et en chinois, sur votre Mac. Sans crédits de rendu. Gratuit.',
-    ogAlt: 'Reelfold : vos propres images en entrée, une semaine de posts en sortie. 20 plateformes, versions anglaise et chinoise d’un même projet, sans crédits de rendu. Licence MIT.',
+    ogAlt: 'Reelfold : un dossier, une semaine de vidéos. 20 plateformes, versions anglaise et chinoise d’un même projet, sans crédits de rendu. Licence MIT.',
   },
   nav: {
     menu: 'Menu',
@@ -44,8 +44,11 @@ export const fr: Dict = {
   },
   hero: {
     eyebrow: 'L’atelier vidéo open source des créateurs',
-    h1a: 'Vos propres images en entrée.',
-    h1b: 'Une semaine de posts en sortie.',
+    h1a: 'Un dossier.',
+    h1b: 'Une semaine',
+    h1c: 'de vidéos.',
+    watch: 'Voir la démo',
+    close: 'Fermer la démo',
     sub: 'Ajoutez un dossier et décrivez les vidéos à créer. Vérifiez les montages sur votre Mac et planifiez vos publications sur {platforms} plateformes.',
   },
   proof: {
