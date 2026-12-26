@@ -175,6 +175,18 @@ class Reviews:
         self.data["revision"] += 1
         write_json(str(self.path), self.data)
 
+    def progress(self, batch_id):
+        """Home needs counts only. Avoid copying all edit histories and granting media access."""
+        with self.lock:
+            batches = self.data["batches"]
+            if not batches:
+                return None
+            batch = next((b for b in batches if b["id"] == batch_id), batches[0])
+            rows = batch["rows"]
+            return dict(round=batch["round"], total=len(rows),
+                        seen=sum(r["state"] in ("done", "rejected") for r in rows),
+                        working=any(r["state"] in ("queued", "running") for r in rows))
+
     def get(self):
         with self.lock:
             paths = [v.get("poster", v["path"]) for b in self.data["batches"] for r in b["rows"] for v in r["versions"]]
