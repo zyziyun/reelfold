@@ -715,6 +715,31 @@ class PublishedTest(Fixture):
     """An edited clip is listed (for publishing, the calendar, the queue) with its fresh final renders; the editor
     keeps editing the original."""
 
+    def test_immediate_publish_after_edit_undo_and_redo(self):
+        real = OU.Outputs(os.path.join(self.root, "desk"), self.h, runner=mock.Mock())
+        original = self.o.clips(self.item)["clips"][0]
+        clip = original["id"]
+        row = dict(id="test", file=original["files"][0]["path"], steps=0)
+        real._read = mock.Mock(return_value=dict(outputs=[row]))
+        real._cli = mock.Mock(return_value={})
+
+        def stale():
+            return bool(real.clips(self.item)["clips"][0].get("edited_stale"))
+
+        with mock.patch("vstudio.project.outrender.fresh_finals", return_value={}):
+            self.assertFalse(stale())
+            self.assertFalse(stale())
+            self.assertEqual(real._read.call_count, 1)
+            real.edit(self.item, clip, [dict(op="speed", value=1.25)])
+            row["steps"] = 1
+            self.assertTrue(stale())
+            real.undo(self.item, clip)
+            row["steps"] = 0
+            self.assertFalse(stale())
+            real.undo(self.item, clip, redo=True)
+            row["steps"] = 1
+            self.assertTrue(stale())
+
     def test_fresh_final_renders_stand_in_for_the_original(self):
         orig = self.o.clips(self.item)["clips"][0]
         f0 = orig["files"][0]["path"]
