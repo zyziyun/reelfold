@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BarChart3, Calendar, Home as HomeIcon, LayoutGrid, PanelLeftClose, PanelLeftOpen, Settings as SettingsIcon } from 'lucide-react';
+import { BarChart3, Calendar, Home as HomeIcon, LayoutGrid, PanelLeftClose, PanelLeftOpen, Scissors, Settings as SettingsIcon } from 'lucide-react';
 import type { SettingsMsg } from '../../shared/deskApi';
 import { AssetsBanner } from './components/assets';
 import { UpdatePill, UpdateProvider } from './components/update';
@@ -127,6 +127,7 @@ function Shell({ onSettings }: { onSettings: (s: SettingsMsg) => void }) {
             waits for her (the badge says how many), else on everything (the Inbox is that list's filter; without the
             Studio the item opens All projects and #/inbox stays the Inbox page) */}
         {nav({ name: 'home' }, 'nav.home', r.name === 'home' || r.name === 'create', <HomeIcon className="ico" />, 'nav-home')}
+        {nav({ name: 'source-review' }, 'sr.title', r.name === 'source-review', <Scissors className="ico" />, 'nav-review')}
         {nav(
           studioOn && nIn > 0 ? { name: 'inbox' } : { name: 'projects' },
           'nav.projects',

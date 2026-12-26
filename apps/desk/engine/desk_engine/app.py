@@ -1282,6 +1282,8 @@ class Api:
         if method == "GET" and parts == ["health"]:
             from .inbox import background
             return dict(ok=True, **e.health(), background=background() + self.reviews.background())
+        if method == "GET" and parts == ["source-review", "progress"]:
+            return dict(progress=self.reviews.progress((query.get("batch") or [None])[0]))
         if parts == ["source-review"]:
             if method == "GET":
                 return self.reviews.get()

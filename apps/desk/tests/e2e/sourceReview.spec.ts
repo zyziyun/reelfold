@@ -434,3 +434,54 @@ test('switch from a thumbnail without adding an attachment, preserve scoped edit
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('Home sends only footage for review and receives the selected versions without starting a project', async () => {
+  test.setTimeout(90000);
+  const { app, files, root } = await reviewApp(2);
+  try {
+    const page = await app.firstWindow();
+    await page.waitForURL(/^app:\/\/desk\//);
+    const get = (id: string) => page.getByTestId(id);
+    const script = path.join(root, 'notes.txt');
+    fs.writeFileSync(script, 'Travel notes');
+    await page.evaluate(async (draft) => {
+      await window.desk.setSettings({ lang: 'en' });
+      localStorage.setItem('sr-screen', 'off');
+      sessionStorage.setItem('v4.composer', JSON.stringify(draft));
+    }, { prompt: 'A short trip', files: [files[0], script, files[1]] });
+    await page.reload();
+    await expect(get('source-review')).toBeInViewport();
+    await expect(get('home-import')).toBeInViewport();
+    await expect(get('review-attached')).toContainText('(2)');
+    await get('review-attached').click();
+    await expect(get('nav-review')).toHaveAttribute('aria-current', 'page');
+    await expect(get('sr-asset')).toHaveCount(2);
+    await get('sr-op-freeze').click();
+    await get('sr-save').click();
+    await expect(get('sr-note')).toBeVisible();
+    await get('sr-submit').click();
+    await expect(get('sr-row-1')).toHaveAttribute('aria-current', 'true');
+    await expect(get('sr-compose')).toHaveCount(0);
+    await get('sr-home').click();
+    await expect(get('source-review')).toContainText('Resume', { timeout: 30000 });
+    await get('nav-review').click();
+    await expect(get('sr-row-1')).toHaveAttribute('aria-current', 'true');
+    await get('sr-reject').click();
+    await expect(get('sr-compose')).toBeEnabled({ timeout: 30000 });
+    await get('sr-compose').click();
+    await expect(get('composer-input')).toHaveValue('A short trip');
+    const attachments = get('composer-files').locator('.file');
+    await expect(attachments).toHaveCount(2);
+    await expect(attachments.nth(1)).toHaveAttribute('title', script);
+    const rendered = await attachments.first().getAttribute('title');
+    expect(rendered).toMatch(/\.mp4$/);
+    expect(files).not.toContain(rendered);
+    expect(fs.existsSync(rendered!)).toBe(true);
+    await get('source-review').click();
+    await get('sr-compose').click();
+    await expect(attachments).toHaveCount(2);
+    for (const f of files) expect(fs.existsSync(f)).toBe(true);
+  } finally {
+    await closeApp(app);
+  }
+});

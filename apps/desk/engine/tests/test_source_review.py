@@ -48,6 +48,16 @@ class ReviewTests(unittest.TestCase):
         self.assertFalse(self.api.screening)
         self.batch = self.api.get()["batches"][0]
 
+    def test_home_progress_only_returns_counts_for_the_requested_batch(self):
+        batch_id = self.batch["id"]
+        self.act("keep")
+        self.act("reject", 1)
+        self.api.update(dict(action="new", paths=[self.extra]))
+        self.api.history.reset_mock()
+        self.assertEqual(self.api.progress(batch_id), dict(round=1, total=2, seen=2, working=False))
+        self.assertEqual(self.api.progress("missing"), dict(round=1, total=1, seen=0, working=False))
+        self.api.history.allow_media.assert_not_called()
+
     def test_screen_queue_keeps_candidates_out_of_the_render_list(self):
         from desk_engine import source_screen
         started, release = threading.Event(), threading.Event()
