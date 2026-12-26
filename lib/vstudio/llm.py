@@ -1356,6 +1356,16 @@ def _complete(task, system, prompt, schema=None, provider=None, model=None, max_
     if p == "none":
         return out
     fn = _fn(p)
+    if p == "ollama" and os.environ.get("VSTUDIO_LLM_ROUTES_FILE"):
+        from . import local_ollama
+        try:
+            mdl = local_ollama.choose(_routes_file(), model=r.model)
+        except (OSError, ValueError, TypeError) as exc:
+            raise LLMError("Local Ollama unavailable") from exc
+        if not mdl:
+            raise LLMError("No matching enabled local Ollama model")
+        out["model"] = mdl
+        fn = local_ollama.chat
     sysp = _with_instruction(system, schema)
 
     def call(sys_, prompt_):

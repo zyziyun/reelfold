@@ -277,6 +277,15 @@ def models(provider, probe=True):
         out["models"] = [_entry(i) for i in (ids or ([] if probe else PRESET_MODELS.get(p) or [preset["model"]]))]
         out["source"] = "api" if ids else out["source"]
         return out
+    if p == "ollama" and probe and (os.environ.get("VSTUDIO_LLM_ROUTES_FILE")
+                                     or llm.compatible_target(p, {})[0] == llm.PRESETS[p]["base_url"]):
+        from . import local_ollama
+        try:
+            out["models"] = local_ollama.catalog()
+            out["source"] = "server"
+        except (OSError, ValueError, TypeError):
+            pass
+        return out
     c = llm.check(p, probe=probe)                              # local servers: what they list
     out["models"] = [_entry(i) for i in c.get("models") or []]
     out["source"] = "server"
