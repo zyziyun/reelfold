@@ -53,6 +53,8 @@ export interface Settings {
   zhVoice?: string;
   zhEngine?: 'qwen' | 'system';
   systemZhVoice?: string;
+  enEngine?: 'auto' | 'kokoro' | 'system';
+  systemEnVoice?: string;
   /** Settings > Voice: Kokoro's Mandarin narrates Chinese versions while the free Chinese voice is not downloaded
    * (default off: they get English narration + Chinese subtitles) */
   zhLocal?: boolean;

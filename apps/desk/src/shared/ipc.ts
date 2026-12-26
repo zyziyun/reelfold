@@ -89,6 +89,8 @@ export const ipcSchemas = {
     zhLocal: z.boolean().optional(),
     zhEngine: z.enum(['qwen', 'system']).optional(),
     systemZhVoice: z.string().min(1).max(200).optional(),
+    enEngine: z.enum(['auto', 'kokoro', 'system']).optional(),
+    systemEnVoice: z.string().min(1).max(200).optional(),
   }),
   // opt-in anonymous usage counts (main/usage.ts): small integers only, never text
   'usage:status': z.undefined(),

@@ -210,6 +210,9 @@ export function AiStages({ routes }: { routes: AiRoutes }) {
             ))}
           </select>
         </Row>
+        <Row label={t('vo.nav')} hint={t('mdl.voice')}>
+          <a className="s2-link" href="#/settings/voice" data-testid="ai-voice">{t('vo.nav')} →</a>
+        </Row>
         <Row
           label={t('aiacc.stage.frames')}
           hint={

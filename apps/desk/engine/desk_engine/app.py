@@ -724,14 +724,17 @@ class Api:
         if parts == ["system-voices"] and method == "GET":
             if self.engine.mode == "mock":
                 return {"voices": []}
-            from vstudio.system_voice import chinese_voices
-            return {"voices": chinese_voices()}
+            from vstudio.system_voice import narration_voices
+            return {"voices": narration_voices()}
         if parts == ["system-voices", "preview"] and method == "POST":
             from vstudio import tts
-            from vstudio.system_voice import chinese_voices
+            from vstudio.system_voice import narration_voices
             voice = b.get("voice")
-            need(isinstance(voice, str) and voice in {v["id"] for v in chinese_voices()}, "Choose an installed Chinese system voice")
-            path = tts.synth("你好，这是系统中文配音。把你的想法，变成有故事的视频。", engine="system", voice=voice)
+            selected = next((v for v in narration_voices() if v["id"] == voice), None)
+            need(selected is not None, "Choose an installed narration voice")
+            text = ("Every great story begins with a single shot. Let's make it yours."
+                    if selected["lang"].startswith("en-") else "你好，这是系统中文配音。把你的想法，变成有故事的视频。")
+            path = tts.synth(text, engine="system", voice=voice)
             self.history.allow_media([path])
             return {"path": path}
         if parts[:1] == ["effects"] and method == "GET":

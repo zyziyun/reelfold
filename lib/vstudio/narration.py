@@ -81,8 +81,10 @@ def voice_plan(version_lang, engine="auto"):
         raise ValueError(f"Expected a language code or locale, got {version_lang!r}")
     base = locale.split("-")[0]
     if base != "zh":
-        selected = tts.available_engine(engine)
+        selected = tts.english_engine(engine) if base == "en" else tts.available_engine(engine)
         plan = dict(narrate=locale, sub_lead=locale, engine=selected, note=None)
+        if base == "en" and selected == "system":
+            plan["voice"] = tts.system_speaker(locale)
         if base != "en":
             if selected == "system":
                 from .system_voice import voice_for
@@ -100,7 +102,7 @@ def voice_plan(version_lang, engine="auto"):
     good = tts.zh_voice_engine(engine)
     if good:
         return dict(narrate="zh", sub_lead="zh", engine=good, note=None)
-    return dict(narrate="en", sub_lead="zh", engine=tts.available_engine(engine), note=dict(tts.ZH_LOCAL_NOTE))
+    return dict(narrate="en", sub_lead="zh", engine=tts.english_engine(engine), note=dict(tts.ZH_LOCAL_NOTE))
 
 
 def note_text(note, lang="en"):

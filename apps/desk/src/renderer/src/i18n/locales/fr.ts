@@ -1406,7 +1406,7 @@ const aiaccFr: Record<keyof typeof aiaccEn, string> = {
   'aiacc.stage.all': 'Utiliser le choix par défaut partout',
   'aiacc.stage.replace': 'Utiliser {chain} partout ? Les choix par tâche seront remplacés. Dictée et autorisations restent séparées.',
   'aiacc.stage.default': 'Par défaut',
-  'aiacc.stage.speech': 'Narration et sous-titres',
+  'aiacc.stage.speech': 'Script et sous-titres',
   'aiacc.stage.video': 'Planification et montage',
   'aiacc.stage.publish': 'Texte de publication',
   'aiacc.stage.noBackup': 'Sans secours',

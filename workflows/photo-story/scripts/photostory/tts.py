@@ -113,7 +113,7 @@ def main():
     cfg["language"] = str(cfg["language"]).strip().lower().replace("_", "-")
     engine = a.engine if a.engine and a.engine != "auto" else cfg.get("engine") or "auto"
     if engine == "auto":
-        engine = vtts.available_engine()
+        engine = vtts.english_engine() if cfg["language"].split("-")[0] == "en" else vtts.available_engine()
     if cfg["language"].split("-")[0] == "zh" and vtts.prefs().get("zh_engine") == "system" and not (a.voice or a.speaker):
         engine = "system"
     clone = engine == "clone"
@@ -144,9 +144,8 @@ def main():
         from vstudio.narration import voice_plan
         plan = voice_plan(cfg["language"], engine)
         voice = plan.get("voice")
-    if engine == "system" and not explicit_voice:
-        from vstudio.system_voice import voice_for
-        voice = voice_for(cfg["language"], preferred=vtts.prefs().get("system_voice"))
+    if engine == "system" and (not explicit_voice or explicit_voice in OPENAI_VOICES):
+        voice = vtts.system_speaker(cfg["language"])
     if engine == "qwen" and str(voice or "").lower() not in vtts.QWEN_ZH_VOICES:
         voice = None                          # a Kokoro / OpenAI voice name means nothing to the Chinese voice
     if local and (not voice or voice in OPENAI_VOICES):   # an OpenAI voice name means nothing to the local voice

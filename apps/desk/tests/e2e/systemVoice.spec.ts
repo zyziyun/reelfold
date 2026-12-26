@@ -6,7 +6,7 @@ import path from 'node:path';
 import { closeApp } from './closeApp';
 
 test.skip(process.platform !== 'darwin', 'macOS system speech');
-test('choose and preview an installed Chinese system voice, retain the choice after reload', async () => {
+test('choose and preview independent Chinese and English system voices and retain both after reload', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'reelfold-system-voice-'));
   const profile = path.join(tmp, 'profile');
   const app = await electron.launch({args: [path.resolve(import.meta.dirname, '../..'), '--mute-audio'], env: {
@@ -37,7 +37,29 @@ test('choose and preview an installed Chinese system voice, retain the choice af
     expect(r.status()).toBe(200);
     const {path: wav} = await r.json();
     expect(fs.statSync(wav).size).toBeGreaterThan(1000);
+    const en = page.getByTestId('voice-en-source-pick');
+    await en.selectOption('system');
+    const enPick = page.getByTestId('voice-en-system-pick');
+    await expect(enPick).toBeVisible();
+    const enName = await enPick.inputValue();
+    expect(enName).toBeTruthy();
+    expect(names).not.toContain(enName);
+    await expect(enPick.locator('option:checked')).toContainText('en-');
+    const english = page.waitForResponse(r => r.url().includes('/system-voices/preview'));
+    await page.getByTestId('voice-en-system-play').click();
+    const enResult = await english;
+    expect(enResult.status()).toBe(200);
+    const enFile = (await enResult.json()).path;
+    expect(enFile).not.toBe(wav);
+    expect(fs.statSync(enFile).size).toBeGreaterThan(1000);
+    await expect.poll(() => JSON.parse(fs.readFileSync(path.join(profile, 'tts-prefs.json'), 'utf8'))).toMatchObject({
+      zh_engine: 'system', system_voice: voice, en_engine: 'system', system_en_voice: enName,
+    });
     await page.reload();
+    await expect(en).toHaveValue('system');
+    await expect(enPick).toHaveValue(enName);
+    await en.selectOption('auto');
+    await expect.poll(() => JSON.parse(fs.readFileSync(path.join(profile, 'tts-prefs.json'), 'utf8')).en_engine).toBeUndefined();
     await expect(page.getByTestId('voice-source-pick')).toHaveValue('system');
     await expect(page.getByTestId('voice-system-pick')).toHaveValue(voice);
     await page.getByTestId('voice-source-pick').selectOption('qwen');
