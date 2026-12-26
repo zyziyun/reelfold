@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { modelsOf, withProviderModel, type ModelInfo } from '../../../shared/aiModels';
-import type { AiRoutes } from '../../../shared/aiRoutes';
+import { providerName, type AiRoutes } from '../../../shared/aiRoutes';
 import { t } from '../i18n';
 import { catalogOf, loadModels, saveRoutes, useAi } from '../lib/ai';
 import { errText } from '../v4/msg';
@@ -76,7 +76,7 @@ export function LocalModels({ routes }: { routes: AiRoutes }) {
     }
   }
   return (
-    <Group title="Ollama" action={<Refresh />} testId="ollama-models">
+    <Group title={providerName('ollama')} action={<Refresh />} testId="ollama-models">
       <Row label={label} hint={t('aiacc.stage.eligible')}>
         <Picker items={catalogOf('ollama')} selected={text} label={label} testId="ollama-text-model" saving={saving}
           change={id => void save(withProviderModel(routes, 'ollama', id ?? null))} />

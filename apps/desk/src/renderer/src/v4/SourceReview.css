@@ -458,8 +458,8 @@
 .sr-tiles button:active { cursor: grabbing; }
 .sr-tiles button > * { pointer-events: none; }
 .sr-tiles button > span {
-  position: absolute; bottom: 3px; right: 3px; display: flex; align-items: center; gap: 3px; color: white;
-  font-size: 10px; padding: 2px 4px; background: rgb(0 0 0 / 65%); border-radius: 4px;
+  position: absolute; bottom: 3px; right: 3px; display: flex; align-items: center; gap: 3px; color: var(--on-media);
+  font-size: var(--fs-12); padding: 2px 4px; background: var(--black-a10); border-radius: 4px;
 }
 .sr-thumb { aspect-ratio: 4/3; overflow: hidden; border-radius: 6px; background: var(--surface-3); }
 .sr-thumb .th { width: 100%; height: 100%; }
@@ -487,7 +487,7 @@
 .sr-transport input { flex: 1; accent-color: var(--accent); }
 .sr-photo-options input { width: 70px; }
 .sr-archive { width: min(460px,85vw); border-radius: 16px; padding: 22px; background: var(--surface); color: var(--text); border: 1px solid var(--border); }
-.sr-archive::backdrop { background: rgb(0 0 0 / 32%); }
+.sr-archive::backdrop { background: var(--scrim); }
 .sr-archive label { display: flex; gap: 10px; align-items: center; padding: 9px 0; cursor: pointer; overflow-wrap: anywhere; }
 .sr-archive small { display: block; }
 .sr-archive p { color: var(--text-muted); line-height: 1.6; }
@@ -508,18 +508,18 @@
 
 .sr-voice { min-width: 0; max-width: 100%; }
 .sr-voice [data-state] { touch-action: none; user-select: none; font-variant-numeric: tabular-nums; }
-.source-review .sr-voice .btn[data-state=recording] { background: #b12336; color: white; border-color: transparent; }
+.source-review .sr-voice .btn[data-state=recording] { background: var(--danger); color: var(--surface); border-color: transparent; }
 .sr-voice [role=alert] { margin: 4px 0; overflow-wrap: anywhere; }
 
 .sr-tile { position: relative; min-width: 0; }
 .sr-tile button[aria-current] { width: 100%; height: 100%; cursor: pointer; }
 .sr-tile [aria-current=true]::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 3px white;
+  box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 3px var(--on-media);
 }
 .sr-tile .sr-tile-add {
   position: absolute; top: 3px; right: 3px; display: grid; place-items: center;
-  width: 22px; height: 22px; border-radius: 50%; color: white; background: rgb(0 0 0 / 72%); cursor: pointer;
+  width: 22px; height: 22px; border-radius: 50%; color: var(--on-media); background: var(--black-a11); cursor: pointer;
 }
 .sr-tile .sr-tile-add:hover { background: var(--accent); }
 
