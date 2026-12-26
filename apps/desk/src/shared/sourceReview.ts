@@ -8,6 +8,10 @@ export type EditOp =
   | 'extend'
   | 'triptych'
   | 'warm'
+  | 'cool'
+  | 'mono'
+  | 'highlights'
+  | 'level'
   | 'tilt'
   | 'insert'
   | 'photo'
@@ -23,7 +27,7 @@ export interface SourceEdit {
   value?: number;
   clip?: { path: string; duration?: number };
   photos?: { path: string }[];
-  motion?: 'nw' | 'ne' | 'sw' | 'se' | 'push' | 'pulse' | 'parallax' | 'rotate' | 'tilt' | 'still';
+  motion?: 'straight' | 'settle' | 'spin' | 'spinBack' | 'levelPulse' | 'nw' | 'ne' | 'sw' | 'se' | 'push' | 'pulse' | 'parallax' | 'rotate' | 'tilt' | 'still';
   side?: 'left' | 'right' | 'top' | 'bottom' | 'center';
   animate?: boolean;
   trimIn?: number;
@@ -33,7 +37,7 @@ export interface ReviewHint {
   scope?: 'point' | 'clip';
   id: string;
   at: number;
-  reason: 'focus' | 'pattern' | 'edge' | 'edgeAll' | 'rumble' | 'soft' | 'flicker' | 'blank' | 'blocked';
+  reason: 'lights' | 'horizon' | 'focus' | 'pattern' | 'edge' | 'edgeAll' | 'rumble' | 'soft' | 'flicker' | 'blank' | 'blocked';
   edit: SourceEdit;
 }
 export interface SourceNote extends SourceEdit {
@@ -47,6 +51,8 @@ export interface SourceNote extends SourceEdit {
   text: string;
   choice?: 'original' | 'accept' | 'both';
   proposal?: SourceEdit;
+  request?: SourceEdit;
+  fromModel?: boolean;
   review?: boolean;
 }
 export interface ReviewVersion {
@@ -98,7 +104,7 @@ export interface ReviewData {
   batches: ReviewBatch[];
 }
 
-export const asksForPhoto = (text: string) => /照片|相片|图片|相册|叠图|photo|image|picture/i.test(text);
+export const asksForPhoto = (text: string) => /(?<!像)照片|相片|图片|相册|叠图|photo|image|picture/i.test(text);
 export const asksForVideo = (text: string) => /视频|片段|vlog|video|vidéo|clip/i.test(text);
 export const asksToExclude = (text: string) =>
   /^(?:我)?(?:整个?|这(?:一)?(?:个|条|段|部)?|这整条)(?:视频|片子?|素材)?(?:都|就)?(?:不要了?|删掉|弃用|扔掉)[。！!\s]*$|^(?:删除|删掉|去掉|不要|弃用)(?:这)?(?:一|整)(?:条|段|个|部)(?:视频|素材|片子?)?[。！!\s]*$|^(?:discard|reject|exclude|drop) (?:this|the whole|this entire) (?:clip|video)[.!\s]*$/i.test(

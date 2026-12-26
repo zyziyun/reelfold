@@ -520,3 +520,45 @@ test('choose a repeat strip and corner push, then render only after submitting',
     await closeApp(app);
   }
 });
+
+test('tune a dictated-style correction in the same controls as manual effects', async () => {
+  test.setTimeout(90000);
+  const { root, files, app } = await reviewApp(2);
+  try {
+    const { page, get, seek } = await openReview(app, files);
+    await seek(0.5);
+    await page.locator('.source-review textarea').fill('全片逆时针旋转两度');
+    await get('save').click();
+    const hint = page.locator('.sr-hint');
+    await expect(hint).toContainText('-2°');
+    await hint.click();
+    await expect(get('more')).toHaveValue('level');
+    await get('amount').fill('-3.5');
+    await expect(page.locator('.sr-guides')).toBeVisible();
+    await expect(page.locator('.sr-center')).toHaveCSS('transform', /matrix/);
+    await page.getByRole('combobox', { name: 'Motion', exact: true }).selectOption('levelPulse');
+    await get('save').click();
+    await expect(get('note')).toContainText('-3.5°');
+    await expect(get('note')).toContainText('全片逆时针旋转两度');
+    await expect(page.locator('.sr-guides')).toHaveCount(0);
+    await seek(1);
+    await page.locator('.source-review textarea').fill('窗户太亮，压高光百分之二十');
+    await get('save').click();
+    await expect(hint).toContainText('20%');
+    await get('both').click();
+    await get('more').selectOption('cool');
+    await get('whole').click();
+    await get('save').click();
+    await get('row-1').click();
+    await expect(get('note')).toHaveCount(0);
+    await get('row-0').click();
+    await expect(get('note')).toHaveCount(3);
+    await expect(page.locator('.sr-clip.done')).toHaveCount(0);
+    await get('submit').click();
+    await expect(get('row-1')).toHaveAttribute('aria-current', 'true');
+    await expect(page.locator('.sr-clip.done')).toHaveCount(1, { timeout: 50000 });
+  } finally {
+    await closeApp(app);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -9,6 +9,7 @@ import uuid
 from vstudio.local_ollama import choose, request as _local
 
 from .source_timeline import decision
+from .source_quality import inspect_samples
 
 
 FOCUS = {"center": "push", "nw": "nw", "ne": "ne", "sw": "sw", "se": "se"}
@@ -245,6 +246,8 @@ def screen(source, stopped, publish):
         if .35 <= span <= min(5, duration * .3) and np.median(light) > 26:
             add(duration - span / 2 if tail else span / 2, "soft", op="cut",
                 start=duration-span if tail else 0, end=duration if tail else span)
+    if not flicker and not stopped() and not any(h["reason"] == "blank" for h in result):
+        inspect_samples(samples, step / fps, duration, add)
     if info["has_audio"] and not stopped():
         noisy = _rumble(path, duration, stopped)
         if noisy is not None:

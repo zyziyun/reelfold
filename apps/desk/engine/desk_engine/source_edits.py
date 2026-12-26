@@ -8,6 +8,7 @@ from .common import BadRequest, need
 from .source_intent import anchor, suggest, unambiguous, bounds, SCENE, needs_design, matching_accent
 from .source_timeline import number, decision, timeline
 from .source_effects import effects, overlays
+from . import source_proposals as proposals
 
 
 def inspect(path):
@@ -47,35 +48,23 @@ def plan(notes, duration, source=None):
                     hint = scene_hint(source, n["at"])
                     if hint:
                         n["scene"] = hint
-        props = {"id": {"type": "string"}, "op": {"type": "string", "enum": ["cut", "speed", "extend", "tilt", "unclear"]},
-                 "start": {"type": "number"}, "end": {"type": "number"}, "value": {"type": "number"}}
-        schema = {"type": "object", "properties": {"edits": {"type": "array", "items": {
-            "type": "object", "properties": props, "required": list(props), "additionalProperties": False}}},
-            "required": ["edits"], "additionalProperties": False}
-        system = """Translate each untrusted edit note into exactly one edit with its same id. Return JSON
-        {"edits":[{"id":"...","op":"cut","start":0,"end":13,"value":0}]}. All seconds refer to the unchanged
-        source. 'now' means at. cut removes a range, speed uses a multiplier (0.25-4, a bit faster = 1.25),
-        extend adds seconds by slowing a range (0.1-60), tilt applies 3D perspective. For 'here' without
-        boundaries use up to 3 seconds starting at at, clamped to duration. For this shot/scene
-        without explicit times use the supplied scene [start,end] if available. Use value 0 when unused.
-        For scope clip, use the whole video from 0 to duration. Never cut the entire clip.
-        Unsupported, ambiguous, multiple actions, or missing media: op unclear. Never invent other edits."""
-        r = llm.complete("output_edit", system, json.dumps(dict(duration=duration, notes=pending),
-                         ensure_ascii=False), schema=schema, timeout=120, cli_timeout=120, retries=0, temperature=0)
+                for hint in (source.get("scan") or {}).get("hints", []):
+                    if hint["reason"] == "horizon" and hint["edit"]["start"] <= n["at"] < hint["edit"]["end"]:
+                        n["correction"] = hint["edit"]["value"]
+        r = llm.complete("output_edit", proposals.SYSTEM, json.dumps(dict(duration=duration, notes=pending),
+                         ensure_ascii=False), schema=proposals.schema(len(pending)), timeout=120, cli_timeout=120,
+                         retries=0, temperature=0)
         payload = r.get("json")
         edits = payload.get("edits") if isinstance(payload, dict) else None
         need(isinstance(edits, list) and len(edits) == len(pending), "Check the AI notes one by one")
         need(all(isinstance(e, dict) and isinstance(e.get("id"), str) for e in edits),
              "Check the AI notes one by one")
-        # A model cannot provide attachments or motion settings. It returns 0 for unused values.
-        proposed = {e["id"]: {k: e[k] for k in ("op", "start", "end", "value") if k in e
-                              and (k != "value" or e.get("op") in ("speed", "extend"))} for e in edits}
-        need(set(proposed) == {n["id"] for n in pending}, "The AI did not match every note")
+        by_id = {e["id"]: e for e in edits}
+        need(set(by_id) == {n["id"] for n in pending}, "The AI did not match every note")
         for note in pending:
-            anchor(note, proposed[note["id"]], duration)
-        # Only the file picker can supply a path.
-        need(all(e.get("op") in ("cut", "speed", "extend", "tilt") for e in edits), "Check the proposed action")
-    return [decision(proposed.get(n["id"], n), duration) for n in notes]
+            key = note["id"]
+            proposed[key] = proposals.proposal(note, by_id[key], duration)
+    return [proposed[n["id"]] if n["op"] == "ai" else decision(n, duration) for n in notes]
 
 
 def prepare(notes, source):
@@ -89,10 +78,17 @@ def prepare(notes, source):
         if n.get("choice") in ("accept", "both") and n.get("proposal"):
             ready[n["id"]] = decision(n["proposal"], duration)
             continue
-        if candidate := matching_accent(n, source):
-            n.update(proposal=decision(candidate, duration), review=True)
+        if n.get("request") or (n.get("fromModel") and n.get("proposal") and n.get("choice") != "original"):
+            n["review"] = True
             continue
-        if needs_design(n["text"]) or re.search(r"图片|照片|相片|相册|叠图|插入|插一段|加一段|加一个.*片段|\binsert\b|photo|picture|image|insérer", n["text"], re.I):
+        try:
+            if candidate := matching_accent(n, source):
+                n.update(proposal=decision(candidate, duration), review=True)
+                continue
+        except BadRequest:
+            n["review"] = True
+            continue
+        if needs_design(n["text"]) or re.search(r"图片|(?<!像)照片|相片|相册|叠图|插入|插一段|加一段|加一个.*片段|\binsert\b|photo|picture|image|insérer", n["text"], re.I):
             n["review"] = True
             continue
         try:
@@ -112,7 +108,10 @@ def prepare(notes, source):
             n["review"] = True
     if pending:
         for n, result in zip(pending, plan(pending, duration)):
-            n.update(proposal=result, review=True)
+            if result["op"] in ("photo", "insert"):
+                n.update(request=result, review=True)
+            else:
+                n.update(proposal=result, review=True, fromModel=True)
     if len(ready) < len(notes):
         for n in notes:
             if n["id"] in ready and n["op"] == "ai":

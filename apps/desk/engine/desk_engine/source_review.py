@@ -387,6 +387,8 @@ class Reviews:
                             note["previous"] = prior.get("previous", prior)
                         elif prior.get("audio"):
                             note["audio"] = prior["audio"]
+                        if prior.get("fromModel") or prior.get("request"):
+                            note["fromModel"] = True
                         if prior.get("origin"):
                             note["origin"] = prior["origin"]
                         notes[index] = note

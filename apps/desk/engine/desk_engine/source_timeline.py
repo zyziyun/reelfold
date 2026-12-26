@@ -11,6 +11,15 @@ def number(x, low, high):
     return x
 
 
+MOTIONS = {
+    "freeze": ("still", "pulse", "push"),
+    "tilt": ("tilt", "push", "rotate", "parallax", "pulse", "nw", "ne", "sw", "se"),
+    "level": ("straight", "settle", "levelPulse", "spin", "spinBack"),
+}
+LOOKS = ("warm", "cool", "mono")
+OPS = ("cut", "speed", "extend", "insert", "photo", "crop", "denoise", "deflicker",
+       "triptych", "highlights", *LOOKS, *MOTIONS)
+
 IMAGE_TYPES = (".png", ".jpg", ".jpeg", ".heic", ".heif", ".webp")
 
 
@@ -24,7 +33,7 @@ def image(path):
 
 def decision(n, duration):
     op = n.get("op")
-    need(op in ("cut", "speed", "extend", "tilt", "insert", "freeze", "photo", "crop", "denoise", "deflicker", "triptych", "warm"),
+    need(op in OPS,
          "Choose an edit for each note")
     start = number(n.get("start"), 0, duration)
     item = dict(op=op, start=start)
@@ -38,7 +47,7 @@ def decision(n, duration):
         item["value"] = number(n.get("value", 3), .1, 60)
         if op == "freeze":
             item["motion"] = n.get("motion", "still")
-            need(item["motion"] in ("still", "pulse", "push"), "Choose a hold motion")
+            need(item["motion"] in MOTIONS[op], "Choose a hold motion")
         else:
             photos = n.get("photos")
             need(isinstance(photos, list) and 1 <= len(photos) <= 6, "Choose one to six photos")
@@ -57,10 +66,17 @@ def decision(n, duration):
         need(item["side"] in ("left", "right", "top", "bottom"), "Choose a crop edge")
     if op == "denoise":
         item["value"] = number(n.get("value", 12), 1, 30)
+    if op == "highlights":
+        item["value"] = number(n.get("value", 30), 1, 70)
+    if op == "level":
+        item.update(motion=n.get("motion", "straight"), value=number(n.get("value"), -15, 15))
+        need(item["motion"] in MOTIONS[op], "Choose a rotation")
+        spin = item["motion"] in ("spin", "spinBack")
+        need(spin or item["value"] != 0, "Set a correction angle")
+        need(not spin or end-start >= 1.5, "Select at least 1.5 seconds for a turn")
     if op == "tilt":
         item.update(motion=n.get("motion", "tilt"), value=number(n.get("value", 12), 1, 35))
-        need(item["motion"] in ("tilt", "push", "rotate", "parallax", "pulse",
-                               "nw", "ne", "sw", "se"), "Choose a motion")
+        need(item["motion"] in MOTIONS[op], "Choose a motion")
     return item
 
 
@@ -85,7 +101,7 @@ def timeline(source, edits):
             if point["op"] == "insert":
                 parts.append((point["clip"], point["trimIn"], point["trimOut"], 1, [], None))
             else:
-                parts.append((source, a, a, 0, [e for e in active if e["op"] == "crop"], point))
+                parts.append((source, a, a, 0, [e for e in active if e["op"] in ("crop", "level", "highlights", *LOOKS)], point))
         if a == duration:
             break
         timing = [e for e in active if e["op"] in ("speed", "extend", "cut")]
@@ -99,6 +115,9 @@ def timeline(source, edits):
             length = edit["end"] - edit["start"]
             rate = length / (length + edit["value"]) if edit["op"] == "extend" else edit["value"]
         fx = [e for e in active if e not in timing]
+        looks = [e for e in fx if e["op"] in LOOKS]
+        if len(looks) > 1:
+            raise EditConflict("Choose one color look at a time", edits, looks)
         if len({e["op"] for e in fx}) != len(fx):
             repeated = [e for e in fx if sum(o["op"] == e["op"] for o in fx) > 1]
             raise EditConflict("Check duplicate effects at the same time", edits, repeated)

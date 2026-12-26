@@ -226,6 +226,158 @@ class ReviewTests(unittest.TestCase):
             finally:
                 cap.release()
 
+    def test_quality_signals_require_agreement_and_texture(self):
+        import numpy as np
+        import cv2
+        from desk_engine.source_quality import correction, inspect_samples
+
+        def lines(dy, other=True):
+            gray = np.full((180, 320), 90, np.uint8)
+            cv2.line(gray, (14, 40), (306, 40+dy), 210, 2)
+            if other:
+                cv2.line(gray, (14, 120), (306, 120+dy), 210, 2)
+            return gray
+
+        self.assertAlmostEqual(correction(lines(15)), -3, delta=.5)
+        self.assertAlmostEqual(correction(lines(-15)), 3, delta=.5)
+        self.assertIsNone(correction(lines(15, False)))
+        self.assertIsNone(correction(lines(0)))
+        self.assertIsNone(correction(lines(50)))
+
+        def check(frames):
+            results = []
+            inspect_samples([(i+.5, cv2.cvtColor(f, cv2.COLOR_GRAY2RGB)) for i, f in enumerate(frames)],
+                            1, len(frames), lambda at, why, **e: results.append((why, e)))
+            return results
+
+        level = lines(15)
+        self.assertEqual(check([level]*4)[0][0], "horizon")
+        self.assertFalse(check([level, lines(0), level]))
+        blank = np.full_like(level, 90)
+        bright = blank.copy()
+        bright[:55] = np.tile(np.arange(225, 245, dtype=np.uint8), 16)
+        clipped = bright.copy()
+        clipped[:55] = 255
+        self.assertFalse(check([clipped]*3))
+        self.assertFalse(check([blank, bright, blank]))
+        self.assertEqual(check([blank, bright, bright, blank]),
+                         [("lights", dict(op="highlights", value=30, start=1, end=3))])
+
+    def test_quality_proposals_use_measured_angles_and_preserve_negation(self):
+        from desk_engine.source_review import describe
+        source = source_edits.inspect(self.path)
+        for text in ("扶正后转一圈", "按水平线保持直立", "这段慢慢扶正", "扶正时放大再缩小"):
+            n = dict(at=1, id="a", op="ai", text=text)
+            describe(n, 6, source)
+            self.assertNotIn("proposal", n)
+        source["scan"] = dict(hints=[dict(reason="horizon", edit=dict(op="level", value=-2.5, start=0, end=6))])
+        for text, motion in [("全片扶正后转一圈", "spin"), ("按水平线保持直立", "straight"),
+                             ("慢慢扶正", "settle"), ("扶正时放大再缩小", "levelPulse")]:
+            n = dict(at=1, id="a", op="ai", text=text)
+            describe(n, 6, source)
+            self.assertEqual(n["proposal"]["motion"], motion)
+            self.assertEqual(n["proposal"]["value"], -2.5)
+            self.assertEqual(n["proposal"]["start"], 0 if text.startswith("全片") else 1)
+            self.assertIsNone(source_edits.prepare([n], source))
+            n["choice"] = "accept"
+            self.assertEqual(source_edits.prepare([n], source), [n["proposal"]])
+        for text in ("不要扶正", "转两圈", "暖色调加黑白", "提高高光", "扶正再剪掉开头", "这块压高光再转一圈"):
+            n = dict(at=1, id="a", op="ai", text=text)
+            with patch("vstudio.llm.complete") as llm:
+                self.assertIsNone(source_edits.prepare([n], source))
+                llm.assert_not_called()
+            self.assertNotIn("proposal", n)
+        for text, op, value in [("全片逆时针旋转两度", "level", -2), ("全片顺时针旋转2.5度", "level", 2.5),
+                                ("全片压高光百分之二十", "highlights", 20), ("窗户的白亮得刺眼", "highlights", 30),
+                                ("去掉色彩", "mono", None), ("分成三个一样的格子", "triptych", None)]:
+            p = source_edits.suggest(dict(at=1, text=text), 6)
+            self.assertEqual((p["op"], p.get("value")), (op, value))
+        with self.assertRaises(BadRequest):
+            source_edits.timeline(source, [dict(op=op, start=0, end=1) for op in ("mono", "cool")])
+
+    def test_model_and_manual_edits_share_the_validator_but_not_file_access(self):
+        from desk_engine import source_proposals as model
+        from desk_engine.source_timeline import MOTIONS, OPS
+        n = dict(text="Rotate 2 degrees then spin", op="ai", at=1, id="a")
+        for op in OPS:
+            for motion in MOTIONS.get(op, ("none",)):
+                raw = dict(id="a", op=op, start=1, end=4, value=2, motion=motion, side="left", animate=True)
+                with patch("vstudio.llm.complete", return_value={"json": {"edits": [raw]}}):
+                    proposal, = source_edits.plan([n], 6)
+                if op in ("photo", "insert"):
+                    self.assertNotIn("clip", proposal)
+                    self.assertNotIn("photos", proposal)
+                    with self.assertRaises(BadRequest):
+                        source_edits.decision(proposal, 6)
+                else:
+                    self.assertEqual(proposal, source_edits.decision(raw, 6))
+        for bad in [dict(op="level", value=16), dict(op="level", motion="spin"), dict(op="level", value=2),
+                    dict(op="highlights", value=71), dict(op="photo", photos=["other"]), dict(op="insert", path="x"),
+                    dict(op="crop", side="center"), dict(op="tilt", motion="custom")]:
+            with self.assertRaises(BadRequest):
+                model.proposal(dict(n, text="try something"), dict(raw, **bad), 6)
+        with self.assertRaises(BadRequest):
+            model.proposal(dict(n, text="窗户亮得刺眼"), dict(raw, op="freeze", motion="push"), 6)
+        for op in ("insert", "photo"):
+            note = dict(n, text="show a memory here")
+            m = dict(raw, op=op)
+            with patch("vstudio.llm.complete", return_value={"json": {"edits": [m]}}):
+                self.assertIsNone(source_edits.prepare([note], dict(duration=6)))
+                self.assertEqual(note["request"]["op"], op)
+                self.assertNotIn("proposal", note)
+
+    def test_decode_spins_and_leveling_across_speed_and_freeze(self):
+        import cv2
+        import numpy as np
+        path = os.path.join(self.root, "neutral.mp4")
+        media.run(["ffmpeg", "-f", "lavfi", "-i", "color=0xc0c0c0:s=320x180:r=30:d=6",
+                   *media.delivery_args(audio=False), path])
+        for turns in (0, 1):
+            source = dict(source_edits.inspect(path), turns=turns)
+            notes = [dict(op="level", start=0, end=2, value=-3, motion="spin"),
+                     dict(op="level", start=2, end=4, value=5, motion="spinBack"),
+                     dict(op="level", start=4, end=5, value=2, motion="levelPulse"),
+                     dict(op="level", start=5, end=6, value=-2, motion="straight"),
+                     dict(op="speed", start=1, end=2, value=2),
+                     dict(op="freeze", start=3.1, value=.5)]
+            dest = os.path.join(self.root, f"turns{turns}.mp4")
+            source_edits.render(source, [source_edits.decision(n, 6) for n in notes], dest)
+            cap = cv2.VideoCapture(dest)
+            try:
+                self.assertEqual(cap.get(cv2.CAP_PROP_FRAME_COUNT), 180)
+                for i in range(180):
+                    ok, frame = cap.read()
+                    self.assertTrue(ok)
+                    self.assertEqual(frame.shape[:2], (320, 180) if turns else (180, 320))
+                    self.assertGreater(np.min(frame), 150, (i, turns))
+            finally:
+                cap.release()
+
+    def test_decode_highlights_and_color_looks(self):
+        import cv2
+        path = os.path.join(self.root, "white.mp4")
+        media.run(["ffmpeg", "-f", "lavfi", "-i", "color=0xf5f5f5:s=320x180:r=30:d=6",
+                   "-vf", "drawbox=x=0:y=0:w=100:h=180:color=0x505050:t=fill",
+                   *media.delivery_args(audio=False), path])
+        source = source_edits.inspect(path)
+        notes = [dict(op=op, start=i+1, end=i+2) for i, op in enumerate(("highlights", "cool", "warm", "mono"))]
+        dest = os.path.join(self.root, "graded.mp4")
+        source_edits.render(source, [source_edits.decision(n, 6) for n in notes], dest)
+        cap = cv2.VideoCapture(dest)
+        try:
+            samples = []
+            for i in range(5):
+                cap.set(cv2.CAP_PROP_POS_FRAMES, 15+30*i)
+                samples.append(cap.read()[1].astype(float))
+            base, dim, cool, warm, mono = samples
+            self.assertLess(dim[80, 160].mean(), base[80, 160].mean()-6)
+            self.assertAlmostEqual(dim[80, 50].mean(), base[80, 50].mean(), delta=3)
+            self.assertGreater(cool[80, 50, 0], cool[80, 50, 2])
+            self.assertLess(warm[80, 50, 0], warm[80, 50, 2])
+            self.assertLess(abs(mono[80, 50, 0]-mono[80, 50, 2]), 4)
+        finally:
+            cap.release()
+
     def test_ollama_edge_output_is_strict_and_one_frame_per_call(self):
         import numpy as np
         from desk_engine import source_screen

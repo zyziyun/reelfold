@@ -95,16 +95,62 @@ COMPOSITE = re.compile(
 IDEA = re.compile(r"推荐|建议|想(?:一想|一下)|适合|合适|suggest|recommend", re.I)
 
 
-STRIPS = re.compile(r"三屏|3屏|triptych", re.I)
-WARM = re.compile(r"暖色|暖调|warm tone", re.I)
+STRIPS = re.compile(r"三屏|3屏|三个一样的格子|triptych", re.I)
 CORNER = {"nw": "左上|top.left", "ne": "右上|top.right", "sw": "左下|bottom.left", "se": "右下|bottom.right"}
 
 
+LOOK_PATTERNS = {
+    "warm": r"暖色|暖调|warm tone|warm filter|tons chauds",
+    "cool": r"冷色|冷调|cool tone|cool filter|tons froids",
+    "mono": r"黑白|去掉色彩|去色|monochrome|black and white|noir et blanc",
+}
+LIGHTS = re.compile(r"过曝|过暴|亮得刺眼|太亮|白得刺眼|高光|亮部|overexpos|highlights|hautes lumières", re.I)
+LEVEL = re.compile(r"水平线|扶正|转正|摆正|纠偏|拉直|变正|保持直立|校正倾斜|straighten|level (?:the )?horizon|redresser", re.I)
+TURN = re.compile(r"(?:转|旋转)(?:一|1)圈|360\s*[°度]|\bspin\b|full turn", re.I)
+ANGLE = re.compile(rf"([+-]?{_NUM})\s*(?:度|°|degrees?)", re.I)
+NEGATE = re.compile(r"不要|不用|别|不删|取消|保留|不想|don't|do not|\bkeep\b", re.I)
+
+
+def looks(text):
+    return [k for k, pattern in LOOK_PATTERNS.items() if re.search(pattern, text, re.I)]
+
+
+def rotation(text, measured=None):
+    spin = TURN.search(text)
+    degree = ANGLE.search(TURN.sub("", text))
+    if degree:
+        raw = degree[1]
+        measured = seconds(raw.lstrip("+-")) * (-1 if raw.startswith("-") or re.search(
+            r"逆时针|向左|counter.?clockwise|anticlockwise", text, re.I) else 1)
+    if measured is None and (not spin or LEVEL.search(text)):
+        return None
+    if spin:
+        motion = "spinBack" if re.search(r"逆时针|向左|counter.?clockwise|anticlockwise", text, re.I) else "spin"
+    elif re.search("放大|缩小|zoom", text, re.I):
+        motion = "levelPulse"
+    elif re.search("慢慢|渐|逐|缓|变正|ease|gradual", text, re.I):
+        motion = "settle"
+    else:
+        motion = "straight"
+    return dict(op="level", motion=motion, value=measured or 0)
+
+
 def matching_accent(note, source):
-    """Reuse only an active suggestion at this playhead, from this version."""
-    if (note.get("scope") == "clip" or not IDEA.search(note["text"])
-            or COMPOSITE.search(note["text"]) or not needs_design(note["text"])
-            or re.search(r"别|不|删|剪|去掉|裁|放大|三屏|zoom|cut|do not|don't", note["text"], re.I)):
+    """Reuse only an active suggestion on this version, honoring explicit time bounds."""
+    text = note["text"]
+    if NEGATE.search(text) or COMPOSITE.search(text) or re.search(r"转[两二三四五六七八九十]+圈", text):
+        return None
+    if LEVEL.search(text) and not mixed(text) and not ANGLE.search(TURN.sub("", text)):
+        for hint in (source.get("scan") or {}).get("hints", []):
+            edit = hint["edit"]
+            if hint["reason"] == "horizon" and edit["start"] <= note["at"] <= edit["end"]:
+                span = bounds(note, source["duration"])
+                start, end = span or (note["at"], min(source["duration"], note["at"]+3))
+                if edit["start"] <= start < end <= edit["end"]:
+                    return dict(rotation(text, edit["value"]), start=start, end=end)
+        return None
+    if (note.get("scope") == "clip" or not IDEA.search(text) or not needs_design(text)
+            or re.search(r"不|删|剪|去掉|裁|放大|三屏|zoom|cut|滤镜|高光|过曝|旋转|转圈", text, re.I)):
         return None
     for hint in (source.get("scan") or {}).get("hints", []):
         edit = hint["edit"]
@@ -113,11 +159,23 @@ def matching_accent(note, source):
     return None
 
 
-def needs_design(text):
-    if ("滤镜" in text and not WARM.search(text)) or (STRIPS.search(text) and WARM.search(text)):
+def mixed(text):
+    rotate = bool(LEVEL.search(text) or ANGLE.search(text) or TURN.search(text))
+    styles = len(looks(text)) + bool(STRIPS.search(text)) + bool(LIGHTS.search(text))
+    if styles + rotate > 1:
         return True
-    if (STRIPS.search(text) or WARM.search(text)) and re.search(
-            r"放大|裁|剪|去掉|加速|叠|定格|缩小|变速|同时|然后|或者|降噪|不同|分别|zoom|crop|cut|speed|freeze", text, re.I):
+    if styles and re.search(r"放大|推进|缩小|zoom|旋转|转圈|3D|视差|rotate", text, re.I):
+        return True
+    return (styles or rotate) and re.search(
+        r"裁|剪|去掉(?!色彩)|删|加速|叠|定格|变速|或者|降噪|不同|分别|滤镜.*滤镜|crop|cut|speed|freeze|denoise|去闪|延长|拉长", text, re.I)
+
+
+def needs_design(text):
+    if NEGATE.search(text) or mixed(text) or (LEVEL.search(text) and not ANGLE.search(TURN.sub("", text))):
+        return True
+    if LIGHTS.search(text) and re.search("调高|提高|增强|提亮|增加|加亮|boost|increase", text, re.I):
+        return True
+    if re.search(r"转[两二三四五六七八九十\d]+圈", text) and not TURN.search(text):
         return True
     if re.search(r"放大|推进|zoom", text, re.I):
         anchors = sum(bool(re.search(p, text, re.I)) for p in CORNER.values())
@@ -133,18 +191,25 @@ def suggest(note, duration):
     text, at = note["text"], note["at"]
     def has(pattern):
         return re.search(pattern, text, re.I)
-    if needs_design(text) or has(r"不要|不用|别删|不删|取消|保留|不想|don't|do not|\bkeep\b"):
+    if needs_design(text):
         return None
     span = bounds(note, duration)
-    if has("图片|照片|相片|photo|image|插入|插一段|insert"):
+    if has("图片|(?<!像)照片|相片|photo|image|插入|插一段|insert"):
         return None
-    if STRIPS.search(text) or WARM.search(text):
-        action = dict(op="triptych" if STRIPS.search(text) else "warm")
+    if TURN.search(text) or ANGLE.search(text) or LEVEL.search(text):
+        action = rotation(text)
+        if not action:
+            return None
+    elif LIGHTS.search(text):
+        size = has(r"(\d+(?:\.\d+)?)\s*[%％]") or has(rf"百分之\s*({_NUM})")
+        action = dict(op="highlights", value=seconds(size[1]) if size else 30)
+    elif STRIPS.search(text) or looks(text):
+        action = dict(op="triptych" if STRIPS.search(text) else looks(text)[0])
     elif has("定格|停一下|停留|暂停|freeze|hold here") or (
             not span and has("延长|拉长") and has("放大|缩小|zoom")):
         need(note.get("scope") != "clip", "Choose a frame to freeze")
         return dict(op="freeze", start=at, value=amount(re.split("延长|定格|暂停|停留|freeze", text)[-1], 3),
-                    motion="pulse" if has("放大|缩小|zoom") else "still")
+                    motion="pulse" if has("放大|缩小|zoom") else "push" if has("拉近|推近") else "still")
     elif has("降噪|杂音|噪音|噪声|denoise|noise reduction"):
         action = dict(op="denoise", value=12)
         span = span or ((0, duration) if note.get("scope") != "point" and not SCENE.search(text) else None)
@@ -162,9 +227,9 @@ def suggest(note, duration):
         action = dict(op="speed", value=.75 if has("慢|slower") else 1.25)
     elif has("延长|拉长|加长|extend"):
         action = dict(op="extend", value=3)
-    elif has("3d|透视|推进|旋转|视差|放大|zoom|parallax|rotate"):
+    elif has("3d|透视|推进|推近|旋转|视差|放大|zoom|parallax|rotate"):
         motion = next((key for key, pattern in [("rotate", "旋转|rotate"), ("parallax", "视差|parallax"),
-                       ("pulse", "缩小"), ("push", "放大|推进|zoom")] if has(pattern)), "tilt")
+                       ("pulse", "缩小"), ("push", "放大|推进|推近|zoom")] if has(pattern)), "tilt")
         if motion == "push":
             motion = next((key for key, pattern in CORNER.items() if has(pattern)), motion)
         action = dict(op="tilt", motion=motion, value=12)
@@ -183,6 +248,8 @@ def unambiguous(note, duration):
     text = note["text"]
     op = action["op"]
     if re.search("如果|不行|或者|然后|顺便|同时|并且", text) and op not in ("freeze", "deflicker"):
+        return None
+    if op in ("level", "highlights", "cool", "mono") or IDEA.search(text):
         return None
     if op == "extend" and not re.search(rf"(?:延长|拉长|加长|extend by)\s*{_NUM}\s*(?:秒|s)", text, re.I):
         return None
