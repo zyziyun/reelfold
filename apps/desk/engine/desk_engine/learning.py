@@ -279,10 +279,12 @@ class Learning:
         """Local ASR only, on the mic session the user explicitly recorded; no rewrite of their words."""
         if ident is not None:
             self._project(ident)
-        from vstudio import asr
+        from vstudio import asr, llm
         path = voice_path(session_dir)
-        ready={r['provider'] for r in asr.providers() if r['kind']=='local' and r['ready']}
-        backend=next((k for k in ('mlx','faster') if k in ready),None)
+        ready = {r['provider'] for r in asr.providers(probe=False) if r['kind'] == 'local' and r['ready']}
+        preference = llm._routes_file().get('dictation')
+        choices = (preference,) if preference in ('mlx', 'faster') else ('mlx', 'faster')
+        backend = next((k for k in choices if k in ready), None)
         self.inbox.history.allow_media([path])
         if ident is None:
             need(backend, 'install a local speech model in Settings to dictate here')

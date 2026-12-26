@@ -124,6 +124,9 @@ class ReviewTests(unittest.TestCase):
         fake = dict(name="qwen3-vl:cloud", size=500_000_000, capabilities=["vision"])
         with patch.object(source_screen, "_local", return_value={"models": [fake]}) as request:
             hints, vision = source_screen.screen(source_edits.inspect(file), lambda: False, lambda items: None)
+            request.assert_not_called()
+            with patch("vstudio.llm._routes_file", return_value={"vision": "ollama"}):
+                self.assertIsNone(source_screen._model())
             request.assert_called_once_with("tags")
         self.assertFalse(vision)
         self.assertTrue(any(h["reason"] == "rumble" and h["edit"]["op"] == "denoise" and h["scope"] == "clip" for h in hints))
@@ -137,6 +140,55 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(edges[0]["scope"], "point")
         self.assertLess(edges[0]["edit"]["start"], edges[0]["at"])
         self.assertGreater(edges[0]["edit"]["end"], edges[0]["at"])
+
+    def test_frame_sharing_is_opt_in_limited_to_selected_clis_and_temporary(self):
+        from desk_engine import source_screen
+        config = {"tasks": {"output_edit": {"provider": "codex", "model": "chosen",
+                  "fallback": ["openai", {"provider": "claude-code", "model": "other"}]}}}
+        source = source_edits.inspect(self.path)
+        paths = []
+
+        def answer(task, system, prompt, **opts):
+            self.assertEqual(task, "output_edit")
+            self.assertEqual(opts["provider"], "codex")
+            self.assertEqual(opts["model"], "chosen")
+            self.assertEqual(opts["fallback"], [{"provider": "claude-code", "model": "other"}])
+            self.assertNotIn(self.path, prompt)
+            paths.extend(opts["images"])
+            self.assertTrue(2 <= len(paths) <= 12)
+            self.assertTrue(all(os.path.isfile(p) and p.endswith(".jpg") for p in paths))
+            return {"provider": "claude-code", "json": {"edges": ["left"] * len(paths)}}
+
+        with patch("vstudio.llm._routes_file", return_value=config), patch(
+                "vstudio.llm.complete", side_effect=answer) as complete, patch.object(source_screen, "_local") as local:
+            def check():
+                return source_screen.screen(source, lambda: False, lambda items: None)
+            self.assertFalse(check()[1])
+            complete.assert_not_called()
+            config["vision"] = "edit"
+            with patch.dict(os.environ, {"VSTUDIO_LLM_NO_CLI": "1"}):
+                self.assertFalse(check()[1])
+            complete.assert_not_called()
+            with patch.dict(os.environ, {"VSTUDIO_LLM_NO_CLI": "0"}):
+                hints, vision = check()
+                self.assertTrue(vision)
+                self.assertEqual(source["checkedBy"], "claude-code")
+                self.assertTrue(any(h["reason"] == "edgeAll" for h in hints))
+                self.assertFalse(any(os.path.exists(p) for p in paths))
+                config["tasks"]["output_edit"]["provider"] = "openai"
+                self.assertFalse(check()[1])
+            complete.assert_called_once()
+            local.assert_not_called()
+
+    def test_bad_vision_reply_keeps_local_hints_and_never_uses_ollama(self):
+        from desk_engine import source_screen
+        config = {"vision": "edit", "tasks": {"output_edit": {"provider": "claude-code"}}}
+        with patch("vstudio.llm._routes_file", return_value=config), patch(
+                "vstudio.llm.complete", return_value={"json": {"edges": ["bogus"]}}), patch.object(
+                source_screen, "_local") as local:
+            hints, vision = source_screen.screen(source_edits.inspect(self.extra), lambda: False, lambda items: None)
+            self.assertFalse(vision)
+            local.assert_not_called()
 
     def test_mixed_review_posters_submission_and_rotation(self):
         from PIL import Image

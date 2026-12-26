@@ -54,7 +54,7 @@ export interface ReviewVersion {
   height?: number;
   motion?: 'push' | 'pulse' | 'still';
   settings?: { turns: number; duration: number; motion?: string };
-  scan?: { state: 'checking' | 'ready' | 'failed'; vision?: boolean; hints: ReviewHint[] };
+  scan?: { state: 'checking' | 'ready' | 'failed'; vision?: boolean; provider?: string; hints: ReviewHint[] };
   path: string;
   duration: number;
   fps?: number;

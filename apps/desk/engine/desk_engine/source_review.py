@@ -135,7 +135,8 @@ class Reviews:
                         self.data["revision"] += 1
 
             try:
-                hints, vision = screen(dict(source, turns=row.get("turns", 0)), stopped, publish)
+                request = dict(source, turns=row.get("turns", 0))
+                hints, vision = screen(request, stopped, publish)
                 state = "ready"
             except Exception:
                 # A failed preflight must not prevent manual review or stop the next clip.
@@ -147,6 +148,8 @@ class Reviews:
                         self.data["revision"] += 1
                     continue
                 consumed = set(scan.pop("consumed", []))
+                if vision and request.get("checkedBy"):
+                    scan["provider"] = request["checkedBy"]
                 scan.update(state=state, vision=vision, hints=[h for h in hints if h["id"] not in consumed])
                 try:
                     self.save()
@@ -246,7 +249,7 @@ class Reviews:
                 need(target, "Select a clip")
                 self.screen_batch = batch["id"] if b.get("enabled") else None
                 self.priority = target["id"]
-                if self.screen_batch and b.get("retry") and current(target).get("scan", {}).get("state") == "failed":
+                if self.screen_batch and b.get("retry") and current(target).get("scan", {}).get("state") in ("failed", "ready"):
                     current(target).pop("scan")
                 if not self.screening and self._next_scan():
                     self.screening = True
