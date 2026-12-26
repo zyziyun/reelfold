@@ -392,7 +392,8 @@ def cmd_import(a):
             _out(a, r, f"{r['verdict']}: {r['counts']['finished']} finished video(s) in {r['counts']['clips']} "
                        f"clip(s), {r['counts']['raw']} footage file(s)")
         return 0
-    r = IM.import_(a.paths, sources=a.sources, title=a.title, dest=a.dest, on_event=ev)
+    plan = IM.classify(a.paths, reviewed=True) if a.reviewed else None
+    r = IM.import_(a.paths, sources=a.sources, title=a.title, dest=a.dest, plan=plan, on_event=ev)
     if a.match:
         r["shots"] = IM.match_shots(r["dir"], on_event=ev)["matched"]
     if a.json_events:
@@ -784,6 +785,7 @@ def build_parser():
     add("list", cmd_list, "registered projects (+ adopted work folders, series)", d=False)
     p = add("import", cmd_import, "finished videos (+ footage) -> a work folder for second-pass editing", d=False)
     p.add_argument("paths", nargs="+")
+    p.add_argument("--reviewed", action="store_true", help="open a single reviewed video as a finished edit")
     p.add_argument("--sources", action="append", help="a footage folder / file (repeat)")
     p.add_argument("--title")
     p.add_argument("--dest")

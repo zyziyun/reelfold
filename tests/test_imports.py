@@ -97,6 +97,17 @@ def test_classify_finished_vs_footage(footage):
     assert all("camera-name" in f["why"] for f in raw.values())
 
 
+def test_single_review_skips_camera_heuristic_but_not_probe(footage):
+    path = str(footage["raw"] / "DJI_0001.MP4")
+    assert IM.classify([path])["verdict"] == "raw"
+    plan = IM.classify([path], reviewed=True)
+    assert plan["verdict"] == "finished"
+    assert IM.import_([path], plan=plan)["first"]["clip"]
+    with pytest.raises(IM.ImportError_):
+        IM.classify([str(footage["raw"])], reviewed=True)
+    assert not IM.classify([path], probe=lambda _: {}, reviewed=True)["clips"]
+
+
 def test_video_role_reasons(tmp_path):
     # a CapCut export dropped on its own: finished; a phone clip: footage
     assert IM.video_role(str(tmp_path / "My trip_CapCut export.mp4"), dict(w=1080, h=1920, has_audio=True))[0] == \

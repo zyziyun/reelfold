@@ -187,6 +187,21 @@ def test_source_annotation_cache_tracks_replaced_intervals(tmp_path, synth, monk
 
 
 @media
+@pytest.mark.parametrize("factor", [.25, 4])
+def test_review_speed_range_on_finished_outputs(tmp_path, synth, factor):
+    from vstudio import media
+    w, oid = _work(tmp_path, synth)
+    O.edit(w, oid, dict(op="speed", value=factor))
+    target = R.render(w, oid, quality="final", targets=["primary"])["targets"][0]
+    info = media.probe(target["file"])
+    assert info["has_audio"] and info["has_video"]
+    assert abs(info["duration"] - media.probe(synth["video"])["duration"] / factor) < .25
+    for invalid in (.24, 4.01):
+        with pytest.raises(O.OutputError):
+            O.edit(w, oid, dict(op="speed", value=invalid))
+
+
+@media
 def test_flattened_every_op_caps_and_render(tmp_path, synth):
     w, oid = _work(tmp_path, synth)
     s = O.show(w, oid)
