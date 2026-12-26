@@ -130,6 +130,254 @@ class ReviewTests(unittest.TestCase):
             self.assertNotIn("scan", row["versions"][0])
             self.assertEqual(row["notes"], [])
 
+    def test_motion_and_pattern_are_optional_only_on_stable_details(self):
+        import numpy as np
+        from desk_engine import source_screen
+        from desk_engine.source_review import describe
+        rng = np.random.default_rng(16)
+        frame = rng.integers(30, 200, (180, 320, 3), dtype=np.uint8)
+        source = source_edits.inspect(self.path)
+
+        def check(labels, change=False):
+            def frames(*_):
+                for i in range(90):
+                    yield i, frame if i != 17 or not change else frame // 2
+            with patch("vstudio.shots._frames", frames), patch.object(
+                    source_screen, "_check_frames", return_value=("codex", labels)):
+                hints, _ = source_screen.screen(source, lambda: False, lambda items: None)
+                return hints
+
+        for labels in [["ne", "sw", None, None, None], ["ne", "ne", "left", None, None]]:
+            self.assertEqual(check(labels), [])
+        self.assertEqual(check(["pattern", "pattern", None, None, None], True), [])
+        hint, = check(["pattern"] * 5)
+        self.assertEqual(hint["edit"]["op"], "triptych")
+        hint, = check(["ne"] * 5)
+        self.assertEqual(hint["edit"]["motion"], "ne")
+        self.assertEqual(hint["edit"]["value"], 8)
+        source["scan"] = dict(hints=[hint])
+        for at, match in [(5, False), (hint["at"], True)]:
+            n = dict(id="note", text="帮我想一下有没有适合的动画效果", at=at, op="ai")
+            describe(n, 6, source)
+            self.assertEqual("proposal" in n, match)
+            with patch("vstudio.llm.complete") as llm:
+                self.assertIsNone(source_edits.prepare([n], source))
+                llm.assert_not_called()
+        n["choice"] = "both"
+        self.assertEqual(source_edits.prepare([n], source), [hint["edit"]])
+
+    def test_local_style_checks_use_only_one_quiet_pair_and_respect_opt_out(self):
+        from desk_engine import source_screen
+        samples = [(i+.5, i) for i in range(5)]
+        stats = ([100]*75, [100]*75, [1]*75, 15, 5)
+        stats[2][4] = 15
+        stats[2][19] = 10
+        with patch.object(source_screen, "_model", return_value="local"), patch.object(
+                source_screen, "_classify", return_value="center") as ask:
+            at, _, edit = source_screen._local_accent(samples, "local", lambda: False, stats)
+            self.assertEqual((at, edit["motion"]), (3, "push"))
+            self.assertEqual([call.args[0] for call in ask.call_args_list], [2, 3])
+            ask.reset_mock()
+            self.assertIsNone(source_screen._local_accent(samples, "other", lambda: False, stats))
+            self.assertIsNone(source_screen._local_accent(samples, "local", lambda: True, stats))
+            ask.assert_not_called()
+            ask.side_effect = ["se", "pattern"]
+            self.assertIsNone(source_screen._local_accent(samples, "local", lambda: False, stats))
+
+    def test_composite_requests_do_not_turn_into_cuts_speed_or_zoom(self):
+        source = source_edits.inspect(self.path)
+        with patch("vstudio.llm.complete") as llm:
+            for text in ["把人抠出来放大三倍，从右下角依次出现", "把代码图抠出来放大", "左侧邮箱裁掉",
+                         "右下角做个蒙版贴在下一段", "这里和下一条做对比", "放大震惊表情", "剪贴画磨皮",
+                         "从角落放大", "三屏加暖色", "三屏再去掉开头", "放大三倍",
+                         "cut out the person and zoom", "hide email from clipboard", "blur code and zoom"]:
+                n = dict(id="n", at=1, text=text, op="ai")
+                self.assertIsNone(source_edits.suggest(n, 6))
+                self.assertIsNone(source_edits.prepare([n], source))
+                self.assertTrue(n["review"])
+                self.assertNotIn("proposal", n)
+            llm.assert_not_called()
+
+    def test_repeat_strips_color_and_corner_zooms_render_on_both_axes(self):
+        import cv2
+        import numpy as np
+        for direction, motion in zip(["左上角", "右上角", "左下角", "右下角", "中心"],
+                                     ["nw", "ne", "sw", "se", "push"]):
+            s = source_edits.suggest(dict(at=0, text="从" + direction + "放大"), 6)
+            self.assertEqual(s["motion"], motion)
+        for turn in (0, 1):
+            source = dict(source_edits.inspect(self.path), turns=turn)
+            notes = [dict(id=str(i), at=0, op="ai", text=t) for i, t in enumerate(
+                ["0到1秒三屏", "1到2秒加暖色滤镜", "2到3秒从右下角放大", "3到4秒左上角推进", "4到5秒右上角推进", "5到6秒左下角推进"])]
+            ops = source_edits.prepare(notes, source)
+            self.assertEqual([o["op"] for o in ops], ["triptych", "warm"] + ["tilt"]*4)
+            out = os.path.join(self.root, f"out{turn}.mp4")
+            source_edits.render(source, ops, out)
+            cap = cv2.VideoCapture(out)
+            try:
+                self.assertEqual(cap.get(cv2.CAP_PROP_FRAME_COUNT), 180)
+                ok, frame = cap.read()
+                self.assertTrue(ok)
+                if turn:
+                    frame = frame.transpose(1, 0, 2)
+                self.assertEqual(frame.shape, (180, 320, 3))
+                for start in [108, 216]:
+                    self.assertLess(np.mean(cv2.absdiff(frame[:, 8:96], frame[:, start+8:start+96])), 6)
+            finally:
+                cap.release()
+
+    def test_quality_signals_require_agreement_and_texture(self):
+        import numpy as np
+        import cv2
+        from desk_engine.source_quality import correction, inspect_samples
+
+        def lines(dy, other=True):
+            gray = np.full((180, 320), 90, np.uint8)
+            cv2.line(gray, (14, 40), (306, 40+dy), 210, 2)
+            if other:
+                cv2.line(gray, (14, 120), (306, 120+dy), 210, 2)
+            return gray
+
+        self.assertAlmostEqual(correction(lines(15)), -3, delta=.5)
+        self.assertAlmostEqual(correction(lines(-15)), 3, delta=.5)
+        self.assertIsNone(correction(lines(15, False)))
+        self.assertIsNone(correction(lines(0)))
+        self.assertIsNone(correction(lines(50)))
+
+        def check(frames):
+            results = []
+            inspect_samples([(i+.5, cv2.cvtColor(f, cv2.COLOR_GRAY2RGB)) for i, f in enumerate(frames)],
+                            1, len(frames), lambda at, why, **e: results.append((why, e)))
+            return results
+
+        level = lines(15)
+        self.assertEqual(check([level]*4)[0][0], "horizon")
+        self.assertFalse(check([level, lines(0), level]))
+        blank = np.full_like(level, 90)
+        bright = blank.copy()
+        bright[:55] = np.tile(np.arange(225, 245, dtype=np.uint8), 16)
+        clipped = bright.copy()
+        clipped[:55] = 255
+        self.assertFalse(check([clipped]*3))
+        self.assertFalse(check([blank, bright, blank]))
+        self.assertEqual(check([blank, bright, bright, blank]),
+                         [("lights", dict(op="highlights", value=30, start=1, end=3))])
+
+    def test_quality_proposals_use_measured_angles_and_preserve_negation(self):
+        from desk_engine.source_review import describe
+        source = source_edits.inspect(self.path)
+        for text in ("扶正后转一圈", "按水平线保持直立", "这段慢慢扶正", "扶正时放大再缩小"):
+            n = dict(at=1, id="a", op="ai", text=text)
+            describe(n, 6, source)
+            self.assertNotIn("proposal", n)
+        source["scan"] = dict(hints=[dict(reason="horizon", edit=dict(op="level", value=-2.5, start=0, end=6))])
+        for text, motion in [("全片扶正后转一圈", "spin"), ("按水平线保持直立", "straight"),
+                             ("慢慢扶正", "settle"), ("扶正时放大再缩小", "levelPulse")]:
+            n = dict(at=1, id="a", op="ai", text=text)
+            describe(n, 6, source)
+            self.assertEqual(n["proposal"]["motion"], motion)
+            self.assertEqual(n["proposal"]["value"], -2.5)
+            self.assertEqual(n["proposal"]["start"], 0 if text.startswith("全片") else 1)
+            self.assertIsNone(source_edits.prepare([n], source))
+            n["choice"] = "accept"
+            self.assertEqual(source_edits.prepare([n], source), [n["proposal"]])
+        for text in ("不要扶正", "转两圈", "暖色调加黑白", "提高高光", "扶正再剪掉开头", "这块压高光再转一圈"):
+            n = dict(at=1, id="a", op="ai", text=text)
+            with patch("vstudio.llm.complete") as llm:
+                self.assertIsNone(source_edits.prepare([n], source))
+                llm.assert_not_called()
+            self.assertNotIn("proposal", n)
+        for text, op, value in [("全片逆时针旋转两度", "level", -2), ("全片顺时针旋转2.5度", "level", 2.5),
+                                ("全片压高光百分之二十", "highlights", 20), ("窗户的白亮得刺眼", "highlights", 30),
+                                ("去掉色彩", "mono", None), ("分成三个一样的格子", "triptych", None)]:
+            p = source_edits.suggest(dict(at=1, text=text), 6)
+            self.assertEqual((p["op"], p.get("value")), (op, value))
+        with self.assertRaises(BadRequest):
+            source_edits.timeline(source, [dict(op=op, start=0, end=1) for op in ("mono", "cool")])
+
+    def test_model_and_manual_edits_share_the_validator_but_not_file_access(self):
+        from desk_engine import source_proposals as model
+        from desk_engine.source_timeline import MOTIONS, OPS
+        n = dict(text="Rotate 2 degrees then spin", op="ai", at=1, id="a")
+        for op in OPS:
+            for motion in MOTIONS.get(op, ("none",)):
+                raw = dict(id="a", op=op, start=1, end=4, value=2, motion=motion, side="left", animate=True)
+                with patch("vstudio.llm.complete", return_value={"json": {"edits": [raw]}}):
+                    proposal, = source_edits.plan([n], 6)
+                if op in ("photo", "insert"):
+                    self.assertNotIn("clip", proposal)
+                    self.assertNotIn("photos", proposal)
+                    with self.assertRaises(BadRequest):
+                        source_edits.decision(proposal, 6)
+                else:
+                    self.assertEqual(proposal, source_edits.decision(raw, 6))
+        for bad in [dict(op="level", value=16), dict(op="level", motion="spin"), dict(op="level", value=2),
+                    dict(op="highlights", value=71), dict(op="photo", photos=["other"]), dict(op="insert", path="x"),
+                    dict(op="crop", side="center"), dict(op="tilt", motion="custom")]:
+            with self.assertRaises(BadRequest):
+                model.proposal(dict(n, text="try something"), dict(raw, **bad), 6)
+        with self.assertRaises(BadRequest):
+            model.proposal(dict(n, text="窗户亮得刺眼"), dict(raw, op="freeze", motion="push"), 6)
+        for op in ("insert", "photo"):
+            note = dict(n, text="show a memory here")
+            m = dict(raw, op=op)
+            with patch("vstudio.llm.complete", return_value={"json": {"edits": [m]}}):
+                self.assertIsNone(source_edits.prepare([note], dict(duration=6)))
+                self.assertEqual(note["request"]["op"], op)
+                self.assertNotIn("proposal", note)
+
+    def test_decode_spins_and_leveling_across_speed_and_freeze(self):
+        import cv2
+        import numpy as np
+        path = os.path.join(self.root, "neutral.mp4")
+        media.run(["ffmpeg", "-f", "lavfi", "-i", "color=0xc0c0c0:s=320x180:r=30:d=6",
+                   *media.delivery_args(audio=False), path])
+        for turns in (0, 1):
+            source = dict(source_edits.inspect(path), turns=turns)
+            notes = [dict(op="level", start=0, end=2, value=-3, motion="spin"),
+                     dict(op="level", start=2, end=4, value=5, motion="spinBack"),
+                     dict(op="level", start=4, end=5, value=2, motion="levelPulse"),
+                     dict(op="level", start=5, end=6, value=-2, motion="straight"),
+                     dict(op="speed", start=1, end=2, value=2),
+                     dict(op="freeze", start=3.1, value=.5)]
+            dest = os.path.join(self.root, f"turns{turns}.mp4")
+            source_edits.render(source, [source_edits.decision(n, 6) for n in notes], dest)
+            cap = cv2.VideoCapture(dest)
+            try:
+                self.assertEqual(cap.get(cv2.CAP_PROP_FRAME_COUNT), 180)
+                for i in range(180):
+                    ok, frame = cap.read()
+                    self.assertTrue(ok)
+                    self.assertEqual(frame.shape[:2], (320, 180) if turns else (180, 320))
+                    self.assertGreater(np.min(frame), 150, (i, turns))
+            finally:
+                cap.release()
+
+    def test_decode_highlights_and_color_looks(self):
+        import cv2
+        path = os.path.join(self.root, "white.mp4")
+        media.run(["ffmpeg", "-f", "lavfi", "-i", "color=0xf5f5f5:s=320x180:r=30:d=6",
+                   "-vf", "drawbox=x=0:y=0:w=100:h=180:color=0x505050:t=fill",
+                   *media.delivery_args(audio=False), path])
+        source = source_edits.inspect(path)
+        notes = [dict(op=op, start=i+1, end=i+2) for i, op in enumerate(("highlights", "cool", "warm", "mono"))]
+        dest = os.path.join(self.root, "graded.mp4")
+        source_edits.render(source, [source_edits.decision(n, 6) for n in notes], dest)
+        cap = cv2.VideoCapture(dest)
+        try:
+            samples = []
+            for i in range(5):
+                cap.set(cv2.CAP_PROP_POS_FRAMES, 15+30*i)
+                samples.append(cap.read()[1].astype(float))
+            base, dim, cool, warm, mono = samples
+            self.assertLess(dim[80, 160].mean(), base[80, 160].mean()-6)
+            self.assertAlmostEqual(dim[80, 50].mean(), base[80, 50].mean(), delta=3)
+            self.assertGreater(cool[80, 50, 0], cool[80, 50, 2])
+            self.assertLess(warm[80, 50, 0], warm[80, 50, 2])
+            self.assertLess(abs(mono[80, 50, 0]-mono[80, 50, 2]), 4)
+        finally:
+            cap.release()
+
     def test_ollama_edge_output_is_strict_and_one_frame_per_call(self):
         import numpy as np
         from desk_engine import source_screen
@@ -652,6 +900,27 @@ class ReviewTests(unittest.TestCase):
         for text in ["Ne pas couper du début jusqu’ici", "No eliminar desde el inicio hasta aquí",
                      "Eliminar el logo de 2 a 6 segundos", "Supprimer le texte de 2 à 6 secondes",
                      "Si hace falta, eliminar desde el inicio hasta aquí"]:
+            self.assertIsNone(source_edits.unambiguous(dict(at=13, text=text), 90), text)
+
+    def test_localized_motion_requires_review(self):
+        for params, phrases in [
+            (dict(op="tilt", motion="nw", value=12), ["Zoom en haut à gauche", "Zoom arriba a la izquierda"]),
+            (dict(op="tilt", motion="se", value=12), ["Zoom en bas à droite", "Zoom abajo a la derecha"]),
+            (dict(op="level", motion="straight", value=-3),
+             ["Redresser 3 degrés en sens inverse", "Enderezar 3 grados en sentido contrario"]),
+            (dict(op="highlights", value=30), ["Atténuer les hautes lumières de 30 %", "Suavizar las altas luces 30 %"]),
+            (dict(op="triptych"), ["Triptyque", "Tríptico"]),
+            (dict(op="warm"), ["Tons chauds", "Tonos cálidos"]),
+            (dict(op="mono"), ["Noir et blanc", "Blanco y negro"]),
+        ]:
+            for text in phrases:
+                note = dict(at=13, text=text)
+                self.assertEqual(source_edits.suggest(note, 90), dict(params, start=13, end=16), text)
+                self.assertIsNone(source_edits.unambiguous(note, 90), text)
+        for text in ["Ne pas redresser 3 degrés", "No enderezar 3 grados",
+                     "Enderezar 3 grados y aplicar un tríptico", "Redresser et recadrer à gauche",
+                     "Augmenter les hautes lumières", "Subir las altas luces",
+                     "Couper du début jusqu’ici et accélérer", "Eliminar desde el inicio hasta aquí y acelerar"]:
             self.assertIsNone(source_edits.unambiguous(dict(at=13, text=text), 90), text)
 
     def test_explicit_and_implicit_minutes(self):

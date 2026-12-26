@@ -791,3 +791,19 @@ def test_inventory_cache_tracks_default_asr_language(tmp_path, monkeypatch):
     assert I.analyze(src)["files"][0]["cached"]
     assert I.analyze(src, language="zh")["files"][0]["speech"] is False
     assert calls == ["zh", "auto"]
+
+
+def test_single_vlog_shot_outline_does_not_create_multiple_exports(tmp_path):
+    analysis = build("vlog", tmp_path)
+    vids = [f["id"] for f in analysis["files"] if f["kind"] == "video"]
+    rows = [dict(id="open", title="Opening", range=[0, 3]), dict(id="close", title="Street", range=[3, 5])]
+
+    def reply(system, body):
+        return dict(json=dict(projects=[dict(recipe="vlog", inputs={"footage": vids},
+                    items=dict(method="single", count=1, rows=rows))]), model="mock")
+
+    plan = PL.make_plan("Make one 30-second travel vlog", analysis=analysis, asr="off", call=reply)
+    project, = plan["projects"]
+    assert project["items"]["count"] == 1
+    assert "rows" not in project["items"]
+    assert len(project["inputs"]["footage"]) == len(vids)

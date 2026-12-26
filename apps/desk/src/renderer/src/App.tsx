@@ -82,9 +82,10 @@ function useRunNotifications() {
   }, []);
 }
 
-function Shell({ onSettings }: { onSettings: (s: SettingsMsg) => void }) {
+function Shell({ onSettings, tour }: { tour: boolean; onSettings: (s: SettingsMsg) => void }) {
   const r = useRoute();
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar') === 'hidden');
+  const [folded, setCollapsed] = useState(() => localStorage.getItem('sidebar') === 'hidden');
+  const collapsed = folded && !tour;
   const menuLabel = t(collapsed ? 'sr.expand' : 'sr.collapse');
   const toggle = (
     <button className="sidebar-toggle" data-testid="sr-menu" title={menuLabel} aria-label={menuLabel}
@@ -112,7 +113,7 @@ function Shell({ onSettings }: { onSettings: (s: SettingsMsg) => void }) {
   // Settings opens inside the same shell: the app sidebar stays, its sections are a second column
   const inSettings = r.name === 'settings' || r.name === 'aiAccounts';
   return (
-    <div data-sidebar={collapsed ? 'hidden' : 'visible'} className={`v4 app ${r.name === 'clip' || r.name === 'studio' ? 'rail' : ''}`}>
+    <div inert={tour} data-sidebar={collapsed ? 'hidden' : 'visible'} className={`v4 app ${r.name === 'clip' || r.name === 'studio' ? 'rail' : ''}`}>
       <nav id="app-navigation" className="side" aria-label={t('nav.main')}>
         {!collapsed && toggle}
         {/* solo creator first: the app itself, no workspace / account switcher */}
@@ -284,8 +285,8 @@ export function App() {
           <StudioProvider>
             <UiProvider theme={settings?.theme ?? 'notebook-light'} onTheme={onTheme} onLang={onLang}>
               <UpdateProvider>
-                <Shell key={settings?.lang} onSettings={apply} />
-                {!first && <SupportLayer key={`sup-${settings?.lang}`} />}
+                <Shell tour={first || replay} key={settings?.lang} onSettings={apply} />
+                {!first && !replay && <SupportLayer key={`sup-${settings?.lang}`} />}
                 <ImportHost />
                 {settings && (first || replay) && (
                   <FirstRun

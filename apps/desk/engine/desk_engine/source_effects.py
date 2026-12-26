@@ -1,4 +1,5 @@
 """Clip-local filter chains for review edits. All assets stay on this machine."""
+import math
 import os
 
 from .common import need
@@ -25,11 +26,51 @@ def motion(kind, value, w, h, count, fps, begin=0, finish=1, repeat=1):
                             for i in range(steps))
         return [f"sendcmd=c='{commands}'",
                 f"v360=input=flat:output=flat:reset_rot=1:ih_fov=90:iv_fov=75:h_fov=64:v_fov=52:w={w}:h={h}"]
-    if kind in ("pulse", "push"):
+    corners = {"nw": (0, 0), "ne": (1, 0), "sw": (0, 1), "se": (1, 1)}
+    if kind in ("pulse", "push") or kind in corners:
+        x, y = corners.get(kind, (.5, .5))
         p = progress("on")
         ease = f"(1-cos({2 if kind == 'pulse' else 1}*PI*{p}))/2"
-        return [f"zoompan=z='1+{amount}*{ease}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={repeat}:s={w}x{h}:fps={fps:.8f}"]
+        return [f"zoompan=z='1+{amount}*{ease}':x='{x}*(iw-iw/zoom)':y='{y}*(ih-ih/zoom)':d={repeat}:s={w}x{h}:fps={fps:.8f}"]
     return []
+
+
+def straighten(e, a, b, w, h, count, fps):
+    """Use one source clock for leveling and the optional turn, even across splits."""
+    kind = e["motion"]
+    angle = math.radians(e["value"])
+    start = (a-e["start"])/(e["end"]-e["start"])
+    span = (b-a)/(e["end"]-e["start"])
+    p = f"({start}+{span}*n/{max(1,count-1)})"
+    spin = kind in ("spin", "spinBack")
+    if kind == "straight":
+        radians = str(angle)
+    elif spin:
+        # Ease to level first. A full spin is always explicit, never a scan default.
+        turn = f"((1-cos(PI*max(0,({p}-.3)/.7)))/2)"
+        radians = f"{angle}*(1-cos(PI*min(1,{p}/.3)))/2+{2 if kind=='spin' else -2}*PI*{turn}"
+    else:
+        radians = f"{angle}*(1-cos(PI*{p}))/2"
+    # Inscribe the viewport in the rotated source. A single smooth zoom envelope
+    # covers the complete turn without pumping four times or allocating a huge pad.
+    ratio = max(w/h, h/w)
+    pad = 1+6/min(w,h)
+    base = pad*(math.cos(angle)+ratio*abs(math.sin(angle)))
+    zoom = str(base)
+    if spin:
+        peak = pad*math.hypot(1, ratio)
+        ramp = f"min(1,10*min({turn},1-{turn}))"
+        zoom = f"{base}+{peak-base}*(1-pow(1-{ramp},2))"
+    if kind == "levelPulse":
+        zoom += f"+.14*(1-cos(2*PI*{p}))/2"
+    if kind == "straight":
+        cw, ch = int(w/base)//2*2, int(h/base)//2*2
+        crop = [f"crop={cw}:{ch}", f"scale={w}:{h}", "setsar=1"]
+    else:
+        # zoompan's output index starts at zero like rotate's input index.
+        zoom = zoom.replace("*n/", "*on/")
+        crop = [f"zoompan=z='{zoom}':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=1:s={w}x{h}:fps={fps:.8f}"]
+    return [f"rotate='{radians}'", *crop]
 
 
 def effects(video, fx, hold, a, b, w, h, count, fps):
@@ -48,10 +89,32 @@ def effects(video, fx, hold, a, b, w, h, count, fps):
         video.append("trim=end_frame=1")
     video.extend(["tpad=stop_mode=clone:stop=-1", f"trim=end_frame={count}", "setpts=PTS-STARTPTS"])
     for e in fx:
+        if e["op"] == "level":
+            video.extend(straighten(e, a, b, w, h, count, fps))
+        if e["op"] == "highlights":
+            # Limited-range luma. Smooth shoulder above 150 with a positive
+            # slope even at full strength. Clipped detail cannot be recovered.
+            video.append(f"lutyuv=y='val-{e['value']/200}*pow(max(val-150,0),2)/85'")
+    for e in fx:
         if e["op"] == "tilt":
             length = e["end"] - e["start"]
             video.extend(motion(e["motion"], e["value"], w, h, count, fps,
                                 (a-e["start"])/length, (b-e["start"])/length))
+    for e in fx:
+        if e["op"] == "warm":
+            video.extend(["colorbalance=rm=.045:bm=-.035:pl=1", "format=yuv420p"])
+        if e["op"] == "cool":
+            video.extend(["colorbalance=rm=-.035:bm=.045:pl=1", "format=yuv420p"])
+        if e["op"] == "mono":
+            video.append("lutyuv=u=128:v=128")
+        if e["op"] == "triptych":
+            # Repeat the middle third. Round up to chroma alignment, then trim
+            # the outer edges so even non-divisible sizes keep their exact SAR.
+            if w >= h:
+                video.extend([f"crop={2*((w+5)//6)}:{h}", "split=3,hstack=inputs=3"])
+            else:
+                video.extend([f"crop={w}:{2*((h+5)//6)}", "split=3,vstack=inputs=3"])
+            video.extend([f"crop={w}:{h}", "setsar=1"])
     if hold and hold["op"] == "freeze":
         video.extend(motion(hold["motion"], 18, w, h, count, fps))
 

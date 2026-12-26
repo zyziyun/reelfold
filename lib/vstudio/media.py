@@ -504,6 +504,19 @@ PLACEBO_TONEMAP = ("libplacebo=tonemapping=bt.2390:colorspace=bt709:color_primar
 APPROX_TONEMAP = "colorspace=all=bt709:iall=bt2020:itrc=bt2020-10:fast=1,format=yuv420p"
 
 
+@lru_cache(maxsize=8)
+def _placebo_ready(binary):
+    """Some builds list libplacebo even on Macs with no usable Vulkan device."""
+    try:
+        probe = subprocess.run(
+            [binary, "-nostdin", "-v", "error", "-f", "lavfi", "-i", "color=s=128x72:d=0.1",
+             "-vf", PLACEBO_TONEMAP, "-frames:v", "1", "-f", "null", "-"],
+            capture_output=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return probe.returncode == 0
+
+
 def hdr_to_sdr_args(src=None, transfer=None, force=False, warn=True):
     """Video filter chain (string, no trailing comma) that tone-maps HLG/PQ HDR to SDR bt709.
 
@@ -518,11 +531,11 @@ def hdr_to_sdr_args(src=None, transfer=None, force=False, warn=True):
         return ""
     if has_filter("zscale"):
         return ZSCALE_TONEMAP
-    if has_filter("libplacebo"):
+    if has_filter("libplacebo") and _placebo_ready(ffmpeg_bin()):
         return PLACEBO_TONEMAP
     if warn:
         print(f"[vstudio.media] warn: {os.path.basename(str(src or 'source'))} is HDR ({transfer}) but ffmpeg "
-              "has neither zscale nor libplacebo; using an approximate conversion (install ffmpeg with libzimg, "
+              "has no usable zscale or libplacebo; using an approximate conversion (install ffmpeg with libzimg, "
               "or use avconvert on macOS)", file=sys.stderr)
     return APPROX_TONEMAP
 

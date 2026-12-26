@@ -27,7 +27,12 @@
 .tour-ai { margin: 0; }
 .tour .fr-usage { padding: 12px 14px; }
 .tour-foot { gap: 8px; padding-top: 4px; }
-.tour-foot .btn.lg { min-width: 160px; }
+.tour-in > .tour-foot { position: sticky; bottom: 0; margin: 0 -32px -24px; padding: 14px 32px 18px; border-top: 1px solid var(--border); background: var(--surface); }
+.tour-setup { scroll-padding-bottom: 88px; }
+.tour-in .tour-foot .btn.lg { min-width: 160px; }
+.tour-coach .tour-foot .btn.lg { min-width: 112px; }
+@media (max-height: 880px) { .tour-art { height: 72px; } .tour-in { gap: 12px; } }
+@media (max-height: 740px) { .tour-art { display: none; } }
 
 /* the spotlight: a hole in the scrim around the real element, with an accent ring */
 .tour-hole { position: absolute; border-radius: var(--r-lg); box-shadow: 0 0 0 2px var(--accent-line), 0 0 0 9999px color-mix(in srgb, var(--scrim-base) 45%, transparent);

@@ -61,6 +61,34 @@ def test_probe_and_helpers(av):
     assert media.has_filter("loudnorm")
 
 
+@pytest.mark.parametrize("outcome", [0, 1, "timeout", "missing"])
+def test_hdr_requires_working_placebo(monkeypatch, outcome):
+    calls = []
+    binary = "test-ffmpeg-" + str(outcome)
+
+    def run(args, **kw):
+        calls.append(args)
+        assert args[0] == binary and media.PLACEBO_TONEMAP in args and kw["timeout"] > 0
+        if outcome == "timeout":
+            raise media.subprocess.TimeoutExpired(args, 10)
+        if outcome == "missing":
+            raise FileNotFoundError(binary)
+        return media.subprocess.CompletedProcess(args, outcome)
+
+    monkeypatch.setattr(media, "ffmpeg_bin", lambda: binary)
+    monkeypatch.setattr(media, "has_filter", lambda name: name == "libplacebo")
+    monkeypatch.setattr(media.subprocess, "run", run)
+    media._placebo_ready.cache_clear()
+    assert media.hdr_to_sdr_args(transfer="bt709") == ""
+    assert not calls
+    for transfer in media.HDR_TRC:
+        expected = media.APPROX_TONEMAP if outcome else media.PLACEBO_TONEMAP
+        assert media.hdr_to_sdr_args(transfer=transfer, warn=False) == expected
+    assert len(calls) == 1
+    monkeypatch.setattr(media, "has_filter", lambda name: name == "zscale")
+    assert media.hdr_to_sdr_args(transfer="smpte2084") == media.ZSCALE_TONEMAP
+
+
 def test_delivery_args_bt709(tmp, av):
     out = tmp / "deliv.mp4"
     media.run(["ffmpeg", "-y", "-t", "1", "-i", av, *media.delivery_args(crf=30, preset="veryfast"), out])

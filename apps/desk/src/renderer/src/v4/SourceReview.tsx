@@ -49,6 +49,7 @@ import { errText } from './msg';
 import { go, href } from '../lib/router';
 import { useUi } from './ui';
 import { composerKey, readDraft, reviewedFiles } from './reviewDraft';
+import { levelPreview } from './SourceReview.level';
 import './SourceReview.css';
 
 const name = (path: string) => path.split(/[\\/]/).pop() || path;
@@ -57,10 +58,16 @@ const clock = (s: number) => fmtClock(Math.round(s * 10) / 10, true);
 const label = (v: ReviewVersion) => (v.round ? t('sr.round', { n: v.round }) : t('sr.original'));
 const transcribing = (n: SourceNote) => n.voice === 'queued' || n.voice === 'running';
 const voiceFailed = (n: SourceNote) => n.voice === 'failed' || n.voice === 'silence';
-const modelHint = (reason: ReviewHint['reason']) => ['edge', 'edgeAll', 'blocked'].includes(reason);
+const modelHint = (reason: ReviewHint['reason']) => ['edge', 'edgeAll', 'blocked', 'focus', 'pattern'].includes(reason);
+const groups: ['sr.repairGroup' | 'sr.styleGroup' | 'sr.gradeGroup', EditOp[]][] = [
+  ['sr.repairGroup', ['crop', 'level', 'highlights', 'denoise', 'deflicker']],
+  ['sr.styleGroup', ['tilt', 'triptych', 'extend']],
+  ['sr.gradeGroup', ['warm', 'cool', 'mono']],
+];
+
 const opText = (n: SourceEdit, whole = false) =>
   [
-    t(`sr.${n.op}`),
+    n.op === 'tilt' && n.motion !== 'tilt' ? t('sr.motion') : t(`sr.${n.op}`),
     !whole && n.start != null && clock(n.start),
     !whole && n.end != null && '– ' + clock(n.end),
     n.op === 'speed' && n.value + '×',
@@ -68,7 +75,8 @@ const opText = (n: SourceEdit, whole = false) =>
     n.side && t(`sr.${n.side}`),
     n.motion && n.motion !== 'tilt' && t(`sr.${n.motion}`),
     n.op === 'denoise' && n.value + ' dB',
-    (n.op === 'crop' || n.op === 'tilt') && n.value + '%',
+    n.op === 'level' && n.value + '°',
+    (n.op === 'crop' || n.op === 'tilt' || n.op === 'highlights') && n.value + '%',
     n.photos && '×' + n.photos.length,
     n.clip && n.trimOut != null && clock(n.trimIn ?? 0) + '–' + clock(n.trimOut),
     n.clip && name(n.clip.path),
@@ -665,7 +673,7 @@ function ReviewDesk({
   }
   useEffect(() => {
     const player = video.current;
-    if (!player || against < 0) return;
+    if (!player || (against < 0 && op !== 'level')) return;
     let token = 0;
     const frame = () => {
       setTime(player.currentTime);
@@ -673,7 +681,7 @@ function ReviewDesk({
     };
     token = player.requestVideoFrameCallback(frame);
     return () => player.cancelVideoFrameCallback(token);
-  }, [against]);
+  }, [against, op]);
   const match = against >= 0 ? mapped(time) : null;
   useEffect(() => {
     const v = compare.current;
@@ -690,7 +698,7 @@ function ReviewDesk({
       text: old.text,
       op: next,
       side: next === 'crop' ? 'right' : next === 'photo' ? 'center' : undefined,
-      motion: next === 'freeze' ? 'pulse' : next === 'tilt' ? 'tilt' : undefined,
+      motion: next === 'freeze' ? 'pulse' : next === 'tilt' ? 'tilt' : next === 'level' ? 'straight' : undefined,
       at: old.at ?? at,
       start:
         whole && !['photo', 'insert', 'freeze', 'cut'].includes(next)
@@ -703,7 +711,9 @@ function ReviewDesk({
           ? duration
           : (old.end ?? (next === 'denoise' ? duration : next === 'cut' ? at : Math.min(duration, (old.at ?? at) + 3))),
       value:
-        next === 'extend'
+        next === 'level'
+          ? (hints.find((h) => h.reason === 'horizon')?.edit.value ?? 0)
+          : next === 'highlights' ? 30 : next === 'extend'
           ? 10
           : next === 'speed'
             ? 1.5
@@ -767,7 +777,7 @@ function ReviewDesk({
     return () => window.removeEventListener('keydown', keys);
   });
   async function pickInsert(note?: SourceNote) {
-    const base = note ?? draft;
+    const base = note?.request ? { ...note, ...note.request } : note ?? draft;
     const at = base.at ?? pause();
     pause();
     const paths = await window.desk.openFiles('video');
@@ -785,7 +795,7 @@ function ReviewDesk({
     } else if (paths.length > 1) setError(t('sr.one'));
   }
   async function pickPhotos(note?: SourceNote) {
-    const base = note ?? draft;
+    const base = note?.request ? { ...note, ...note.request } : note ?? draft;
     const at = base.at ?? pause();
     pause();
     const paths = await window.desk.openFiles('any');
@@ -831,7 +841,7 @@ function ReviewDesk({
   }
   function attach(item: ReviewVersion, note?: SourceNote, hint?: ReviewHint) {
     if (locked || !editing) return;
-    const base = note ?? draft,
+    const base = note?.request ? { ...note, ...note.request } : note ?? draft,
       photo = item.kind === 'photo';
     // Keep an AI suggestion pending. An attachment at its timestamp is an explicit, separate edit.
     if (hint) {
@@ -925,6 +935,12 @@ function ReviewDesk({
     else if (n.text) void act({ action: 'note', op: 'ai', replace: n.id, at: n.at, text: n.text });
     else void act({ action: 'remove', note: n.id });
   }
+  const spin = draft.motion === 'spin' || draft.motion === 'spinBack';
+  const amountOk =
+    op === 'level'
+      ? draft.value != null && Math.abs(draft.value) <= 15 &&
+        (spin ? (draft.end ?? 0) - (draft.start ?? 0) >= 1.5 : draft.value !== 0)
+      : op !== 'highlights' || (draft.value != null && draft.value >= 1 && draft.value <= 70);
   const valid =
     op === 'ai'
       ? !!draft.text?.trim()
@@ -932,7 +948,7 @@ function ReviewDesk({
         ? !!draft.clip
         : op === 'photo'
           ? !!draft.photos?.length
-          : op === 'freeze' || (draft.end ?? 0) > (draft.start ?? 0);
+          : op === 'freeze' || (amountOk && (draft.end ?? 0) > (draft.start ?? 0));
   async function queueVoice(dir: string) {
     if (resume && !draft.id && video.current && !video.current.ended) void video.current.play().catch(() => {});
     const ok = await act({
@@ -967,7 +983,10 @@ function ReviewDesk({
     if (await act({ action: 'note', hint: h.id, at: h.at, text: why(h), ...h.edit })) setPanel('notes');
   }
   const prev = row.versions[against];
-  const previewCrop = editing && op === 'crop' && time >= (draft.start ?? 0) && time <= (draft.end ?? duration);
+  const inRange = editing && time >= (draft.start ?? 0) && time <= (draft.end ?? duration);
+  const previewCrop = inRange && op === 'crop';
+  const previewLevel = inRange && op === 'level' && !!w && !!h && amountOk;
+  const transform = previewLevel ? levelPreview(draft, time, w, h) : undefined;
   const edge = { left: 'right', right: 'left', top: 'bottom', bottom: 'top', center: 'center' }[draft.side ?? 'center'];
   return (
     <>
@@ -1077,7 +1096,7 @@ function ReviewDesk({
                             transform: 'scale(' + 100 / (100 - Math.min(60, Math.max(1, draft.value ?? 15))) + ')',
                             transformOrigin: edge,
                           }
-                        : undefined
+                        : { transform }
                     }
                   >
                     <video
@@ -1087,11 +1106,11 @@ function ReviewDesk({
                         height: turns % 2 && h ? (w / h) * 100 + '%' : '100%',
                       }}
                       ref={video}
-                      controls={!previewCrop && !turns}
+                      controls={!previewCrop && !previewLevel && !turns}
                       onPlay={() => setPlaying(true)}
                       onPause={() => setPlaying(false)}
                       onClick={() => {
-                        if (turns || previewCrop) {
+                        if (turns || previewCrop || previewLevel) {
                           if (playing) pause();
                           else void video.current?.play();
                         }
@@ -1112,11 +1131,12 @@ function ReviewDesk({
                       }}
                     />
                   </div>
+                  {inRange && op === 'level' && <div className="sr-guides" aria-hidden="true" />}
                 </div>
                 {prev && <span>{label(version)}</span>}
               </div>
             </div>
-            {(!!turns || previewCrop) && (
+            {(!!turns || previewCrop || previewLevel) && (
               <div className="sr-line sr-transport">
                 <button
                   className="btn sm"
@@ -1284,16 +1304,20 @@ function ReviewDesk({
                 data-testid="sr-more"
                 aria-label={t('sr.more')}
                 disabled={locked}
-                value={['crop', 'tilt', 'denoise', 'deflicker', 'extend'].includes(op) ? op : ''}
+                value={groups.some(([, ops]) => ops.includes(op)) ? op : ''}
                 onChange={(e) => choose(e.target.value as EditOp)}
               >
                 <option value="" disabled>
                   {t('sr.more')}
                 </option>
-                {(['crop', 'tilt', 'denoise', 'deflicker', 'extend'] as const).map((x) => (
-                  <option key={x} value={x}>
-                    {t(`sr.${x}`)}
-                  </option>
+                {groups.map(([group, ops]) => (
+                  <optgroup key={group} label={t(group)}>
+                    {ops.map((x) => (
+                      <option key={x} value={x}>
+                        {x === 'tilt' ? t('sr.motion') : t(`sr.${x}`)}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             </div>
@@ -1383,7 +1407,21 @@ function ReviewDesk({
                     />
                   </label>
                 )}
-                {(op === 'freeze' || op === 'tilt') && (
+                {(op === 'level' || op === 'highlights') && (
+                  <label>
+                    {t(op === 'level' ? 'sr.angle' : 'sr.strength')}{' '}
+                    <input
+                      type="number"
+                      data-testid="sr-amount"
+                      min={op === 'level' ? -15 : 1}
+                      max={op === 'level' ? 15 : 70}
+                      step={op === 'level' ? 0.1 : 1}
+                      value={draft.value ?? ''}
+                      onChange={(e) => setDraft({ ...draft, value: e.target.value === '' ? undefined : +e.target.value })}
+                    />
+                  </label>
+                )}
+                {(op === 'freeze' || op === 'tilt' || op === 'level') && (
                   <select
                     aria-label={t('sr.motion')}
                     value={draft.motion}
@@ -1391,7 +1429,9 @@ function ReviewDesk({
                   >
                     {(op === 'freeze'
                       ? (['still', 'pulse', 'push'] as const)
-                      : (['tilt', 'push', 'rotate', 'parallax', 'pulse'] as const)
+                      : op === 'level'
+                        ? (['straight', 'settle', 'levelPulse', 'spin', 'spinBack'] as const)
+                        : (['tilt', 'push', 'nw', 'ne', 'sw', 'se', 'rotate', 'parallax', 'pulse'] as const)
                     ).map((x) => (
                       <option key={x} value={x}>
                         {t(`sr.${x}`)}
@@ -1453,6 +1493,21 @@ function ReviewDesk({
                     {draft.clip ? name(draft.clip.path) : t('sr.pick')}
                   </button>
                 )}
+              </div>
+            )}
+            {(op === 'level' || op === 'highlights') && (
+              <div className="sr-line">
+                <input
+                  aria-label={t(op === 'level' ? 'sr.angle' : 'sr.strength')}
+                  type="range"
+                  style={{ flex: 1 }}
+                  min={op === 'level' ? -15 : 1}
+                  max={op === 'level' ? 15 : 70}
+                  step={op === 'level' ? 0.1 : 1}
+                  value={draft.value ?? 0}
+                  onChange={(e) => setDraft({ ...draft, value: +e.target.value })}
+                />
+                <small className="muted">{t(op === 'highlights' ? 'sr.lightsHelp' : spin ? 'sr.spinHelp' : 'sr.angleHelp')}</small>
               </div>
             )}
             {!point && op !== 'ai' && (
@@ -1652,7 +1707,7 @@ function ReviewDesk({
             >
               <button
                 className="sr-jump"
-                onClick={() => seek(n.origin ? n.at : (n.start ?? n.at))}
+                onClick={() => seek(n.origin ? n.at : (n.proposal?.start ?? n.request?.start ?? n.start ?? n.at))}
                 title={n.clip ? name(n.clip.path) : t('sr.locate')}
               >
                 {i + 1} · {n.scope === 'clip' && t('sr.whole')}
@@ -1660,6 +1715,7 @@ function ReviewDesk({
                   ? n.scope !== 'clip' && clock(n.at)
                   : (n.scope === 'clip' ? ' · ' : '') + opText(n, n.scope === 'clip')}
               </button>
+              {n.fromModel && !n.origin && <small className="sr-by">{t('sr.fromAI')}</small>}
               {n.origin && <small className="sr-by">{modelHint(n.origin) ? t('sr.fromAI') : t('sr.localCheck')}</small>}
               {transcribing(n) && (
                 <div className="sr-transcribing" data-testid="sr-transcribing" role="status">
@@ -1704,14 +1760,15 @@ function ReviewDesk({
                 rows={rows}
                 remove={editing && !locked && !pending ? (path) => detach(n, path) : undefined}
               />
-              {editing && !n.voice && n.op === 'ai' && (asksForPhoto(n.text) || asksForInsert(n.text)) && (
+              {n.request && <small className="sr-by">{t('sr.fromAI')} · {opText(n.request)}</small>}
+              {editing && !n.voice && n.op === 'ai' && (n.request || asksForPhoto(n.text) || asksForInsert(n.text)) && (
                 <button
                   data-testid="sr-attach"
                   className="btn sm"
                   disabled={pending || locked}
-                  onClick={() => void (asksForPhoto(n.text) ? pickPhotos(n) : pickInsert(n))}
+                  onClick={() => void ((n.request ? n.request.op === 'photo' : asksForPhoto(n.text)) ? pickPhotos(n) : pickInsert(n))}
                 >
-                  {t(asksForPhoto(n.text) ? 'sr.pickPhotos' : 'sr.pick')}
+                  {t((n.request ? n.request.op === 'photo' : asksForPhoto(n.text)) ? 'sr.pickPhotos' : 'sr.pick')}
                 </button>
               )}
               {editing && !n.voice && n.op === 'ai' && asksToExclude(n.text) && (

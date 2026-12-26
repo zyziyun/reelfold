@@ -1,7 +1,7 @@
 // Runs the app with the Studio off (DESK_STUDIO=0): the pages before the Studio (2026-10 review step 7) stay
 // supported behind its flag, and this spec covers them.
 // First ten minutes (window hidden, mock engine, a FRESH profile, no AI logged in): the setup card says AI is optional
-// out loud, the tour walks four steps and lands on Home; Home offers the built-in sample; one click plans it (planned without AI, said in the
+// out loud, the tour highlights each tool and lands on Home; Home offers the built-in sample; one click plans it (planned without AI, said in the
 // UI language), Start makes a project labelled as the sample, and the sample can be deleted again.
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import fs from 'node:fs';
@@ -43,7 +43,7 @@ test.beforeAll(async () => {
       DESK_USER_DATA: path.join(tmp, 'profile'),
       VSTUDIO_HOME: path.join(tmp, 'vhome'),
       DESK_HISTORY_WATCH: '',
-      DESK_STUDIO: '0', DESK_HIDE_WINDOW: '1',
+      DESK_CREATE: '1', DESK_STUDIO: '0', DESK_HIDE_WINDOW: '1',
       DESK_SHARED_CACHE: path.join(tmp, 'cache'),
       DESK_HF_HUB: '',
       DESK_SKIP_FIRST_RUN: '',
@@ -60,7 +60,7 @@ test.afterAll(async () => {
   await app?.close();
 });
 
-test('fresh profile: setup (AI optional, said out loud) -> four tour steps -> Home', async () => {
+test('fresh profile: setup (AI optional, said out loud) -> guided tour -> Home', async () => {
   await expect(page.getByTestId('first-run')).toBeVisible({ timeout: 30000 });
   await expect(page.getByTestId('first-run')).toHaveAttribute('data-step', 'setup');
   // no AI: the setup card says it is optional and where to connect it later; one primary button
@@ -71,9 +71,17 @@ test('fresh profile: setup (AI optional, said out loud) -> four tour steps -> Ho
   // English UI: TikTok + YouTube Shorts by default (not Xiaohongshu)
   await expect(page.locator('[data-testid="fr-platforms"] .tab[aria-pressed="true"]')).toHaveText(['YouTube Shorts', 'TikTok']);
   await page.getByTestId('fr-next').click();
-  for (const m of ['composer', 'projects', 'ready', 'publish']) {
+  for (const [m, target] of [
+    ['review', 'source-review'], ['record', 'composer-record'], ['edit', 'home-import'],
+    ['composer', 'composer-input'], ['projects', 'nav-projects'], ['publish', 'nav-publish'],
+  ]) {
     await expect(page.getByTestId('first-run')).toHaveAttribute('data-step', m);
     await expect(page.getByTestId('tour-coach')).toBeVisible();
+    await expect.poll(async () => {
+      const hole = await page.getByTestId('tour-hole').boundingBox();
+      const anchor = await page.getByTestId(target).boundingBox();
+      return !!hole && !!anchor && Math.abs(hole.x + 8 - anchor.x) < 2 && Math.abs(hole.y + 8 - anchor.y) < 2;
+    }).toBe(true);
     await page.getByTestId('fr-next').click();
   }
   await expect(page.getByTestId('home')).toBeVisible({ timeout: 15000 });
@@ -81,6 +89,9 @@ test('fresh profile: setup (AI optional, said out loud) -> four tour steps -> Ho
   const s = await page.evaluate(() => window.desk.getSettings());
   expect(s.firstRunDone).toBe(true);
   expect(s.defaultPlatforms).toEqual(['tiktok', 'youtube-shorts']);
+  await page.reload();
+  await expect(page.getByTestId('home')).toBeVisible();
+  await expect(page.getByTestId('first-run')).toHaveCount(0);
 });
 
 test('a fresh profile has no publishing accounts until she adds one (BB-20)', async () => {

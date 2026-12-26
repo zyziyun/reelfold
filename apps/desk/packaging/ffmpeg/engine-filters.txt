@@ -38,6 +38,7 @@ freezedetect
 gblur
 highpass
 highshelf
+hstack
 loudnorm
 lut3d
 lutrgb
@@ -66,5 +67,6 @@ trim
 unsharp
 v360
 volume
+vstack
 xfade
 zoompan

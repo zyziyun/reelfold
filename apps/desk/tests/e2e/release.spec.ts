@@ -138,10 +138,10 @@ test('French: the first-open tour and the main screens have every message', asyn
     expect(await page.evaluate(() => document.documentElement.lang)).toBe('fr');
   }
   await expect(page.getByTestId('first-run')).toBeVisible();
-  await expect(page.getByTestId('first-run')).toContainText('Bienvenue');
+  await expect(page.getByTestId('tour-coach')).toContainText('Dérushez vos vidéos une par une');
   await shot('06-firstrun-fr');
   await page.getByTestId('fr-next').click();
-  await expect(page.getByTestId('tour-coach')).toContainText('Déposez vos rushes ici');
+  await expect(page.getByTestId('tour-coach')).not.toHaveAttribute('data-mark', 'review');
   await shot('06b-firstrun-fr-tour');
   await page.getByTestId('fr-skip').click();
   await page.evaluate(async () => {
