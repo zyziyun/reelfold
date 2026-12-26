@@ -9,69 +9,53 @@
   </picture>
 </p>
 
-<p align="center"><b>The video workbench for creators.</b><br>
-One sentence turns your footage into a batch of ready-to-post videos for every platform, in English and Chinese.
-Free to use, all on your Mac.<br>
-千剪：一句话，把你的素材批量剪成多平台、中英双语、可直接发布的成片，免费，全在本地。</p>
+<p align="center"><b>Reelfold · Free video editor for creators on Mac</b><br>
+Review a folder of clips one at a time. Turn your picks into captioned videos for YouTube, TikTok and more.</p>
 
 <p align="center">
-  <a href="https://reelfold.com/demo/">Watch the demo</a> ·
+  <a href="https://github.com/zyziyun/reelfold/releases/latest">Download for Mac · Windows preview</a> ·
+  <a href="https://reelfold.com/demo/">30-second demo</a> ·
   <a href="https://reelfold.com/docs/">Docs</a> ·
-  <a href="https://github.com/zyziyun/reelfold/releases/latest">Download for macOS</a> ·
-  <a href="https://reelfold.com">reelfold.com</a> ·
+  <a href="https://reelfold.com/">Website</a> ·
   <a href="docs/PRESS_KIT.md">Media kit</a> ·
   <a href="LICENSE">License</a>
 </p>
 
 <p align="center">
-  <a href="https://reelfold.com/demo/?utm_source=github&utm_medium=readme&utm_campaign=organic-discovery">
-    <img src="apps/site/public/media/reelfold-demo-en.jpg" alt="Watch the 44-second demo" width="800">
-  </a>
+  <a href="https://reelfold.com/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=organic-discovery#tour">
+    <img src="apps/site/public/media/tour-review.jpg" alt="The Reelfold editor with three clips, a trim marked on the timeline and a tray of photos to attach" width="840">
+  </a><br>
+  <a href="https://reelfold.com/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=organic-discovery#tour"><b>▶ Watch a clip review in 20 seconds</b></a> ·
+  <a href="https://reelfold.com/docs/app/review-footage/">Follow the guide</a>
 </p>
 
-### Try one workflow, then share what happened
+## Edit one clip while the last one renders
 
-[Make several videos from a folder](https://reelfold.com/docs/guides/several-videos/) ·
-[Record camera and screen](https://reelfold.com/docs/guides/recording/) ·
-[Share a result](https://github.com/zyziyun/reelfold/discussions/new?category=show-and-tell) ·
-[Ask a question](https://github.com/zyziyun/reelfold/discussions/new?category=q-a)
+1. Open **Home → Review footage**. Select videos and photos together, including HEIC. Each clip gets its own edit list.
+2. Pause at 0:13 and say or type “Cut everything from the start to here.” Keep watching. To show a photo for three seconds, add a note and drag the photo onto it.
+3. Click a suggested fix to jump to the frame. Accept, adjust or dismiss it. Rendering waits until you choose **Process & continue**.
+4. Move to the next clip. Compare each result with the original, make another pass or save the versions you like as separate files. You can use those picks in a new draft.
 
-Footage in, edit, covers, a version per platform and language, publish: one workbench for self-media and course
-creators, at batch scale.
+## From a folder to a publishing calendar
 
-- **A whole set from one sentence.** Point it at a folder or an SD card and ask for "12 or so videos, each with its
-  own theme". It groups the footage into stories, plans the set you asked for (say 10 to 20 videos) and makes them a few at a time on
-  autopilot. Hundreds of edits in one run; every decision is logged with its reason and can be changed.
-- **Every platform, its own cut and language.** YouTube, TikTok, Instagram, X and LinkedIn first, then Xiaohongshu,
-  Douyin, Bilibili and WeChat Channels: 20 platforms, each with its own size, length (a long cut with chapters for
-  YouTube, short cuts for Shorts and TikTok), captions, loudness, cover and copy. YouTube and TikTok get English,
-  Xiaohongshu and Bilibili get Chinese.
-- **Your real footage, edited with craft.** A template per kind of video, cuts on the beat (Beat This!), shot
-  detection, colour matched per shot, smooth jump cuts and clean slow motion (RIFE), subject-following vertical crops,
-  and a built-in library of 52 CC0 music tracks. AI generation only fills gaps, after you approve the price.
-- **Covers and checks.** Covers pick a sharp frame, cut out the subject, upscale it and keep the title clear of faces
-  and app buttons, with three YouTube A/B options. Every file is checked for flicker, framing, loudness, caption
-  language and on-screen text; explainer narration is fact-checked. You look only at what was flagged.
-- **Keep editing, anywhere.** Import a finished video to edit it again, keep your hand edits when the AI re-renders,
-  record yourself with the teleprompter, add your watermark, and send any clip to Premiere Pro, DaVinci Resolve,
-  CapCut / 剪映 or OpenTimelineIO.
-- **Publish from a calendar.** YouTube uploads and schedules through its official Data API; for the other platforms
-  Reelfold fills in the upload page and you press publish. Nothing posts until you say so.
-- **Local, private, free, your AI.** Rendering, transcription and the free voices (Kokoro for English, Qwen3-TTS for
-  Chinese) run on your Mac. Bring your own AI: Claude Code, Codex, ACP coding agents (Gemini CLI, Qwen Code, Kimi
-  CLI ...), API keys including providers that work in mainland China, or a local model; pick the AI and model per
-  request, or `/model` in the chat.
+- **Batch video editing.** Ask for a week of clips from one lesson, several highlights from a podcast or a travel vlog. Start with footage, a screen recording or written notes.
+- **Transcript editing and captions.** Cut pauses, correct words and prepare English and Chinese versions. Record with a teleprompter or add a voiceover.
+- **Framing and sound.** Follow a subject in a vertical crop, check for flicker and reduce background noise. Match cuts to the beat or pick from 52 CC0 tracks.
+- **Exports for 20 platforms.** Compare a full YouTube video with a vertical Short. Check captions, covers and safe areas, or continue in Premiere Pro, DaVinci Resolve or CapCut via a timeline export.
+- **Publishing.** Schedule YouTube uploads through the official API. On supported sites, Reelfold can fill out the upload form for you to review and publish.
 
 ![Talking head · lecture slices · photo story · beat-cut vlog · podcast with masked faces · explainer](docs/demos/strip.jpg)
 
-## Get it
+[Make a batch](https://reelfold.com/docs/guides/several-videos/) ·
+[Record your screen](https://reelfold.com/docs/guides/recording/) ·
+[Share a workflow](https://github.com/zyziyun/reelfold/discussions/new?category=show-and-tell) ·
+[Ask a question](https://github.com/zyziyun/reelfold/discussions/new?category=q-a)
 
-**Mac app** (Apple Silicon, free): signed and notarized, from
-[Releases](https://github.com/zyziyun/reelfold/releases/latest), or
-[build from source](https://reelfold.com/docs/start/install-mac/). On Autopilot it takes one sentence to finished
-clips and logs every choice it made; Windows is in preview.
+## Download and install
 
-**Claude Code skill** (same engine, still named `video-studio`):
+[Download the latest release](https://github.com/zyziyun/reelfold/releases/latest). On Apple Silicon, choose the signed and notarized Mac DMG. The Windows x64 installer is an unsigned preview. You can also [build the Mac app from source](https://reelfold.com/docs/start/install-mac/).
+
+**Claude Code skill** · Install the same editing engine as `video-studio`.
 
 ```bash
 git clone https://github.com/zyziyun/reelfold ~/.claude/skills/video-studio
@@ -79,24 +63,22 @@ git clone https://github.com/zyziyun/reelfold ~/.claude/skills/video-studio
 cp ~/.claude/skills/video-studio/persona.example.yaml ~/.claude/skills/video-studio/persona.local.yaml
 ```
 
-AI runs on what you already have: your Claude Code or Codex login, another ACP coding agent, your own API key, or a
-local model.
+Editing and rendering run locally. Use Claude Code, Codex, another ACP agent, your own API key or a local model. Cloud AI providers receive the inputs needed for their tasks and may charge for usage.
 
-**Docs → [reelfold.com/docs](https://reelfold.com/docs/)**
-
-## Say it like this
+## Editing prompts to try
 
 | You want | Say something like |
 |---|---|
+| A photo at the playhead | “Show this photo on the right for three seconds.” Drag the photo onto the note. |
 | Several videos from one card | "Make about 12 videos from my DJI card, each with its own theme, for YouTube and Xiaohongshu" |
 | Keep editing a finished video | "Here is last week's video: tighten the opening, new cover, and make a vertical version for TikTok" |
 | A tight talking-head short | "Cut the pauses, filler words and repeats, speed it up 1.1×, add captions and a progress bar, export for TikTok and Shorts" |
 | A lecture as vertical clips | "Slice this 70-minute lecture into 3 vertical episodes, one idea each, zoom into the code, with covers and post copy" |
 | A podcast clip | "Find the best minute of this Zoom podcast, hide the guest's face and name label, vertical" |
 | A fast travel vlog | "Make a fast beat-cut vlog from these Disneyland photos and clips, with day stamps, places, sound effects, 9:16" |
-| One video, many platforms | "Export this for Xiaohongshu 3:4, TikTok and YouTube Shorts, each with its own safe zones and loudness" |
+| One video, many platforms | "Export this for YouTube Shorts, TikTok and Xiaohongshu 3:4, each with its own safe zones and loudness" |
 
-More: [example prompts](https://reelfold.com/docs/examples/).
+[More examples](https://reelfold.com/docs/examples/)
 
 ## Learn more
 
@@ -109,10 +91,9 @@ More: [example prompts](https://reelfold.com/docs/examples/).
 
 ## License
 
-Anyone can use the official app, engine and skill for free, including paid video production. You can reuse code and share forks for noncommercial purposes. Commercial software development and hosted editing services require written permission. Earlier MIT grants remain valid. [Reelfold Community License 1.0](LICENSE)
+Anyone can use the official app, engine and skill for free, including paid video production. You can reuse code and share forks for noncommercial purposes. Commercial software development and commercial hosted editing services require written permission. Earlier MIT grants remain valid. [Reelfold Community License 1.0](LICENSE)
 
-Fonts and models
-are downloaded at install time under their own licences (SIL OFL 1.1, Apache-2.0); the website and the docs ship
+Fonts and models are downloaded at install time under their own licences (SIL OFL 1.1, Apache-2.0); the website and the docs ship
 their own OFL web fonts. Built with
 [HyperFrames](https://hyperframes.heygen.com) for the HTML-to-video workflows.
 

@@ -1,13 +1,14 @@
 # Reelfold media kit
 
-Reelfold · 千剪 is a free, source-available creator workbench for macOS.
+Reelfold · 千剪 is a free video editor for Mac with a Windows preview.
 
 ## Short description
 
-Turn your footage or notes into a set of videos, with captions, covers and versions for each platform. Edit and render on your Mac with the AI you choose.
+Review a folder of clips, dictate edits at the frame you want to change and move on while each clip renders locally. Turn the takes you keep into videos with captions, covers and exports for 20 platforms.
 
 ## What it does
 
+- Review videos and HEIC photos together. Drag a photo onto a timed note, check suggested fixes for flicker or low rumble and save each edited clip separately.
 - Plan a themed set from a folder or SD card, then follow and retry individual versions.
 - Edit recordings, lessons, interviews, travel footage and finished videos in plain language.
 - Record with a teleprompter, camera, microphone and screen sharing.
@@ -31,7 +32,8 @@ Turn your footage or notes into a set of videos, with captions, covers and versi
 ## Links and assets
 
 - [Website](https://reelfold.com/)
-- [44-second demo](https://reelfold.com/demo/) · [Chinese demo](https://reelfold.com/zh/demo/)
+- [Footage review](https://reelfold.com/#tour) · [19.5-second MP4](https://reelfold.com/media/tour-review.mp4) · [Poster](https://reelfold.com/media/tour-review.jpg)
+- [30-second demo](https://reelfold.com/demo/) · [Chinese demo](https://reelfold.com/zh/demo/)
 - [Documentation](https://reelfold.com/docs/) · [中文文档](https://reelfold.com/docs/zh/)
 - [Download](https://github.com/zyziyun/reelfold/releases/latest)
 - [Source code](https://github.com/zyziyun/reelfold) · [Discussions](https://github.com/zyziyun/reelfold/discussions)
@@ -40,10 +42,11 @@ Turn your footage or notes into a set of videos, with captions, covers and versi
 - [English demo poster](https://reelfold.com/media/reelfold-demo-en.jpg) · [Chinese demo poster](https://reelfold.com/media/reelfold-demo-zh.jpg)
 - [English MP4](https://reelfold.com/media/reelfold-demo-en.mp4) · [Chinese MP4](https://reelfold.com/media/reelfold-demo-zh.mp4)
 
-The walkthrough uses a demo workspace. Its calendar shows preparation and scheduling, not a live account upload. It has music and on-screen titles, without narration. French and Spanish watch pages use the English film. The media manifest records each distributed file and its procedural, MIT-licensed music bed.
+The silent footage review shows the Mac app trimming a clip and adding a timed photo overlay. The separate 30-second demo shows parallel edits, mobile review and export formats with sample projects, simulated jobs and a mobile browser viewport. The French and Spanish pages use the English recording with localized captions. See the [media manifest](../apps/site/public/media/manifest.json) for file details.
 
 ## Useful starting points
 
+- [Review footage one clip at a time](https://reelfold.com/docs/app/review-footage/)
 - [Make several videos from a folder](https://reelfold.com/docs/guides/several-videos/)
 - [Record camera, microphone and screen](https://reelfold.com/docs/guides/recording/)
 - [Add or replace narration](https://reelfold.com/docs/guides/voiceover/)

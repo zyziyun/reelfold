@@ -1,17 +1,19 @@
 # Reelfold website (apps/site)
 
-Lives in `apps/site/` of the [Reelfold](https://github.com/zyziyun/reelfold) monorepo; the website itself retains MIT (see `LICENSE`). `npm install` works here or at the repo root (one npm workspace for all apps).
-
-Product site for Reelfold (千剪), the free batch video app for macOS. Design: direction F
-("Paper", editorial calm) from the 2026-10 redesign (`site-redesign/` in the design repo: README, IMPLEMENTATION.md,
-reference HTML and PNGs). Static Astro build served by a Cloudflare Worker on reelfold.com. By default no ad cookies or ad requests: fonts are self-hosted (SIL OFL, licences in `public/fonts/`). About 1 KB of inline JS
-(scrolled-nav hairline, fade-in on scroll, language switch keeps `#section`); everything works without it.
+The [Reelfold website](https://reelfold.com/) introduces the desktop editor in English, Simplified Chinese, French and Spanish.
+Astro builds the static pages. A Cloudflare Worker serves them together with the documentation.
+Fonts are self-hosted. Ad measurement is off by default. See [Mac landing page](#mac-landing-page) for consent and configuration.
+This workspace uses the [MIT license](LICENSE). The [desktop software](../../LICENSE) has separate terms.
 
 ## Pages (every page in 4 languages)
 
 | Page | en | 中文 | Français | Español |
 |---|---|---|---|---|
 | Home | `/` | `/zh/` | `/fr/` | `/es/` |
+| App demo | `/demo/` | `/zh/demo/` | `/fr/demo/` | `/es/demo/` |
+| Downloads | `/download/` | `/zh/download/` | `/fr/download/` | `/es/download/` |
+| Mac editor | `/mac-video-editor/` | `/zh/mac-video-editor/` | `/fr/mac-video-editor/` | `/es/mac-video-editor/` |
+| Changelog | `/changelog/` | `/zh/changelog/` | `/fr/changelog/` | `/es/changelog/` |
 | Use cases | `/podcast-clips/`, `/interview-clips/`, `/course-slicing/`, `/course-from-notes/`, `/travel-vlog/`, `/talking-head/`, `/studios/` | `/zh/…` | `/fr/…` | `/es/…` |
 | Platform specs | `/platforms/` (anchor per platform, e.g. `/platforms/#xiaohongshu`) | `/zh/platforms/` | … | … |
 | Comparisons | `/compare/opus-clip/`, `/compare/descript/`, `/compare/capcut/` | `/zh/compare/…` | … | … |
@@ -29,7 +31,7 @@ npm run build        # static site in dist/ (+ sitemap-index.xml)
 npm run check        # copy rules + site checks on dist/ (below)
 npm run preview      # serve dist/
 npm run screenshots  # node scripts/screenshot.mjs <baseUrl> [name-regex]: full-page PNGs into screenshots/
-npm run deploy       # manual build + wrangler deploy (normally CI does this on every push to main: docs/CI_CD.md)
+npm run deploy       # manual build + wrangler deploy (see ../../docs/CI_CD.md for production deployments)
 ```
 
 Generators (outputs are committed, so `npm run build` needs only Node):
@@ -48,13 +50,13 @@ Generators (outputs are committed, so `npm run build` needs only Node):
 src/config.ts               URL, GitHub / download URLs, docs paths, skill command, and `downloadReady` (below)
 src/i18n/{en,zh,fr,es}.ts   home + shared UI copy; zh/fr/es are typed against en (a missing key fails the build)
 src/i18n/index.ts           LANGS, HTML_LANG, HREFLANG (en, zh-Hans, fr, es), prefix(), pathFor()
-src/content/usecases.ts     the 5 use-case pages, written per language
+src/content/usecases.ts     the 7 use-case pages, written per language
 src/content/compare.ts      the 3 comparison pages: values, notes, sources, CHECKED date
 src/content/platforms.ts    /platforms/ copy; numbers come from src/data/platforms.json
-src/data/batch.ts           the real batch on the home page (72-min lecture, 24 clips, timecodes, QC result)
+src/data/batch.ts           lecture examples, timecodes and quality checks by locale
 src/layouts/Base.astro      <html lang>, head (Seo), fonts preload, nav, footer, the inline script
 src/components/             Seo, SiteNav, SiteFooter, Ctas, Print, Img (AVIF+WebP <picture>), Faq, Crumbs, Related,
-                            Icon, Logo, home/* (Hero, PromoVideo, Steps, Makes, Audiences, Batch, Platforms, ThreeUp,
+                            Icon, Logo, home/* (Hero, Tour, Gallery, Proof, Steps, Makes, Audiences, Batch, Platforms, ThreeUp,
                             NextTeaser, OpenSource, FinalCta), Privacy, Terms
 src/views/                  page templates (HomePage, UseCasePage, ComparePage, PlatformsPage, LegalPage)
 src/pages/                  thin route files: / , /[slug]/, /compare/[tool]/, /platforms/, … and the same under zh/ fr/ es/
@@ -66,11 +68,12 @@ scripts/                    check-copy, check-site, subset-zh-font.py, og, expor
 docs/SEO_SUBMIT.md          Google Search Console, Bing Webmaster, 百度站长 steps
 ```
 
-## Promo film and screenshot slots
+## Recordings and screenshots
 
-- **Promo film**: put the film at `public/media/reelfold-promo.mp4` (H.264, 16:9) and a poster frame at
-  `public/media/reelfold-promo.jpg`, then rebuild. `src/components/home/PromoVideo.astro` shows it under the hero on
-  every language; with no mp4 there, nothing renders. To swap the film, replace the file (same name) and rebuild.
+- **Home tour** at `/#tour` starts with footage review, followed by parallel projects, phone review and export formats.
+  Keep `src/lib/tour.ts` chapter times and labels aligned with the `tour-*` video and poster pairs in `public/media/`.
+- **30-second demo** at `/demo/` uses `reelfold-demo-{en,zh}.mp4`, matching posters and four WebVTT tracks.
+  Update `src/lib/promo.ts`, the media manifest and the video sitemap together when changing a film.
 - **App screenshots** (`src/assets/app/*-{en,zh}.webp`, `src/lib/images.ts`): 2880×1800 (1440×900 at 2x), light
   theme, from a desk build of `main` on an isolated temp profile (own userData / VSTUDIO_HOME / cache), with real engine
   runs and Claude Code as the AI. Footage is CC0 / public domain only (see "Image credits"); never a creator's own
@@ -95,16 +98,14 @@ required, it is listed here as a courtesy:
 
 Course episodes are rendered by the engine from lesson notes written for the demo (diagrams + offline Kokoro voice).
 
-## The "coming soon" switch
+## Downloads and deployments
 
-`SITE.downloadReady` in `src/config.ts`, decided at build time by `src/lib/releaseStatus.ts`: `true` when
-`https://github.com/zyziyun/reelfold/releases/latest` is a published release with a `.dmg` (GitHub API; drafts never
-count). While `false`, every CTA on every page and language is **Star on GitHub** + **Build from source**, the fine
-print says the macOS app is coming soon, the header button is "Star", and the JSON-LD has no `downloadUrl`; once `true`
-everything switches to **Download for macOS**. The deploy workflow (`.github/workflows/deploy-web.yml`) deploys only on
-`release: published`, so publishing a desk release turns the buttons on within minutes. `SITE_DOWNLOAD_READY=1` / `0`
-forces it; `DOWNLOAD_READY_FALLBACK` in `config.ts` is used only when the API cannot be reached. The build logs
-`[site] downloadReady=… (reason)`.
+At build time, `src/lib/releaseStatus.ts` checks [the latest GitHub release](https://github.com/zyziyun/reelfold/releases/latest)
+for a Mac DMG and an optional Windows x64 preview installer. Mac buttons lead to GitHub Releases.
+For local previews, `SITE_DOWNLOAD_READY=1` or `0` overrides Mac availability.
+
+Pull requests and pushes to main run build checks. The [web workflow](../../.github/workflows/deploy-web.yml)
+deploys production from main on a published app release or a manual dispatch from main.
 
 ## SEO
 
@@ -124,10 +125,8 @@ forces it; `DOWNLOAD_READY_FALLBACK` in `config.ts` is used only when the API ca
 ## Copy rules
 
 Enforced by `npm run check:copy` on the built HTML: no em-dashes; no hype words (最, 第一, 100%, 首个, 唯一, 顶级, 极致,
-颠覆, 爆款, 保证; best, ultimate, guaranteed, 10x, seamless …). Honest claims only: the numbers are one real batch
-(72-minute lecture → 24 clips × 4 formats = 96 files, $0.73 AI cost, 21/24 passed the automatic checks); the
-comparison tables say "Not verified" where a primary source did not confirm a fact, and show the date they were checked.
-People in the images come only from CC0 footage (see "Image credits").
+颠覆, 爆款, 保证; best, ultimate, guaranteed, 10x, seamless …). Keep each batch example tied to its source, locale and measured results.
+Check comparison facts against dated primary sources. See the image credits above for the sample footage.
 
 ## Lighthouse (local builds)
 
@@ -140,12 +139,9 @@ desktop 99–100 → 100 everywhere; Accessibility, Best Practices and SEO 100 b
 
 ## Before publishing
 
-1. `SITE.contactEmail` (legal pages) is a placeholder.
-2. Legal review of `/privacy` and `/terms`, then remove the draft banners and `noindex`.
-3. First macOS release: publish it on GitHub; the site redeploys and `downloadReady` turns on by itself.
-4. Enable GitHub Discussions (linked from the source section and footer).
-5. Re-check `src/content/compare.ts` before changing `CHECKED`; prices and features of other tools change.
-6. Submit the site to search engines: `docs/SEO_SUBMIT.md`.
+Verify download links, tour playback, language switching and the [site and docs build](../../docs/CI_CD.md).
+Check the sources in `src/content/compare.ts` before updating comparison dates.
+See [Search engine setup](docs/SEO_SUBMIT.md) for indexing steps.
 
 ## Mac landing page
 
