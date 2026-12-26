@@ -21,3 +21,7 @@ Une photo traitée séparément dure trois secondes par défaut. Modifiez la dur
 L’**analyse automatique** peut signaler un grondement ou un scintillement. Cliquez sur une suggestion et utilisez les flèches pour examiner les images voisines. Ajoutez la retouche, ajustez-la ou ignorez-la. Seules les retouches retenues sont appliquées.
 
 Cliquez sur **Traiter et continuer**. Laissez Reelfold ouvert pendant que vous passez au plan suivant. Comparez les résultats aux originaux, faites une autre passe si besoin et enregistrez chaque plan dans un fichier distinct. **Écarter** conserve l’original sur le disque. L’archivage copie tous les originaux, y compris les plans écartés, dans `Originals.zip` et les versions retenues dans `Selected`.
+
+## Revenir au brouillon
+
+Si vos fichiers sont déjà joints au brouillon de l’accueil, cliquez sur **Dérusher les fichiers** pour envoyer uniquement les vidéos et les photos au dérushage. Une fois le lot terminé, choisissez **Créer avec ce lot**. Les versions retenues remplacent les originaux dans le brouillon. Les plans écartés disparaissent du brouillon, mais vos consignes et les autres pièces jointes restent en place. Précisez l’ordre des plans avant de lancer le montage. Rien ne s’assemble automatiquement.

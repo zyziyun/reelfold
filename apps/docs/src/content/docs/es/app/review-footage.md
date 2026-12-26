@@ -21,3 +21,7 @@ Cada foto que conviertas en un vídeo independiente dura tres segundos por defec
 **Auto check** puede detectar ruidos graves o parpadeos. Pulsa una sugerencia para ir a ese punto y usa las flechas para ver los fotogramas cercanos. Puedes añadirla a la lista, modificarla o descartarla. Solo se aplican los cambios aceptados.
 
 Pulsa **Process & continue** y deja Reelfold abierto mientras revisas la siguiente toma. Compara los resultados con los originales, haz otra ronda si hace falta y guarda los vídeos por separado. **Exclude clip** conserva el original en el disco. Al archivar, se copian todos los originales, incluso los descartados, en `Originals.zip` y las versiones elegidas en `Selected`.
+
+## Volver al borrador
+
+Si ya tienes archivos adjuntos en **Home**, pulsa **Review attached media** para revisar solo los vídeos y las fotos. Al terminar el lote, elige **Use in a new video**. Las versiones seleccionadas sustituyen a los originales en el borrador. Las tomas descartadas salen del borrador y se conservan las instrucciones y los demás adjuntos. Indica en qué orden quieres montar el vlog. Las tomas siguen separadas hasta que envíes una nueva solicitud.

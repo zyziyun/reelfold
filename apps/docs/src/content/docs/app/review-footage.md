@@ -21,3 +21,7 @@ A photo used as its own clip starts at three seconds. Adjust the length, replay 
 **Auto check** can flag problems such as low rumble and flicker. Click a suggestion to pause there and use the arrow keys to inspect nearby frames. Add it to the edits, adjust it or dismiss it. Unaccepted suggestions stay out of the render.
 
 Select **Process & continue** to work on the next clip. Leave Reelfold open. Compare each result with the original, start another pass if needed, then save the selected versions as separate files. **Exclude clip** leaves the source file on disk. Archiving copies the originals, including excluded clips, to `Originals.zip` and places your chosen versions in `Selected`.
+
+## Continue in a new draft
+
+Already attached your files on Home? Choose **Review attached media** to send just the videos and photos to review. After the batch finishes, click **Use in a new video**. The versions you chose replace the originals in the draft. Excluded clips drop out. Your prompt and other attachments stay in place. You can now describe how to put the vlog together. Nothing starts or merges until you submit a new request.
