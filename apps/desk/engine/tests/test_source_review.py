@@ -166,6 +166,24 @@ class ReviewTests(unittest.TestCase):
         n["choice"] = "both"
         self.assertEqual(source_edits.prepare([n], source), [hint["edit"]])
 
+    def test_local_style_checks_use_only_one_quiet_pair_and_respect_opt_out(self):
+        from desk_engine import source_screen
+        samples = [(i+.5, i) for i in range(5)]
+        stats = ([100]*75, [100]*75, [1]*75, 15, 5)
+        stats[2][4] = 15
+        stats[2][19] = 10
+        with patch.object(source_screen, "_model", return_value="local"), patch.object(
+                source_screen, "_classify", return_value="center") as ask:
+            at, _, edit = source_screen._local_accent(samples, "local", lambda: False, stats)
+            self.assertEqual((at, edit["motion"]), (3, "push"))
+            self.assertEqual([call.args[0] for call in ask.call_args_list], [2, 3])
+            ask.reset_mock()
+            self.assertIsNone(source_screen._local_accent(samples, "other", lambda: False, stats))
+            self.assertIsNone(source_screen._local_accent(samples, "local", lambda: True, stats))
+            ask.assert_not_called()
+            ask.side_effect = ["se", "pattern"]
+            self.assertIsNone(source_screen._local_accent(samples, "local", lambda: False, stats))
+
     def test_composite_requests_do_not_turn_into_cuts_speed_or_zoom(self):
         source = source_edits.inspect(self.path)
         with patch("vstudio.llm.complete") as llm:
