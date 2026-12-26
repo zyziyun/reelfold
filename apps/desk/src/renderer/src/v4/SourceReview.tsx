@@ -36,6 +36,8 @@ import type {
   SourceNote,
   EditOp,
 } from '../../../shared/sourceReview';
+import { providerName } from '../../../shared/aiRoutes';
+import { useAi } from '../lib/ai';
 import { IS_LITE } from '../../../shared/edition';
 import { useCreateEnabled } from '../create/flag';
 import { VoiceNote } from '../create/learning/VoiceNote';
@@ -81,6 +83,7 @@ export function SourceReview() {
   const [capture, setCapture] = useState(false);
   const [error, setError] = useState('');
   const [hideClips, setHideClips] = useState(localStorage.getItem('sr-hide-clips') === 'yes');
+  const { routes } = useAi();
   const [auto, setAuto] = useState(localStorage.getItem('sr-screen') !== 'off');
   const [saved, setSaved] = useState('');
   const [resume, setResume] = useState(localStorage.getItem('sr-resume') !== 'off');
@@ -255,7 +258,11 @@ export function SourceReview() {
             }}
           />
           {t('sr.screen')}
+          {routes?.routes.vision === 'edit' && ' · ' + t('aiacc.stage.followEdit')}
         </label>
+        <button className="link" data-testid="sr-ai-settings" disabled={locked} onClick={() => (location.hash = '#/settings/ai')}>
+          {t('aiacc.stage.link')}
+        </button>
         {batch && (
           <>
             <select
@@ -1536,13 +1543,15 @@ function ReviewDesk({
                   ? t('sr.scanFailed')
                   : !scan.vision
                     ? t('sr.basic')
-                    : t('sr.jumpHint')}
+                    : [providerName(scan.provider), t('sr.jumpHint')].filter(Boolean).join(' · ')}
             </small>
-            {scan?.state === 'failed' && (
+            {scan && scan.state !== 'checking' && (
               <button
                 className="btn sm"
                 disabled={locked}
-                onClick={() => void act({ action: 'screen', enabled: true, retry: true })}
+                onClick={() => {
+                  if (!hints.length || window.confirm(t('sr.rescan'))) void act({ action: 'screen', enabled: true, retry: true });
+                }}
               >
                 {t('sr.tryScan')}
               </button>

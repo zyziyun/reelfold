@@ -197,3 +197,18 @@
 .ph-pair-text { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .ph-pair-title { font-family: var(--font-display); font-size: var(--fs-24); margin: 0; }
 .ph-pair-text p { margin: 0; }
+
+/* The stage controls share a primary / backup grid, even with long provider names. */
+.s2-group:has(.ai-stage) { container-type: inline-size; }
+.ai-stage { flex-wrap: wrap; row-gap: 8px; padding-block: 12px; }
+.ai-stage .s2-rtext { min-width: 156px; overflow-wrap: anywhere; }
+.ai-pickers, .ai-key { display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr); align-items: center; width: min(100%, 384px); }
+.ai-key { margin: 10px 20px 8px auto; text-align: center; }
+.ai-key span:last-child { grid-column: 3; }
+.ai-pickers .s2-select { width: 100%; min-width: 0; text-overflow: ellipsis; font-size: var(--fs-14); }
+.ai-pickers .btn { justify-self: center; }
+@container (max-width: 606px) {
+  .ai-pickers { width: 100%; }
+  .ai-key { width: calc(100% - 40px); }
+}
+.ai-inline-model { align-self: flex-start; font: inherit; font-size: var(--fs-14); color: var(--accent-ink); background: transparent; padding: 2px 0; border: 0; max-width: 100%; text-overflow: ellipsis; cursor: pointer; }

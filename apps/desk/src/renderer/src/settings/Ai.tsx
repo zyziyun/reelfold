@@ -8,7 +8,8 @@ import type { ModelProblem } from '../../../shared/aiModels';
 import { LiteAiNote } from '../components/Lite';
 import { CAPS } from '../../../shared/edition';
 import type { AiTestMsg, SecretsStatusMsg } from '../../../shared/deskApi';
-import { AI_TASK_IDS } from '../../../shared/aiRoutes';
+import { AiStages } from './AiStages';
+import { AI_TASK_IDS, changePrimary, sameChoice } from '../../../shared/aiRoutes';
 import { fmtAgo, getLang, has, t, tk } from '../i18n';
 import { catalogOf, loadModels, pickModel, refreshStatus, rowOf, saveRoutes, setProviderModel, setRegion, switchProvider, useAi } from '../lib/ai';
 import { modelItems } from '../v4/AiChip';
@@ -105,7 +106,11 @@ export function AiSection({ sub }: SettingsCtx) {
     }
     if (cli && p === 'codex') items.push({ label: `${t('s2.ai.otherWays')}: ${t('aiacc.variant.device')}`, run: () => setLogin({ provider: cp, action: 'login', variant: 'device' }) });
     if (r?.state !== 'not-installed') items.push({ label: t('s2.ai.test'), run: () => void runTest(p), testId: `test-${p}` });
-    if (def !== p && r?.ready) items.push({ label: t('s2.ai.useForAll'), run: () => void switchProvider('default', p) });
+    if (routes && (def !== p || Object.keys(routes.routes.tasks).length) && r?.ready) items.push({ label: t('s2.ai.useForAll'), run: () => {
+      const next = changePrimary(routes.routes.default, p);
+      const chain = [next.provider, ...next.fallback].map(providerName).join(' → ');
+      if (window.confirm(t('aiacc.stage.replace', { chain }))) void saveRoutes({ ...routes.routes, default: next, tasks: {} }).catch(e => ui.toast(clean(e), {error:true}));
+    } });
     if (r?.install) items.push({ label: t('s2.ai.install'), run: () => void window.desk.openExternal(r.install!.url) });
     if (cli && r?.can_logout && (r.state === 'logged-in' || r.state === 'expired'))
       items.push({ label: '', sep: true, run: () => undefined }, { label: t('s2.ai.signOut'), run: () => window.confirm(t('aiacc.logoutConfirm', { name: providerName(p) })) && setLogin({ provider: cp, action: 'logout' }), testId: `logout-${p}` });
@@ -193,8 +198,8 @@ export function AiSection({ sub }: SettingsCtx) {
     );
 
   const fb = routes?.routes.default.fallback ?? [];
-  const chain = [...fb.map((p) => providerName(p)), t('s2.ai.rules')];
-  const overridden = routes ? AI_TASK_IDS.filter((k) => routes.routes.tasks[k] && effective(routes.routes, k).provider !== routes.routes.default.provider).length : 0;
+  const chain = fb.map(providerName);
+  const overridden = routes ? AI_TASK_IDS.filter((k) => routes.routes.tasks[k] && !sameChoice(effective(routes.routes, k), routes.routes.default)).length : 0;
   const nKeys = keys ? Object.values(keys.keys).filter(Boolean).length : 0;
   const localUp = LOCAL.map((p) => rowOf(status, p)).find((r) => r?.ready);
   const curRow = cur ? row(cur) : undefined;
@@ -276,6 +281,7 @@ export function AiSection({ sub }: SettingsCtx) {
           </button>
         </div>
       </div>
+      {routes && <AiStages routes={routes.routes} />}
       <a className="s2-card s2-linkrow" href="#/settings/ai/jobs" data-testid="ai-perjob">
         <span className="s2-rtext">
           <span className="s2-rlabel">{t('s2.ai.perJob')}</span>

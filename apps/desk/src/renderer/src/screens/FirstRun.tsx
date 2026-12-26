@@ -16,6 +16,8 @@ import { defaultPlatformsFor } from '../lib/firstRun';
 import { PlatformToggles } from '../settings/platformChoices';
 import { IS_LITE } from '../../../shared/edition';
 import { applyTheme, type AccentName, type ThemePref } from '../theme/tokens';
+import { useAi } from '../lib/ai';
+import { providerName } from '../../../shared/aiRoutes';
 import { useArt } from '../lib/art';
 import './tour/tour.css';
 
@@ -56,6 +58,8 @@ export function FirstRun({ settings, onDone, replay = false }: { settings: Setti
   const [err, setErr] = useState<string | null>(null);
   const total = MARKS.length;
   const art = useArt();
+  const { routes } = useAi();
+  const primary = routes?.routes.default;
 
   // the tour points at Home and its sidebar
   useEffect(() => {
@@ -197,6 +201,7 @@ export function FirstRun({ settings, onDone, replay = false }: { settings: Setti
               </div>
               <p className="muted small tour-ai" data-testid="fr-ai-later">
                 {t('tour.setup.ai')}{' '}
+                {primary && <strong data-testid="fr-ai-default">{t('aiacc.default')} · {primary.provider === 'none' ? t('aiacc.none') : [primary.provider, ...primary.fallback].map(providerName).join(' → ')} </strong>}
                 <button className="link" onClick={() => void finish(false, '#/settings/ai')} data-testid="fr-ai-link">
                   {t('tour.setup.aiLink')}
                 </button>

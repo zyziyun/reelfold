@@ -39,6 +39,7 @@ test.beforeAll(async () => {
       DESK_ENGINE_MOCK: '1',
       DESK_MOCK_STEP: '0.02',
       DESK_AI_MOCK: mock,
+      VSTUDIO_DEFAULT_PERSONA: '1',
       DESK_USER_DATA: path.join(tmp, 'profile'),
       VSTUDIO_HOME: path.join(tmp, 'vhome'),
       DESK_HISTORY_WATCH: '',
@@ -64,6 +65,7 @@ test('fresh profile: setup (AI optional, said out loud) -> four tour steps -> Ho
   await expect(page.getByTestId('first-run')).toHaveAttribute('data-step', 'setup');
   // no AI: the setup card says it is optional and where to connect it later; one primary button
   await expect(page.getByTestId('fr-ai-later')).toContainText(/optional/i);
+  await expect(page.getByTestId('fr-ai-default')).toContainText('Codex → Claude Code');
   await expect(page.getByTestId('fr-ai-later')).toContainText(/Settings/);
   await expect(page.locator('[data-testid="first-run"] .btn.primary')).toHaveCount(1);
   // English UI: TikTok + YouTube Shorts by default (not Xiaohongshu)
