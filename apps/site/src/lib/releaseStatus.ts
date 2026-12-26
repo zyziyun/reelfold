@@ -19,8 +19,7 @@ export type ReleaseStatus = {
   windowsUrl: string | null;
   /** that release's version ("0.2.7" from tag v0.2.7), or null when unknown (JSON-LD softwareVersion) */
   version: string | null;
-  /** direct download URL and size in bytes of the macOS DMG, or null (the /download/ page states the size) */
-  dmgUrl?: string | null;
+  /** Size of the Mac installer displayed on /download/. */
   dmgBytes?: number | null;
   /** size in bytes of the Windows installer, or null */
   windowsBytes?: number | null;
@@ -61,7 +60,6 @@ async function check(repo: string, fallback: boolean): Promise<ReleaseStatus> {
     const st = log(dmg, win, dmg ? `release ${rel.tag_name} has a DMG` : `release ${rel.tag_name} has no DMG yet`, version);
     return {
       ...st,
-      dmgUrl: dmgAsset?.browser_download_url ?? null,
       dmgBytes: dmgAsset?.size ?? null,
       windowsBytes: winAsset?.size ?? null,
       published: rel.published_at?.slice(0, 10) ?? null,
