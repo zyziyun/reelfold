@@ -14,7 +14,8 @@ def correction(gray):
     if lines is None:
         return None
     votes = []
-    for x, y, x1, y1 in lines[:, 0]:
+    # OpenCV returns segments as either (N, 1, 4) or (N, 4), depending on the binding.
+    for x, y, x1, y1 in lines.reshape(-1, 4):
         dx, dy = x1-x, y1-y
         angle = math.degrees(math.atan2(dy, dx))
         horizontal = abs(dx) > abs(dy)

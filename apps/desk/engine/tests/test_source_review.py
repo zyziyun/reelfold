@@ -239,6 +239,19 @@ class ReviewTests(unittest.TestCase):
             finally:
                 cap.release()
 
+    def test_horizon_accepts_both_opencv_segment_layouts(self):
+        import numpy as np
+        from desk_engine.source_quality import correction
+
+        frame = np.zeros((180, 320), np.uint8)
+        lines = np.array([[14, 40, 306, 55], [14, 120, 306, 135]], dtype=np.int32)
+        for shape in [(2, 4), (2, 1, 4)]:
+            with self.subTest(shape=shape), patch("cv2.HoughLinesP", return_value=lines.reshape(shape)):
+                self.assertAlmostEqual(correction(frame), -3, delta=.5)
+        for result in [None, lines[:0], lines[:1]]:
+            with patch("cv2.HoughLinesP", return_value=result):
+                self.assertIsNone(correction(frame))
+
     def test_quality_signals_require_agreement_and_texture(self):
         import numpy as np
         import cv2
