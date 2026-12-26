@@ -268,10 +268,6 @@ export function SourceReview() {
   async function add(fresh: boolean, paths?: string[]) {
     try {
       const files = paths ?? (await window.desk.openFiles('review'));
-      if (files.length > 200) {
-        setError(t('sr.limit'));
-        return;
-      }
       if (paths && IS_LITE) await window.desk.grantAccess?.(files);
       if (files.length) {
         setImporting(true);
@@ -845,10 +841,6 @@ function ReviewDesk({
     pause();
     const paths = await window.desk.openFiles('any');
     if (!paths.length) return;
-    if (paths.length > 6) {
-      setError(t('sr.photoLimit'));
-      return;
-    }
     const defaults = photoOptions(base.text ?? '');
     setDraft({
       ...base,
@@ -923,10 +915,6 @@ function ReviewDesk({
     const start = base.op === target ? (base.start ?? at) : at;
     const options = photoOptions(base.text ?? '');
     const paths = [...new Set([...(base.photos ?? []).map((p) => p.path), item.path])];
-    if (photo && paths.length > 6) {
-      setError(t('sr.photoLimit'));
-      return;
-    }
     const edit: Partial<SourceNote> = {
       id: base.id,
       text: base.text,

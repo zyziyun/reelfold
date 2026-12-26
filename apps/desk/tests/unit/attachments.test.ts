@@ -6,6 +6,11 @@ import { CHIP_LIMIT, groupAttachments, kindOf, removeItem, summarize } from '../
 const dji = (n: number, ext: string, dir = '/Volumes/DJI/DCIM/100MEDIA') => `${dir}/DJI_${String(n).padStart(4, '0')}_D.${ext}`;
 
 describe('attachments', () => {
+  it('counts every supported review photo in a large selection', () => {
+    const files = Array.from({ length: 501 }, (_, i) => dji(i, i % 2 ? 'HEIF' : 'HEIC'));
+    expect(summarize(files)).toMatchObject({ files: 501, photos: 501 });
+  });
+
   it('pairs a video with its same-named .srt (any case), keeps her order', () => {
     const files = [dji(1, 'MP4'), dji(1, 'SRT'), dji(2, 'mp4'), dji(3, 'MP4'), dji(3, 'srt'), '/x/cover.JPG'];
     const items = groupAttachments(files);

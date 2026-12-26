@@ -298,8 +298,8 @@ class Reviews:
             return self.archive(b)
         if action in ("new", "add"):
             paths = b.get("paths")
-            need(isinstance(paths, list) and 0 < len(paths) <= 200
-                 and all(isinstance(p, str) for p in paths), "Select up to 200 videos and photos")
+            need(isinstance(paths, list) and paths
+                 and all(isinstance(p, str) for p in paths), "Select videos or photos")
             clips, skipped = [], []
             from vstudio.media import FFmpegError
             from concurrent.futures import ThreadPoolExecutor
@@ -314,15 +314,18 @@ class Reviews:
 
             unique = list(dict.fromkeys(paths))
             with ThreadPoolExecutor(max_workers=3) as pool:
-                for path, clip in zip(unique, pool.map(inspect_one, unique)):
-                    if clip:
-                        clips.append(clip)
-                    else:
-                        skipped.append(os.path.basename(path))
+                # Executor.map eagerly submits its iterable. Keep pending probes bounded, in picker order.
+                for start in range(0, len(unique), 48):
+                    group = unique[start:start + 48]
+                    for path, clip in zip(group, pool.map(inspect_one, group)):
+                        if clip:
+                            clips.append(clip)
+                        else:
+                            skipped.append(os.path.basename(path))
             need(clips, "No playable videos or photos found")
         if action == "note" and b.get("op") == "photo":
             paths = b.get("paths")
-            need(isinstance(paths, list) and 1 <= len(paths) <= 6, "Choose one to six photos")
+            need(isinstance(paths, list) and paths, "Choose photos")
             photos = [image(path) for path in paths]
         if action == "note" and b.get("op") == "insert":
             clip = edits.inspect(b.get("path"))

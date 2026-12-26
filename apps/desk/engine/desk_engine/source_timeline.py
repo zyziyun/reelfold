@@ -50,7 +50,7 @@ def decision(n, duration):
             need(item["motion"] in MOTIONS[op], "Choose a hold motion")
         else:
             photos = n.get("photos")
-            need(isinstance(photos, list) and 1 <= len(photos) <= 6, "Choose one to six photos")
+            need(isinstance(photos, list) and photos, "Choose photos")
             item.update(photos=photos, side=n.get("side", "center"), animate=n.get("animate", True))
             need(item["side"] in ("left", "center", "right") and type(item["animate"]) is bool, "Check placement")
         return item

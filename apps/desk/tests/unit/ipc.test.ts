@@ -34,6 +34,13 @@ describe('IPC validation', () => {
     expect(validateIpc('publish:markPosted', { ...fill, url: 'https://www.tiktok.com/@me/video/1' }).url).toContain('https://');
   });
 
+  it('validates every dropped path even in a large selection', () => {
+    const paths = Array.from({ length: 501 }, (_, i) => '/media/' + i + '.mp4');
+    expect(validateIpc('access:grant', { paths })).toEqual({ paths });
+    expect(() => validateIpc('access:grant', { paths: [...paths, 'relative.jpg'] })).toThrow();
+    expect(() => validateIpc('access:grant', { paths: [] })).toThrow();
+  });
+
   it('requires absolute paths', () => {
     expect(() => validateIpc('shell:showItem', { path: 'relative/file.mp4' })).toThrow();
     expect(() => validateIpc('settings:set', { python: 'python3' })).toThrow();

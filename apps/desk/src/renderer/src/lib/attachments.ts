@@ -35,7 +35,7 @@ export interface AttachSummary {
 }
 
 const VIDEO = ['mp4', 'mov', 'm4v', 'mkv', 'webm', 'avi', 'mts'];
-const PHOTO = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'dng'];
+const PHOTO = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'dng'];
 const AUDIO = ['wav', 'mp3', 'm4a', 'aac', 'flac'];
 const DOC = ['pdf', 'docx', 'pptx', 'md', 'txt'];
 const SUBS = ['srt', 'vtt'];

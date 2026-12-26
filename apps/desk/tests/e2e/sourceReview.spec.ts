@@ -453,6 +453,7 @@ test('Home sends only footage for review and receives the selected versions with
       localStorage.setItem('sr-screen', 'off');
     });
     await page.reload();
+    expect(await page.evaluate(async () => (await window.desk.engineInfo()).mode)).toBe('real');
     await expect(get('source-review')).toBeInViewport();
     await expect(get('home-import')).toBeInViewport();
     // Exercise the real composer. Writing sessionStorage while Home mounts can race its initial draft save.
@@ -707,6 +708,52 @@ test('review an edited cut at the playhead, resume notes and open an independent
     await expect(button).toBeEnabled({ timeout: 30000 });
     expect(page.url()).not.toBe(first);
     await expect.poll(() => player.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(2, 1);
+  } finally {
+    await closeApp(app);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('Home and review keep a large mixed selection through editing the last clip', async () => {
+  test.setTimeout(120000);
+  const { root, files, app } = await reviewApp(2);
+  try {
+    const photos = Array.from({ length: 201 }, (_, i) => path.join(root, 'Frame-' + i + '.png'));
+    execFileSync('ffmpeg', ['-v', 'error', '-i', files[0], '-frames:v', '1', '-vf', 'scale=64:36', photos[0]]);
+    for (const file of photos.slice(1)) fs.copyFileSync(photos[0], file);
+    const page = await app.firstWindow();
+    await page.waitForURL(/^app:\/\/desk\//);
+    await page.evaluate(() => localStorage.setItem('sr-screen', 'off'));
+    await page.reload();
+    const get = (id: string) => page.getByTestId(id);
+    const pick = (paths: string[]) => app.evaluate(({ dialog }, paths) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: paths })) as typeof dialog.showOpenDialog;
+    }, paths);
+    expect(await page.evaluate(async () => (await window.desk.engineInfo()).mode)).toBe('real');
+    await pick([...photos, files[0]]);
+    await get('composer-attach').click();
+    await get('add-files').click();
+    await expect(get('composer-files-summary')).toContainText('202');
+    await expect(get('composer-file')).toHaveCount(0);
+    await expect(get('review-attached')).toContainText('202');
+    await get('review-attached').click();
+    await expect(get('sr-asset')).toHaveCount(202, { timeout: 30000 });
+    await expect(get('sr-row-201')).toContainText('Vlog-1.mp4');
+    // Re-select the photos with another video. Only the new file should be appended.
+    await pick([...photos, files[1]]);
+    await get('sr-add').click();
+    await expect(get('sr-asset')).toHaveCount(203, { timeout: 30000 });
+    await get('sr-row-202').click();
+    await expect(get('sr-row-202')).toContainText('Vlog-2.mp4');
+    await expect.poll(() => get('sr-video').evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(0);
+    await get('sr-op-freeze').click();
+    await get('sr-save').click();
+    await get('sr-submit').click();
+    await expect(get('sr-row-202')).toHaveClass(/done/, { timeout: 30000 });
+    await page.reload();
+    await expect(get('sr-asset')).toHaveCount(203, { timeout: 15000 });
+    await expect(get('sr-row-202')).toHaveClass(/done/);
+    await expect(get('sr-row-201')).toHaveClass(/open/);
   } finally {
     await closeApp(app);
     fs.rmSync(root, { recursive: true, force: true });

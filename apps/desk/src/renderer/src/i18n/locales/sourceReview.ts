@@ -103,7 +103,7 @@ export const reviewEn = {
   'sr.adjust': "Adjust suggestion",
   'sr.selected': "In use",
   'sr.animate': "Animate in",
-  'sr.pickPhotos': "Choose 1–6 photos",
+  'sr.pickPhotos': "Choose photos",
   'sr.left': "Left",
   'sr.right': "Right",
   'sr.center': "Center",
@@ -162,7 +162,6 @@ export const reviewEn = {
   'sr.prevFrame': "Previous frame",
   'sr.placement': "Placement",
   'sr.motion': "Motion",
-  'sr.photoLimit': "Choose up to six photos",
   'sr.sourceText': "Original words",
   'sr.mic': "Dictate",
   'sr.silence': "No speech detected. Record again or type your edit.",
@@ -235,7 +234,6 @@ export const reviewEn = {
   'sr.pin': "Set to playhead",
   'sr.batch': "Select batch",
   'sr.one': "Select just one clip to insert.",
-  'sr.limit': "Choose up to 200 videos and photos at a time.",
   'sr.history': "Applied edits",
 };
 
@@ -344,7 +342,7 @@ export const reviewZh = {
   'sr.adjust': "调整建议",
   'sr.selected': "采用中",
   'sr.animate': "动画入场",
-  'sr.pickPhotos': "选择 1–6 张照片",
+  'sr.pickPhotos': "选择照片",
   'sr.left': "左侧",
   'sr.right': "右侧",
   'sr.center': "中间",
@@ -403,7 +401,6 @@ export const reviewZh = {
   'sr.prevFrame': "上一帧",
   'sr.placement': "位置",
   'sr.motion': "运镜",
-  'sr.photoLimit': "单次最多选择 6 张照片",
   'sr.sourceText': "原话",
   'sr.mic': "口述剪辑",
   'sr.silence': "没有听清，请重新口述或打字。",
@@ -476,7 +473,6 @@ export const reviewZh = {
   'sr.pin': "改为当前播放时间",
   'sr.batch': "选择批次",
   'sr.one': "请只选择一条要插入的视频。",
-  'sr.limit': "每次最多选择 200 个视频和照片。",
   'sr.history': "已执行的剪辑",
 };
 
@@ -585,7 +581,7 @@ export const reviewFr = {
   'sr.adjust': "Ajuster",
   'sr.selected': "Sélection",
   'sr.animate': "Animer",
-  'sr.pickPhotos': "Choisir 1 à 6 photos",
+  'sr.pickPhotos': "Choisir des photos",
   'sr.left': "Gauche",
   'sr.right': "Droite",
   'sr.center': "Centre",
@@ -644,7 +640,6 @@ export const reviewFr = {
   'sr.prevFrame': "Image précédente",
   'sr.placement': "Position",
   'sr.motion': "Mouvement",
-  'sr.photoLimit': "Six photos maximum",
   'sr.sourceText': "Texte initial",
   'sr.mic': "Dicter",
   'sr.silence': "Aucune voix détectée. Dictez à nouveau ou écrivez votre demande.",
@@ -717,6 +712,5 @@ export const reviewFr = {
   'sr.pin': "Utiliser la position actuelle",
   'sr.batch': "Choisir un lot",
   'sr.one': "Choisissez un seul plan à insérer.",
-  'sr.limit': "Choisissez jusqu’à 200 vidéos et photos à la fois.",
   'sr.history': "Modifications appliquées",
 };
