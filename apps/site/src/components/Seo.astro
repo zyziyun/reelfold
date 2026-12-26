@@ -18,7 +18,7 @@ const siteName = lang === 'zh' ? `${SITE.nameZh} ${SITE.name}` : SITE.name;
 <link rel="canonical" href={url(lang)} />
 {!noindex && LANGS.map((l) => <link rel="alternate" hreflang={HREFLANG[l]} href={url(l)} />)}
 {!noindex && <link rel="alternate" hreflang="x-default" href={url('en')} />}
-{noindex && <meta name="robots" content="noindex" />}
+<meta name="robots" content={noindex ? "noindex" : "max-image-preview:large"} />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content={siteName} />
 <meta property="og:locale" content={OG_LOCALE[lang]} />

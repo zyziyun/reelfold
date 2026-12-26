@@ -1,5 +1,6 @@
 // JSON-LD builders (schema.org). Visible text and structured data come from the same arrays.
 import { SITE, site } from '../config';
+import { FACTS } from './facts';
 import { promo } from './promo';
 import { t, pathFor, HTML_LANG, type Lang } from '../i18n';
 
@@ -10,20 +11,28 @@ export const softwareApp = (lang: Lang) => ({
   alternateName: [SITE.name, SITE.nameZh],
   applicationCategory: 'MultimediaApplication',
   applicationSubCategory: 'Video editor',
-  operatingSystem: SITE.windowsDownloadUrl ? 'macOS 14 or later (Apple Silicon), Windows (preview)' : 'macOS 14 or later (Apple Silicon)',
+  operatingSystem: `macOS ${FACTS.minMacos} or later (Apple Silicon)${SITE.windowsDownloadUrl ? ', Windows (preview)' : ''}`,
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
   license: 'https://opensource.org/licenses/MIT',
   ...(SITE.downloadReady ? { downloadUrl: SITE.downloadUrl, installUrl: SITE.downloadUrl } : {}),
   ...(SITE.version ? { softwareVersion: SITE.version } : {}),
   image: `${site}/og/${lang}.png`,
-  screenshot: `${site}/og/${lang}.png`,
+  screenshot: `${site}/media/tour-031-jobs.jpg`,
   featureList: t(lang).makes.items.map((x) => x.t),
   author: { '@type': 'Organization', name: SITE.name, url: `${site}/` },
   url: `${site}${pathFor(lang)}`,
-  codeRepository: SITE.githubUrl,
+  sameAs: SITE.githubUrl,
   isAccessibleForFree: true,
   description: t(lang).meta.description,
   inLanguage: HTML_LANG[lang],
+});
+
+export const website = () => ({
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: SITE.name,
+  alternateName: SITE.nameZh,
+  url: `${site}/`,
 });
 
 export const organization = () => ({

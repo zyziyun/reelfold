@@ -18,6 +18,8 @@ const lines = [
   `- Source: ${SITE.githubUrl}`,
   '',
   '## Get started',
+  `- [AI video editor for Mac](${site}/mac-video-editor/): highlights, captions and local rendering`,
+  ...(SITE.downloadReady ? [`- [Latest stable Mac download](${SITE.downloadUrl}): choose the DMG under Assets${SITE.version ? ' (v' + SITE.version + ')' : ''}`] : []),
   `- [Download](${site}/download/): DMG, Windows preview, Claude Code skill, editions compared`,
   `- [What is Reelfold](${docs('start/what-is-reelfold/')})`,
   `- [Install the Mac app](${docs('start/install-mac/')})`,

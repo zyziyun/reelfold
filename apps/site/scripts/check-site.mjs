@@ -149,6 +149,14 @@ for (const [url, { f, html }] of pages) {
     if (!resolve(data.thumbnailUrl?.replace(SITE, '') ?? '')) err(f, 'VideoObject thumbnail missing');
   }
 
+  const landing = url.endsWith('/mac-video-editor/');
+  const measured = !!(process.env.GOOGLE_ADS_SEND_TO?.trim() || process.env.OPENAI_PIXEL_ID?.trim());
+  if ((landing && measured) !== html.includes('id="ad-choice"') ||
+      (landing && measured) !== html.includes('src="/measurement.js"')) err(f, 'unexpected measurement configuration');
+  if (landing && (!body.includes('<video ') || !body.includes('href="' + url.replace('mac-video-editor/', 'download/') + '"'))) err(f, 'missing demo or download guidance');
+  if (url === '/' && !html.includes('"@type":"WebSite"')) err(f, 'missing website identity');
+  if (!noindex && !html.includes('max-image-preview:large')) err(f, 'image preview missing');
+
   // images
   for (const m of body.matchAll(/<img\b[^>]*>/g)) {
     const tag = m[0];

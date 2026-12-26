@@ -14,6 +14,7 @@ const cols: { h: string; items: [string, string][] }[] = [
   { h: f.product, items: [
     [f.download, SITE.downloadReady ? SITE.downloadUrl : p('download')],
     [c.nav.docs, DOCS_PATH[lang]],
+    [{ en: 'Video editor for Mac', zh: 'Mac 视频剪辑', fr: 'Montage vidéo sur Mac', es: 'Editor de video para Mac' }[lang], p('mac-video-editor')],
     [promo(lang).link, p('demo')],
     [f.skill, `${p('')}#open-source`],
     [f.changelog, p('changelog')],
