@@ -46,7 +46,7 @@ for (const lang of ['zh-CN', 'en', 'first'] as const) {
           expect(seen.art).toMatch(/art-01\.webp$/);
         } else {
           expect(seen.tag).toBe(lang === 'zh-CN' ? '一条素材，剪好发遍每个平台。' : 'Your footage, ready for every platform.');
-          expect(seen.meta).toBe(`v${version} · ${lang === 'zh-CN' ? '开源 · MIT' : 'open source, MIT'}`);
+          expect(seen.meta).toBe(`v${version} · ${lang === 'zh-CN' ? '免费创作' : 'Free for creators'}`);
           expect(seen.lang).toBe(lang);
         }
       }

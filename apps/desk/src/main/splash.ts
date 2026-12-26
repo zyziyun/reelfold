@@ -25,17 +25,17 @@ interface SplashCopy {
 const COPY: Record<SplashLang, SplashCopy> = {
   en: {
     tagline: 'Your footage, ready for every platform.',
-    meta: 'open source, MIT',
+    meta: 'Free for creators',
     steps: { scan: 'Checking local models', engine: 'Starting the editing engine', ui: 'Opening your workspace', failed: 'The engine did not start. Opening anyway', mismatch: 'The engine is from another version of the app. Opening anyway' },
   },
   'zh-CN': {
     tagline: '一条素材，剪好发遍每个平台。',
-    meta: '开源 · MIT',
+    meta: '免费创作',
     steps: { scan: '正在检查本地模型', engine: '正在启动剪辑引擎', ui: '正在打开工作台', failed: '引擎没有启动，先打开窗口', mismatch: '引擎与当前应用版本不一致，先打开窗口' },
   },
   fr: {
     tagline: 'Vos rushes, prêts pour chaque plateforme.',
-    meta: 'open source, MIT',
+    meta: 'Création gratuite',
     steps: { scan: 'Vérification des modèles locaux', engine: 'Démarrage du moteur de montage', ui: 'Ouverture de l’espace de travail', failed: 'Le moteur n’a pas démarré. Ouverture quand même', mismatch: 'Le moteur vient d’une autre version de l’app. Ouverture quand même' },
   },
 };

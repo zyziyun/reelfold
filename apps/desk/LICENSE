@@ -1,7 +1,73 @@
-The Reelfold desktop app (apps/desk) is part of the Reelfold repository and is released under the same
-MIT License as the rest of the repository (../../LICENSE). Bundled third-party components keep their own
-licences (THIRD_PARTY_LICENSES.md).
+Reelfold Community License 1.0
+Copyright (c) 2026 zyziyun
 
+1. Scope
+
+This license covers the Reelfold software and source provided with it, including
+the desktop application, engine, workflows and video-studio skill ("Software"),
+to the extent the licensors hold the relevant rights. It applies to copies
+offered under this license. Separately licensed material is excluded. In
+particular, the website, documentation site, relay and telemetry workspaces
+are licensed under the MIT text at the end of this file. Third-party
+components, models, fonts, media and
+sample assets retain their respective terms. See THIRD_PARTY_NOTICES.md and
+apps/desk/THIRD_PARTY_LICENSES.md in the repository.
+
+2. Free use for creators and organizations
+
+Anyone may download, copy, install, build and run the unmodified Software free
+of charge worldwide, including for business, paid client work and monetized
+content. You may configure it, supply your own prompts, presets and templates,
+and automate your own production through its interfaces. You may charge for
+making, delivering and licensing videos and other creative work. This license
+claims no rights in your inputs or outputs and places no restrictions on how
+you use them. You remain responsible for rights to materials and services used.
+
+3. Source and noncommercial development
+
+You may inspect and study the code. You may copy or adapt any part of it,
+including code snippets, build modified versions, and share those versions
+or the original Software for noncommercial purposes. Include this license,
+retain copyright and third-party notices, clearly mark modifications, and
+provide the same rights under this license for the covered code. Do not
+suggest endorsement or present a modified build as an official release.
+
+Noncommercial means not primarily intended for or directed toward commercial
+advantage or monetary compensation. Examples include personal experiments,
+unpaid community forks and educational projects without commercial purpose.
+
+4. Separate permission
+
+You need prior written permission for commercial development or exploitation
+of the Software as software. Examples include selling or licensing copies for
+a fee, developing a paid or business-specific fork, incorporating covered code
+in a commercial product, or offering its functionality to others as a commercial
+hosted editor, API or white-label service. This includes commercial development
+for internal use. Paid video production under section 2 does not by itself
+constitute commercial software development. Contact hello@reelfold.com.
+
+5. Preserved rights
+
+Nothing here restricts rights under applicable law, separate licenses or
+earlier grants, including MIT rights in previously released code. It does
+not limit replacement, modification or reverse engineering for debugging
+changes to LGPL components. No trademark rights are granted. Rights not
+expressly granted are reserved.
+
+6. Disclaimer
+
+TO THE EXTENT PERMITTED BY LAW, THE SOFTWARE IS PROVIDED "AS IS", WITHOUT
+WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS
+OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY
+ARISING FROM OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.
+
+------------------------------------------------------------------------
+MIT license for the excluded workspaces and previously MIT-licensed material.
+The following grant continues for that material, including the repository
+snapshot f569013f56ee9879c8f90e83bf3748e540a45212 and release v0.3.1.
+It does not grant MIT rights in new Community License changes.
+------------------------------------------------------------------------
 MIT License
 
 Copyright (c) 2026 zyziyun

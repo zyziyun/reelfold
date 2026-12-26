@@ -1,8 +1,8 @@
 {
   "name": "video-studio-monorepo",
   "private": true,
-  "description": "Reelfold (千剪): the open-source video-studio skill + engine (repo root), the Reelfold desktop app (apps/desk), the website (apps/site) and the docs (apps/docs).",
-  "license": "MIT",
+  "description": "Reelfold (千剪): the source-available video-studio skill + engine (repo root), the Reelfold desktop app (apps/desk), the website (apps/site) and the docs (apps/docs).",
+  "license": "SEE LICENSE IN LICENSE",
   "homepage": "https://reelfold.com",
   "workspaces": [
     "apps/*"

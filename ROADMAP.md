@@ -1,6 +1,6 @@
 # Roadmap
 
-What we are working on and what comes next. **No dates**: this is a one-maintainer open-source project, and the
+What we are working on and what comes next. **No dates**: this is a one-maintainer project, and the
 order changes with what real users hit. Items marked **help wanted** are good places to contribute; ask in the issue
 or in [Discussions](https://github.com/zyziyun/reelfold/discussions) before starting something big.
 

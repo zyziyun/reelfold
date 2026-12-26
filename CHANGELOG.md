@@ -8,6 +8,10 @@ App releases are tagged `v*`; engine-only releases are tagged `engine-v*`.
 
 ## [Unreleased]
 
+### Changed
+
+- The Reelfold Community License allows free video production, including paid work, and noncommercial development. Commercial software development requires permission. Earlier MIT grants remain in effect.
+
 ## [0.3.2] - 2026-12-22
 
 ### Added

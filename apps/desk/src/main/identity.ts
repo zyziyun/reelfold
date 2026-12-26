@@ -27,7 +27,7 @@ export const APP_NAME_ZH = '千剪';
 export const APP_ID = 'app.reelfold.desk';
 /** productNames before the rename, newest first: their userData folders and safeStorage keys. */
 export const LEGACY_NAMES = ['Daycut', 'video-studio desk'] as const;
-/** the open-source monorepo (engine + this app) */
+/** the public monorepo (engine + this app) */
 export const REPO_URL = 'https://github.com/zyziyun/reelfold';
 /** written into a migrated profile: where it came from and which keychain key its encrypted data needs */
 export const MIGRATION_FILE = 'migrated-from.json';

@@ -9,9 +9,9 @@
   </picture>
 </p>
 
-<p align="center"><b>El taller de código abierto para creadores.</b><br>
+<p align="center"><b>El taller para creadores.</b><br>
 Una frase convierte tu material en una serie de vídeos listos para publicar en cada plataforma, en inglés y en chino.
-Código abierto, gratis y todo en tu Mac.</p>
+Gratis y todo en tu Mac.</p>
 
 <p align="center">
   <a href="https://reelfold.com/es/demo/">Ver la demo</a> ·
@@ -19,7 +19,7 @@ Código abierto, gratis y todo en tu Mac.</p>
   <a href="https://github.com/zyziyun/reelfold/releases/latest">Descargar para macOS</a> ·
   <a href="https://reelfold.com">reelfold.com</a> ·
   <a href="docs/PRESS_KIT.md">Kit de prensa</a> ·
-  <a href="LICENSE">MIT</a>
+  <a href="LICENSE">Licencia</a>
 </p>
 
 <p align="center">
@@ -57,7 +57,7 @@ Código abierto, gratis y todo en tu Mac.</p>
 - **Local, privado, gratis, tu IA.** El render, la transcripción y las voces gratis (Kokoro en inglés, Qwen3-TTS en
   chino) funcionan en tu Mac. Claude Code, Codex, agentes de código ACP (Gemini CLI, Qwen Code, Kimi CLI…), claves de
   API, incluidos proveedores que funcionan en China continental, o un modelo local; elige la IA y el modelo por
-  petición, o con `/model` en el chat. Licencia MIT.
+  petición, o con `/model` en el chat.
 
 ![Vídeo a cámara · clips de una clase · historia con fotos · vlog al ritmo · pódcast con caras ocultas · vídeo explicativo](docs/demos/strip.jpg)
 
@@ -106,7 +106,9 @@ Más ejemplos: [ejemplos de peticiones](https://reelfold.com/docs/es/examples/).
 
 ## Licencia
 
-MIT, incluidas la app (`apps/desk`), la web (`apps/site`) y la documentación (`apps/docs`). Las fuentes y los modelos se
+Cualquier persona o empresa puede usar gratis la app oficial, el motor y el skill para producir videos, incluso por encargo. Puedes reutilizar código y compartir versiones modificadas sin fines comerciales. El desarrollo comercial y los servicios comerciales de edición en línea requieren permiso por escrito. Los permisos ya concedidos bajo MIT siguen vigentes. [Reelfold Community License 1.0](LICENSE)
+
+Las fuentes y los modelos se
 descargan al instalar, con sus propias licencias (SIL OFL 1.1, Apache-2.0). Los flujos de HTML a vídeo usan
 [HyperFrames](https://hyperframes.heygen.com).
 

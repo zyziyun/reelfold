@@ -9,8 +9,8 @@
   </picture>
 </p>
 
-<p align="center"><b>开源自媒体工作者工作台。</b><br>
-千剪：一句话，把你的素材批量剪成多平台、中英双语、可直接发布的成片，开源免费，全在本地。</p>
+<p align="center"><b>自媒体工作者工作台。</b><br>
+千剪：一句话，把你的素材批量剪成多平台、中英双语、可直接发布的成片，免费，全在本地。</p>
 
 <p align="center">
   <a href="https://reelfold.com/zh/demo/">观看演示</a> ·
@@ -18,7 +18,7 @@
   <a href="https://github.com/zyziyun/reelfold/releases/latest">下载 macOS 版</a> ·
   <a href="https://reelfold.com/zh/">官网</a> ·
   <a href="docs/PRESS_KIT.md">媒体资料</a> ·
-  <a href="LICENSE">MIT</a>
+  <a href="LICENSE">许可</a>
 </p>
 
 <p align="center">
@@ -50,7 +50,7 @@
 - **在日历上发布。** YouTube 走官方 Data API 上传和定时发布；其他平台由千剪填好上传页，发布按钮由你自己点。你不点头，什么都不会发出去。
 - **本地、私密、免费，用你自己的 AI。** 渲染、转写和免费配音（英文 Kokoro，中文 Qwen3-TTS）都在你的 Mac 上跑。AI 用你自己的：
   Claude Code、Codex、ACP 编程助手（Gemini CLI、Qwen Code、Kimi CLI 等）、API Key（包括国内可用的服务商），或本地模型；
-  每个请求都能换 AI 和模型，对话里输入 `/model` 也行。MIT 协议。
+  每个请求都能换 AI 和模型，对话里输入 `/model` 也行。
 
 ![口播 · 切片 · 文艺片 · 卡点 vlog · 播客遮脸 · 讲解短片](docs/demos/strip.jpg)
 
@@ -97,7 +97,9 @@ AI 用你已有的：Claude Code / Codex 登录、其他 ACP 编程助手、自�
 
 ## 许可
 
-MIT，包括桌面应用（`apps/desk`）、官网（`apps/site`）和文档（`apps/docs`）。字体和模型在安装时从上游下载，
+任何个人或企业都可免费使用官方应用、引擎和技能制作视频，包括接单和变现。允许非商业复用代码和分享改版。商业二次开发和商业托管剪辑服务须另获书面许可。 此前按 MIT 授予的权利继续有效。 [Reelfold Community License 1.0](LICENSE)
+
+字体和模型在安装时从上游下载，
 遵循各自的许可（SIL OFL 1.1、Apache-2.0）。HTML 转视频的工作流基于 [HyperFrames](https://hyperframes.heygen.com)。
 
 千剪的前身是 **video-studio**（技能和引擎）和 **Daycut / 日剪**（桌面应用）。已经装在 `~/.claude/skills/video-studio`

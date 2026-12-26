@@ -1,8 +1,8 @@
 # Reelfold (千剪) desk app
 
-The Reelfold desktop app: an Electron workbench on the open-source engine (`python -m vstudio.batch`,
+The Reelfold desktop app: an Electron workbench on the Reelfold engine (`python -m vstudio.batch`,
 `vstudio.project`; the Claude Code skill is still called `video-studio`), in `apps/desk/` of the
-[Reelfold monorepo](../../README.md). MIT, like the rest of the repo (see `LICENSE`).
+[Reelfold monorepo](../../README.md). See the [Reelfold Community License](LICENSE) for video production and code reuse.
 Formerly "Daycut" and, before that, the separate `video-studio-desk` repo (history kept via git subtree).
 Sidebar: Home (composer, suggestions, Inbox top, running jobs, today's posts) · Inbox · All projects (every video
 in one list with search, filters, J/K/↵/E/S/X keys and bulk actions; beside it the live run page or the clip page with

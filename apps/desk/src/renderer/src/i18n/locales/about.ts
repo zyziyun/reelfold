@@ -6,7 +6,7 @@ import { formatMessage } from '../icu';
 export const aboutEn = {
   'about.menu': 'About {app}',
   'about.heading': '{app} · Version {version}',
-  'about.openSource': 'Open source: {url}',
+  'about.openSource': 'Source code: {url}',
   'about.runtime': 'Electron {electron} · Chromium {chromium} · Node.js {node}',
   'about.licences': 'Third-party Licences',
   'about.licencesHint': 'Licences: Help → Third-party Licences',
@@ -20,10 +20,10 @@ type AboutKey = keyof typeof aboutEn;
 export const aboutZh: Record<AboutKey, string> = {
   'about.menu': '关于 {app}',
   'about.heading': '{app} · 版本 {version}',
-  'about.openSource': '开源地址：{url}',
+  'about.openSource': '源代码：{url}',
   'about.runtime': 'Electron {electron} · Chromium {chromium} · Node.js {node}',
   'about.licences': '第三方许可',
-  'about.licencesHint': '开源许可：帮助 → 第三方许可',
+  'about.licencesHint': '第三方许可：帮助 → 第三方许可',
   'about.repo': 'GitHub 上的 {app}',
   'about.copyright': '版权所有 © {year} zyziyun',
   'about.platforms': '千剪支持 macOS（Apple 芯片）；Windows x64 版是预览版。',
@@ -32,7 +32,7 @@ export const aboutZh: Record<AboutKey, string> = {
 export const aboutFr: Record<AboutKey, string> = {
   'about.menu': 'À propos de {app}',
   'about.heading': '{app} · Version {version}',
-  'about.openSource': 'Open source : {url}',
+  'about.openSource': 'Code source : {url}',
   'about.runtime': 'Electron {electron} · Chromium {chromium} · Node.js {node}',
   'about.licences': 'Licences tierces',
   'about.licencesHint': 'Licences : Aide → Licences tierces',
