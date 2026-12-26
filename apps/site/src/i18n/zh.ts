@@ -188,7 +188,7 @@ export const zh: Dict = {
     macT: 'Apple 芯片的 Mac',
     macB: '完整版应用，经过 Apple 签名和公证，应用内更新。',
     req: ['macOS {macos} 或更高版本', 'Apple 芯片，M1 或更新', '下载：DMG，{size}', '首次启动会再下载约 {gb} GB 的模型、字体和音乐'],
-    macBtn: '下载 DMG',
+    macBtn: '前往 GitHub 下载 DMG',
     ver: '版本 {v}，{date} 发布',
     notReady: 'Mac 应用还没发布。可以从源码构建，或者现在就用 Claude Code 技能。',
     storeT: 'Mac App Store',

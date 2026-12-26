@@ -196,7 +196,7 @@ export const en = {
     macT: 'Mac with Apple Silicon',
     macB: 'The full app, signed and notarized by Apple, with built-in updates.',
     req: ['macOS {macos} or later', 'Apple Silicon, M1 or later', 'Download: DMG, {size}', 'First launch fetches about {gb} GB of models, fonts and music'],
-    macBtn: 'Download the DMG',
+    macBtn: 'Get the DMG on GitHub',
     ver: 'Version {v}, released {date}',
     notReady: 'The Mac app is not released yet. Build it from source, or use the Claude Code skill today.',
     storeT: 'Mac App Store',
