@@ -1,4 +1,14 @@
 export const reviewEn = {
+  'sr.reviewCut': "Review cut",
+  'sr.reviewCutHint': "Mark edits as you watch a copy, then process them together. Your project stays intact.",
+  'sr.preparing': "Preparing cut…",
+  'sr.backProject': "Back to project",
+  'sr.openEditor': "Open in editor",
+  'sr.openEditorHint': "Continue with captions, narration and export in a separate project. Any detached audio is included in the copy.",
+  'sr.opening': "Opening editor…",
+  'sr.processCut': "Process edits",
+  'sr.keepCut': "Keep this cut",
+  'sr.holdScan': "Hold → to scan or ← for slow motion. Release to restore playback.",
   'sr.homeHint': "Trim clips individually",
   'sr.homeRecord': "Speak with a prompter",
   'sr.homeEdit': "Edit a finished video",
@@ -230,6 +240,16 @@ export const reviewEn = {
 };
 
 export const reviewZh = {
+  'sr.reviewCut': "逐点精剪",
+  'sr.reviewCutHint': "边看边记，最后一起处理。使用当前成片的独立副本，原项目保留。",
+  'sr.preparing': "准备成片中…",
+  'sr.backProject': "返回原项目",
+  'sr.openEditor': "进入成片编辑",
+  'sr.openEditorHint': "在独立项目中继续做字幕、配音和导出。已分离的音轨会随画面一起带入，原文件保留。",
+  'sr.opening': "正在打开编辑器…",
+  'sr.processCut': "统一处理",
+  'sr.keepCut': "保留这版",
+  'sr.holdScan': "长按 → 快看，长按 ← 慢看，松开恢复原速。",
   'sr.homeHint': "批量导入，逐条精剪",
   'sr.homeRecord': "用提词器录口播",
   'sr.homeEdit': "修改已有成片",
@@ -461,6 +481,16 @@ export const reviewZh = {
 };
 
 export const reviewFr = {
+  'sr.reviewCut': "Revoir le montage",
+  'sr.reviewCutHint': "Notez les retouches sur une copie puis appliquez-les ensemble. Le projet reste intact.",
+  'sr.preparing': "Préparation…",
+  'sr.backProject': "Retour au projet",
+  'sr.openEditor': "Ouvrir dans l’éditeur",
+  'sr.openEditorHint': "Poursuivez le sous-titrage, la narration et l’export dans un projet distinct avec la piste audio séparée.",
+  'sr.opening': "Ouverture…",
+  'sr.processCut': "Appliquer les retouches",
+  'sr.keepCut': "Garder cette version",
+  'sr.holdScan': "Maintenez → pour accélérer ou ← pour ralentir. Relâchez pour rétablir la lecture.",
   'sr.homeHint': "Plan par plan",
   'sr.homeRecord': "Avec un prompteur",
   'sr.homeEdit': "Retoucher une vidéo",

@@ -1,6 +1,6 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 
-export const previewRates = [0.25, 0.5, 1, 1.25, 1.5, 2, 3, 4];
+export const previewRates = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 
 export function savedPreviewRate() {
   const saved = Number(localStorage.getItem('sr-preview-rate'));
@@ -8,7 +8,10 @@ export function savedPreviewRate() {
 }
 
 // Wait for keyup before seeking so a hold never skips the first second.
-export function useReviewPlayback(video: RefObject<HTMLVideoElement | null>, rate: number, locked: boolean) {
+export function useReviewPlayback(video: RefObject<HTMLVideoElement | null>, rate: number, locked: boolean,
+  onTap?: (direction: 1 | -1) => void, src?: string) {
+  const tapRef = useRef(onTap);
+  tapRef.current = onTap;
   const [temporary, setTemporary] = useState<number>();
   useEffect(() => {
     const player = video.current;
@@ -28,6 +31,7 @@ export function useReviewPlayback(video: RefObject<HTMLVideoElement | null>, rat
         window.clearTimeout(timer);
         timer = undefined;
         if (tap) {
+          if (tapRef.current) return tapRef.current(direction);
           player.pause();
           player.currentTime = Math.max(0, Math.min(player.duration, player.currentTime + direction));
         }
@@ -42,16 +46,17 @@ export function useReviewPlayback(video: RefObject<HTMLVideoElement | null>, rat
       if (
         (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') ||
         e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing || e.defaultPrevented ||
-        !Number.isFinite(player.duration) || document.querySelector('dialog[open], [aria-modal="true"]') ||
+        !Number.isFinite(player.duration) || document.querySelector('.scrim, .ctx, .flow-screen-film, dialog[open], [aria-modal="true"]') ||
         (e.target instanceof Element && e.target.closest('input, textarea, select, audio, [contenteditable=true], [role=slider]'))
       ) return;
       e.preventDefault();
+      e.stopPropagation();
       if (e.repeat || key) return;
       key = e.key;
       timer = window.setTimeout(() => {
         timer = undefined;
         wasPaused = player.paused;
-        const scan = key === 'ArrowRight' ? Math.max(2, rate * 2) : Math.min(0.5, Math.max(0.25, rate / 2));
+        const scan = key === 'ArrowRight' ? Math.min(16, Math.max(2, rate * 2)) : Math.min(0.5, Math.max(0.25, rate / 2));
         player.playbackRate = scan;
         setTemporary(scan);
         if (wasPaused) void player.play().catch(() => {
@@ -79,6 +84,6 @@ export function useReviewPlayback(video: RefObject<HTMLVideoElement | null>, rat
       document.removeEventListener('focusin', cancel);
       player.removeEventListener('ended', cancel);
     };
-  }, [video, rate, locked]);
+  }, [video, rate, locked, src]);
   return temporary;
 }

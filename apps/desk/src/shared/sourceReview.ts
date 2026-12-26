@@ -95,6 +95,8 @@ export interface ReviewRow {
   notes: SourceNote[];
 }
 export interface ReviewBatch {
+  origin?: { item: string; clip: string };
+  title?: string;
   id: string;
   round: number;
   skipped?: string[];

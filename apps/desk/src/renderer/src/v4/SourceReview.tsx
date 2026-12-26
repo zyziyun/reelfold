@@ -43,6 +43,7 @@ import { IS_LITE } from '../../../shared/edition';
 import { useCreateEnabled } from '../create/flag';
 import { VoiceNote } from '../create/learning/VoiceNote';
 import { fmtClock, t } from '../i18n';
+import { useHistory } from '../lib/history';
 import { useEngine } from '../lib/engine';
 import { media } from './kit';
 import { MediaShelf, Attachments, PhotoPlayer, Poster, ArchiveBatches, finished, dragType } from './SourceReview.media';
@@ -89,6 +90,8 @@ export function SourceReview() {
   const { client } = useEngine();
   const ui = useUi();
 
+  const history = useHistory();
+  const [opening, setOpening] = useState(false);
   const [data, setData] = useState<ReviewData>();
   const [batchId, setBatch] = useState(localStorage.getItem('review-batch'));
   const [selected, setSelected] = useState(localStorage.getItem('review-row'));
@@ -138,7 +141,29 @@ export function SourceReview() {
       disposed = true;
     };
   }, [auto, client, batchKey, rowKey, round, source, isOpen, row?.turns, rows.length]);
-  const locked = busy || capture;
+  const locked = busy || capture || opening;
+  async function openEditor() {
+    if (!client || !batch || !row || locked) return;
+    const from = location.hash;
+    setOpening(true);
+    setError('');
+    try {
+      let job = await client.openReviewed(batch.id, row.id, batch.round, latest(row).path);
+      while (job.state === 'copying') {
+        await new Promise((resolve) => window.setTimeout(resolve, 400));
+        if (location.hash !== from) return;
+        job = await client.importJob(job.job);
+      }
+      if (location.hash !== from) return;
+      if (job.state !== 'done' || !job.item || !job.clip) throw new Error(job.error?.message || t('im.failed'));
+      history.reload();
+      go({ name: 'clip', id: job.item, clip: job.clip });
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setOpening(false);
+    }
+  }
   useEffect(() => {
     if (!client) return;
     let disposed = false;
@@ -273,10 +298,16 @@ export function SourceReview() {
       }}
     >
       <header>
+        {batch?.origin ? (
+          <a className="btn ghost sm" href={href({ name: 'clip', id: batch.origin.item, clip: batch.origin.clip })} data-testid="sr-back-project">
+            <ChevronLeft className="ico" />{t('sr.backProject')}
+          </a>
+        ) : (
         <a className="btn ghost sm" href={href({ name: 'home' })} aria-label={t('nav.home')} data-testid="sr-home">
           <ChevronLeft className="ico" />{t('nav.home')}
         </a>
-        <h2>{t('sr.title')}</h2>
+        )}
+        <h2>{t(batch?.origin ? 'sr.reviewCut' : 'sr.title')}</h2>
         <label className="sr-ai-toggle" title={t('sr.localHint')}>
           <input
             type="checkbox"
@@ -307,7 +338,7 @@ export function SourceReview() {
             >
               {data?.batches.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {name(b.rows[0].versions[0].path)} · {b.rows.length}
+                  {b.title ?? name(b.rows[0].versions[0].path)} · {b.rows.length}
                 </option>
               ))}
             </select>
@@ -400,6 +431,10 @@ export function SourceReview() {
             )}
             {row.state === 'done' && (
               <>
+                <button className="btn sm" data-testid="sr-editor" disabled={locked}
+                  title={t('sr.openEditorHint')} onClick={() => void openEditor()}>
+                  {t(opening ? 'sr.opening' : 'sr.openEditor')}
+                </button>
                 <button
                   className="btn sm"
                   disabled={locked}
@@ -495,7 +530,7 @@ export function SourceReview() {
                   >
                     <Poster item={latest(r)} className="sr-poster" />
                     <div>
-                      <b title={r.versions[0].path}>{name(r.versions[0].path)}</b>
+                      <b title={r.versions[0].path}>{i === 0 && batch.title ? batch.title : name(r.versions[0].path)}</b>
                       <small>
                         {latest(r).duration < 1 || latest(r).poster
                           ? clock(latest(r).duration)
@@ -522,9 +557,12 @@ export function SourceReview() {
             <ReviewDesk
               key={row.id + '-' + batch.round + '-' + selectedIndex(row) + '-' + row.versions.length}
               select={select}
+              finishedCut={!!batch.origin && rows.length === 1}
+              displayName={index === 0 ? batch.title : undefined}
               autoplay={autoplay === row.id && row.state === 'open'}
               {...{ resume, setResume, auto, rows }}
-              {...{ row, rate, setRate, act, busy, setCapture }}
+              {...{ row, rate, setRate, act, setCapture }}
+              busy={busy || opening}
             />
           </div>
         </>
@@ -539,6 +577,8 @@ type DeskProps = {
   auto: boolean;
   resume: boolean;
   autoplay: boolean;
+  finishedCut: boolean;
+  displayName?: string;
   select: (id: string) => void;
   setResume: (v: boolean) => void;
   rate: number;
@@ -553,6 +593,8 @@ function ReviewDesk({
   auto,
   resume,
   autoplay,
+  finishedCut,
+  displayName,
   select,
   setResume,
   row,
@@ -997,7 +1039,7 @@ function ReviewDesk({
     <>
       <section className="sr-main">
         <div className="sr-line">
-          <b title={row.versions[0].path}>{name(row.versions[0].path)}</b>
+          <b title={row.versions[0].path}>{displayName ?? name(row.versions[0].path)}</b>
           <span className="muted">{label(version)}</span>
           {!!w && (
             <small data-testid="sr-orientation">
@@ -2014,7 +2056,7 @@ function ReviewDesk({
                 });
               }}
             >
-              {t(still ? 'sr.makePhoto' : render ? 'sr.submit' : 'sr.keep')}
+              {t(still ? 'sr.makePhoto' : finishedCut ? (render ? 'sr.processCut' : 'sr.keepCut') : render ? 'sr.submit' : 'sr.keep')}
               <ArrowRight className="ico" />
             </button>
           </>

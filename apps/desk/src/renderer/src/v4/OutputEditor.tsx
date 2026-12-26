@@ -25,7 +25,7 @@ import { previewDoc } from '../lib/outputs';
 import { snapEdge } from '../lib/timeline';
 import { goalHref } from '../lib/goals';
 import { projectHref, selHref, triageStep, useTriageState } from '../lib/nav';
-import { useRouteQuery } from '../lib/router';
+import { go, useRouteQuery } from '../lib/router';
 import { markers, type Primary } from '../lib/chatEdit';
 import { AutoCommit, COMMIT_DELAY_MS, draftKey, draftsKey, loadDrafts, storeCommitted, subtractDrafts, useTextCuts } from '../lib/textCuts';
 import { defaultTab, draftOps, draftSpans, fixInCue, hasDrafts, joinWords, keepToCuts, keptSeconds, keptTime, segments, wordRuns, type Drafts } from '../lib/transcript';
@@ -879,6 +879,43 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
     ? files.find(f => f.aspect === ({ '9:16': '16:9', '16:9': '9:16' } as Record<string, string>)[playingFile.aspect]
       && isRender(f) === isRender(playingFile) && f.path !== playingFile.path)
     : undefined;
+  async function reviewCut() {
+    const selected = pl.current?.file() ?? playingFile;
+    if (!client || !selected || !doc || busy) return;
+    const from = location.hash;
+    pl.current?.pause();
+    const at = pl.current?.time() ?? 0;
+    setBusy('review');
+    try {
+      if (!(await flushCuts()) || !mounted.current || location.hash !== from) return;
+      const rendered = fresh.find((r) => r.file === selected.path);
+      const target = rendered?.target ?? 'primary';
+      const original = selected.path === doc.files[0]?.path;
+      let path = selected.path;
+      if ((rendered && rendered.quality !== 'final') || (!rendered && original && (doc.steps.length || pending))) {
+        const result = await client.renderOutput(id, clip, { quality: 'final', targets: target });
+        const final = result.targets.find((r) => r.target === target);
+        if (!final) throw new Error(t('st.pageFailed'));
+        path = final.file;
+      }
+      if (!mounted.current || location.hash !== from) return;
+      const data = await client.reviewOutput(id, clip, path);
+      const batch = data.batches.find((b) => b.id === data.nextBatch);
+      if (!batch || !mounted.current || location.hash !== from) return;
+      const row = batch.rows[0];
+      const position = !rendered && original ? keptTime(keep, at, speed) : at;
+      if (row.versions.length === 1 && position > 0) {
+        sessionStorage.setItem('sr-view-' + row.id + '-0-0', String(position));
+      }
+      localStorage.setItem('review-batch', batch.id);
+      localStorage.setItem('review-row', row.id);
+      go({ name: 'source-review' });
+    } catch (e) {
+      ui.toast(errText(e), { error: true });
+    } finally {
+      if (mounted.current) setBusy(null);
+    }
+  }
   const onPrimary = !playingFile || playingFile.aspect === files[0]?.aspect;
   const coverPickNow = coverPick ?? (coverEdit?.t != null ? { t: coverEdit.t, text: coverEdit.text ?? odoc?.title, style: coverEdit.style } : null);
   const poster = onPrimary
@@ -925,6 +962,13 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
         duration: other.file.duration ?? other.v.clip.duration ?? 0,
       })
     : null;
+  const reviewButton = !other && playingFile && !finishing && (
+    <button className="btn sm" data-testid="flow-review-cut" title={t('sr.reviewCutHint')}
+      disabled={!!busy || !!preview.ops || !!before || !!drafts.length || holdC || !!pinCuts.length}
+      onClick={() => void reviewCut()}>
+      <Scissors className="ico" />{t(busy === 'review' ? 'sr.preparing' : 'sr.reviewCut')}
+    </button>
+  );
   const stageEl = (
     <section className="ce-stage">
       {!other && playingFile && <ReviewMarks key={JSON.stringify([id,clip,playingFile.path,playingFile.v])} item={id}
@@ -1289,6 +1333,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
         <div className="cs-body" ref={bodyRef} style={{ ['--cs-player' as string]: `${playerPane.size}px`, ['--cs-ai' as string]: `${aiPane.size}px` }}>
           <section className="cs-left" ref={leftCol} aria-label={t('st.playerCol')}>
             <div className="flow-meta">
+              {reviewButton}
               <span data-testid="flow-current">{t('flow.viewing')} · {other?.file.aspect ?? playingFile?.aspect}</span>
               {audition?.key === dk && !other && (pending || save.kind === 'saved') &&
                 <button className="btn sm" data-testid="flow-replay" onClick={() => playRange(audition.a, audition.b)}>{t('flow.audition')}</button>}
@@ -1488,6 +1533,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
             {t('ce.precise')}
           </button>
           {finishing && <FinishButton item={id} clip={clip} flush={flushCuts} primary={primary === 'export' && !pinItem} platforms={postPfs} onDone={reload} hold={auto.hold} />}
+          {reviewButton}
           <button className={`btn ${primary === 'export' && !finishing && !pinItem ? 'primary' : ''}`} onClick={() => (setExportPrefer(postPfs.length ? postPfs : null), split.openChat(), chat.current?.openCard('export'))} disabled={doc.caps.export === false} data-testid="editor-export">
             <Upload className="ico" />
             {t('ce.export')}

@@ -831,6 +831,14 @@ export class EngineClient {
       'GET', '/api/source-review/progress?batch=' + encodeURIComponent(batch),
     );
   }
+  reviewOutput(item: string, clip: string, path: string) {
+    return this.req<import('./sourceReview').ReviewData>(
+      'POST', '/api/outputs/' + bid(item) + '/' + clipId(clip) + '/review', { path },
+    );
+  }
+  openReviewed(batch: string, row: string, round: number, path: string) {
+    return this.req<ImportJob>('POST', '/api/source-review/editor', { batch, row, round, path });
+  }
   sourceReview(change?: Record<string, unknown>) {
     return this.req<import('./sourceReview').ReviewData>(change ? 'POST' : 'GET', '/api/source-review', change);
   }
