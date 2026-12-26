@@ -1,5 +1,5 @@
 // A local hint for opening the file picker. The model never chooses a path.
-export const asksForInsert = (text: string) => /插入|加一段|插一段|\binsert\b|insérer|加一个.*片段/i.test(text);
+export const asksForInsert = (text: string) => /插入|加一段|插一段|\binsert\b|insérer|insertar|加一个.*片段/i.test(text);
 
 export type EditOp =
   | 'ai'
@@ -96,26 +96,26 @@ export interface ReviewData {
   batches: ReviewBatch[];
 }
 
-export const asksForPhoto = (text: string) => /照片|相片|图片|相册|叠图|photo|image|picture/i.test(text);
-export const asksForVideo = (text: string) => /视频|片段|vlog|video|vidéo|clip/i.test(text);
+export const asksForPhoto = (text: string) => /照片|相片|图片|相册|叠图|photo|image|picture|foto|imagen/i.test(text);
+export const asksForVideo = (text: string) => /视频|片段|vlog|video|vidéo|vídeo|clip/i.test(text);
 export const asksToExclude = (text: string) =>
-  /^(?:我)?(?:整个?|这(?:一)?(?:个|条|段|部)?|这整条)(?:视频|片子?|素材)?(?:都|就)?(?:不要了?|删掉|弃用|扔掉)[。！!\s]*$|^(?:删除|删掉|去掉|不要|弃用)(?:这)?(?:一|整)(?:条|段|个|部)(?:视频|素材|片子?)?[。！!\s]*$|^(?:discard|reject|exclude|drop) (?:this|the whole|this entire) (?:clip|video)[.!\s]*$/i.test(
+  /^(?:我)?(?:整个?|这(?:一)?(?:个|条|段|部)?|这整条)(?:视频|片子?|素材)?(?:都|就)?(?:不要了?|删掉|弃用|扔掉)[。！!\s]*$|^(?:删除|删掉|去掉|不要|弃用)(?:这)?(?:一|整)(?:条|段|个|部)(?:视频|素材|片子?)?[。！!\s]*$|^(?:écarter (?:ce plan|cette vidéo)|descartar (?:este (?:clip|v[ií]deo)))[.!\s]*$|^(?:discard|reject|exclude|drop) (?:this|the whole|this entire) (?:clip|video)[.!\s]*$/i.test(
     text.trim(),
   );
 export function photoOptions(words: string) {
   // Do not turn the position ("在第50秒") into the hold duration.
   const text = words.replace(
-    /(?:在\s*第?|第|\bat\s+)\s*(?:\d+(?:\.\d+)?|[一二两三四五六七八九十百]+)\s*(?:秒钟?|seconds?\b|s\b)/gi,
+    /(?:在\s*第?|第|\bat\s+|à\s+|en el segundo\s+|a los\s+)\s*(?:\d+(?:[.,]\d+)?|[一二两三四五六七八九十百]+)\s*(?:秒钟?|seconds?\b|secondes?\b|segundos?\b|s\b)/gi,
     '',
   );
-  const match = [...text.matchAll(/(\d+(?:\.\d+)?|[一二两三四五六七八九十])\s*(秒|seconds?\b|s\b)/gi)].at(-1);
+  const match = [...text.matchAll(/(\d+(?:[.,]\d+)?|[一二两三四五六七八九十])\s*(秒|seconds?\b|secondes?\b|segundos?\b|s\b)/gi)].at(-1);
   const seconds = !match
     ? 3
     : /^\d/.test(match[1])
-      ? Number(match[1])
+      ? Number(match[1].replace(',', '.'))
       : '零一二三四五六七八九十'.indexOf(match[1].replace('两', '二'));
-  const side: SourceEdit['side'] = /左|left/i.test(words) ? 'left' : /右|right/i.test(words) ? 'right' : 'center';
-  return { side, seconds, animate: !/静态|不要动画|不动|static/i.test(words) };
+  const side: SourceEdit['side'] = /左|left|gauche|izquierda/i.test(words) ? 'left' : /右|right|droite|derecha/i.test(words) ? 'right' : 'center';
+  return { side, seconds, animate: !/静态|不要动画|不动|static|statique|sans animation|estátic[oa]|sin animación/i.test(words) };
 }
 export const selectedIndex = (row: ReviewRow) => row.selected ?? row.versions.length - 1;
 export const selectedVersion = (row: ReviewRow) => row.versions[selectedIndex(row)];

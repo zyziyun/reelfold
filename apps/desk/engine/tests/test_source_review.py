@@ -611,6 +611,39 @@ class ReviewTests(unittest.TestCase):
         with self.assertRaises(BadRequest):
             source_edits.timeline(dict(duration=60), [edit, dict(edit, start=10, end=20)])
 
+    def test_localized_review_instructions(self):
+        cases = [
+            (dict(op="cut", start=0, end=13),
+             ["从开头到现在全部剪掉", "Remove everything from the start to here",
+              "Couper du début jusqu’ici", "Eliminar desde el principio hasta aquí"]),
+            (dict(op="denoise", value=12, start=0, end=90),
+             ["全片降噪", "Denoise the whole clip", "Réduire le bruit sur toute la vidéo",
+              "Eliminar el ruido de todo el vídeo"]),
+            (dict(op="freeze", start=13, value=5, motion="pulse"),
+             ["定格5秒，放大缩小", "Freeze for 5 seconds and zoom", "Figer 5 secondes avec zoom",
+              "Congelar 5 segundos con zoom"]),
+            (dict(op="speed", start=2, end=6, value=2),
+             ["从2秒到6秒加速2倍", "Speed up from 2 seconds to 6 seconds at 2x",
+              "Accélérer de 2 à 6 secondes à 2x", "Acelerar de 2 a 6 segundos a 2x"]),
+            (dict(op="deflicker", start=0, end=90),
+             ["全片去闪", "Deflicker the whole clip", "Supprimer le scintillement de toute la vidéo",
+              "Eliminar el parpadeo de todo el vídeo"]),
+        ]
+        for expected, commands in cases:
+            for text in commands:
+                self.assertEqual(source_edits.unambiguous(dict(at=13, text=text), 90), expected, text)
+        for text in ["裁掉左边15%", "Crop 15% on the left", "Recadrer de 15 % à gauche",
+                     "Recortar el 15 % de la izquierda"]:
+            note = dict(at=13, text=text)
+            self.assertEqual(source_edits.suggest(note, 90), dict(op="crop", side="left", value=15,
+                                                                  start=13, end=16), text)
+            self.assertIsNone(source_edits.unambiguous(note, 90))
+        self.assertEqual(source_edits.suggest(dict(at=13, text="Figer à 13 secondes pendant 2,5 secondes"), 90)["value"], 2.5)
+        for text in ["Ne pas couper du début jusqu’ici", "No eliminar desde el inicio hasta aquí",
+                     "Eliminar el logo de 2 a 6 segundos", "Supprimer le texte de 2 à 6 secondes",
+                     "Si hace falta, eliminar desde el inicio hasta aquí"]:
+            self.assertIsNone(source_edits.unambiguous(dict(at=13, text=text), 90), text)
+
     def test_explicit_and_implicit_minutes(self):
         for text in ("剪掉1分20秒到90秒", "删掉一分二十秒到三十秒", "剪掉01:20到01:30",
                      "删除第80到90秒", "剪掉1分20秒到1分30秒"):
