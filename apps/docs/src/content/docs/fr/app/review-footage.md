@@ -7,6 +7,12 @@ description: Importez des vidéos et des photos, notez les retouches au fil de l
 
 Après une journée de tournage, ouvrez **Accueil → Dérushage** pour préparer les plans de votre vlog. Chaque plan conserve ses notes et ses versions.
 
+## Revoir un montage
+
+Dans l’éditeur, faites une pause et choisissez **Revoir le montage**. Si des modifications nécessitent un rendu, attendez la fin de cette étape. Reelfold conserve une copie indépendante de la version sélectionnée. Dictez ou saisissez vos notes à la tête de lecture, ajoutez des demandes pour toute la vidéo et validez la liste en une fois. Retrouvez vos notes en rouvrant la même version inchangée.
+
+Après traitement, **Ouvrir dans l’éditeur** permet de poursuivre le sous-titrage, la narration et l’export dans un projet distinct. Si vous avez séparé le son et l’image, seule la copie du projet les réunit. Les deux lecteurs partagent la vitesse de lecture. Maintenez → pour accélérer ou ← pour ralentir, puis relâchez. Seule une modification de vitesse validée change la durée exportée.
+
 ## Noter les retouches pendant la lecture
 
 1. Cliquez sur **Choisir des vidéos et des photos**. Mélangez vidéos et photos HEIC, JPEG ou PNG. Si l’image est de travers, utilisez les boutons de rotation.

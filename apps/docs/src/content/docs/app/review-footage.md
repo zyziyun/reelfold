@@ -7,6 +7,12 @@ description: Import videos and photos together, mark edits as you watch, then pr
 
 Back from a day of filming? Open **Home → Review footage** to clean up your shots before you assemble the vlog. Each source keeps its own edit list and versions.
 
+## Review a finished cut
+
+In the editor, pause where you want to make a change and choose **Review cut**. Reelfold prepares an independent copy of the selected version. If your edits need rendering, let that finish first. Type or dictate notes at the playhead, add whole-video changes, then submit the list together. Return to the same unchanged version to resume its notes.
+
+**Open in editor** takes a completed clip or cut into its own project for captions, narration and export. If you separated the audio, the editor combines a copy of the matching tracks. Your saved pair stays separate. The two players remember your viewing speed. Hold → to scan or ← to slow down, then release to restore playback. Only a speed edit changes the exported duration.
+
 ## Mark a change as you watch
 
 1. Click **Choose videos and photos**. You can mix video with HEIC, JPEG and PNG photos. If a clip is sideways, use the rotation buttons.
