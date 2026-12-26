@@ -24,9 +24,9 @@ import { takePendingSignIn } from './status';
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 // what this build can use (the Lite / Mac App Store build has no subscription CLIs)
 const PROVIDER_IDS = availableProviders();
-const CLI = PROVIDER_IDS.filter((p) => PROVIDERS[p].kind === 'subscription-cli' && !PROVIDERS[p].acp);
+const CLI = PROVIDER_IDS.filter((p) => ['claude-code', 'codex', 'gemini-cli', 'antigravity'].includes(p));
 // coding agents over ACP (Gemini CLI, Qwen Code, Kimi CLI, CodeBuddy, ...): international first, then made in China
-const AGENTS = PROVIDER_IDS.filter((p) => PROVIDERS[p].acp);
+const AGENTS = PROVIDER_IDS.filter((p) => PROVIDERS[p].acp && !CLI.includes(p));
 const API = PROVIDER_IDS.filter((p) => PROVIDERS[p].kind === 'api');
 const LOCAL = PROVIDER_IDS.filter((p) => PROVIDERS[p].kind === 'local');
 
@@ -116,7 +116,7 @@ export function AiSection({ sub }: SettingsCtx) {
     }
     if (cli && p === 'codex') items.push({ label: `${t('s2.ai.otherWays')}: ${t('aiacc.variant.device')}`, run: () => setLogin({ provider: cp, action: 'login', variant: 'device' }) });
     if (r?.state !== 'not-installed') items.push({ label: t('s2.ai.test'), run: () => void runTest(p), testId: `test-${p}` });
-    if (routes && (def !== p || Object.keys(routes.routes.tasks).length) && r?.ready) items.push({ label: t('s2.ai.useForAll'), run: () => {
+    if (routes && (def !== p || Object.keys(routes.routes.tasks).length) && usable(r, problemOf(p))) items.push({ label: t('s2.ai.useForAll'), run: () => {
       const next = changePrimary(routes.routes.default, p);
       const chain = [next.provider, ...next.fallback].map(providerName).join(' → ');
       if (window.confirm(t('aiacc.stage.replace', { chain }))) void saveRoutes({ ...routes.routes, default: next, tasks: {} }).catch(e => ui.toast(clean(e), {error:true}));
@@ -132,7 +132,7 @@ export function AiSection({ sub }: SettingsCtx) {
     const cur = routes.routes.models?.[p] ?? (primary ? routes.routes.default.model : null) ?? null;
     const items = modelItems(p, cur);
     const mrow = models?.providers.find((x) => x.provider === p);
-    if (!cur && !catalogOf(p).length && !primary && !CLI.includes(p) && !['gemini-cli', 'antigravity'].includes(p)) return null;
+    if (!cur && !catalogOf(p).length && !primary && !CLI.includes(p)) return null;
     const unknown = cur && mrow && !catalogOf(p).some(m => m.id === cur);
     return (
       <label className="s2-model row" style={{ gap: 8 }} title={mrow?.source === 'cli' ? t('mdl.fromCli', { provider: providerName(p) }) : undefined}>
@@ -317,16 +317,25 @@ export function AiSection({ sub }: SettingsCtx) {
       >
         {CLI.filter((p) => p !== cur).map((p) => {
           const r = row(p);
+          const issue = agentIssue(r, problemOf(p));
           return (
             <div key={p} className={`s2-row s2-prow ${focus === p ? 'focus' : ''}`} data-testid={`provider-${p}`} data-provider-card={p}>
               <Icon p={p} />
               <div className="s2-rtext">
                 <div className="s2-rlabel">{providerName(p)}</div>
                 <div className="s2-rhint">{tk(`aiacc.desc.${p}`)}</div>
+                {issue && <div className="s2-rhint s2-issue" data-testid={`agent-msg-${p}`} data-issue={issue}>
+                  {tk(`agents.issue.${issue}`, { name: providerName(p) })}
+                </div>}
               </div>
               <div className="s2-rctl">
-                <ModelSelect p={p} />
-                <StatePill row={r} />
+                {r?.ready && !issue && <ModelSelect p={p} />}
+                <StatePill row={r} issue={issue} />
+                {r?.install && (r.state === 'not-installed' || issue === 'update') && (
+                  <button className="s2-link" onClick={() => void window.desk.openExternal(r.install!.url)} data-testid={`install-${p}`}>
+                    {t(issue === 'update' ? 'agents.act.update' : 'agents.install')}
+                  </button>
+                )}
                 <SignIn p={p} />
                 <More p={p} />
               </div>
