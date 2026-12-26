@@ -9,6 +9,8 @@ Choose **Review footage** to work through raw clips, **Record yourself** to open
 
 The sidebar links to **Home**, **Review footage**, **All projects**, **Publish**, **Your numbers** and **Settings**. The badge on All projects counts items waiting for you. Press ⌘K and type “Review footage” to return to a batch, even with the sidebar collapsed.
 
+On first launch, choose **Explore the features** to see each control highlighted on Home. Finish or skip the tour and it stays closed on future launches. Reopen it from **Settings → General → Show the tour** without changing your preferences.
+
 ## Start a video
 
 Type what you want in plain words and add files or a folder (drop them anywhere on the card):
@@ -32,7 +34,11 @@ Click a clip in the queue or a thumbnail in **Batch media** to switch without su
 
 **Auto check** starts with the selected clip and checks the others in the background. Click a time in **Suggestions** to pause there. Use **←** and **→** to move one second or **,** and **.** to step a frame. Choose **Add to edits**, **Adjust**, or **Dismiss**. Unselected suggestions do not change the video. Use the button at the top right of the sidebar to hide it across pages. You can also hide the clip list and collapse **Batch media** independently.
 
-Signal checks flag possible flicker, low rumble, and dark or blurry ends. Use **AI settings** to opt into edge obstruction checks with local Ollama or your editing AI. The latter requires confirmation and shares up to 12 thumbnails per clip with Codex or Claude Code. The original video and audio stay local. For a clip already checked, use **Retry check**. The proposed crop is a starting point. Check it before adding it.
+Local checks flag possible flicker, low rumble, dark or blurry ends, consistent tilt and sustained bright areas. Use **AI settings** to opt into checks for edge obstructions and possible visual effects with local Ollama or your editing AI. The latter requires confirmation and shares up to 12 thumbnails per clip with Codex or Claude Code. The original video and audio stay local. For a clip already checked, use **Retry check**. The proposed crop is a starting point. Check it before adding it.
+
+Try “Rotate two degrees clockwise” or “Soften the highlights here.” Click a suggestion to change the timing or amount using the same controls as **More tools**. In **Level & rotate**, use the grid to check the angle (±15°). A full turn needs at least 1.5 seconds and zooms in to avoid empty corners. The grid stays out of exports. Lowering highlights cannot restore detail lost to pure white.
+
+For a steady detail, try a corner zoom. **Triptych** repeats the middle strip across a wide frame or down a tall frame. Choose one color look at a time. If an edit needs a photo or another video, choose the attachment yourself.
 
 Choose **Whole clip** beside the time to apply a request to just this video. You can also say “Speed up the whole clip 1.5x.” Click the time to return to a local edit. Both kinds of requests share one edit list. Persistent low rumble or a possible obstruction along the same edge across all sampled frames can prompt a **Whole clip** suggestion. Click it to check a representative moment.
 
