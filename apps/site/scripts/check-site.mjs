@@ -91,6 +91,22 @@ for (const [url, { f, html }] of pages) {
     try { JSON.parse(m[1]); } catch (e) { err(f, `JSON-LD does not parse: ${e.message}`); }
   }
 
+  // Hero actions should still reach the localized demo with scripts disabled.
+  if (/^\/(?:zh\/|fr\/|es\/)?$/.test(url)) {
+    const triggers = [...body.matchAll(/<a\b[^>]*\sdata-demo\b[^>]*>/g)];
+    if (triggers.length < 2 || triggers.some(([tag]) => attr(tag, 'href') !== `${url}demo/`)) {
+      err(f, 'hero recording and demo action must link to the localized watch page');
+    }
+    const modal = body.match(/<dialog\b[^>]*class="screening"[^>]*>([\s\S]*?)<\/dialog>/)?.[1];
+    const expected = `/media/reelfold-demo-${url === '/zh/' ? 'zh' : 'en'}`;
+    if (!modal && resolve(expected + '.mp4')) err(f, 'missing hero player');
+    if (modal) {
+      if (!modal.includes(`src="${expected}.mp4"`) || !modal.includes(`src="${expected}.vtt"`)) {
+        err(f, 'hero player needs the matching demo and captions');
+      }
+    }
+  }
+
   // Every player must resolve locally, stay user-initiated and have an accessible name.
   for (const m of body.matchAll(/<video\b[^>]*>([\s\S]*?)<\/video>/g)) {
     const tag = m[0].slice(0, m[0].indexOf('>') + 1);

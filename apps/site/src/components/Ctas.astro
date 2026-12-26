@@ -8,8 +8,8 @@
 import { SITE, site, buildFromSourceUrl } from '../config';
 import { t, pathFor, type Lang } from '../i18n';
 import Icon from './Icon.astro';
-interface Props { lang: Lang; fine?: boolean; class?: string }
-const { lang, fine = true, class: cls = '' } = Astro.props;
+interface Props { lang: Lang; fine?: boolean; class?: string; demo?: string }
+const { lang, fine = true, class: cls = '', demo } = Astro.props;
 const c = t(lang);
 const ready = SITE.downloadReady;
 const dl = pathFor(lang, 'download');
@@ -20,11 +20,13 @@ const mail = `mailto:?subject=${encodeURIComponent(c.cta.mailSubject)}&body=${en
   {ready ? (
     <>
       <a class="btn ink" href={SITE.dmgUrl ?? SITE.downloadUrl} data-dl="mac"><Icon name="apple" />{c.cta.download}</a>
-      <a class="btn line" href={SITE.githubUrl}><Icon name="star" />{c.cta.star}</a>
+      {demo && <a class="btn line" href={pathFor(lang, 'demo')} data-demo>{demo}</a>}
+      <a class="btn line" href={SITE.githubUrl}><Icon name={demo ? "github" : "star"} />{demo ? "GitHub" : c.cta.star}</a>
     </>
   ) : (
     <>
-      <a class="btn ink" href={SITE.githubUrl}><Icon name="star" />{c.cta.star}</a>
+      <a class="btn ink" href={SITE.githubUrl}><Icon name={demo ? "github" : "star"} />{demo ? "GitHub" : c.cta.star}</a>
+      {demo && <a class="btn line" href={pathFor(lang, 'demo')} data-demo>{demo}</a>}
       <a class="btn line" href={buildFromSourceUrl}><Icon name="code" />{c.cta.source}</a>
     </>
   )}
@@ -32,6 +34,7 @@ const mail = `mailto:?subject=${encodeURIComponent(c.cta.mailSubject)}&body=${en
 {ready && (
   <div class={`ctas ctas-m ${cls}`}>
     <a class="btn ink" href={dl} data-copy={dlAbs} data-copied={c.cta.copied}><Icon name="apple" /><span>{c.cta.copy}</span></a>
+    {demo && <a class="btn line" href={pathFor(lang, 'demo')} data-demo>{demo}</a>}
     <a class="btn line" href={mail}>{c.cta.mail}</a>
   </div>
 )}
