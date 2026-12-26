@@ -77,9 +77,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }} # releaseStatus.ts: is a desk release published? (download buttons)
           # optional: Cloudflare Web Analytics beacon (cookieless); unset = no script (docs/CI_CD.md, Site visits)
+          GOOGLE_ADS_SEND_TO: ${{ vars.GOOGLE_ADS_SEND_TO }}
+          OPENAI_PIXEL_ID: ${{ vars.OPENAI_PIXEL_ID }}
           CF_BEACON_TOKEN: ${{ secrets.CF_BEACON_TOKEN }}
         run: scripts/build-web.sh
       - name: Site checks (copy rules, SEO, links, privacy)
+        env:
+          GOOGLE_ADS_SEND_TO: ${{ vars.GOOGLE_ADS_SEND_TO }}
+          OPENAI_PIXEL_ID: ${{ vars.OPENAI_PIXEL_ID }}
         run: npm run check -w apps/site
       - name: Docs internal links
         run: |

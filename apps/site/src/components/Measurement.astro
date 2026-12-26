@@ -1,0 +1,30 @@
+---
+import { measurement } from '../lib/measurement';
+import { pathFor, t, type Lang } from '../i18n';
+const { lang } = Astro.props as { lang: Lang };
+const [intro, text, accept, decline, stop] = {
+  en: ['Allow', 'to use cookies and receive this page URL, device data and GitHub download clicks to measure this ad?', 'Allow', 'Decline', 'Stop ad measurement'],
+  zh: ['是否允许', '使用 cookie，接收本页网址、设备信息及前往 GitHub 下载的点击记录，以衡量广告效果？', '同意', '拒绝', '关闭广告衡量'],
+  fr: ['Autoriser', 'à utiliser des cookies et à recevoir l’URL, les données de l’appareil et les clics de téléchargement sur GitHub pour mesurer cette publicité ?', 'Accepter', 'Refuser', 'Arrêter la mesure'],
+  es: ['¿Permites que', 'use cookies y reciba la URL, datos del dispositivo y clics de descarga en GitHub para medir este anuncio?', 'Aceptar', 'Rechazar', 'Desactivar medición'],
+}[lang];
+---
+{measurement.enabled && (
+  <aside hidden id="ad-choice" aria-labelledby="ad-question" data-google={measurement.google} data-openai={measurement.openai}>
+    <div>
+      <p id="ad-question">{intro} <strong></strong> {text} <a href={pathFor(lang, 'privacy')}>{t(lang).footer.privacy}</a></p>
+      <button type="button" data-deny>{decline}</button>
+      <button type="button" data-allow>{accept}</button>
+    </div>
+    <button type="button" data-stop hidden>{stop}</button>
+    <script is:inline defer src="/measurement.js"></script>
+  </aside>
+)}
+<style>
+  aside { position:fixed; z-index:8; bottom:14px; right:14px; max-width:min(440px,calc(100vw - 28px)); background:var(--card); padding:12px; box-shadow:0 2px 24px #1c1a1726; border-radius:16px; }
+  p { margin:4px 6px 12px; font-size:14px; line-height:1.55; }
+  a { text-decoration:underline; }
+  button { border:1px solid var(--ink3); border-radius:24px; padding:10px 16px; background:var(--paper); color:var(--ink); font:500 14px var(--sans); cursor:pointer; }
+  div button { width:48%; }
+  button:hover { color:var(--paper); background:var(--ink); }
+</style>

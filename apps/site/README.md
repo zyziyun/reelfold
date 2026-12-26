@@ -148,3 +148,20 @@ desktop 99–100 → 100 everywhere; Accessibility, Best Practices and SEO 100 b
 4. Enable GitHub Discussions (linked from the open-source section and footer).
 5. Re-check `src/content/compare.ts` before changing `CHECKED`; prices and features of other tools change.
 6. Submit the site to search engines: `docs/SEO_SUBMIT.md`.
+
+## Mac landing page
+
+Use `/mac-video-editor/` or the same path under `/zh/`, `/fr/` or `/es/`.
+Optional public build settings (GitHub Actions repository variables) are
+`GOOGLE_ADS_SEND_TO` (the full Google Ads conversion destination, AW-ID/label)
+and `OPENAI_PIXEL_ID` (the web pixel ID, never a secret key). Leave both empty
+to omit measurement. Redeploy after changing them.
+
+Only this page offers measurement, only for the matching provider and only after
+opt-in. Use auto-tagging (gclid, gbraid, wbraid or oppref) or utm_source=google
+or chatgpt with utm_medium=cpc. Keep personal information out of campaign URLs.
+Disable automatic advanced matching in the provider dashboards. The Google Ads
+conversion and OpenAI custom event `github_download_click` mean the first click
+through to Mac releases on that page, not a transfer or an install. Configure the
+corresponding click goal in each provider dashboard. No email, copy or repository
+star action counts. Declining or blocking scripts leaves download links functional.
