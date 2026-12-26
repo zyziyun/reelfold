@@ -51,6 +51,26 @@ describe('exportTargets', () => {
     expect(exportName('x'.repeat(300)).length).toBe(120);
   });
 
+  it('keeps split files together without overwriting either destination', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pair-'));
+    const file = (name: string) => path.join(root, name);
+    try {
+      fs.writeFileSync(file('take.mp4'), 'v');
+      await expect(saveExportCopy(file('take.mp4'), root, 'Out', true)).rejects.toThrow();
+      fs.writeFileSync(file('take.m4a'), 'a');
+      fs.writeFileSync(file('Out.m4a'), 'existing');
+      fs.writeFileSync(file('Out (2).mp4'), 'existing');
+      expect(await saveExportCopy(file('take.mp4'), root, 'Out', true)).toBe(file('Out (3).mp4'));
+      expect(fs.readFileSync(file('Out (3).m4a'), 'utf8')).toBe('a');
+      expect(fs.readFileSync(file('Out.m4a'), 'utf8')).toBe('existing');
+      expect(fs.readFileSync(file('Out (2).mp4'), 'utf8')).toBe('existing');
+      expect(fs.existsSync(file('Out.mp4'))).toBe(false);
+      expect(fs.existsSync(file('Out (2).m4a'))).toBe(false);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('copies a render into her folder, never over a file, and only a video / cover / caption file', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'xe-'));
     const src = path.join(root, 'tiktok-vertical.final.mp4');

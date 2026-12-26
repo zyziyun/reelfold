@@ -1,3 +1,4 @@
+import { previewRates, savedPreviewRate, useReviewPlayback } from './SourceReview.playback';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
@@ -42,6 +43,7 @@ import { IS_LITE } from '../../../shared/edition';
 import { useCreateEnabled } from '../create/flag';
 import { VoiceNote } from '../create/learning/VoiceNote';
 import { fmtClock, t } from '../i18n';
+import { useHistory } from '../lib/history';
 import { useEngine } from '../lib/engine';
 import { media } from './kit';
 import { MediaShelf, Attachments, PhotoPlayer, Poster, ArchiveBatches, finished, dragType } from './SourceReview.media';
@@ -88,6 +90,8 @@ export function SourceReview() {
   const { client } = useEngine();
   const ui = useUi();
 
+  const history = useHistory();
+  const [opening, setOpening] = useState(false);
   const [data, setData] = useState<ReviewData>();
   const [batchId, setBatch] = useState(localStorage.getItem('review-batch'));
   const [selected, setSelected] = useState(localStorage.getItem('review-row'));
@@ -100,7 +104,7 @@ export function SourceReview() {
   const [saved, setSaved] = useState('');
   const [resume, setResume] = useState(localStorage.getItem('sr-resume') !== 'off');
   const [autoplay, setAutoplay] = useState('');
-  const [rate, setRate] = useState(1);
+  const [rate, setRate] = useState(savedPreviewRate);
   const batch = data?.batches.find((b) => b.id === batchId) ?? data?.batches[0];
   const rows = batch?.rows ?? [];
   const row = rows.find((r) => r.id === selected) ?? rows[0];
@@ -137,7 +141,29 @@ export function SourceReview() {
       disposed = true;
     };
   }, [auto, client, batchKey, rowKey, round, source, isOpen, row?.turns, rows.length]);
-  const locked = busy || capture;
+  const locked = busy || capture || opening;
+  async function openEditor() {
+    if (!client || !batch || !row || locked) return;
+    const from = location.hash;
+    setOpening(true);
+    setError('');
+    try {
+      let job = await client.openReviewed(batch.id, row.id, batch.round, latest(row).path);
+      while (job.state === 'copying') {
+        await new Promise((resolve) => window.setTimeout(resolve, 400));
+        if (location.hash !== from) return;
+        job = await client.importJob(job.job);
+      }
+      if (location.hash !== from) return;
+      if (job.state !== 'done' || !job.item || !job.clip) throw new Error(job.error?.message || t('im.failed'));
+      history.reload();
+      go({ name: 'clip', id: job.item, clip: job.clip });
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setOpening(false);
+    }
+  }
   useEffect(() => {
     if (!client) return;
     let disposed = false;
@@ -187,16 +213,19 @@ export function SourceReview() {
     setSaved('');
     setError('');
     let count = 0;
+    let saving = items[0];
     try {
       const dir = await window.desk.exportFolder();
       if (!dir) return;
       for (const item of items) {
-        await window.desk.saveExport(latest(item).path, dir, reviewName(item));
-        count++;
+        saving = item;
+        const { path, track } = latest(item);
+        await window.desk.saveExport(path, dir, reviewName(item), !!track);
+        count += track ? 2 : 1;
         setSaved(t('sr.savedFiles', { n: count }) + ' · ' + dir);
       }
     } catch (e) {
-      setError(reviewName(items[count]) + ' · ' + errText(e));
+      setError(reviewName(saving) + ' · ' + errText(e));
     } finally {
       setBusy(false);
     }
@@ -269,10 +298,16 @@ export function SourceReview() {
       }}
     >
       <header>
+        {batch?.origin ? (
+          <a className="btn ghost sm" href={href({ name: 'clip', id: batch.origin.item, clip: batch.origin.clip })} data-testid="sr-back-project">
+            <ChevronLeft className="ico" />{t('sr.backProject')}
+          </a>
+        ) : (
         <a className="btn ghost sm" href={href({ name: 'home' })} aria-label={t('nav.home')} data-testid="sr-home">
           <ChevronLeft className="ico" />{t('nav.home')}
         </a>
-        <h2>{t('sr.title')}</h2>
+        )}
+        <h2>{t(batch?.origin ? 'sr.reviewCut' : 'sr.title')}</h2>
         <label className="sr-ai-toggle" title={t('sr.localHint')}>
           <input
             type="checkbox"
@@ -303,7 +338,7 @@ export function SourceReview() {
             >
               {data?.batches.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {name(b.rows[0].versions[0].path)} · {b.rows.length}
+                  {b.title ?? name(b.rows[0].versions[0].path)} · {b.rows.length}
                 </option>
               ))}
             </select>
@@ -396,6 +431,10 @@ export function SourceReview() {
             )}
             {row.state === 'done' && (
               <>
+                <button className="btn sm" data-testid="sr-editor" disabled={locked}
+                  title={t('sr.openEditorHint')} onClick={() => void openEditor()}>
+                  {t(opening ? 'sr.opening' : 'sr.openEditor')}
+                </button>
                 <button
                   className="btn sm"
                   disabled={locked}
@@ -491,7 +530,7 @@ export function SourceReview() {
                   >
                     <Poster item={latest(r)} className="sr-poster" />
                     <div>
-                      <b title={r.versions[0].path}>{name(r.versions[0].path)}</b>
+                      <b title={r.versions[0].path}>{i === 0 && batch.title ? batch.title : name(r.versions[0].path)}</b>
                       <small>
                         {latest(r).duration < 1 || latest(r).poster
                           ? clock(latest(r).duration)
@@ -518,9 +557,12 @@ export function SourceReview() {
             <ReviewDesk
               key={row.id + '-' + batch.round + '-' + selectedIndex(row) + '-' + row.versions.length}
               select={select}
+              finishedCut={!!batch.origin && rows.length === 1}
+              displayName={index === 0 ? batch.title : undefined}
               autoplay={autoplay === row.id && row.state === 'open'}
               {...{ resume, setResume, auto, rows }}
-              {...{ row, rate, setRate, act, busy, setCapture }}
+              {...{ row, rate, setRate, act, setCapture }}
+              busy={busy || opening}
             />
           </div>
         </>
@@ -535,6 +577,8 @@ type DeskProps = {
   auto: boolean;
   resume: boolean;
   autoplay: boolean;
+  finishedCut: boolean;
+  displayName?: string;
   select: (id: string) => void;
   setResume: (v: boolean) => void;
   rate: number;
@@ -549,6 +593,8 @@ function ReviewDesk({
   auto,
   resume,
   autoplay,
+  finishedCut,
+  displayName,
   select,
   setResume,
   row,
@@ -658,9 +704,7 @@ function ReviewDesk({
   useEffect(() => {
     sessionStorage.setItem('sr-' + row.id, JSON.stringify(draft));
   }, [draft, row.id]);
-  useEffect(() => {
-    if (video.current) video.current.playbackRate = rate;
-  }, [rate]);
+  const temporary = useReviewPlayback(video, rate, locked);
   // Map through every intervening pass, skipping deleted time. Inserts have no earlier frame.
   function mapped(at: number) {
     for (let i = selectedIndex(row); i !== against; i = row.versions[i].parent ?? i - 1) {
@@ -689,8 +733,13 @@ function ReviewDesk({
   }, [match, against]);
   const pinFrame = (by: number) => seek(Math.max(0, Math.min(duration, now() + by / (version.fps || 30))));
   const whole = draft.scope === 'clip';
+  const fullSpeed = op === 'speed' && draft.scope !== 'point' && draft.start === 0 && draft.end === duration;
+  const speedSpan = (draft.end ?? 0) - (draft.start ?? 0);
+  const alreadySplit = row.notes.some((n) => n.id !== draft.id && (n.proposal?.op ?? n.op) === 'separate');
   function choose(next: EditOp) {
     const at = pause();
+    const full = whole || next === 'separate' ||
+      (next === 'speed' && draft.scope !== 'point' && draft.start == null && draft.end == null);
     setDraft((old) => ({
       id: old.id,
       scope: next === 'ai' ? old.scope : undefined,
@@ -701,13 +750,13 @@ function ReviewDesk({
       motion: next === 'freeze' ? 'pulse' : next === 'tilt' ? 'tilt' : next === 'level' ? 'straight' : undefined,
       at: old.at ?? at,
       start:
-        whole && !['photo', 'insert', 'freeze', 'cut'].includes(next)
+        full && !['photo', 'insert', 'freeze', 'cut'].includes(next)
           ? 0
           : ['photo', 'insert', 'freeze'].includes(next)
             ? (old.at ?? at)
             : (old.start ?? (next === 'cut' || next === 'denoise' ? 0 : (old.at ?? at))),
       end:
-        whole && next !== 'cut'
+        full && next !== 'cut'
           ? duration
           : (old.end ?? (next === 'denoise' ? duration : next === 'cut' ? at : Math.min(duration, (old.at ?? at) + 3))),
       value:
@@ -725,7 +774,7 @@ function ReviewDesk({
     }));
   }
   function mark(which: 'start' | 'end') {
-    if (draft.text && op === 'ai') return;
+    if (op === 'separate' || (draft.text && op === 'ai')) return;
     const pos = now();
     if (which === 'end') pause();
     setDraft((old) => ({
@@ -745,7 +794,7 @@ function ReviewDesk({
         e.metaKey ||
         e.ctrlKey ||
         e.altKey ||
-        (e.target instanceof HTMLElement && e.target.closest('input,textarea,select,[contenteditable=true]'))
+        (e.target instanceof HTMLElement && e.target.closest('input,textarea,select,audio,[contenteditable=true]'))
       )
         return;
       const key = e.key.toLowerCase();
@@ -753,10 +802,6 @@ function ReviewDesk({
         e.preventDefault();
         if (video.current?.paused) void video.current.play();
         else pause();
-      }
-      if ((key === 'arrowleft' || key === 'arrowright') && !(e.target instanceof HTMLVideoElement)) {
-        e.preventDefault();
-        seek(Math.max(0, Math.min(duration, now() + (key === 'arrowleft' ? -1 : 1))));
       }
       if (key === ',' || key === '.') {
         e.preventDefault();
@@ -940,7 +985,9 @@ function ReviewDesk({
     op === 'level'
       ? draft.value != null && Math.abs(draft.value) <= 15 &&
         (spin ? (draft.end ?? 0) - (draft.start ?? 0) >= 1.5 : draft.value !== 0)
-      : op !== 'highlights' || (draft.value != null && draft.value >= 1 && draft.value <= 70);
+      : (op !== 'highlights' || (draft.value != null && draft.value >= 1 && draft.value <= 70)) &&
+        (op !== 'speed' || (draft.value != null && draft.value >= 0.25 && draft.value <= 4)) &&
+        (op !== 'separate' || (version.hasAudio !== false && !alreadySplit));
   const valid =
     op === 'ai'
       ? !!draft.text?.trim()
@@ -992,7 +1039,7 @@ function ReviewDesk({
     <>
       <section className="sr-main">
         <div className="sr-line">
-          <b title={row.versions[0].path}>{name(row.versions[0].path)}</b>
+          <b title={row.versions[0].path}>{displayName ?? name(row.versions[0].path)}</b>
           <span className="muted">{label(version)}</span>
           {!!w && (
             <small data-testid="sr-orientation">
@@ -1106,6 +1153,7 @@ function ReviewDesk({
                         height: turns % 2 && h ? (w / h) * 100 + '%' : '100%',
                       }}
                       ref={video}
+                      controlsList="noplaybackrate"
                       controls={!previewCrop && !previewLevel && !turns}
                       onPlay={() => setPlaying(true)}
                       onPause={() => setPlaying(false)}
@@ -1134,6 +1182,7 @@ function ReviewDesk({
                   {inRange && op === 'level' && <div className="sr-guides" aria-hidden="true" />}
                 </div>
                 {prev && <span>{label(version)}</span>}
+                {temporary != null && <span className="sr-boost" data-testid="sr-boost">{temporary}×</span>}
               </div>
             </div>
             {(!!turns || previewCrop || previewLevel) && (
@@ -1231,13 +1280,24 @@ function ReviewDesk({
               >
                 ›
               </button>
-              <select aria-label={t('sr.rate')} value={rate} onChange={(e) => setRate(+e.target.value)}>
-                {[0.5, 1, 1.5, 2, 3].map((v) => (
-                  <option value={v} key={v}>
-                    {v}×
-                  </option>
-                ))}
-              </select>
+              <label className="sr-auto" title={t('sr.boostHint')}>
+                {t('sr.previewRate')}
+                <select
+                  aria-label={t('sr.rate')}
+                  data-testid="sr-rate"
+                  value={rate}
+                  onChange={(e) => {
+                    setRate(+e.target.value);
+                    localStorage.setItem('sr-preview-rate', e.target.value);
+                    e.currentTarget.blur();
+                  }}
+                >
+                  {previewRates.map((v) => (
+                    <option value={v} key={v}>{v}×</option>
+                  ))}
+                </select>
+                <kbd>← →</kbd>
+              </label>
               <label className="sr-auto" title={t('sr.autoHint')}>
                 <input
                   type="checkbox"
@@ -1254,14 +1314,14 @@ function ReviewDesk({
                 <>
                   <button
                     className="btn sm"
-                    disabled={locked || (op === 'ai' && !!draft.text)}
+                    disabled={locked || op === 'separate' || (op === 'ai' && !!draft.text)}
                     onClick={() => mark('start')}
                   >
                     {t('sr.in')} <kbd>I</kbd>
                   </button>
                   <button
                     className="btn sm"
-                    disabled={locked || (op === 'ai' && !!draft.text)}
+                    disabled={locked || op === 'separate' || (op === 'ai' && !!draft.text)}
                     onClick={() => mark('end')}
                   >
                     {t('sr.out')} <kbd>O</kbd>
@@ -1287,12 +1347,13 @@ function ReviewDesk({
         {error && <p role="alert">{error}</p>}
         {editing && (
           <div className="sr-compose">
-            <div className="sr-line">
-              {(['ai', 'cut', 'speed', 'freeze', 'photo', 'insert'] as const).map((x) => (
+            <div className="sr-line sr-tools">
+              {(['ai', 'cut', 'speed', 'separate', 'freeze', 'photo', 'insert'] as const).map((x) => (
                 <button
                   key={x}
                   className="btn ghost sm"
-                  disabled={locked}
+                  disabled={locked || (x === 'separate' && (version.hasAudio === false || alreadySplit))}
+                  title={x === 'separate' ? t(version.hasAudio === false ? 'sr.noAudio' : 'sr.splitHint') : undefined}
                   aria-pressed={x === op}
                   onClick={() => choose(x)}
                   data-testid={'sr-op-' + x}
@@ -1354,20 +1415,33 @@ function ReviewDesk({
                   )
                 )}
               </>
+            ) : op === 'separate' ? (
+              <small className="muted">{t('sr.splitHint')}</small>
             ) : (
               <div className="sr-line">
                 {!point && op !== 'cut' && (
                   <button
                     className="btn ghost sm"
                     data-testid="sr-whole"
-                    aria-pressed={draft.start === 0 && draft.end === duration}
+                    aria-pressed={op === 'speed' ? fullSpeed : draft.start === 0 && draft.end === duration}
                     disabled={locked}
-                    onClick={() => setDraft({ ...draft, start: 0, end: duration })}
+                    onClick={() => setDraft({ ...draft, start: 0, end: duration, scope: undefined })}
                   >
                     {t('sr.whole')}
                   </button>
                 )}
-                {(point ? (['start'] as const) : (['start', 'end'] as const)).map((k) => (
+                {op === 'speed' && (
+                  <button
+                    className="btn ghost sm"
+                    data-testid="sr-speed-range"
+                    aria-pressed={!fullSpeed}
+                    disabled={locked}
+                    onClick={() => setDraft({ ...draft, scope: 'point' })}
+                  >
+                    {t('sr.range')}
+                  </button>
+                )}
+                {!fullSpeed && (point ? (['start'] as const) : (['start', 'end'] as const)).map((k) => (
                   <label key={k}>
                     {t(`sr.${k}`)}{' '}
                     <input
@@ -1388,7 +1462,7 @@ function ReviewDesk({
                     {t(op === 'extend' ? 'sr.extra' : 'sr.speedValue')}{' '}
                     <input
                       type="number"
-                      step=".1"
+                      step={op === 'speed' ? 0.05 : 0.1}
                       min={op === 'extend' ? 0.1 : 0.25}
                       max={op === 'extend' ? 60 : 4}
                       value={draft.value ?? 1}
@@ -1396,6 +1470,17 @@ function ReviewDesk({
                     />
                   </label>
                 )}
+                {op === 'speed' && [0.5, 1, 1.5, 2, 4].map((value) => (
+                  <button
+                    className="btn ghost sm"
+                    key={value}
+                    data-testid={'sr-speed-' + value}
+                    aria-pressed={draft.value === value}
+                    onClick={() => setDraft({ ...draft, value })}
+                  >
+                    {value}×
+                  </button>
+                ))}
                 {['freeze', 'photo', 'crop', 'tilt', 'denoise'].includes(op) && (
                   <label>
                     {t(op === 'denoise' ? 'sr.db' : point ? 'sr.seconds' : 'sr.strength')}{' '}
@@ -1510,7 +1595,7 @@ function ReviewDesk({
                 <small className="muted">{t(op === 'highlights' ? 'sr.lightsHelp' : spin ? 'sr.spinHelp' : 'sr.angleHelp')}</small>
               </div>
             )}
-            {!point && op !== 'ai' && (
+            {!point && !fullSpeed && op !== 'ai' && op !== 'separate' && (
               <div className="sr-ranges">
                 {(['start', 'end'] as const).map((k) => (
                   <input
@@ -1575,6 +1660,11 @@ function ReviewDesk({
                     />
                   )}
                 </>
+              )}
+              {op === 'speed' && valid && draft.value != null && (
+                <small className="sr-duration" title={t('sr.speedHelp')}>
+                  {clock(speedSpan)} → {clock(speedSpan / draft.value)}
+                </small>
               )}
               <span className="sp" />
               {pending && (
@@ -1846,13 +1936,27 @@ function ReviewDesk({
             </article>
           ))}
           {row.versions
-            .slice(1)
+            .slice(row.versions[0].track ? 0 : 1)
             .reverse()
             .map((v) => (
               <details key={v.path} open={!editing && v === version}>
                 <summary>
                   {label(v)} · {t('sr.history')}
                 </summary>
+                {v.track && (
+                  <div className="sr-line">
+                    <audio
+                      controls
+                      preload="metadata"
+                      data-testid="sr-track"
+                      src={media(v.track.path)}
+                      onPlay={() => pause()}
+                    />
+                    <button className="btn ghost sm" onClick={() => void window.desk.showItem(v.track!.path)}>
+                      {t('sr.track')}
+                    </button>
+                  </div>
+                )}
                 {v.settings && (
                   <small>
                     {v.settings.motion &&
@@ -1874,7 +1978,7 @@ function ReviewDesk({
                     )}
                     {v.notes?.[i].scope === 'clip' && <small className="sr-by">{t('sr.whole')}</small>}
                     {v.notes?.[i].text}
-                    <p>{opText(edit)}</p>
+                    <p>{opText(edit, v.notes?.[i].scope === 'clip')}</p>
                     <Attachments note={edit} rows={rows} />
                     {v.notes?.[i].choice === 'both' && <small>{t('sr.once')}</small>}
                     {v === version &&
@@ -1952,7 +2056,7 @@ function ReviewDesk({
                 });
               }}
             >
-              {t(still ? 'sr.makePhoto' : render ? 'sr.submit' : 'sr.keep')}
+              {t(still ? 'sr.makePhoto' : finishedCut ? (render ? 'sr.processCut' : 'sr.keepCut') : render ? 'sr.submit' : 'sr.keep')}
               <ArrowRight className="ico" />
             </button>
           </>

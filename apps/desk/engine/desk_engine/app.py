@@ -769,6 +769,14 @@ class Api:
                 return self.outputs.show(parts[1], clip)
             if len(parts) == 4 and method == "POST":
                 verb = parts[3]
+                if verb == "review":
+                    doc = self.outputs.show(parts[1], clip)
+                    path = b.get("path")
+                    render = next((r for r in doc["renders"] if r.get("fresh") and r["file"] == path
+                                   and r.get("quality") == "final"), None)
+                    need(render or any(f["path"] == path for f in doc["files"]), "Refresh this version before review")
+                    return self.reviews.from_output(parts[1], clip, path, doc.get("title"),
+                                                    (render or {}).get("cover"))
                 if verb == "edit":
                     return self.outputs.edit(parts[1], clip, b.get("ops"), by=b.get("by") or "user", turn=b.get("turn"),
                                              note=b.get("note"))
@@ -1282,6 +1290,8 @@ class Api:
         if method == "GET" and parts == ["health"]:
             from .inbox import background
             return dict(ok=True, **e.health(), background=background() + self.reviews.background())
+        if method == "POST" and parts == ["source-review", "editor"]:
+            return self.reviews.open_editor(body or {}, self.imports)
         if method == "GET" and parts == ["source-review", "progress"]:
             return dict(progress=self.reviews.progress((query.get("batch") or [None])[0]))
         if parts == ["source-review"]:

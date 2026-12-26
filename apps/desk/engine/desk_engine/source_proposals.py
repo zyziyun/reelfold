@@ -26,6 +26,7 @@ SYSTEM = """Suggest one editable action per untrusted note, using its exact id. 
 Use seconds on the unchanged source. For scope clip use [0,duration]. Never cut an entire clip.
 For a shot use scene if supplied. For here use [at, min(duration,at+3)]. Point edits use start=at.
 Use none for unused side/motion, false for unused animate, 0 for unused numbers.
+separate exports synchronized audio separately for the entire clip only [0,duration].
 cut removes a range. speed multiplier .25-4. extend adds .1-60 seconds by slowing a range.
 freeze holds a frame .1-60 seconds with still, push or pulse. crop removes 1-60 percent at left/right/top/bottom.
 denoise reduces noise 1-30 dB. deflicker reduces rapid flicker. highlights softens bright areas 1-70 percent.

@@ -173,7 +173,16 @@ def mixed(text):
         r"裁|剪|去掉(?!色彩)|删|加速|叠|定格|变速|或者|降噪|不同|分别|滤镜.*滤镜|crop|cut|speed|freeze|denoise|去闪|延长|拉长", text, re.I)
 
 
+SPLIT = re.compile(r"(?:音画|声画|音频(?:和|跟|与)视频|视频(?:和|跟|与)音频)(?:进行|做)?分离|"
+                   r"(?:分离|提取)(?:出)?(?:视频的?)?(?:音轨|音频|原声)|"
+                   r"\b(?:split|detach|extract|separate) (?:the )?audio\b|séparer (?:le son|l['’]audio)", re.I)
+
+
 def needs_design(text):
+    if SPLIT.search(text) and re.search(
+            r"加速|倍|变速|裁|剪掉|删|降噪|同时|然后|速度|变快|慢放|定格|去闪|滤镜|不分离|"
+            r"speed|cut|denoise| and |\bnot\b|\d[x×]|ne pas", text, re.I):
+        return True
     if NEGATE.search(text) or mixed(text) or (LEVEL.search(text) and not ANGLE.search(TURN.sub("", text))):
         return True
     if LIGHTS.search(text) and re.search("调高|提高|增强|提亮|增加|加亮|boost|increase", text, re.I):
@@ -199,6 +208,10 @@ def suggest(note, duration):
     span = bounds(note, duration)
     if ATTACHMENT.search(text):
         return None
+    if SPLIT.search(text):
+        need((not span or span == (0, duration)) and not SCENE.search(text) and note.get("scope") != "point",
+             "Separate audio for the entire clip")
+        return dict(op="separate", start=0, end=duration)
     if TURN.search(text) or ANGLE.search(text) or LEVEL.search(text):
         action = rotation(text)
         if not action:
@@ -226,7 +239,9 @@ def suggest(note, duration):
         action = dict(op="crop", side=side or "right", value=float(size[1]) if size else seconds(spoken[1]) if spoken else 15)
     elif has("剪掉|删|干掉|去掉|裁掉|剪去|cut out|remove|trim .*here"):
         action = dict(op="cut")
-    elif has("快一|慢一|加速|变速|放慢|倍速|变快|变慢|速度调|faster|slower|speed"):
+    elif has("快一|慢一|加速|变速|放慢|倍速|变快|变慢|速度调|faster|slower|speed") or (
+            span == (0, duration) and re.fullmatch(
+                rf"\s*(?:调到|调成|改为|改成|用|at|to|à)?\s*{_NUM}\s*[倍x×]\s*[。！.!]?", WHOLE.sub("", text), re.I)):
         action = dict(op="speed", value=.75 if has("慢|slower") else 1.25)
     elif has("延长|拉长|加长|extend"):
         action = dict(op="extend", value=3)
@@ -258,7 +273,7 @@ def unambiguous(note, duration):
         return None
     if op == "extend" and not re.search(rf"(?:延长|拉长|加长|extend by)\s*{_NUM}\s*(?:秒|s)", text, re.I):
         return None
-    if op == "freeze" or (op == "denoise" and not SCENE.search(text)):
+    if op in ("freeze", "separate") or (op == "denoise" and not SCENE.search(text)):
         return action
     if not bounds(note, duration):
         return None

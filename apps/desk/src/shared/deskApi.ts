@@ -169,7 +169,7 @@ export interface DeskApi {
   /** the export card's "Save to" folder (opens at ``defaultPath``, the last one) */
   exportFolder(defaultPath?: string): Promise<string | null>;
   /** copy an exported render into ``dir`` as ``name`` (+ its extension; a free name) -> the new file */
-  saveExport(file: string, dir: string, name: string): Promise<string>;
+  saveExport(file: string, dir: string, name: string, withAudio?: boolean): Promise<string>;
   openExternal(url: string): Promise<void>;
   /** feedback + problem reports (never sends by itself) */
   support: import('./supportIpc').SupportApi;

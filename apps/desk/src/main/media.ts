@@ -3,7 +3,7 @@
 // (batch folders, package folders, source folders) or with a non-media extension is refused.
 import path from 'node:path';
 
-export const MEDIA_EXT = new Set(['.mp4', '.mov', '.m4v', '.webm', '.jpg', '.jpeg', '.png', '.webp', '.gif']);
+export const MEDIA_EXT = new Set(['.m4a', '.mp4', '.mov', '.m4v', '.webm', '.jpg', '.jpeg', '.png', '.webp', '.gif']);
 
 export function mediaUrl(p: string): string {
   return `vsmedia://local/${encodeURIComponent(p)}`;
@@ -41,6 +41,7 @@ export function allowedMedia(asked: string, real: string, roots: string[], pathI
 }
 
 const MEDIA_MIME: Record<string, string> = {
+  '.m4a': 'audio/mp4',
   '.mp4': 'video/mp4',
   '.m4v': 'video/mp4',
   '.mov': 'video/quicktime',

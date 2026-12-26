@@ -999,7 +999,7 @@ function registerIpc() {
     const r = await pick({ defaultPath: at, properties: ['openDirectory', 'createDirectory'] });
     return r.canceled ? null : r.filePaths[0];
   });
-  handle('export:saveCopy', async (p) => saveExportCopy(p.file, p.dir, p.name));
+  handle('export:saveCopy', async (p) => saveExportCopy(p.file, p.dir, p.name, p.withAudio));
   // Lite build: files dropped on the window are readable for this launch only. Ask once for their folder so they stay
   // readable after a relaunch (a re-render needs the source). -> granted: false when she cancels (still fine today).
   handle('access:grant', async (p) => {

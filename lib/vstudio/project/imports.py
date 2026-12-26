@@ -285,11 +285,13 @@ def _key_of(stem):
     return s.strip("_-. ")
 
 
-def classify(inputs, probe=None):
+def classify(inputs, probe=None, *, reviewed=False):
     """What was dropped -> {ok, verdict finished | raw | mixed | none, clips [{key, folder, title, versions [{file,
     platform, orientation, aspect, w, h, duration, cover, post, role, score, why}]}], sources [abs], files [{path,
     role, score, why}], counts {finished, raw, covers, posts}}. Nothing is written."""
     probe = probe or _probe
+    if reviewed and (len(inputs) != 1 or not os.path.isfile(inputs[0])):
+        raise ImportError_("not-reviewed", "Select one reviewed video", "请选择一条已审视频")
     files = _walk(inputs)
     by_dir = {}
     for p, _root in files:
@@ -300,6 +302,11 @@ def classify(inputs, probe=None):
             continue
         info = probe(p)
         role, score, why = video_role(p, info, by_dir.get(os.path.dirname(p), []))
+        # A reviewed cut may still have a camera filename or no soundtrack.
+        if reviewed:
+            if not (info.get("duration") and info.get("w") and info.get("h")):
+                continue
+            role, why = "finished", ["reviewed"]
         rows.append(dict(path=p, role=role, score=score, why=why))
         vids.append((p, info, role, score, why))
     finished = [v for v in vids if v[2] == "finished"]

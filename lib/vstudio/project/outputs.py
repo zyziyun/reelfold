@@ -1609,8 +1609,8 @@ def normalize(doc, st, op):
         n["index"] = i
     elif k == "speed":
         v = _num(op.get("value", op.get("speed")), "value")
-        if not 0.5 <= v <= 2.5:
-            raise _err("bad-param", f"speed {v:g} outside 0.5-2.5", "倍速需在 0.5-2.5 之间", name="value", value=v)
+        if not 0.25 <= v <= 4:
+            raise _err("bad-param", f"speed {v:g} outside 0.25-4", "倍速需在 0.25-4 之间", name="value", value=v)
         n["value"] = round(v, 3)
     elif k == "loudness":
         if not rec["info"]["has_audio"]:
@@ -2727,7 +2727,7 @@ Return {"ops": [{"op": ..., ...}], "summary": "<one sentence, English>"}."""
 OP_DOC = {
     "trim": "{op, start?, end?} keep only this source range",
     "cut": "{op, start, end, why?} remove an inner range (snapped to whole words)",
-    "speed": "{op, value} 0.5-2.5",
+    "speed": "{op, value} 0.25-4",
     "loudness": "{op, lufs} e.g. -14",
     "captions": "{op, enabled} pipeline only",
     "caption_text": "{op, cue, text} pipeline cues only; must say what was said",

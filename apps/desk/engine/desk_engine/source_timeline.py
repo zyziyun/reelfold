@@ -17,7 +17,7 @@ MOTIONS = {
     "level": ("straight", "settle", "levelPulse", "spin", "spinBack"),
 }
 LOOKS = ("warm", "cool", "mono")
-OPS = ("cut", "speed", "extend", "insert", "photo", "crop", "denoise", "deflicker",
+OPS = ("separate", "cut", "speed", "extend", "insert", "photo", "crop", "denoise", "deflicker",
        "triptych", "highlights", *LOOKS, *MOTIONS)
 
 IMAGE_TYPES = (".png", ".jpg", ".jpeg", ".heic", ".heif", ".webp")
@@ -57,6 +57,8 @@ def decision(n, duration):
     end = number(n.get("end"), 0, duration)
     need(end - start >= .1 - 1e-8, "Select at least 0.1 seconds")
     item["end"] = end
+    if op == "separate":
+        need(start == 0 and end == duration, "Separate audio for the entire clip")
     if op == "speed":
         item["value"] = number(n.get("value"), .25, 4)
     if op == "extend":
@@ -88,7 +90,14 @@ class EditConflict(BadRequest):
 
 def timeline(source, edits):
     duration = source["duration"]
-    spans = [e for e in edits if "end" in e]
+    # Global retiming supplies a default, not a second timing edit on every shot.
+    speeds = [e for e in edits if e["op"] == "speed" and e["start"] == 0 and e["end"] == duration]
+    splits = [e for e in edits if e["op"] == "separate"]
+    for group in (speeds, splits):
+        if len(group) > 1:
+            raise EditConflict("Choose one setting for the whole clip", edits, group)
+    default_rate = speeds[0]["value"] if speeds else 1
+    spans = [e for e in edits if "end" in e and e not in speeds and e not in splits]
     points = [e for e in edits if "end" not in e]
     marks = sorted({0, duration, *(e["start"] for e in edits), *(e["end"] for e in spans)})
     parts = []
@@ -109,7 +118,7 @@ def timeline(source, edits):
             raise EditConflict("Overlapping timing edits. Adjust the ranges.", edits, timing)
         if timing and timing[0]["op"] == "cut":
             continue
-        rate = 1
+        rate = default_rate
         if timing:
             edit = timing[0]
             length = edit["end"] - edit["start"]

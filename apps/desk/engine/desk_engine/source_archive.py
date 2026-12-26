@@ -45,7 +45,14 @@ def pack(batches, directory):
                     item["selected"] = dest.relative_to(folder).as_posix()
                     clips.append(dict(path=item["selected"], duration=adopted["duration"],
                                       fps=adopted.get("fps", 30), width=adopted.get("width"),
-                                      height=adopted.get("height")))
+                                      height=adopted.get("height"), hasAudio=adopted.get("hasAudio", True)))
+                    if adopted.get("track"):
+                        audio = checked(adopted["track"])
+                        target = dest.with_suffix(".m4a")
+                        shutil.copy2(audio, target)
+                        need(target.stat().st_size == checked(adopted["track"]).stat().st_size, "Incomplete audio copy")
+                        item["track"] = target.relative_to(folder).as_posix()
+                        clips[-1]["track"] = dict(path=item["track"])
         with zipfile.ZipFile(folder / "Originals.zip", "x", allowZip64=True) as archive:
             for item, row in zip(manifest, (row for b in batches for row in b["rows"])):
                 source = row["versions"][0]
@@ -57,7 +64,8 @@ def pack(batches, directory):
         dest = folder.with_name("Reelfold-" + folder.name.removeprefix(".reelfold-"))
         need(not dest.exists(), "Choose a different destination")
         for clip in clips:
-            stat = (folder / clip["path"]).stat()
-            clip.update(path=str(dest / clip["path"]), stamp=f"{stat.st_size}/{stat.st_mtime_ns}")
+            for asset in [clip, clip["track"]] if "track" in clip else [clip]:
+                stat = (folder / asset["path"]).stat()
+                asset.update(path=str(dest / asset["path"]), stamp=f"{stat.st_size}/{stat.st_mtime_ns}")
         folder.rename(dest)
         return str(dest), clips
