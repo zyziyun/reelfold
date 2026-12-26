@@ -430,6 +430,11 @@ def normalize_project(raw, idx, analysis, intent, ctx, warn):
         method = "single"
     if method == "planner" and not m["items"].get("planner"):
         method = "per-file" if fi and fi in ins else "single"
+    # A model may put the shot outline of a single montage into rows. Each
+    # row would spawn a complete second film, even though the UI reports one.
+    if rid == "vlog" and method == "single" and isinstance(it.get("rows"), list) and len(it["rows"]) > 1:
+        if ins.get("footage") and all(isinstance(r, dict) and not r.get("inputs") for r in it["rows"]):
+            it.pop("rows")
     items = dict(method=method)
     try:
         if it.get("count") is not None:
