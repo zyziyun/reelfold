@@ -1,7 +1,6 @@
 # Contributing to Reelfold
 
-Thanks for helping. Reelfold lives in one repository: the engine and Claude Code skill at the
-root, the Mac app in `apps/desk`, the website in `apps/site` and the docs in `apps/docs`. Bug reports, platform
+Reelfold keeps the engine and Claude Code skill at the repository root, the desktop editor in `apps/desk`, the website in `apps/site` and the docs in `apps/docs`. Bug reports, platform
 profiles, effects, translations and docs fixes are all welcome, and small pull requests are the easiest to merge.
 
 The full guide, with the repo layout and how to add an effect or a platform, is on the docs site:
@@ -22,8 +21,7 @@ The full guide, with the repo layout and how to add an effect or a platform, is 
 
 ## Set up
 
-You need macOS on Apple Silicon for the app, Node 22+, Python 3.10+ and `ffmpeg`. The engine and its tests also run
-on Linux.
+The commands below target Apple Silicon Macs with Node 22+, Python 3.10+ and `ffmpeg`. The engine also runs on Linux. For desktop work, see the [app README](apps/desk/README.md). Check the [license](LICENSE) before distributing a modified version.
 
 ```bash
 git clone https://github.com/zyziyun/reelfold && cd reelfold

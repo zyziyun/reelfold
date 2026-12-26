@@ -12,7 +12,8 @@ body:
     attributes:
       label: Where did it happen?
       options:
-        - Desktop app (Reelfold)
+        - Review footage (timed notes, photos and individual clips)
+        - Desktop app (other screens)
         - Claude Code skill (video-studio)
         - Engine CLI (python -m vstudio...)
         - Website or docs
@@ -22,7 +23,7 @@ body:
     id: asked
     attributes:
       label: What did you ask for?
-      description: The sentence you typed, or the command / workflow you ran.
+      description: Include the typed or dictated edit, the timestamp and any suggestion you accepted. Redact private details.
       placeholder: 'e.g. "Cut the pauses and filler words, add captions, export for TikTok and Shorts"'
     validations:
       required: true
@@ -46,12 +47,12 @@ body:
     attributes:
       label: Version or commit
       description: App → About, or `git -C ~/.claude/skills/video-studio rev-parse --short HEAD` for the skill.
-      placeholder: 0.2.0 / 5acb93c
+      placeholder: 0.3.2 or a short commit ID
   - type: input
     id: env
     attributes:
-      label: Mac and AI provider
-      description: macOS version, chip, and which AI you use (Claude Code login, Codex login, API key, local model).
+      label: Operating system and AI setup
+      description: Include the OS version, processor and AI provider or local model name. Never include credentials.
       placeholder: macOS 26.1, M2, Claude Code login
   - type: textarea
     id: logs

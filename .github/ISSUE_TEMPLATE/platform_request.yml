@@ -1,5 +1,5 @@
 name: Platform request or correction
-description: Add a platform, or fix a size, safe zone, caption limit or loudness value for one we have.
+description: Request a new export profile or correct framing, captions, safe areas or loudness.
 labels: ["platform", "enhancement"]
 body:
   - type: markdown

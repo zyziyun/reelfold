@@ -18,7 +18,7 @@ Please **do not open a public issue** for a security problem.
 2. If that button is not available, open an issue that says only "I have a security report, how can I send it
    privately?", with no details, and the maintainer will set up a private channel.
 
-Include what you can: the affected part (Mac app, engine / skill, website), the version or commit, steps to
+Include what you can: the affected part (desktop app, engine, skill, website or docs), the version or commit, steps to
 reproduce, and the impact you expect. A proof of concept is welcome; please don't include anyone's real footage,
 transcripts or keys.
 

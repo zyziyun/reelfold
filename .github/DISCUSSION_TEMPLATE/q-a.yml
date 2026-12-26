@@ -3,7 +3,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Ask in English or Chinese. See [Getting started](https://reelfold.com/docs/start/what-is-reelfold/)
+        For timed edits and photo overlays, see [Review footage](https://reelfold.com/docs/app/review-footage/). See [Getting started](https://reelfold.com/docs/start/what-is-reelfold/)
         and [Troubleshooting](https://reelfold.com/docs/help/troubleshooting/) for common questions.
         For reproducible failures, use a [bug report](https://github.com/zyziyun/reelfold/issues/new?template=bug_report.yml).
         Never share credentials, private footage or unredacted logs.
