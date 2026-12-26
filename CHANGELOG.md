@@ -8,10 +8,13 @@ App releases are tagged `v*`; engine-only releases are tagged `engine-v*`.
 
 ## [Unreleased]
 
-## [0.3.2] - 2026-12-22
+## [0.3.2] - 2026-12-26
 
 ### Added
 
+- Review a batch of videos and photos one clip at a time. Dictate or type notes at the playhead, attach images or clips, then submit a separate edit for each source. Switch clips while transcription and rendering continue.
+- Check for flicker and low-frequency noise locally. Choose an installed Ollama vision model for optional edge obstruction checks. Click a suggestion to inspect the moment before accepting it.
+- Choose AI providers, models and backups by task. Refresh model lists from signed-in clients and configure local narration by language.
 - Roomier clip workspace, cut audition, paired-version playback, transition trials, fixed shot framing, local reference pacing and cover trials.
 - Guided practice, frame annotations, mobile review and Antigravity ACP support.
 

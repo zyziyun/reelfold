@@ -32,6 +32,8 @@ In **AI by stage**, set the primary provider and backup for all tasks or choose 
 - **Models and backup order by task** lets you set the provider, model and backup list for individual tasks.
 - **Dictation and footage review** lets you choose a local speech recognizer and opt into edge obstruction checks.
 
+Under **Models on this computer**, select which installed Ollama models Reelfold may use for text and images. Disabling a model leaves its files on disk. Under **Rough cut · Frame screening**, select **Ollama** and choose a vision model separately. Only local vision models appear. Reelfold samples up to 12 frames per clip and keeps them on this device. If the selected model is unavailable, local signal checks still run. Use **Retry check** to check an existing clip again.
+
 Details and troubleshooting: [AI providers](/docs/concepts/ai-providers/).
 
 ## Video generation
