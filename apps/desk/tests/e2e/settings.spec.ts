@@ -289,3 +289,46 @@ test('scheduled API posting switch reflects saved state after failure or success
   await expect(toggle).toBeEnabled();
   await expect(toggle).toBeChecked();
 });
+
+test('compact settings keeps named links, keyboard focus and the selected section', async () => {
+  await page.setViewportSize({ width: 1024, height: 680 });
+  await hash('#/settings/general');
+  const nav = page.getByTestId('settings-nav');
+  await expect(nav.getByRole('group')).toHaveCount(3);
+  await expect(page.getByTestId('nav-settings')).toHaveAccessibleName('Settings');
+  await expect(page.getByTestId('snav-general')).toHaveAttribute('aria-current', 'page');
+  const toggle = page.getByTestId('sr-menu');
+  await toggle.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeFocused();
+  await toggle.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(toggle).toBeFocused();
+  await page.getByTestId('theme-light').press('ArrowRight');
+  await expect(page.getByTestId('theme-dark')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('theme-dark').press('ArrowLeft');
+  await expect(page.getByTestId('theme-light')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('snav-voice').click();
+  await expect(page.getByTestId('snav-voice')).toHaveAttribute('aria-current', 'page');
+  for (const selector of ['.side', '.s2-nav', '.s2-main .scroll']) {
+    expect(await page.locator(selector).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  }
+});
+
+test('at high zoom the settings directory opens above the content and returns focus', async () => {
+  await page.setViewportSize({ width: 680, height: 450 });
+  await hash('#/settings/general');
+  const menu = page.locator('.s2-menu');
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await menu.press('Enter');
+  await expect(page.getByTestId('settings-nav')).toBeVisible();
+  await page.getByTestId('snav-voice').press('Escape');
+  await expect(menu).toBeFocused();
+  await menu.press('Enter');
+  await page.getByTestId('snav-advanced').press('Enter');
+  await expect(page.getByTestId('settings-advanced')).toBeVisible();
+  await expect(menu).toBeFocused();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(menu).toBeHidden();
+  await expect(page.getByTestId('snav-advanced')).toHaveAttribute('aria-current', 'page');
+});

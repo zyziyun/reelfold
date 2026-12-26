@@ -109,7 +109,7 @@ export function WatermarkSection() {
     <Page title={t('wm.nav')} lead={t('wm.lead')} testId="settings-watermark">
       <Group title={t('wm.mark')} testId="wm-mark">
         <Row label={t('wm.kind')}>
-          <Segmented<WatermarkKind>
+          <Segmented<WatermarkKind> label={t('wm.kind')}
             value={s.kind}
             onChange={(k) => (k === 'image' ? void save({ kind: k }) : commitText(k))}
             options={[
@@ -143,7 +143,7 @@ export function WatermarkSection() {
         )}
         {s.kind === 'generate' && (
           <Row label={t('wm.style')}>
-            <Segmented value={s.style} onChange={(v) => void save({ style: v })} options={WM_STYLES.map((v) => ({ v, label: tk(`wm.style.${v}`), testId: `wm-style-${v}` }))} testId="wm-style" />
+            <Segmented label={t('wm.style')} value={s.style} onChange={(v) => void save({ style: v })} options={WM_STYLES.map((v) => ({ v, label: tk(`wm.style.${v}`), testId: `wm-style-${v}` }))} testId="wm-style" />
           </Row>
         )}
         {s.kind === 'image' && (
@@ -178,7 +178,7 @@ export function WatermarkSection() {
         )}
         {s.kind !== 'image' && (
           <Row label={t('wm.color')}>
-            <Swatches value={s.color} onChange={(c) => void save({ color: c })} options={COLORS.map((c) => ({ v: c.v, color: c.v, label: tk(c.label) }))} />
+            <Swatches label={t('wm.color')} value={s.color} onChange={(c) => void save({ color: c })} options={COLORS.map((c) => ({ v: c.v, color: c.v, label: tk(c.label) }))} />
           </Row>
         )}
       </Group>

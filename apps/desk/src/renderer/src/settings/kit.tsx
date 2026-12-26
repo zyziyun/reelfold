@@ -1,6 +1,6 @@
 // macOS-style settings building blocks: a titled group card, a row (label + hint left, control right), segmented
 // control, colour swatches, a switch (a real checkbox), a disclosure row, the one "Restart to apply" bar, a sheet.
-import { useEffect, useState, type ReactNode } from 'react';
+import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, X } from 'lucide-react';
 import { t } from '../i18n';
 import { errText } from '../v4/msg';
@@ -42,11 +42,24 @@ export function Row({ label, hint, children, icon, testId, title }: { label: Rea
   );
 }
 
-export function Segmented<T extends string>({ value, options, onChange, testId }: { value: T; options: { v: T; label: string; testId?: string; lang?: string }[]; onChange: (v: T) => void; testId?: string }) {
+function moveRadio(event: ReactKeyboardEvent<HTMLDivElement>) {
+  const { key, currentTarget, target } = event;
+  if (!['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(key)) return;
+  const items = Array.from(currentTarget.querySelectorAll<HTMLButtonElement>('button[role="radio"]'));
+  const index = items.findIndex((item) => item === target);
+  if (index < 0) return;
+  event.preventDefault();
+  const step = key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 1;
+  const next = items[(index + step + items.length) % items.length];
+  next.focus();
+  next.click();
+}
+
+export function Segmented<T extends string>({ label, value, options, onChange, testId }: { label?: string; value: T; options: { v: T; label: string; testId?: string; lang?: string }[]; onChange: (v: T) => void; testId?: string }) {
   return (
-    <div className="s2-seg" role="radiogroup" data-testid={testId}>
+    <div className="s2-seg" role="radiogroup" aria-label={label} onKeyDown={moveRadio} data-testid={testId}>
       {options.map((o) => (
-        <button key={o.v} role="radio" aria-checked={o.v === value} className={o.v === value ? 'on' : ''} onClick={() => o.v !== value && onChange(o.v)} data-testid={o.testId} data-v={o.v} lang={o.lang}>
+        <button key={o.v} role="radio" tabIndex={o.v === value ? 0 : -1} aria-checked={o.v === value} className={o.v === value ? 'on' : ''} onClick={() => o.v !== value && onChange(o.v)} data-testid={o.testId} data-v={o.v} lang={o.lang}>
           {o.label}
         </button>
       ))}
@@ -54,11 +67,11 @@ export function Segmented<T extends string>({ value, options, onChange, testId }
   );
 }
 
-export function Swatches<T extends string>({ value, options, onChange }: { value: T; options: { v: T; color: string; label: string }[]; onChange: (v: T) => void }) {
+export function Swatches<T extends string>({ label, value, options, onChange }: { label?: string; value: T; options: { v: T; color: string; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <div className="s2-sw" role="radiogroup">
+    <div className="s2-sw" role="radiogroup" aria-label={label} onKeyDown={moveRadio}>
       {options.map((o) => (
-        <button key={o.v} role="radio" aria-checked={o.v === value} aria-label={o.label} data-tip={o.label} className={o.v === value ? 'on' : ''} style={{ ['--c' as string]: o.color }} onClick={() => onChange(o.v)} data-testid={`accent-${o.v}`} />
+        <button key={o.v} role="radio" tabIndex={o.v === value ? 0 : -1} aria-checked={o.v === value} aria-label={o.label} data-tip={o.label} className={o.v === value ? 'on' : ''} style={{ ['--c' as string]: o.color }} onClick={() => onChange(o.v)} data-testid={`accent-${o.v}`} />
       ))}
     </div>
   );

@@ -30,7 +30,7 @@ button { cursor: pointer; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .ico { width: 16px; height: 16px; flex: none; stroke-width: 1.75; }
 .ico.lg { width: 20px; height: 20px; }
-.display, .ph h1, .ux-hello h1, .runv-h1, .s2-page > h1, .pg > h1 { font-family: var(--font-display); font-weight: 500; letter-spacing: -0.01em; }
+.display, .ph h1, .ux-hello h1, .runv-h1, .pg > h1 { font-family: var(--font-display); font-weight: 500; letter-spacing: -0.01em; }
 
 /* ---------------------------------------------------------------- shell: one labelled sidebar on every page */
 .v4.app { display: grid; grid-template-columns: var(--side-w) 1fr; height: 100%; }
@@ -38,7 +38,7 @@ button { cursor: pointer; }
 .v4 .side > * { -webkit-app-region: no-drag; }
 /* Reelfold brand row (components/Brand.tsx): card-fan symbol + wordmark; drags the window like the empty sidebar */
 :root { --brand-sun: var(--accent); --brand-cut: var(--text); }
-.v4 .side > .brand { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; margin: 0 0 var(--s2); color: var(--text); -webkit-app-region: drag; user-select: none; }
+.v4 .side > .brand { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; margin: 0 0 4px; color: var(--text); -webkit-app-region: drag; user-select: none; }
 .v4 .side > .brand .brand-symbol { flex: none; }
 .v4 .side > .brand .brand-word { flex: none; margin-top: 1px; }
 .v4.app.rail .side > .brand { padding: 0; justify-content: center; }
@@ -517,3 +517,41 @@ a.pb-cliplink:hover { text-decoration: underline; }
 .v4.app .sidebar-handle { padding: 38px 2px 0; background: var(--sidebar); border-right: 1px solid var(--border); -webkit-app-region: drag; }
 .v4.app[data-sidebar=hidden] > .main { padding-top: 30px; -webkit-app-region: drag; }
 .v4.app[data-sidebar=hidden] > .main > * { -webkit-app-region: no-drag; }
+
+.v4.app > .side { overflow-y: auto; overflow-x: hidden; gap: 4px; }
+.v4 .side > * { flex-shrink: 0; }
+.v4 .side-heading, .v4 .s2-category h3 {
+  color: var(--text-muted); font: 600 var(--fs-14)/var(--lh-14) var(--font);
+  letter-spacing: 0.04em; margin: 20px 10px 6px;
+}
+.v4 .side .nav { min-height: 42px; height: auto; padding-block: 8px; }
+.v4 .side .nav .ico { width: 20px; height: 20px; flex: none; }
+.v4 .side .nav.on { box-shadow: none; background: var(--accent-soft); }
+.v4 .side .nav.on .ico { color: currentColor; }
+.v4 .side .nav .label { white-space: normal; overflow-wrap: anywhere; }
+.v4.app.rail .side-heading { display: none; }
+.v4.app.rail .nav + .side-heading + .nav { margin-top: 16px; }
+.v4 .nav:focus-visible, .v4 .sidebar-toggle:focus-visible { outline: 2px solid var(--accent-line); outline-offset: -2px; }
+
+/* Preserve accessible names (including counts) in the icon rail. */
+.v4.app.rail > .side .nav .label { display: block; position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+
+/* Use native UI fonts and explicit CJK fallbacks, including mixed Chinese / Latin labels. */
+.v4.app > .side, .s2-embed, .s2-sheet {
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
+  font-family: var(--font);
+}
+.v4.app > .side .nav, .s2 .s2-nav .nav, .s2-page .s2-rlabel {
+  font-size: clamp(var(--fs-16), 1vw, var(--fs-18));
+  line-height: 1.5;
+}
+@media (min-width: 1680px) {
+  .v4.app:not(.rail) { --side-w: 248px; }
+  .s2-page .s2-rhint { font-size: var(--fs-16); line-height: 1.5; }
+}
+.v4.app.rail > .side { padding-inline: 0; scrollbar-width: thin; }
+@media (max-height: 500px) {
+  .v4.app.rail > .side { gap: 2px; padding-block: 32px 8px; }
+  .v4.app.rail .side .nav { min-height: 36px; }
+  .v4.app.rail .nav + .side-heading + .nav { margin-top: 6px; }
+}

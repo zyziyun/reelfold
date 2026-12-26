@@ -22,6 +22,7 @@ export interface SettingsCtx {
 export interface SettingsSection {
   id: string;
   order: number;
+  group?: 'app' | 'tools' | 'connections';
   label: () => string;
   icon: ComponentType<{ className?: string }>;
   render: (ctx: SettingsCtx) => ReactNode;

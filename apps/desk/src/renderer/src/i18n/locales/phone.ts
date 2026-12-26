@@ -1,7 +1,7 @@
 // Phone companion: Settings › Phone on the computer (ph.*) and the phone web app itself (rm.*).
 
 export const phoneEn = {
-  'ph.nav': 'Phone',
+  'ph.nav': 'Phone control',
   'ph.lead': 'Watch your runs, answer questions and play finished videos from your phone, at home or away. Your computer still does all the work.',
   'ph.use': 'Use Reelfold from your phone',
   'ph.useHint': 'Keeps a connection to the Reelfold relay while this is on. Everything between your phone and this computer is end-to-end encrypted: the relay cannot read it.',
@@ -73,7 +73,7 @@ export const phoneEn = {
 } as const;
 
 export const phoneZh: Record<keyof typeof phoneEn, string> = {
-  'ph.nav': '手机',
+  'ph.nav': '手机遥控',
   'ph.lead': '在手机上看进度、回答问题、播放做好的视频，在家或出门都行。所有工作仍在这台电脑上完成。',
   'ph.use': '用手机使用 Reelfold',
   'ph.useHint': '开启后会与 Reelfold 中转服务保持连接。手机和这台电脑之间的所有内容都端到端加密，中转服务无法读取。',
