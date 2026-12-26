@@ -5,7 +5,9 @@ import re
 
 
 def request(endpoint, body=None, timeout=None):
-    client = http.client.HTTPConnection("127.0.0.1", 11434, timeout=timeout or (60 if endpoint == "chat" else 2))
+    # Loading a vision model from cold storage can outlast a minute on a busy Mac.
+    # Discovery stays short. The review queue checks for cancellation between frames.
+    client = http.client.HTTPConnection("127.0.0.1", 11434, timeout=timeout or (180 if endpoint == "chat" else 5))
     try:
         client.request("POST" if body else "GET", "/api/" + endpoint,
                        json.dumps(body) if body else None, {"Content-Type": "application/json"})
