@@ -16,6 +16,14 @@ Después de un día de grabación, abre **Home → Review footage** para prepara
 
 Cada foto que conviertas en un vídeo independiente dura tres segundos por defecto. Cambia la duración, revisa el movimiento con **Replay motion** y pulsa **Create clip & continue**.
 
+## Revisar más rápido o cambiar la velocidad del vídeo
+
+La velocidad de vista previa se conserva al cambiar de vídeo. Pulsa ← o → para retroceder o avanzar un segundo. Mantén → para acelerar o ← para ver un detalle a cámara lenta. Al soltar la tecla, vuelves a la velocidad anterior. Si el vídeo estaba en pausa, se detiene en la nueva posición. La vista previa no cambia la exportación.
+
+Para acelerar el vídeo final, elige **2×** o **4×** en el control de velocidad de edición y añade el cambio a la lista. Se aplica al vídeo completo salvo que marques un intervalo con **I** y **O**. La velocidad local tiene prioridad. Las pausas de imagen y los vídeos insertados conservan su duración.
+
+Añade la separación de audio a la lista antes de procesar el vídeo. Al guardar, obtendrás un MP4 sin sonido y un M4A con el mismo nombre. Los cortes y los cambios de velocidad se aplican a ambos. Puedes escuchar el audio en el historial de versiones. El original se conserva.
+
 ## Elige las versiones que quieres conservar
 
 **Auto check** puede detectar ruidos graves o parpadeos. Pulsa una sugerencia para ir a ese punto y usa las flechas para ver los fotogramas cercanos. Puedes añadirla a la lista, modificarla o descartarla. Solo se aplican los cambios aceptados.

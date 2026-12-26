@@ -16,6 +16,14 @@ Après une journée de tournage, ouvrez **Accueil → Dérushage** pour prépare
 
 Une photo traitée séparément dure trois secondes par défaut. Modifiez la durée, cliquez sur **Revoir l’animation**, puis sur **Créer le plan et continuer**.
 
+## Accélérer la lecture ou modifier la vitesse du plan
+
+**Lecture** mémorise la vitesse pour les plans suivants. Appuyez brièvement sur ← ou → pour reculer ou avancer d’une seconde. Maintenez → pour accélérer ou ← pour examiner un détail au ralenti. Relâchez pour retrouver la vitesse initiale. Si la vidéo était en pause, elle s’arrête au nouvel emplacement. La vitesse de lecture ne change pas le fichier exporté.
+
+Pour accélérer le montage, choisissez **Vitesse → 2×** ou **4×**, puis **Ajouter**. La vitesse concerne le plan entier, sauf si vous délimitez un passage avec **I** et **O**. La vitesse locale prime. Les arrêts sur image et les insertions gardent leur durée.
+
+Ajoutez **Séparer le son** avant de lancer le traitement. Vous obtenez un MP4 muet et un fichier M4A de même nom. Les coupes et les changements de vitesse restent synchronisés. Écoutez la piste dans l’historique des versions. L’original est conservé.
+
 ## Choisir les versions à garder
 
 L’**analyse automatique** peut signaler un grondement ou un scintillement. Cliquez sur une suggestion et utilisez les flèches pour examiner les images voisines. Ajoutez la retouche, ajustez-la ou ignorez-la. Seules les retouches retenues sont appliquées.

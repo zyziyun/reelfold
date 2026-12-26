@@ -16,6 +16,14 @@ Back from a day of filming? Open **Home → Review footage** to clean up your sh
 
 A photo used as its own clip starts at three seconds. Adjust the length, replay the motion and choose **Create clip & continue**.
 
+## Scan faster or retime the clip
+
+**Preview** remembers your viewing speed across clips. Tap ← or → to step one second. Hold → to scan faster or ← to inspect a detail in slow motion. Release to return to the previous speed. If you started paused, playback pauses at the new position. These controls never change your export.
+
+For a faster final video, choose **Speed → 2×** or **4×**, then **Add edit**. This applies to the whole clip unless you marked a range with **I** and **O**. A local speed overrides the whole clip setting. Holds and inserts keep their own duration.
+
+Choose **Split audio** and add it to the list before submitting. Save the result to get a silent MP4 and a matching M4A. Both follow your cuts and speed changes. You can listen to the audio in the version history. The original stays intact.
+
 ## Decide what to keep
 
 **Auto check** can flag problems such as low rumble and flicker. Click a suggestion to pause there and use the arrow keys to inspect nearby frames. Add it to the edits, adjust it or dismiss it. Unaccepted suggestions stay out of the render.
