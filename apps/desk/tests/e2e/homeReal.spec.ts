@@ -210,8 +210,18 @@ test('a running card opens its live run page in the Studio', async () => {
 
 test('one list in the sidebar: it opens on what needs her while something does; All is every video', async () => {
   // the badge is what needs her (the Inbox): with one it opens on Needs you, without on everything
-  const needs = (await page.getByTestId('inbox-badge').count()) > 0;
-  await page.getByTestId('nav-projects').click();
+  // The preceding retry can update the badge between Playwright's locator reads and the click.
+  // Read the badge at the actual click, before navigation, and verify both the link and its destination.
+  const link = page.getByTestId('nav-projects');
+  await link.evaluate(el => {
+    el.addEventListener('click', () => {
+      el.dataset.clickedWithInbox = String(!!el.querySelector('[data-testid="inbox-badge"]'));
+      el.dataset.clickedHref = el.getAttribute('href') ?? '';
+    }, { once: true });
+  });
+  await link.click();
+  const needs = (await link.getAttribute('data-clicked-with-inbox')) === 'true';
+  await expect(link).toHaveAttribute('data-clicked-href', needs ? '#/studio?f=you' : '#/studio?f=all');
   await expect(page.getByTestId('studio')).toBeVisible();
   await expect(page.getByTestId(needs ? 'studio-f-you' : 'studio-f-all')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('nav-projects')).toHaveAttribute('aria-current', 'page');
