@@ -1,6 +1,7 @@
 """Durable batches of independent source edits. A single worker owns all renders."""
 import copy
 import os
+import shutil
 import threading
 import subprocess
 import time
@@ -35,7 +36,7 @@ def describe(note, duration, source=None):
         proposal = edits.suggest(note, duration) or matching_accent(note, source or {})
         if proposal:
             note["proposal"] = edits.decision(proposal, duration)
-            if not scope and proposal["op"] == "denoise" and proposal.get("start") == 0 and proposal.get("end") == duration:
+            if not scope and proposal["op"] in ("denoise", "separate") and proposal.get("start") == 0 and proposal.get("end") == duration:
                 note["scope"] = "clip"
     except (ValueError, OverflowError):
         note["review"] = True
@@ -192,8 +193,74 @@ class Reviews:
             paths = [v.get("poster", v["path"]) for b in self.data["batches"] for r in b["rows"] for v in r["versions"]]
             paths.extend(n["audio"] for b in self.data["batches"] for r in b["rows"] for n in r["notes"]
                          if n.get("audio"))
+            paths.extend(v["track"]["path"] for b in self.data["batches"] for r in b["rows"]
+                         for v in r["versions"] if v.get("track"))
             self.history.allow_media(paths)
             return copy.deepcopy(self.data)
+
+    def from_output(self, item, clip, path, title, cover=None):
+        """Freeze this revision. Project renders reuse their filename on every edit."""
+        from vstudio.project.imports import _clone
+        source = edits.inspect(path)
+        origin = dict(item=item, clip=clip, path=path, stamp=source["stamp"])
+        label = str(title or Path(path).stem)[:100]
+        def existing():
+            return next((b for b in self.data["batches"] if b.get("origin") == origin
+                         and os.path.isfile(b["rows"][0]["versions"][0]["path"])), None)
+        with self.lock:
+            batch = existing()
+            if batch:
+                return dict(self.get(), nextBatch=batch["id"])
+        key = uid()
+        folder = self.path.parent / key
+        folder.mkdir(parents=True)
+        try:
+            dest = folder / ("review" + Path(path).suffix)
+            _clone(path, str(dest))
+            copy_info = edits.inspect(str(dest))
+            if cover and os.path.isfile(cover):
+                picture = folder / "cover.jpg"
+                _clone(cover, str(picture))
+                copy_info["firstCover"] = str(picture)
+            need(edits.inspect(path)["stamp"] == source["stamp"], "The render changed. Open the latest version.")
+            with self.lock:
+                batch = existing()
+                if batch:
+                    shutil.rmtree(folder)
+                    return dict(self.get(), nextBatch=batch["id"])
+                row = dict(id=uid(), state="open", versions=[copy_info], notes=[])
+                batch = dict(id=key, origin=origin, title=label, rows=[row], round=1)
+                self.data["batches"].insert(0, batch)
+                try:
+                    self.save()
+                except Exception:
+                    self.data["batches"].remove(batch)
+                    raise
+        except Exception:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+        return dict(self.get(), nextBatch=key)
+
+    def open_editor(self, request, imports):
+        """Use only the selected, committed version. Reopening it resumes the same project."""
+        from .source_archive import checked
+        with self.lock:
+            batch = next((b for b in self.data["batches"] if b["id"] == request.get("batch")), None)
+            need(batch and batch["round"] == request.get("round"), "Refresh the review")
+            row = next((r for r in batch["rows"] if r["id"] == request.get("row")), None)
+            need(row and row["state"] == "done", "Finish reviewing this clip first")
+            version = current(row)
+            need(version["path"] == request.get("path"), "Refresh the selected version")
+            if version.get("editor") and os.path.isfile(version["editor"]["file"]):
+                return dict(state="done", **version["editor"])
+            video = str(checked(version))
+            audio = str(checked(version["track"])) if version.get("track") else None
+            def remember(item, clip, file):
+                with self.lock:
+                    version["editor"] = dict(item=item, clip=clip, file=file)
+                    self.save()
+            title = batch.get("title") or Path(row["versions"][0]["path"]).stem
+            return imports.start([video], title=title, reviewed=remember, audio=audio)
 
     def archive(self, b):
         from .source_archive import pack
@@ -376,6 +443,8 @@ class Reviews:
                     else:
                         note.update(edits.decision(dict(b, clip=clip if b.get("op") == "insert" else None,
                                                         photos=photos if b.get("op") == "photo" else None), duration))
+                    if note["op"] == "separate":
+                        need(current(row).get("hasAudio", True), "There is no audio to separate")
                     if note.get("start") == 0 and note.get("end") == duration:
                         note["scope"] = "clip"
                     if b.get("replace"):
@@ -531,6 +600,7 @@ class Reviews:
                 self.save()
             dest = self.path.parent / batch["id"] / (row["id"] + "-" + uid() + ".mp4")
             temp = dest.with_suffix(".partial.mp4")
+            sound = temp.with_suffix(".m4a")
             stage = "plan"
             try:
                 for note in notes:
@@ -541,11 +611,31 @@ class Reviews:
                         row.update(notes=notes, state="failed", error="clarify", detail="")
                     continue
                 edits.timeline(source, ops)
+                if any(op["op"] == "separate" for op in ops) and not source.get("hasAudio", True):
+                    with self.lock:
+                        for note, op in zip(notes, ops):
+                            if op["op"] == "separate":
+                                note["review"] = True
+                        row.update(notes=notes, state="failed", error="noAudio", detail="")
+                    continue
                 stage = "render"
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 mapping = edits.render(source, ops, str(temp))
-                os.replace(temp, dest)
-                version = dict(edits.inspect(str(dest)), notes=notes, edits=ops, mapping=mapping, round=generation, parent=parent)
+                version = dict(edits.inspect(str(temp)), notes=notes, edits=ops, mapping=mapping, round=generation, parent=parent)
+                version["path"] = str(dest)
+                if source.get("firstCover"):
+                    version["firstCover"] = source["firstCover"]
+                if sound.exists():
+                    track = dest.with_suffix(".m4a")
+                    stat = sound.stat()
+                    version["track"] = dict(path=str(track), stamp=f"{stat.st_size}/{stat.st_mtime_ns}")
+                    os.replace(sound, track)
+                try:
+                    os.replace(temp, dest)
+                except OSError:
+                    if "track" in version:
+                        track.unlink(missing_ok=True)
+                    raise
                 with self.lock:
                     if source["turns"] or source.get("kind") == "photo":
                         version["settings"] = {k: source[k] for k in ("turns", "motion", "duration") if k in source}
@@ -566,5 +656,6 @@ class Reviews:
                     self.save()
                 try:
                     temp.unlink(missing_ok=True)
+                    sound.unlink(missing_ok=True)
                 except OSError:
                     pass

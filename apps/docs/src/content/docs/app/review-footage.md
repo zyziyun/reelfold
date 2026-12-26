@@ -7,6 +7,12 @@ description: Import videos and photos together, mark edits as you watch, then pr
 
 Back from a day of filming? Open **Home → Review footage** to clean up your shots before you assemble the vlog. Each source keeps its own edit list and versions.
 
+## Review a finished cut
+
+In the editor, pause where you want to make a change and choose **Review cut**. Reelfold prepares an independent copy of the selected version. If your edits need rendering, let that finish first. Type or dictate notes at the playhead, add whole-video changes, then submit the list together. Return to the same unchanged version to resume its notes.
+
+**Open in editor** takes a completed clip or cut into its own project for captions, narration and export. If you separated the audio, the editor combines a copy of the matching tracks. Your saved pair stays separate. The two players remember your viewing speed. Hold → to scan or ← to slow down, then release to restore playback. Only a speed edit changes the exported duration.
+
 ## Mark a change as you watch
 
 1. Click **Choose videos and photos**. You can mix video with HEIC, JPEG and PNG photos. If a clip is sideways, use the rotation buttons.
@@ -15,6 +21,14 @@ Back from a day of filming? Open **Home → Review footage** to clean up your sh
 4. To show a photo, add a photo note at the playhead. Drag its thumbnail from **Batch media** onto the note. Clicking the thumbnail switches clips. Choose the side, duration and entrance motion.
 
 A photo used as its own clip starts at three seconds. Adjust the length, replay the motion and choose **Create clip & continue**.
+
+## Scan faster or retime the clip
+
+**Preview** remembers your viewing speed across clips. Tap ← or → to step one second. Hold → to scan faster or ← to inspect a detail in slow motion. Release to return to the previous speed. If you started paused, playback pauses at the new position. These controls never change your export.
+
+For a faster final video, choose **Speed → 2×** or **4×**, then **Add edit**. This applies to the whole clip unless you marked a range with **I** and **O**. A local speed overrides the whole clip setting. Holds and inserts keep their own duration.
+
+Choose **Split audio** and add it to the list before submitting. Save the result to get a silent MP4 and a matching M4A. Both follow your cuts and speed changes. You can listen to the audio in the version history. The original stays intact.
 
 ## Decide what to keep
 

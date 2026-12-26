@@ -13,7 +13,7 @@ const api: DeskApi = {
   openFile: (kind) => call('dialog:openFile', { kind }),
   openFolder: () => call('dialog:openFolder'),
   exportFolder: (defaultPath) => call('export:pickFolder', defaultPath ? { defaultPath } : {}),
-  saveExport: (file, dir, name) => call('export:saveCopy', { file, dir, name }),
+  saveExport: (file, dir, name, withAudio) => call('export:saveCopy', { file, dir, name, withAudio }),
   openExternal: (url) => call('shell:openExternal', { url }),
   support: {
     env: () => call('support:env'),

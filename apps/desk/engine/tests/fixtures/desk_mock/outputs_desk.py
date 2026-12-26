@@ -161,8 +161,8 @@ def apply_op(state, o, base):
         return _m("op-cut-remove", f"restore {c['start']:g}s - {c['end']:g}s", "恢复一处剪切", index=i), None
     if op == "speed":
         v = float(o.get("value") or 1.0)
-        if not 0.5 <= v <= 2.5:
-            raise EngineMessage(_m("bad-param", "speed: 0.5-2.5", "速度：0.5–2.5", field="value"))
+        if not 0.25 <= v <= 4:
+            raise EngineMessage(_m("bad-param", "speed: 0.25-4", "速度：0.25–4", field="value"))
         state["speed"] = v
         return _m("op-speed", f"speed {v:g}x", f"速度 {v:g} 倍", value=v), None
     if op in ("caption_text", "captions"):

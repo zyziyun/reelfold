@@ -7,6 +7,12 @@ description: Importa fotos y vídeos juntos, anota cambios mientras ves cada tom
 
 Después de un día de grabación, abre **Home → Review footage** para preparar las tomas de tu vlog. Cada toma conserva sus propias notas y versiones. Los nombres de los botones corresponden a la interfaz en inglés.
 
+## Revisar un montaje
+
+En el editor, pausa el vídeo y elige **Review cut**. Si hay cambios que necesitan renderizado, espera a que termine. Reelfold guarda una copia independiente de la versión elegida. Dicta o escribe notas en el punto de reproducción, añade cambios para todo el vídeo y envía la lista al terminar. Vuelve a abrir la misma versión sin cambios para recuperar las notas.
+
+Tras procesar el vídeo, **Open in editor** abre un proyecto independiente para añadir subtítulos, narración y exportar. Si separaste el audio, el editor vuelve a unir las pistas en una copia. Los archivos separados se conservan. Ambos reproductores recuerdan la velocidad de reproducción. Mantén pulsada → para acelerar o ← para ralentizar y suelta para volver a la velocidad anterior. Solo cambia la duración exportada si aplicas una edición de velocidad.
+
 ## Anota los cambios mientras ves el vídeo
 
 1. Pulsa **Choose videos and photos**. Puedes combinar vídeos y fotos HEIC, JPEG o PNG. Si una toma aparece de lado, usa los botones de giro.
@@ -15,6 +21,14 @@ Después de un día de grabación, abre **Home → Review footage** para prepara
 4. Para superponer una foto, añade una nota de foto en ese punto. Arrastra la miniatura desde **Batch media** hasta la nota. Si haces clic en la miniatura, cambiarás de toma. Ajusta la posición, la duración y la animación de entrada.
 
 Cada foto que conviertas en un vídeo independiente dura tres segundos por defecto. Cambia la duración, revisa el movimiento con **Replay motion** y pulsa **Create clip & continue**.
+
+## Revisar más rápido o cambiar la velocidad del vídeo
+
+La velocidad de vista previa se conserva al cambiar de vídeo. Pulsa ← o → para retroceder o avanzar un segundo. Mantén → para acelerar o ← para ver un detalle a cámara lenta. Al soltar la tecla, vuelves a la velocidad anterior. Si el vídeo estaba en pausa, se detiene en la nueva posición. La vista previa no cambia la exportación.
+
+Para acelerar el vídeo final, elige **2×** o **4×** en el control de velocidad de edición y añade el cambio a la lista. Se aplica al vídeo completo salvo que marques un intervalo con **I** y **O**. La velocidad local tiene prioridad. Las pausas de imagen y los vídeos insertados conservan su duración.
+
+Añade la separación de audio a la lista antes de procesar el vídeo. Al guardar, obtendrás un MP4 sin sonido y un M4A con el mismo nombre. Los cortes y los cambios de velocidad se aplican a ambos. Puedes escuchar el audio en el historial de versiones. El original se conserva.
 
 ## Elige las versiones que quieres conservar
 

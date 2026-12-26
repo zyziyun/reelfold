@@ -4,6 +4,7 @@ import tempfile
 import os
 import re
 
+from .source_archive import checked
 from .common import BadRequest, need
 from .source_intent import anchor, suggest, unambiguous, bounds, SCENE, ATTACHMENT, needs_design, matching_accent
 from .source_timeline import number, decision, timeline
@@ -19,7 +20,7 @@ def inspect(path):
     info = media.probe(path)
     need(info["has_video"] and info["duration"] > 0, "This video has no playable duration")
     stat = os.stat(path)
-    return dict(path=path, width=info["display_w"], height=info["display_h"], duration=info["duration"], fps=info["fps"] or 30, stamp=f"{stat.st_size}/{stat.st_mtime_ns}")
+    return dict(path=path, hasAudio=info["has_audio"], width=info["display_w"], height=info["display_h"], duration=info["duration"], fps=info["fps"] or 30, stamp=f"{stat.st_size}/{stat.st_mtime_ns}")
 
 
 def scene_hint(source, at):
@@ -138,6 +139,26 @@ def _render(source, edits, output, folder):
             need(inspect(path)["stamp"] == clip["stamp"], "A video has changed. Import it again.")
             info[path] = media.probe(path)
     base = info[source["path"]]
+    track = checked(source["track"]) if source.get("track") else None
+    separate = bool(track) or any(edit["op"] == "separate" for edit in edits)
+    need(not separate or track or base["has_audio"], "There is no audio to separate")
+    with_audio = bool(track) or any(info[clip["path"]]["has_audio"] and not hold
+                                    for clip, _, _, _, _, hold in parts)
+    audio_path = os.path.splitext(output)[0] + ".m4a"
+    if (separate and not track and len(edits) == 1 and not source.get("turns")
+            and base["vcodec"] == "h264" and base["acodec"] == "aac"
+            and source["path"].lower().endswith((".mp4", ".mov", ".m4v"))):
+        # Plain demux: avoid a generation of loss and a full video encode.
+        media.run(["ffmpeg", "-i", source["path"], "-map", "0:V:0", "-c:v", "copy", "-an",
+                   "-movflags", "+faststart", output, "-map", "0:a:0", "-c:a", "copy", "-vn", audio_path])
+        picture, sound = media.probe(output), media.probe(audio_path)
+        if (picture["has_video"] and not picture["has_audio"] and sound["has_audio"] and not sound["has_video"]
+                and abs(picture["duration"] - sound["duration"]) < .08
+                and abs(picture["duration"] - base["duration"]) < .08):
+            return [dict(offset=0, start=0, rate=1, inserted=False)]
+        # Rebuild unequal streams against the source clock.
+        os.remove(output)
+        os.remove(audio_path)
     w, h = (int(base[k]) // 2 * 2 for k in ("display_w", "display_h"))
     if source.get("turns", 0) % 2:
         w, h = h, w
@@ -170,23 +191,49 @@ def _render(source, edits, output, folder):
         photos = hold and hold["op"] == "photo"
         label = "bg" if photos else "v"
         graph.append(f"[{index}:v:0]" + ",".join(filter(None, video)) + f"[{label}{i}]")
+        has_audio = meta["has_audio"]
+        if track and clip is source and not hold:
+            # Follow the same cuts and timing as the silent video on later passes.
+            index += 1
+            cmd.extend(["-ss", f"{seek:.8f}", "-t", f"{span:.8f}", "-i", str(track)])
+            has_audio = True
         audio = (f"[{index}:a:0]aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo"
-                 if meta["has_audio"] and not hold else "anullsrc=r=48000:cl=stereo")
+                 if has_audio and not hold else "anullsrc=r=48000:cl=stereo")
         for effect in fx:
             if effect["op"] == "denoise":
-                need(meta["has_audio"], "There is no audio to clean")
+                need(has_audio, "There is no audio to clean")
                 audio += f",highpass=f=75,afftdn=nr={effect['value']}:nf=-36:tn=1"
-        if rate and rate != 1 and meta["has_audio"]:
+        if rate and rate != 1 and has_audio:
             audio += "," + media.atempo_chain(rate)
         index += 1
         if photos:
             index = overlays(folder, cmd, graph, hold, i, index, w, h, length, fps)
-        graph.append(audio + f",apad,atrim=end={length:.9f},asetpts=PTS-STARTPTS[a{i}]")
-        labels.append(f"[v{i}][a{i}]")
-    graph.append("".join(labels) + f"concat=n={len(parts)}:v=1:a=1[v][a]")
-    media.run(cmd + [*media.filter_complex_args(";".join(graph), folder), "-map", "[v]", "-map", "[a]",
-                     *media.delivery_args(crf=16, preset="fast"), output])
+        if with_audio:
+            graph.append(audio + f",apad,atrim=end={length:.9f},asetpts=PTS-STARTPTS[a{i}]")
+        labels.append(f"[v{i}]" + (f"[a{i}]" if with_audio else ""))
+    cover = source.get("firstCover")
+    label = "[body]" if cover else "[v]"
+    graph.append("".join(labels) + f"concat=n={len(parts)}:v=1:a={int(with_audio)}" + label + ("[a]" if with_audio else ""))
+    if cover:
+        # Keep the selected cover outside all edits. Replace frame zero only.
+        cmd.extend(["-i", cover])
+        graph.append(f"[{index}:v:0]scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2,"
+                     f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1[cover]")
+        graph.append("[body][cover]overlay=enable='eq(n,0)':eof_action=pass[v]")
+    cmd.extend([*media.filter_complex_args(";".join(graph), folder), "-map", "[v]"])
+    if separate:
+        cmd.extend([*media.delivery_args(crf=16, preset="fast", audio=False), output,
+                    "-map", "[a]", "-vn", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", audio_path])
+    else:
+        if with_audio:
+            cmd.extend(["-map", "[a]"])
+        cmd.extend([*media.delivery_args(crf=16, preset="fast", audio=with_audio), output])
+    media.run(cmd)
     result = media.probe(output)
-    need(result["has_video"] and result["has_audio"] and abs(result["duration"] - frames/fps) < .15,
+    if separate:
+        sound = media.probe(audio_path)
+        need(sound["has_audio"] and not sound["has_video"] and abs(sound["duration"] - result["duration"]) < .08,
+             "Could not verify the separated audio")
+    need(result["has_video"] and result["has_audio"] == (with_audio and not separate) and abs(result["duration"] - frames/fps) < .15,
          "Could not verify the edited video duration")
     return mapping

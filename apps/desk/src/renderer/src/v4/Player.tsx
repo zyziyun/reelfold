@@ -9,6 +9,7 @@ import type { StripInfo } from '../../../shared/timeline';
 import { fmtLen, t } from '../i18n';
 import { clamp, frameTime, loopTime, safeAreas, seekKey, shuttle, step, timecode, volumeStep } from '../lib/player';
 import { screenOwner, useNativeFullscreen } from '../lib/fullscreen';
+import { previewRates, savedPreviewRate, useReviewPlayback } from './SourceReview.playback';
 import { isTyping } from './ui';
 import { media } from './kit';
 import { Scrubber, type ScrubTick } from './Scrubber';
@@ -20,6 +21,7 @@ export interface PlayerApi {
   pause(): void;
   selection(): { a: number; b: number } | null;
   setSelection(s: { a: number; b: number } | null): void;
+  file(): ClipFile | undefined;
   aspect(): string | undefined;
 }
 
@@ -81,7 +83,7 @@ function savedVolume(): number {
   return Number.isFinite(v) && localStorage.getItem(VOL_KEY) !== null ? clamp(v, 0, 1) : 1;
 }
 
-const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
 /** waits before each reload of a file that failed to load (then the error shows) */
 const RETRIES = [300, 1000, 2500];
 
@@ -96,7 +98,7 @@ export const Player = forwardRef<PlayerApi, PlayerProps>(function Player(p, ref)
   const [cur, setCur] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState(0); // shuttle rate (J/K/L); 0 = paused
-  const [speed, setSpeed] = useState(1);
+  const [speed, setSpeed] = useState(savedPreviewRate);
   const [sel, setSelS] = useState<{ a: number; b: number } | null>(null);
   const [loop, setLoop] = useState(false);
   const [caps, setCaps] = useState(false);
@@ -145,9 +147,10 @@ export const Player = forwardRef<PlayerApi, PlayerProps>(function Player(p, ref)
       pause: () => v.current?.pause(),
       selection: () => selRef.current,
       setSelection: setSel,
+      file: () => file,
       aspect: () => aspect,
     }),
-    [seek, setSel, aspect],
+    [seek, setSel, aspect, file],
   );
 
   // keep position (and playing) when the file under the player changes: another size version, a new render of the
@@ -239,6 +242,7 @@ export const Player = forwardRef<PlayerApi, PlayerProps>(function Player(p, ref)
   }, [file?.path, ver]);
   useEffect(() => () => window.clearTimeout(retryTm.current), []);
   const onMeta = (el: HTMLVideoElement) => {
+    el.playbackRate = Math.max(1, rate) * speed;
     setDur(el.duration || dur);
     if (el.videoWidth && el.videoHeight) setAr(el.videoWidth / el.videoHeight);
     if (keepAt.current) el.currentTime = Math.min(keepAt.current, el.duration || keepAt.current);
@@ -356,6 +360,13 @@ export const Player = forwardRef<PlayerApi, PlayerProps>(function Player(p, ref)
 
   // keyboard
   const keysOn = p.keys !== false;
+  const boost = useReviewPlayback(v, Math.max(1, rate) * speed, !keysOn || rate < 0, (dir) => {
+    const el = v.current;
+    if (!el) return;
+    setRate(0);
+    el.pause();
+    seek(seekKey(el.currentTime, dir, fps, el.duration || dur, false, false));
+  }, src);
   const onClose = p.onClose;
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -386,6 +397,8 @@ export const Player = forwardRef<PlayerApi, PlayerProps>(function Player(p, ref)
         e.preventDefault();
         setLoop((x) => !x);
       } else if (k === 'ArrowLeft' || k === 'ArrowRight') {
+        // Plain arrows in the editor belong to the tap/hold handler, regardless of listener order.
+        if (!full && !e.shiftKey && rate >= 0) return;
         e.preventDefault();
         const dir = k === 'ArrowRight' ? 1 : -1;
         if (full && !e.shiftKey) {
@@ -424,7 +437,7 @@ export const Player = forwardRef<PlayerApi, PlayerProps>(function Player(p, ref)
     if (!keysOn) return;
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
-  }, [keysOn, onClose, toggle, toggleFull, seek, setSel, fps, dur, fullNow, fs, p.trim]);
+  }, [keysOn, onClose, toggle, toggleFull, seek, setSel, fps, dur, fullNow, fs, p.trim, rate]);
 
   const areas = safeAreas(file?.aspect ?? '', file?.safe_box, file?.caption_box, file?.w, file?.h);
   const cue = caps ? (p.captions ?? []).find((c) => !c.removed && cur >= c.start && cur <= c.end) : undefined;
@@ -538,7 +551,7 @@ export const Player = forwardRef<PlayerApi, PlayerProps>(function Player(p, ref)
                 const norm = (v: number) => Math.round(clamp(v, 0, 1) * 1000) / 1000;
                 p.onPoint?.(event.detail ? norm((event.clientX-r.left)/r.width) : 0.5, event.detail ? norm((event.clientY-r.top)/r.height) : 0.5);
               }} />}
-            {p.badge && <span className="pbadge" data-testid="player-badge">{p.badge}</span>}
+            {boost ? <span className="pbadge" data-testid="player-boost">{boost}×</span> : p.badge && <span className="pbadge" data-testid="player-badge">{p.badge}</span>}
           </div>
         ) : (
           <div className="muted" style={{ padding: 48 }}>{t('player.noVideo')}</div>
@@ -597,8 +610,12 @@ export const Player = forwardRef<PlayerApi, PlayerProps>(function Player(p, ref)
             ))}
           </div>
         )}
-        <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} aria-label={t('player.speed')} data-testid="speed">
-          {SPEEDS.map((s) => (
+        <select value={speed} title={t('sr.holdScan')} onChange={(e) => {
+          setSpeed(Number(e.target.value));
+          localStorage.setItem('sr-preview-rate', e.target.value);
+          e.target.blur();
+        }} aria-label={t('player.speed')} data-testid="speed">
+          {previewRates.map((s) => (
             <option key={s} value={s}>
               {s}×
             </option>

@@ -8,6 +8,15 @@ App releases are tagged `v*`; engine-only releases are tagged `engine-v*`.
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-26
+
+### Added
+
+- Review a finished cut from the current playhead. Dictate or type timecoded notes, add whole-video edits and submit them together on an independent copy.
+- Open a reviewed clip or revised cut in its own editor project for captions, narration and export. Return to an unchanged version to resume its notes.
+- Hold the right arrow to scan or the left arrow to slow down. Release to restore playback. Both players remember the same viewing speed.
+- Retime a range or a whole video from 0.25× to 4×. Separate video and audio into matching files and keep them aligned through edits. Opening the pair in the editor combines a copy and keeps the separate files.
+
 ### Changed
 
 - The Reelfold Community License allows free video production, including paid work, and noncommercial development. Commercial software development requires permission. Earlier MIT grants remain in effect.
@@ -651,7 +660,9 @@ in the commit log (formerly `video-studio` and `Daycut`).
 - API keys in the OS keychain; every IPC call validated; the local engine needs a per-session token.
 - No silent mock engine or demo mode in the product: a packaged app always runs the real engine.
 
-[Unreleased]: https://github.com/zyziyun/reelfold/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/zyziyun/reelfold/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/zyziyun/reelfold/compare/v0.3.2...v0.3.3
+[0.3.2]: https://github.com/zyziyun/reelfold/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/zyziyun/reelfold/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/zyziyun/reelfold/compare/v0.2.9...v0.3.0
 [0.2.9]: https://github.com/zyziyun/reelfold/compare/v0.2.8...v0.2.9

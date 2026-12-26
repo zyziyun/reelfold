@@ -20,6 +20,7 @@ import os
 import subprocess
 import threading
 import time
+import tempfile
 import uuid
 
 from .common import batch_id, need, read_json
@@ -105,20 +106,23 @@ class Imports:
                     raw=[dict(path=f["path"], why=f["why"]) for f in r["files"] if f["role"] == "raw"][:50])
 
     # ------------------------------------------------------------------ import
-    def start(self, inputs, sources=None, title=None):
+    def start(self, inputs, sources=None, title=None, reviewed=None, audio=None):
         self._engine()
         jid = uuid.uuid4().hex[:12]
         job = dict(id=jid, state="copying", progress=0.0, inputs=inputs, sources=sources or [], at=time.time())
         self.jobs[jid] = job
         self._emit("import", job=jid, state="copying", progress=0.0)
-        threading.Thread(target=self._run, args=(job, title), daemon=True).start()
+        threading.Thread(target=self._run, args=(job, title, reviewed, audio), daemon=True).start()
         return dict(job=jid, state="copying")
 
     def get(self, jid):
         need(jid in self.jobs, "no such import")
-        return {k: v for k, v in self.jobs[jid].items() if k != "inputs"}
+        # Keep the polling handle returned by start() on every progress response.
+        snapshot = self.jobs[jid].copy()
+        snapshot.pop("inputs", None)
+        return dict(snapshot, job=jid)
 
-    def _run(self, job, title):
+    def _run(self, job, title, reviewed=None, audio=None):
         args = ["import", *job["inputs"]]
         for s in job["sources"]:
             args += ["--sources", s]
@@ -130,7 +134,17 @@ class Imports:
                 job["progress"] = round(e["i"] / e["n"], 3)
                 self._emit("import", job=job["id"], state="copying", progress=job["progress"])
         try:
-            r = self._proc(args, ev, timeout=6 * 3600)
+            with tempfile.TemporaryDirectory(prefix="reelfold-edit-") as tmp:
+                if reviewed:
+                    args.append("--reviewed")
+                    if audio:
+                        # Keep the saved pair separate. Only the new project gets a muxed copy.
+                        from vstudio import media
+                        dest = os.path.join(tmp, "review.mp4")
+                        media.run(["ffmpeg", "-i", job["inputs"][0], "-i", audio, "-map", "0:V:0",
+                                   "-map", "1:a:0", "-c", "copy", "-movflags", "+faststart", dest])
+                        args[1] = dest
+                r = self._proc(args, ev, timeout=6 * 3600)
         except Exception as e:  # noqa: BLE001
             job.update(state="failed", error=getattr(e, "doc", None) or dict(code="import-failed", params={},
                                                                              message=str(e)[:300]))
@@ -139,6 +153,11 @@ class Imports:
         item = batch_id(r["dir"])
         job.update(state="done", progress=1.0, item=item, clip=r["first"]["clip"], dir=r["dir"],
                    clips=[c["id"] for c in r["clips"]])
+        if reviewed:
+            try:
+                reviewed(item, job["clip"], os.path.join(r["dir"], r["first"]["file"]))
+            except OSError:
+                pass  # The project is saved and can still be opened from All projects.
         self.history.allow_media([r["dir"]])
         self._emit("batches")
         self._emit("import", job=job["id"], state="done", item=item, clip=job["clip"])

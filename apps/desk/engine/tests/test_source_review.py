@@ -328,6 +328,8 @@ class ReviewTests(unittest.TestCase):
         for op in OPS:
             for motion in MOTIONS.get(op, ("none",)):
                 raw = dict(id="a", op=op, start=1, end=4, value=2, motion=motion, side="left", animate=True)
+                if op == "separate":
+                    raw.update(start=0, end=6)
                 with patch("vstudio.llm.complete", return_value={"json": {"edits": [raw]}}):
                     proposal, = source_edits.plan([n], 6)
                 if op in ("photo", "insert"):
@@ -596,6 +598,131 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(crop["edit"], dict(op="crop", start=0, end=6, side="left", value=25))
         self.assertTrue(0 < crop["at"] < 6)
         self.assertEqual(self.batch["rows"][0]["state"], "open")
+
+    def test_finished_review_snapshots_resume_and_preserve_the_cover(self):
+        import cv2
+        import numpy as np
+        from pathlib import Path
+        cover = os.path.join(self.root, "cover.jpg")
+        cv2.imwrite(cover, np.full((180, 320, 3), 255, np.uint8))
+        args = ("a" * 12, "main", self.path, "A day away", cover)
+        result = self.api.from_output(*args)
+        self.batch = result["batches"][0]
+        self.assertEqual(self.batch["id"], result["nextBatch"])
+        self.assertEqual(self.api.from_output(*args)["nextBatch"], self.batch["id"])
+        self.act("note", at=1, op="cut", start=0, end=1)
+        self.act("note", at=2, op="speed", start=0, end=6, value=2)
+        Path(self.path).write_bytes(Path(self.extra).read_bytes())
+        Path(cover).unlink()
+        self.act("submit")
+        row = self.wait()
+        self.assertEqual(row["state"], "done", row)
+        version = row["versions"][-1]
+        self.assertAlmostEqual(version["duration"], 2.5, delta=.06)
+        cap = cv2.VideoCapture(version["path"])
+        try:
+            self.assertGreater(cap.read()[1].mean(), 245)
+            self.assertLess(cap.read()[1].mean(), 180)
+        finally:
+            cap.release()
+        request = dict(batch=self.batch["id"], row=row["id"], round=1, path=version["path"])
+        with self.assertRaises(BadRequest):
+            self.api.open_editor(dict(request, path=self.path), Mock())
+        imports = Mock()
+        self.api.open_editor(request, imports)
+        imports.start.call_args.kwargs["reviewed"]("b" * 12, "new", self.extra)
+        self.assertEqual(self.api.open_editor(request, imports)["clip"], "new")
+        imports.start.assert_called_once()
+
+    def test_plain_split_preserves_streams_and_silent_sources_stay_silent(self):
+        def digest(path, stream):
+            return media.run(["ffmpeg", "-v", "error", "-i", path, "-map", stream, "-c", "copy",
+                              "-f", "hash", "-"], capture=True).stdout_text
+        self.act("note", at=4, op="separate", start=0, end=6)
+        self.act("submit")
+        row = self.wait()
+        self.assertEqual(row["state"], "done", row)
+        version = row["versions"][-1]
+        self.assertEqual(digest(version["path"], "0:v:0"), digest(self.path, "0:v:0"))
+        self.assertEqual(digest(version["track"]["path"], "0:a:0"), digest(self.path, "0:a:0"))
+        self.act("note", 1, op="speed", at=0, start=0, end=1, value=2)
+        self.act("submit", 1)
+        self.wait()
+        silent = self.batch["rows"][1]
+        self.assertEqual(silent["state"], "done", silent)
+        self.assertFalse(silent["versions"][-1]["hasAudio"])
+        self.act("revise", 1)
+        self.act("note", 1, op="ai", at=0, text="音画分离")
+        self.act("submit", 1)
+        self.wait()
+        self.assertEqual(self.batch["rows"][1]["error"], "noAudio")
+
+    def test_detach_and_retime_follow_cuts_holds_and_subsequent_passes(self):
+        from pathlib import Path
+        from desk_engine.source_archive import checked
+        original = Path(self.path).read_bytes()
+        self.act("note", at=4, op="ai", text="整片四倍")
+        self.act("note", at=2, op="ai", text="把音频跟视频分离")
+        self.act("note", at=1, op="cut", start=0, end=1)
+        self.act("note", at=2, op="speed", start=1, end=2, value=.5)
+        self.act("note", at=3, op="freeze", start=3, value=1)
+        row = self.batch["rows"][0]
+        self.assertEqual(len(row["versions"]), 1)
+        self.assertEqual(row["notes"][1]["scope"], "clip")
+        self.act("submit")
+        row = self.wait()
+        self.assertEqual(row["state"], "done", row)
+        version = row["versions"][-1]
+        self.assertFalse(media.probe(version["path"])["has_audio"])
+        self.assertAlmostEqual(version["duration"], 4, delta=.06)
+        track = media.probe(str(checked(version["track"])))
+        self.assertTrue(track["has_audio"])
+        self.assertFalse(track["has_video"])
+        self.assertAlmostEqual(track["duration"], 4, delta=.06)
+        # 0–2 s is slowed down, 2–2.25 s is 4x, 2.25–3.25 s is held.
+        import subprocess
+        import numpy as np
+        samples = np.frombuffer(subprocess.check_output([
+            media.ffmpeg_bin(), "-v", "error", "-i", version["track"]["path"],
+            "-ac", "1", "-ar", "8000", "-f", "f32le", "-"]), dtype="<f4")
+        for start in (4000, 27200):
+            window = samples[start:start + 3200]
+            self.assertGreater(np.max(np.abs(window)), .01)
+            self.assertAlmostEqual(np.argmax(np.abs(np.fft.rfft(window))) * 8000 / len(window), 600, delta=5)
+        self.assertLess(np.max(np.abs(samples[20000:24000])), .001)
+        self.act("revise")
+        self.act("note", at=0, op="speed", start=0, end=version["duration"], value=2)
+        self.act("submit")
+        row = self.wait()
+        self.assertEqual(row["state"], "done", row)
+        self.act("reject", 1)
+        data = self.api.update({"action": "archive", "batches": [self.batch["id"]],
+                                "continue": True, "directory": self.root})
+        adopted = data["batches"][0]["rows"][0]["versions"][0]
+        video = checked(adopted)
+        audio = checked(adopted["track"])
+        self.assertEqual(video.with_suffix(".m4a"), audio)
+        self.assertAlmostEqual(media.probe(str(audio))["duration"], 2, delta=.06)
+        self.assertFalse(media.probe(str(video))["has_audio"])
+        self.assertEqual(Path(self.path).read_bytes(), original)
+
+    def test_speed_defaults_and_separation_guards(self):
+        with self.assertRaises(BadRequest):
+            self.act("note", 1, at=0, op="separate", start=0, end=1)
+        with self.assertRaises(BadRequest):
+            self.act("note", at=0, op="separate", start=1, end=6)
+        for text in ("音画分离", "detach audio", "séparer le son"):
+            self.assertEqual(source_edits.unambiguous(dict(at=2, text=text), 6),
+                             dict(op="separate", start=0, end=6))
+        for text in ("不要音画分离", "分离音轨并加速", "do not detach audio", "整片音量调到两倍", "整片放大四倍"):
+            self.assertIsNone(source_edits.unambiguous(dict(at=2, text=text), 6))
+        self.act("note", at=0, op="separate", start=0, end=6)
+        for value in (2, 4):
+            self.act("note", at=2, op="speed", start=0, end=6, value=value)
+        self.act("submit")
+        row = self.wait()
+        self.assertEqual(row["error"], "conflict")
+        self.assertEqual(row["detail"], "2, 3")
 
     def test_whole_clip_and_point_edits_share_one_pass(self):
         self.act("note", at=4, op="ai", scope="clip", text="降低背景噪音")

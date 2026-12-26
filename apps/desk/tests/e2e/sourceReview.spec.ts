@@ -32,6 +32,7 @@ async function reviewApp(clips: number, fakeSpeech = false) {
       ...process.env,
       DESK_USER_DATA: path.join(root, 'profile'),
       VSTUDIO_HOME: path.join(root, 'home'),
+      VSTUDIO_OUTPUT_TRANSCRIBER: path.resolve(import.meta.dirname, 'fixture/import_asr.py') + ':words',
       VSTUDIO_DEFAULT_PERSONA: '1',
       VSTUDIO_CACHE: path.join(root, 'cache'),
       DESK_HISTORY_WATCH: '',
@@ -214,6 +215,7 @@ test('mix photos and clips, attach assets to a note, rotate, exclude and archive
       ...process.env,
       DESK_USER_DATA: path.join(root, 'profile'),
       VSTUDIO_HOME: path.join(root, 'home'),
+      VSTUDIO_OUTPUT_TRANSCRIBER: path.resolve(import.meta.dirname, 'fixture/import_asr.py') + ':words',
       VSTUDIO_DEFAULT_PERSONA: '1',
       VSTUDIO_CACHE: path.join(root, 'cache'),
       DESK_HISTORY_WATCH: '',
@@ -284,7 +286,7 @@ test('mix photos and clips, attach assets to a note, rotate, exclude and archive
     await get('row-2').click();
     await get('undo-reject').click();
     await get('reject').click();
-    await expect(get('save-all')).toContainText('2 separate files', { timeout: 30000 });
+    await expect(get('save-all')).toContainText('2 clips separately', { timeout: 30000 });
     await get('row-0').click();
     await expect.poll(() => get('video').evaluate((v: HTMLVideoElement) => v.videoHeight)).toBe(320);
     await expect.poll(() => get('video').evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(5, 1);
@@ -559,6 +561,152 @@ test('tune a dictated-style correction in the same controls as manual effects', 
     await get('submit').click();
     await expect(get('row-1')).toHaveAttribute('aria-current', 'true');
     await expect(page.locator('.sr-clip.done')).toHaveCount(1, { timeout: 50000 });
+  } finally {
+    await closeApp(app);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('hold to scan, release to restore, then export a separate retimed pair', async () => {
+  test.setTimeout(90000);
+  const { root, files, app } = await reviewApp(2);
+  try {
+    const { page, get, movie, seek } = await openReview(app, files);
+    const rate = () => movie.evaluate((v: HTMLVideoElement) => v.playbackRate);
+    const paused = () => movie.evaluate((v: HTMLVideoElement) => v.paused);
+    const time = () => movie.evaluate((v: HTMLVideoElement) => v.currentTime);
+    await seek(0.25);
+    await get('rate').selectOption('2');
+    await movie.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(time).toBeCloseTo(1.25, 1);
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(time).toBeCloseTo(0.25, 1);
+    await page.keyboard.down('ArrowRight');
+    await expect(get('boost')).toHaveText('4×');
+    expect(await rate()).toBe(4);
+    await expect.poll(paused).toBe(false);
+    await page.keyboard.up('ArrowRight');
+    await expect.poll(paused).toBe(true);
+    expect(await rate()).toBe(2);
+    await seek(0);
+    await movie.evaluate((v: HTMLVideoElement) => v.play());
+    await page.keyboard.down('ArrowLeft');
+    await expect(get('boost')).toHaveText('0.5×');
+    await page.keyboard.up('ArrowLeft');
+    expect(await rate()).toBe(2);
+    expect(await paused()).toBe(false);
+    await seek(0);
+    await page.keyboard.down('ArrowRight');
+    await expect(get('boost')).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await page.keyboard.up('ArrowRight');
+    await expect.poll(paused).toBe(true);
+    expect(await rate()).toBe(2);
+    await seek(1);
+    await page.locator('.source-review textarea').focus();
+    await page.keyboard.press('ArrowRight');
+    expect(await time()).toBeCloseTo(1, 1);
+    await get('rate').selectOption('4');
+    await get('row-1').click();
+    await seek(0);
+    expect(await rate()).toBe(4);
+    await get('row-0').click();
+    await seek(1);
+    expect(await rate()).toBe(4);
+    await page.reload();
+    await seek(0);
+    await expect(get('rate')).toHaveValue('4');
+    expect(await rate()).toBe(4);
+    await page.keyboard.down('ArrowRight');
+    await expect(get('boost')).toHaveText('8×');
+    await page.keyboard.up('ArrowRight');
+    expect(await rate()).toBe(4);
+    await get('rate').selectOption('1');
+    await expect(page.locator('.sr-jump')).toHaveCount(0);
+    await get('op-speed').click();
+    await expect(get('whole')).toHaveAttribute('aria-pressed', 'true');
+    await get('speed-range').click();
+    await expect(page.locator('.sr-ranges')).toBeVisible();
+    await get('whole').click();
+    await expect(page.locator('.sr-ranges')).toHaveCount(0);
+    await get('speed-4').click();
+    await expect(get('speed-4')).toHaveAttribute('aria-pressed', 'true');
+    await get('save').click();
+    await get('op-separate').click();
+    await get('save').click();
+    await expect(page.locator('.sr-jump')).toHaveCount(2);
+    expect(await movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(4, 1);
+    await get('submit').click();
+    await expect(page.locator('.sr-clip.done')).toHaveCount(1, { timeout: 30000 });
+    await get('row-0').click();
+    await expect(get('track')).toBeVisible();
+    await expect.poll(() => get('track').evaluate((a: HTMLAudioElement) => a.duration)).toBeCloseTo(1, 1);
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(1, 1);
+    const out = path.join(root, 'export');
+    fs.mkdirSync(out);
+    await app.evaluate(({ dialog }, dir) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [dir] })) as typeof dialog.showOpenDialog;
+    }, out);
+    await get('save-one').click();
+    await expect(get('saved')).toContainText('2 files');
+    expect(fs.readdirSync(out).sort()).toEqual(['Vlog-1 - v1.m4a', 'Vlog-1 - v1.mp4']);
+    await get('row-1').click();
+    await get('submit').click();
+    await expect(get('save-all')).toContainText('2 clips separately');
+    await get('save-all').click();
+    await expect(get('saved')).toContainText('3 files');
+    expect(fs.readdirSync(out).sort()).toEqual([
+      'Vlog-1 - v1 (2).m4a', 'Vlog-1 - v1 (2).mp4', 'Vlog-1 - v1.m4a', 'Vlog-1 - v1.mp4', 'Vlog-2.mp4',
+    ]);
+  } finally {
+    await closeApp(app);
+  }
+});
+
+test('review an edited cut at the playhead, resume notes and open an independent result', async () => {
+  test.setTimeout(120000);
+  const { root, files, app } = await reviewApp(1);
+  try {
+    const { page, get, movie, seek } = await openReview(app, files);
+    await seek(0);
+    await get('rate').selectOption('2');
+    await get('op-separate').click();
+    await get('save').click();
+    await get('submit').click();
+    await expect(get('editor')).toBeVisible({ timeout: 30000 });
+    await get('editor').click();
+    const button = page.getByTestId('flow-review-cut');
+    await expect(button).toBeEnabled({ timeout: 30000 });
+    const first = page.url();
+    const player = page.getByTestId('player-video').first();
+    await expect(page.getByTestId('speed').first()).toHaveValue('2');
+    await expect.poll(() => player.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(0);
+    await player.evaluate((v: HTMLVideoElement) => v.pause());
+    await page.keyboard.down('ArrowRight');
+    await expect(page.getByTestId('player-boost')).toHaveText('4×');
+    await page.keyboard.up('ArrowRight');
+    await expect.poll(() => player.evaluate((v: HTMLVideoElement) => [v.playbackRate, v.paused])).toEqual([2, true]);
+    await player.evaluate((v: HTMLVideoElement) => { v.currentTime = 1; });
+    await button.click();
+    await expect(get('back-project')).toBeVisible();
+    await expect(get('rate')).toHaveValue('2');
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(1, 1);
+    await get('op-speed').click();
+    await get('speed-2').click();
+    await get('save').click();
+    await expect(page.locator('.sr-jump')).toHaveCount(1);
+    await get('back-project').click();
+    await expect(page).toHaveURL(first);
+    await button.click();
+    await expect(page.locator('.sr-jump')).toHaveCount(1);
+    await get('submit').click();
+    await expect(get('editor')).toBeVisible({ timeout: 30000 });
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(2, 1);
+    await get('editor').click();
+    await expect(button).toBeEnabled({ timeout: 30000 });
+    expect(page.url()).not.toBe(first);
+    await expect.poll(() => player.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(2, 1);
   } finally {
     await closeApp(app);
     fs.rmSync(root, { recursive: true, force: true });

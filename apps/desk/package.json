@@ -1,7 +1,7 @@
 {
   "name": "video-studio-desk",
   "productName": "Reelfold",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "private": true,
   "description": "Reelfold (千剪): the source-available workbench for creators and course makers. Create, edit and publish videos for every platform in one app.",
   "main": "out/main/index.cjs",
