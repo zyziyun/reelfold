@@ -57,9 +57,9 @@ Mac App 只有一个可选功能会发送匿名使用次数（比如“一批 12
 
 千剪从不删除你自己的录像。客户批量的素材清理默认关闭，删除前会先列出确切的文件清单，并且需要确认码。
 
-## 开源，所以可以查
+## 核对源码
 
-千剪是 MIT 开源的。这一页说的每一点都可以在代码里核实：[代码仓库](https://github.com/zyziyun/reelfold)，尤其是 `lib/vstudio/llm` 和列出每一步发送内容的[模型服务说明](https://github.com/zyziyun/reelfold/blob/main/references/PROVIDERS.md)。
+这一页说的每一点都可以在代码里核实：[代码仓库](https://github.com/zyziyun/reelfold)，尤其是 `lib/vstudio/llm` 和列出每一步发送内容的[模型服务说明](https://github.com/zyziyun/reelfold/blob/main/references/PROVIDERS.md)。
 
 ## 相关
 

@@ -57,9 +57,9 @@ For calls, interviews and podcasts, you choose whose face to hide. A face-tracki
 
 Reelfold never deletes your own recordings. Source cleanup for client batches is off by default, lists exact files first, and needs a confirm code.
 
-## Open source, so you can check
+## Check the source
 
-Reelfold is MIT-licensed. Everything on this page can be verified in the code: [the repository](https://github.com/zyziyun/reelfold), especially `lib/vstudio/llm` and [the providers reference](https://github.com/zyziyun/reelfold/blob/main/references/PROVIDERS.md), which lists what each step sends.
+Everything on this page can be verified in the code: [the repository](https://github.com/zyziyun/reelfold), especially `lib/vstudio/llm` and [the providers reference](https://github.com/zyziyun/reelfold/blob/main/references/PROVIDERS.md), which lists what each step sends.
 
 ## Related
 

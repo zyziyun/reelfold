@@ -51,7 +51,7 @@ describe('start-up window', () => {
     expect(BOOT_PROGRESS.scan).toBeLessThan(BOOT_PROGRESS.engine);
     expect(BOOT_PROGRESS.engine).toBeLessThan(BOOT_PROGRESS.ui);
     const js = splashScript('en', '1.2.3-local.gabc', 'engine');
-    expect(js).toContain('"meta":"v1.2.3-local.gabc · open source, MIT"');
+    expect(js).toContain('"meta":"v1.2.3-local.gabc · Free for creators"');
     expect(js).toContain('"step":"Starting the editing engine"');
     expect(js).toContain('"p":0.45');
     expect(splashScript('en', '1.0.0', 'ui', true)).toContain('"p":1');
@@ -67,7 +67,7 @@ describe('start-up window', () => {
 
   it('copy is JSON-encoded into the page script, never spliced as code', () => {
     const js = splashScript('en', `1"); alert(1); ("`, 'scan');
-    expect(js).toContain(JSON.stringify(`v1"); alert(1); (" · open source, MIT`));
+    expect(js).toContain(JSON.stringify(`v1"); alert(1); (" · Free for creators`));
   });
 
   it('art: art-01 on the first launch, then a random pick among the images that pass the contrast check', () => {

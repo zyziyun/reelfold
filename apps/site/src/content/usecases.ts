@@ -37,7 +37,7 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
     en: {
       nav: 'Podcast clips',
       title: 'Podcast to shorts: clip a whole episode at once | Reelfold',
-      description: 'Turn a video podcast into vertical clips for TikTok, Reels, Shorts and Xiaohongshu. Free, open-source Mac app: AI picks the moments, you review what’s flagged.',
+      description: 'Turn a video podcast into vertical clips for TikTok, Reels, Shorts and Xiaohongshu. Free Mac app: AI picks the moments, you review what’s flagged.',
       kicker: 'Use case · Podcasts',
       h1: 'Podcast clips, cut from the whole episode.',
       intro: 'Drop in a video podcast and say how many clips you want and where they go. Reelfold reads the transcript, picks the answers that stand on their own, and renders each one for every platform you named, with captions, a cover and post copy.',
@@ -67,7 +67,7 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
     zh: {
       nav: '播客切片',
       title: '播客切片：一整期播客，一次剪成多条短视频 | 千剪',
-      description: '把视频播客剪成 Shorts、Reels、小红书、抖音、视频号的竖屏短片。免费开源的 Mac 应用，AI 挑片段，你只看被标出来的几条。',
+      description: '把视频播客剪成 Shorts、Reels、小红书、抖音、视频号的竖屏短片。免费的 Mac 应用，AI 挑片段，你只看被标出来的几条。',
       kicker: '场景 · 播客',
       h1: '一整期播客，一次切成多条。',
       intro: '拖进一期视频播客，说清要几条、发哪些平台。千剪读文字稿，挑出能单独成立的回答，按你点名的每个平台各渲染一版，字幕、封面和文案都配好。',
@@ -97,7 +97,7 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
     fr: {
       nav: 'Clips de podcast',
       title: 'Podcast en clips courts : tout un épisode d’un coup | Reelfold',
-      description: 'Transformez un podcast vidéo en clips verticaux pour TikTok, Reels, Shorts et Xiaohongshu. App Mac gratuite et open source ; l’IA choisit les moments.',
+      description: 'Transformez un podcast vidéo en clips verticaux pour TikTok, Reels, Shorts et Xiaohongshu. App Mac gratuite ; l’IA choisit les moments.',
       kicker: 'Usage · Podcasts',
       h1: 'Des clips de podcast, tirés de tout l’épisode.',
       intro: 'Déposez un podcast vidéo, dites combien de clips vous voulez et pour quelles plateformes. Reelfold lit la transcription, choisit les réponses qui tiennent seules et rend chacune dans tous les formats demandés, avec sous-titres, couverture et texte de publication.',
@@ -127,7 +127,7 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
     es: {
       nav: 'Clips de podcast',
       title: 'Podcast a clips cortos: todo un episodio de una vez | Reelfold',
-      description: 'Convierte un videopodcast en clips verticales para TikTok, Reels, Shorts y Xiaohongshu. App gratuita y de código abierto para Mac; la IA elige los momentos.',
+      description: 'Convierte un videopodcast en clips verticales para TikTok, Reels, Shorts y Xiaohongshu. App gratuita para Mac; la IA elige los momentos.',
       kicker: 'Uso · Podcasts',
       h1: 'Clips de podcast, sacados de todo el episodio.',
       intro: 'Arrastra un videopodcast y di cuántos clips quieres y dónde van. Reelfold lee la transcripción, elige las respuestas que se sostienen solas y renderiza cada una para todas las plataformas que nombraste, con subtítulos, portada y texto.',
@@ -161,7 +161,7 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
     en: {
       nav: 'Interview clips',
       title: 'Interview and Zoom recordings to clips, faces masked | Reelfold',
-      description: 'Turn Zoom, Meet or Teams interviews into short captioned clips, with guest faces and name labels masked when needed. Free, open-source Mac app.',
+      description: 'Turn Zoom, Meet or Teams interviews into short captioned clips, with guest faces and name labels masked when needed. Free Mac app.',
       kicker: 'Use case · Interviews and calls',
       h1: 'Interview clips, with the guest’s privacy handled.',
       intro: 'Recorded a Zoom, Meet or Teams call? Reelfold finds the answers worth sharing and lays them out for each platform. If a guest would rather not appear, their face can be covered and their name label blurred, and the whole job runs on your Mac.',
@@ -192,7 +192,7 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
     zh: {
       nav: '访谈切片',
       title: '访谈、会议录像切片，嘉宾人脸可打码 | 千剪',
-      description: '把 Zoom、腾讯会议导出的录像、Meet、Teams 访谈剪成带字幕的短视频。需要时遮住嘉宾人脸、模糊姓名条。免费开源的 Mac 应用，本机渲染。',
+      description: '把 Zoom、腾讯会议导出的录像、Meet、Teams 访谈剪成带字幕的短视频。需要时遮住嘉宾人脸、模糊姓名条。免费的 Mac 应用，本机渲染。',
       kicker: '场景 · 访谈与通话',
       h1: '访谈切片，嘉宾隐私也处理好。',
       intro: '录了一场 Zoom、Meet 或 Teams 通话？千剪找出值得分享的回答，按每个平台排好版。嘉宾不想露脸，可以遮住人脸、模糊姓名条，整个过程都在你的 Mac 上完成。',
@@ -223,7 +223,7 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
     fr: {
       nav: 'Clips d’interview',
       title: 'Interviews et appels Zoom en clips, visages masqués | Reelfold',
-      description: 'Transformez des interviews Zoom, Meet ou Teams en clips courts sous-titrés, visages et noms masqués si besoin. App Mac gratuite et open source, rendu local.',
+      description: 'Transformez des interviews Zoom, Meet ou Teams en clips courts sous-titrés, visages et noms masqués si besoin. App Mac gratuite, rendu local.',
       kicker: 'Usage · Interviews et appels',
       h1: 'Des clips d’interview, sans exposer vos invités.',
       intro: 'Vous avez enregistré un appel Zoom, Meet ou Teams ? Reelfold repère les réponses à partager et les met en page pour chaque plateforme. Si un invité préfère ne pas apparaître, son visage peut être couvert et son nom flouté, le tout sur votre Mac.',
@@ -319,7 +319,7 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
     zh: {
       nav: '课程切片',
       title: '课程切片：把录播课、直播回放剪成短视频 | 千剪',
-      description: '把录播课、讲座、直播回放切成 Shorts、小红书、抖音、B站的短课，代码和幻灯片都看得清。免费开源的 Mac 应用。',
+      description: '把录播课、讲座、直播回放切成 Shorts、小红书、抖音、B站的短课，代码和幻灯片都看得清。免费的 Mac 应用。',
       kicker: '场景 · 课程与讲座',
       h1: '一节录播课，切成一组短课。',
       intro: '讲座、直播回放和录播课里，藏着几十个能单独讲清楚的点。千剪把它们找出来，在竖屏里也让代码和幻灯片看得清，再给片段编号，排成一个系列。',
@@ -413,7 +413,7 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
     en: {
       nav: 'Talking-head shorts',
       title: 'Remove filler words and pauses from talking-head video | Reelfold',
-      description: 'Cut pauses, filler words, repeats and restarts from talking-head videos, add captions and a cover, export for every platform. Free, open-source Mac app.',
+      description: 'Cut pauses, filler words, repeats and restarts from talking-head videos, add captions and a cover, export for every platform. Free Mac app.',
       kicker: 'Use case · Talking head',
       h1: 'Talking-head videos, without the ums.',
       intro: 'Reelfold finds the pauses, filler words, repeats and restarts in a talking-head recording. Clear ones are cut on word boundaries; the AI decides the ones it isn’t sure about and lists them, so you can undo any. Then come captions, punch-ins, a cover and one export per platform.',
@@ -443,7 +443,7 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
     zh: {
       nav: '口播剪辑',
       title: '口播视频去气口、去口头禅、删停顿 | 千剪',
-      description: '自动找出口播视频里的停顿、口头禅、重复和说错重来，加字幕、放大镜头和封面，导出各平台尺寸。免费开源的 Mac 应用，每一刀都能撤销。',
+      description: '自动找出口播视频里的停顿、口头禅、重复和说错重来，加字幕、放大镜头和封面，导出各平台尺寸。免费的 Mac 应用，每一刀都能撤销。',
       kicker: '场景 · 口播',
       h1: '口播视频，去掉气口和口头禅。',
       intro: '千剪会找出口播录像里的停顿、口头禅、重复和说错重来。把握大的按词边界直接剪掉；拿不准的由 AI 判断，并逐条列出来，哪一刀都能撤销。之后再加字幕、放大镜头、封面，每个平台各导一版。',
@@ -473,7 +473,7 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
     fr: {
       nav: 'Vidéos face caméra',
       title: 'Retirer hésitations et silences d’une vidéo face caméra | Reelfold',
-      description: 'Coupez silences, hésitations, répétitions et faux départs de vos vidéos face caméra, ajoutez sous-titres et couverture. App Mac gratuite et open source.',
+      description: 'Coupez silences, hésitations, répétitions et faux départs de vos vidéos face caméra, ajoutez sous-titres et couverture. App Mac gratuite.',
       kicker: 'Usage · Face caméra',
       h1: 'Des vidéos face caméra, sans les « euh ».',
       intro: 'Reelfold repère les silences, hésitations, répétitions et faux départs d’un enregistrement face caméra. Les cas évidents sont coupés entre deux mots ; l’IA tranche les cas douteux et les liste, pour que vous puissiez annuler n’importe quelle coupe. Viennent ensuite sous-titres, zooms, couverture et un export par plateforme.',
@@ -503,7 +503,7 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
     es: {
       nav: 'Videos a cámara',
       title: 'Quita muletillas y pausas de tus videos a cámara | Reelfold',
-      description: 'Quita pausas, muletillas, repeticiones y frases repetidas de tus videos a cámara, añade subtítulos y portada. App gratuita y de código abierto para Mac.',
+      description: 'Quita pausas, muletillas, repeticiones y frases repetidas de tus videos a cámara, añade subtítulos y portada. App gratuita para Mac.',
       kicker: 'Uso · Videos a cámara',
       h1: 'Videos a cámara, sin los “eh”.',
       intro: 'Reelfold encuentra las pausas, muletillas, repeticiones y frases empezadas de nuevo de una grabación a cámara. Las claras se cortan entre palabras; las dudosas las decide la IA y te las muestra, para que puedas deshacer cualquiera. Después vienen los subtítulos, los zooms, la portada y una exportación por plataforma.',
@@ -537,7 +537,7 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
     en: {
       nav: 'Studios and batches',
       title: 'Batch video editing for studios and client work | Reelfold',
-      description: 'Run the same edit across many recordings: a pilot first, parallel runs on your Mac, review only the exceptions, one folder per platform. Free and open source.',
+      description: 'Run the same edit across many recordings: a pilot first, parallel runs on your Mac, review only the exceptions, one folder per platform. Free to use.',
       kicker: 'Use case · Studios',
       h1: 'Client batches, run like a production line.',
       intro: 'When a client sends twenty recordings a week, the work is the same treatment applied many times, plus a few exceptions. Reelfold runs a small pilot first, then the whole batch in parallel, and sends you only what its checks flag.',
@@ -557,9 +557,9 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
         { t: 'Deliver', b: 'Review the flagged few, then hand over the folders or fill each upload page yourself.' },
       ],
       faq: [
-        { q: 'Is there a per-seat or per-minute fee?', a: 'No. Reelfold is free and MIT licensed. You pay only for the AI you connect: the 124-minute batch on our home page cost $0.29.' },
+        { q: 'Is there a per-seat or per-minute fee?', a: 'No. Reelfold is free and You pay only for the AI you connect: the 124-minute batch on our home page cost $0.29.' },
         { q: 'Can my client publish themselves?', a: 'Yes. The delivery folder has the videos, covers, copy and a schedule. The publishing checklist reminds them to tick each platform’s AI label.' },
-        { q: 'Can I script it?', a: 'Yes. The engine underneath is open source and runs from the command line or as a Claude Code skill.' },
+        { q: 'Can I script it?', a: 'Yes. The engine runs from the command line or as a Claude Code skill.' },
       ],
       cta: 'Run your next client batch on your Mac.',
       related: ['course-slicing', 'interview-clips', 'compare/capcut'],
@@ -567,7 +567,7 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
     zh: {
       nav: '工作室批量',
       title: '视频批量剪辑：工作室和客户批量单 | 千剪',
-      description: '同一套剪辑跑完很多条录像：先跑试点，再在 Mac 上并行跑完，只审核被标出的，每个平台交付一个文件夹。免费开源的 Mac 批量剪辑应用。',
+      description: '同一套剪辑跑完很多条录像：先跑试点，再在 Mac 上并行跑完，只审核被标出的，每个平台交付一个文件夹。免费的 Mac 批量剪辑应用。',
       kicker: '场景 · 工作室',
       h1: '客户的批量单，像流水线一样跑。',
       intro: '客户每周发来二十条录像，活儿其实是同一套处理重复很多遍，再加几个例外。千剪先跑一个小试点，再并行跑完整批，只把没通过检查的交给你。',
@@ -587,9 +587,9 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
         { t: '交付', b: '看一眼被标出的几条，然后交出文件夹，或者自己填好每个平台的上传页。' },
       ],
       faq: [
-        { q: '按席位或按分钟收费吗？', a: '不收。千剪免费，MIT 开源。你只为接入的 AI 付钱：首页那批 72 分钟的录像，AI 费用是 0.73 美元。' },
+        { q: '按席位或按分钟收费吗？', a: '不收。千剪免费，你只为接入的 AI 付钱：首页那批 72 分钟的录像，AI 费用是 0.73 美元。' },
         { q: '客户能自己发吗？', a: '能。交付文件夹里有视频、封面、文案和排期表。发布清单会提醒他们在每个平台勾选 AI 标注。' },
-        { q: '能写脚本自动化吗？', a: '能。底层引擎开源，可以在命令行里跑，也可以作为 Claude Code 技能使用。' },
+        { q: '能写脚本自动化吗？', a: '能。底层引擎源码公开，可以在命令行里跑，也可以作为 Claude Code 技能使用。' },
       ],
       cta: '下一个客户的批量单，在你的 Mac 上跑。',
       related: ['course-slicing', 'interview-clips', 'compare/capcut'],
@@ -597,7 +597,7 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
     fr: {
       nav: 'Studios et lots',
       title: 'Montage vidéo par lots pour studios et clients | Reelfold',
-      description: 'Le même montage sur de nombreux enregistrements : un pilote, des tâches en parallèle sur votre Mac, la relecture des seules exceptions. Gratuit, open source.',
+      description: 'Le même montage sur de nombreux enregistrements : un pilote, des tâches en parallèle sur votre Mac, la relecture des seules exceptions. Gratuit.',
       kicker: 'Usage · Studios',
       h1: 'Les lots clients, menés comme une chaîne.',
       intro: 'Quand un client envoie vingt enregistrements par semaine, le travail consiste à appliquer le même traitement encore et encore, plus quelques exceptions. Reelfold lance d’abord un petit pilote, puis tout le lot en parallèle, et ne vous montre que ce que ses contrôles signalent.',
@@ -617,9 +617,9 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
         { t: 'Livrez', b: 'Relisez les quelques clips signalés, puis remettez les dossiers ou remplissez vous-même chaque page de mise en ligne.' },
       ],
       faq: [
-        { q: 'Y a-t-il un tarif par poste ou à la minute ?', a: 'Non. Reelfold est gratuit et sous licence MIT. Vous ne payez que l’IA que vous branchez : le lot de 124 minutes de la page d’accueil a coûté 0,29 $.' },
+        { q: 'Y a-t-il un tarif par poste ou à la minute ?', a: 'Non. Reelfold est gratuit. Vous ne payez que l’IA que vous branchez : le lot de 124 minutes de la page d’accueil a coûté 0,29 $.' },
         { q: 'Mon client peut-il publier lui-même ?', a: 'Oui. Le dossier de livraison contient les vidéos, couvertures, textes et un calendrier. La liste de publication lui rappelle de cocher le label IA de chaque plateforme.' },
-        { q: 'Puis-je l’automatiser ?', a: 'Oui. Le moteur est open source et tourne en ligne de commande ou comme skill Claude Code.' },
+        { q: 'Puis-je l’automatiser ?', a: 'Oui. Le moteur tourne en ligne de commande ou comme skill Claude Code.' },
       ],
       cta: 'Lancez votre prochain lot client sur votre Mac.',
       related: ['course-slicing', 'interview-clips', 'compare/capcut'],
@@ -647,9 +647,9 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
         { t: 'Entrega', b: 'Revisa los pocos marcados y entrega las carpetas, o rellena tú mismo cada página de subida.' },
       ],
       faq: [
-        { q: '¿Se paga por puesto o por minuto?', a: 'No. Reelfold es gratis y tiene licencia MIT. Solo pagas la IA que conectes: el lote de 124 minutos de la página de inicio costó 0,29 US$.' },
+        { q: '¿Se paga por puesto o por minuto?', a: 'No. Reelfold es gratis. Solo pagas la IA que conectes: el lote de 124 minutos de la página de inicio costó 0,29 US$.' },
         { q: '¿Mi cliente puede publicar por su cuenta?', a: 'Sí. La carpeta de entrega trae los videos, las portadas, los textos y un calendario. La lista de publicación le recuerda marcar la etiqueta de IA de cada plataforma.' },
-        { q: '¿Se puede automatizar?', a: 'Sí. El motor es de código abierto y funciona desde la línea de comandos o como skill de Claude Code.' },
+        { q: '¿Se puede automatizar?', a: 'Sí. El motor funciona desde la línea de comandos o como skill de Claude Code.' },
       ],
       cta: 'Procesa el próximo lote de tu cliente en tu Mac.',
       related: ['course-slicing', 'interview-clips', 'compare/capcut'],
@@ -660,7 +660,7 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
     en: {
       nav: 'Course videos from notes',
       title: 'Course video from notes: lesson notes to a narrated video | Reelfold',
-      description: 'Turn lesson notes or a Notion export into a narrated course video with animated diagrams, captions and a cover. Free, open-source Mac app with an offline voice.',
+      description: 'Turn lesson notes or a Notion export into a narrated course video with animated diagrams, captions and a cover. Free Mac app with an offline voice.',
       kicker: 'Use case · Courses',
       h1: 'Lesson notes in. A course video out.',
       intro: 'Drop in your notes for one lesson and say how long the episode should be. Reelfold writes the script from your points, draws a diagram for each idea, narrates it with a free voice on your Mac and renders the episode with captions and a cover.',
@@ -690,7 +690,7 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
     zh: {
       nav: '讲义做课程视频',
       title: '讲义做课程视频：课堂笔记一键成片 | 千剪',
-      description: '把一节课的讲义或 Notion 导出页做成带动画图解、旁白、字幕和封面的课程视频。免费开源的 Mac 应用，配音可以离线生成。',
+      description: '把一节课的讲义或 Notion 导出页做成带动画图解、旁白、字幕和封面的课程视频。免费的 Mac 应用，配音可以离线生成。',
       kicker: '场景 · 课程',
       h1: '讲义进去，课程视频出来。',
       intro: '拖进一节课的讲义，说好这一集要多长。千剪按你的要点写稿，每个知识点画一张图解，用 Mac 上的免费配音念出来，再渲染成带字幕和封面的一集。',
@@ -814,7 +814,7 @@ const DATA: Record<UseCaseSlug, Record<Lang, UseCase>> = {
     zh: {
       nav: '旅行 Vlog',
       title: '旅行视频自动剪辑：一键成 Vlog 和竖屏短片 | 千剪',
-      description: '拖进一整个旅行素材文件夹，得到一条给 YouTube、B站的 Vlog，和跟住主体的竖屏短片，调色、配乐、文案都有。免费开源的 Mac 应用。',
+      description: '拖进一整个旅行素材文件夹，得到一条给 YouTube、B站的 Vlog，和跟住主体的竖屏短片，调色、配乐、文案都有。免费的 Mac 应用。',
       kicker: '场景 · 旅行',
       h1: '一个素材文件夹，一段完整的旅行。',
       intro: '把一次旅行的素材拖进来，说想要什么感觉。千剪挑出好看的那几秒，统一调色，配上音乐，再写好文案。给抖音、小红书的竖屏版本会逐个镜头重新构图，跟住人和动作，而不是死板地裁中间。',

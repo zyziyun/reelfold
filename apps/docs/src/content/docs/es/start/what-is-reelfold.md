@@ -1,11 +1,11 @@
 ---
 title: Qué es Reelfold
-description: "Reelfold (千剪) es el taller de código abierto para creadores: una frase convierte tu material en una serie de videos listos para publicar en cada plataforma, en inglés y en chino, en tu Mac."
+description: "Reelfold (千剪) es el taller para creadores: una frase convierte tu material en una serie de videos listos para publicar en cada plataforma, en inglés y en chino, en tu Mac."
 ---
 
-Reelfold (千剪) es el taller de código abierto para creadores y docentes: una frase convierte tu material en una serie de videos listos para publicar en cada plataforma, en inglés y en chino. Código abierto, gratis y todo en tu Mac. Describes lo que quieres con tus propias palabras y empiezas con lo que tengas: una carpeta o una tarjeta SD, una grabación, una clase grabada, un video terminado que quieras seguir editando, o solo notas y un tema. Reelfold planifica los videos (pide «unos 12» y planifica una serie de ese tamaño, cada uno con su enfoque), los hace en piloto automático en tu propio Mac, de pocos en pocos, hace las portadas, revisa cada archivo y solo te muestra lo que necesita tu atención. Cada plataforma recibe su versión: su duración, su idioma, sus subtítulos, su portada, su título y sus etiquetas. Primero YouTube, TikTok, Instagram, X y LinkedIn, luego Xiaohongshu, Douyin, Bilibili y WeChat Channels; el calendario de publicación ordena la semana.
+Reelfold (千剪) es el taller para creadores y docentes: una frase convierte tu material en una serie de videos listos para publicar en cada plataforma, en inglés y en chino. Gratis y todo en tu Mac. Describes lo que quieres con tus propias palabras y empiezas con lo que tengas: una carpeta o una tarjeta SD, una grabación, una clase grabada, un video terminado que quieras seguir editando, o solo notas y un tema. Reelfold planifica los videos (pide «unos 12» y planifica una serie de ese tamaño, cada uno con su enfoque), los hace en piloto automático en tu propio Mac, de pocos en pocos, hace las portadas, revisa cada archivo y solo te muestra lo que necesita tu atención. Cada plataforma recibe su versión: su duración, su idioma, sus subtítulos, su portada, su título y sus etiquetas. Primero YouTube, TikTok, Instagram, X y LinkedIn, luego Xiaohongshu, Douyin, Bilibili y WeChat Channels; el calendario de publicación ordena la semana.
 
-Es gratis, tiene licencia MIT y es de código abierto. El código está en [github.com/zyziyun/reelfold](https://github.com/zyziyun/reelfold).
+Es gratis. El código está en [github.com/zyziyun/reelfold](https://github.com/zyziyun/reelfold).
 
 ## Crear, editar, publicar
 

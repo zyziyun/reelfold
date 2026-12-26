@@ -1,6 +1,6 @@
 # Reelfold media kit
 
-Reelfold · 千剪 is a free, MIT-licensed creator workbench for macOS.
+Reelfold · 千剪 is a free, source-available creator workbench for macOS.
 
 ## Short description
 
@@ -19,7 +19,7 @@ Turn your footage or notes into a set of videos, with captions, covers and versi
 
 | Item | Detail |
 |---|---|
-| License | MIT |
+| License | [Reelfold Community License](../LICENSE) for current code. Prior MIT grants remain valid. |
 | Price | The app and engine are free. Connected AI services may charge separately. Paid generation needs approval. |
 | Desktop | macOS on Apple Silicon; an unsigned Windows preview is available. |
 | Engine | Python, also available as the `video-studio` Claude Code skill. |

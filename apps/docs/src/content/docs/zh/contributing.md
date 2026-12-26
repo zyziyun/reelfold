@@ -3,7 +3,7 @@ title: 参与贡献
 description: 从源码构建千剪，在本机跑打包版，了解仓库结构，跑测试，添加效果或平台配置，参与翻译，修改这份文档，以及提交 Pull Request 的约定。
 ---
 
-千剪（Reelfold）以 MIT 协议开源，全部在一个仓库里：根目录是引擎和 Claude Code 技能，`apps/` 下是 Mac 应用、网站和这份文档。修 bug、加效果、补平台配置、做翻译都欢迎。
+千剪（Reelfold）源码公开，全部在一个仓库里：根目录是引擎和 Claude Code 技能，`apps/` 下是 Mac 应用、网站和这份文档。修 bug、加效果、补平台配置、做翻译都欢迎。
 
 ## 从源码构建
 
@@ -118,7 +118,7 @@ npm run gen -w apps/docs
 - 改平台参数请附上来源链接；改视觉效果请附一张截图或联系表。
 - 不要提交 API key、个人路径，或者你没有版权的素材。
 
-提交贡献即表示你同意它以本项目的 MIT 协议授权。
+提交的贡献采用对应组件的许可，详见[项目许可](https://github.com/zyziyun/reelfold/blob/main/LICENSE)。
 
 ## 相关
 

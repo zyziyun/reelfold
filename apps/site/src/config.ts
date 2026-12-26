@@ -23,7 +23,7 @@ export const SITE = {
   /** Contact email (legal pages): Cloudflare Email Routing forwards it to the maintainer. */
   contactEmail: 'hello@reelfold.com',
 
-  /** Open-source repository (desktop app, video-studio skill + engine, and this site). */
+  /** Public repository (desktop app, video-studio skill + engine, and this site). */
   githubUrl: GITHUB_URL,
 
   /** macOS download: the latest GitHub release of the main repo. */

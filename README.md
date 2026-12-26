@@ -9,10 +9,10 @@
   </picture>
 </p>
 
-<p align="center"><b>The open-source workbench for creators.</b><br>
+<p align="center"><b>The video workbench for creators.</b><br>
 One sentence turns your footage into a batch of ready-to-post videos for every platform, in English and Chinese.
-Open source, free, and all on your Mac.<br>
-千剪：一句话，把你的素材批量剪成多平台、中英双语、可直接发布的成片，开源免费，全在本地。</p>
+Free to use, all on your Mac.<br>
+千剪：一句话，把你的素材批量剪成多平台、中英双语、可直接发布的成片，免费，全在本地。</p>
 
 <p align="center">
   <a href="https://reelfold.com/demo/">Watch the demo</a> ·
@@ -20,7 +20,7 @@ Open source, free, and all on your Mac.<br>
   <a href="https://github.com/zyziyun/reelfold/releases/latest">Download for macOS</a> ·
   <a href="https://reelfold.com">reelfold.com</a> ·
   <a href="docs/PRESS_KIT.md">Media kit</a> ·
-  <a href="LICENSE">MIT</a>
+  <a href="LICENSE">License</a>
 </p>
 
 <p align="center">
@@ -60,7 +60,7 @@ creators, at batch scale.
 - **Local, private, free, your AI.** Rendering, transcription and the free voices (Kokoro for English, Qwen3-TTS for
   Chinese) run on your Mac. Bring your own AI: Claude Code, Codex, ACP coding agents (Gemini CLI, Qwen Code, Kimi
   CLI ...), API keys including providers that work in mainland China, or a local model; pick the AI and model per
-  request, or `/model` in the chat. MIT licensed.
+  request, or `/model` in the chat.
 
 ![Talking head · lecture slices · photo story · beat-cut vlog · podcast with masked faces · explainer](docs/demos/strip.jpg)
 
@@ -109,7 +109,9 @@ More: [example prompts](https://reelfold.com/docs/examples/).
 
 ## License
 
-MIT, including the desktop app (`apps/desk`), the website (`apps/site`) and the docs (`apps/docs`). Fonts and models
+Anyone can use the official app, engine and skill for free, including paid video production. You can reuse code and share forks for noncommercial purposes. Commercial software development and hosted editing services require written permission. Earlier MIT grants remain valid. [Reelfold Community License 1.0](LICENSE)
+
+Fonts and models
 are downloaded at install time under their own licences (SIL OFL 1.1, Apache-2.0); the website and the docs ship
 their own OFL web fonts. Built with
 [HyperFrames](https://hyperframes.heygen.com) for the HTML-to-video workflows.

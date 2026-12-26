@@ -1,7 +1,7 @@
 # Releasing Reelfold
 
 Reelfold (千剪) is the product name of the desk app (formerly video-studio desk). Its source lives in `apps/desk/` of the
-public [video-studio](https://github.com/zyziyun/reelfold) monorepo (MIT), next to the engine (`lib/`, `workflows/`)
+public [video-studio](https://github.com/zyziyun/reelfold) monorepo, next to the engine (`lib/`, `workflows/`)
 it ships; the old private `zyziyun/video-studio-desk` repo was merged in with its history (git subtree) and is archived.
 What ships, how to sign it, how to cut a release, and what the store builds would need. Commands below run in
 `apps/desk/` unless they say otherwise.

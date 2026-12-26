@@ -1,12 +1,10 @@
 # Reelfold website (apps/site)
 
-Lives in `apps/site/` of the [Reelfold](https://github.com/zyziyun/reelfold) monorepo; MIT like the rest of
-the repo (see `LICENSE`). `npm install` works here or at the repo root (one npm workspace for all apps).
+Lives in `apps/site/` of the [Reelfold](https://github.com/zyziyun/reelfold) monorepo; the website itself retains MIT (see `LICENSE`). `npm install` works here or at the repo root (one npm workspace for all apps).
 
-Product site for Reelfold (千剪), the free, open-source (MIT) batch video app for macOS. Design: direction F
+Product site for Reelfold (千剪), the free batch video app for macOS. Design: direction F
 ("Paper", editorial calm) from the 2026-10 redesign (`site-redesign/` in the design repo: README, IMPLEMENTATION.md,
-reference HTML and PNGs). Static Astro build served by a Cloudflare Worker on reelfold.com. No cookies, no analytics,
-no third-party requests: fonts are self-hosted (SIL OFL, licences in `public/fonts/`). About 1 KB of inline JS
+reference HTML and PNGs). Static Astro build served by a Cloudflare Worker on reelfold.com. By default no ad cookies or ad requests: fonts are self-hosted (SIL OFL, licences in `public/fonts/`). About 1 KB of inline JS
 (scrolled-nav hairline, fade-in on scroll, language switch keeps `#section`); everything works without it.
 
 ## Pages (every page in 4 languages)
@@ -113,7 +111,7 @@ forces it; `DOWNLOAD_READY_FALLBACK` in `config.ts` is used only when the API ca
 - Per page and language: `<title>`, description, self canonical, hreflang `en` / `zh-Hans` / `fr` / `es` / `x-default`,
   `og:*` (locale + alternates, 1200×630 image per language), Twitter card.
 - Titles ≤ 70 characters (中文 ≤ 40), descriptions ≤ 160 (中文 ≤ 100), checked by `npm run check`.
-- JSON-LD: home = SoftwareApplication (price 0, MIT, operating systems, version, download URL once released, screenshot,
+- JSON-LD: home = SoftwareApplication (price 0, version-specific license, operating systems, version, download URL once released, screenshot,
   features) + Organization + FAQPage; use-case, compare and platform
   pages = BreadcrumbList + FAQPage. FAQ JSON-LD is built from the same arrays as the visible `<details>`.
 - `sitemap-index.xml` (`@astrojs/sitemap`, every indexable URL with `xhtml:link` alternates); `robots.txt` points to it.
@@ -145,7 +143,7 @@ desktop 99–100 → 100 everywhere; Accessibility, Best Practices and SEO 100 b
 1. `SITE.contactEmail` (legal pages) is a placeholder.
 2. Legal review of `/privacy` and `/terms`, then remove the draft banners and `noindex`.
 3. First macOS release: publish it on GitHub; the site redeploys and `downloadReady` turns on by itself.
-4. Enable GitHub Discussions (linked from the open-source section and footer).
+4. Enable GitHub Discussions (linked from the source section and footer).
 5. Re-check `src/content/compare.ts` before changing `CHECKED`; prices and features of other tools change.
 6. Submit the site to search engines: `docs/SEO_SUBMIT.md`.
 

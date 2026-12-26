@@ -11,10 +11,11 @@ const docs = (p: string) => `${site}/docs/${p}`;
 const lines = [
   `# ${SITE.name}`,
   '',
-  `> ${SITE.name} (${SITE.nameZh}) is a free, open-source (MIT) video workbench for creators and course makers. It edits your own footage into a batch of videos for ${FACTS.platforms} platforms, in English and Chinese, on your Mac, and helps you publish. The same engine installs as a Claude Code skill (video-studio).`,
+  `> ${SITE.name} (${SITE.nameZh}) is a free video workbench for creators and course makers. It edits your own footage into a batch of videos for ${FACTS.platforms} platforms, in English and Chinese, on your Mac, and helps you publish. The same engine installs as a Claude Code skill (video-studio).`,
   '',
   `- Mac app: Apple Silicon, macOS ${FACTS.minMacos} or later. Windows is a preview. A Mac App Store edition (Reelfold Lite) is coming.`,
   '- AI: your own Claude Code or Codex subscription, an API key, or a local model. Editing, captions and rendering run locally; there are no render credits.',
+  `- Current source: ${en.os.l} ${SITE.githubUrl}/blob/main/LICENSE. Earlier MIT grants remain valid.`,
   `- Source: ${SITE.githubUrl}`,
   '',
   '## Get started',

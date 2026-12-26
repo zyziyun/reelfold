@@ -1,11 +1,11 @@
 ---
 title: 常见问题
-description: 关于千剪的价格和开源协议、Windows 支持、哪些数据会离开你的电脑、需要什么 AI、支持的语言、品牌字体、发布和商用的解答。
+description: 关于千剪的价格和软件许可、Windows 支持、哪些数据会离开你的电脑、需要什么 AI、支持的语言、品牌字体、发布和商用的解答。
 ---
 
 ## 千剪免费吗？
 
-免费。千剪（Reelfold）以 MIT 协议开源：引擎、Claude Code 技能、Mac 应用和网站都是。只有用付费 API 时才需要付 AI 服务商的钱；用本地模型或你自己已登录的 Claude Code / Codex CLI，就没有 API 账单。内部测试里，一节 72 分钟的课做出 96 个文件，API 花了 0.73 美元。
+免费。只有用付费 API 时才需要付 AI 服务商的钱；用本地模型或你自己已登录的 Claude Code / Codex CLI，就没有 API 账单。内部测试里，一节 72 分钟的课做出 96 个文件，API 花了 0.73 美元。
 
 ## 有 Mac 安装包吗？Windows 呢？
 
@@ -42,7 +42,7 @@ description: 关于千剪的价格和开源协议、Windows 支持、哪些数�
 - **批量跑，只审例外。** 很多条并行跑，每个文件都自动检查，你只看被标出来的。
 - **一条素材，所有平台。** 20 个平台各自的画布、字幕、响度、封面和文案。
 - **自带 AI**，也可以不用 AI。
-- **开源**（MIT），可以读、改、扩展。
+- 公开源码，允许非商业二次开发。
 - **一份素材，中英两种语言。** YouTube、TikTok 出英文版，小红书、B站出中文版。
 - **能接你的剪辑软件。** 任何片段都能导出到 Premiere Pro、DaVinci Resolve、剪映 / CapCut 或 OpenTimelineIO。
 - **发布由你掌控：** YouTube 走官方接口，其他平台替你填好上传页，你不按发布或排期就不会发出去。
@@ -57,7 +57,9 @@ description: 关于千剪的价格和开源协议、Windows 支持、哪些数�
 
 ## 能商用吗？
 
-MIT 协议允许商用，包括接客户的活。有两件事需要你自己确认：AI 服务的条款（Claude Code、Codex 这类订阅制 CLI 是给你自己用的，条款有要求时改用 API key 或本地模型），以及你放进去的字体、音乐和素材的授权。封面可选的 RVM 抠图引擎是 GPL-3.0 协议，只有你选了才会下载。
+任何个人或企业都可免费使用官方应用、引擎和技能制作视频，包括接单和变现。允许非商业复用代码和分享改版。商业二次开发和商业托管剪辑服务须另获书面许可。 此前按 MIT 授予的权利继续有效。 [许可](https://github.com/zyziyun/reelfold/blob/main/LICENSE)
+
+有两件事需要你自己确认：AI 服务的条款（Claude Code、Codex 这类订阅制 CLI 是给你自己用的，条款有要求时改用 API key 或本地模型），以及你放进去的字体、音乐和素材的授权。封面可选的 RVM 抠图引擎是 GPL-3.0 协议，只有你选了才会下载。
 
 ## AI 生成的内容要标注吗？
 
@@ -65,7 +67,7 @@ MIT 协议允许商用，包括接客户的活。有两件事需要你自己确�
 
 ## video-studio 和日剪（Daycut）去哪了？
 
-千剪是新名字。开源的技能和引擎以前叫 **video-studio**，桌面应用以前叫 **日剪（Daycut）**。技能仍然叫 `video-studio`，Python 包仍然是 `vstudio`，装在 `~/.claude/skills/video-studio` 的旧版本照常能用，只是仓库搬到了 [github.com/zyziyun/reelfold](https://github.com/zyziyun/reelfold)。
+千剪是新名字。技能和引擎以前叫 **video-studio**，桌面应用以前叫 **日剪（Daycut）**。技能仍然叫 `video-studio`，Python 包仍然是 `vstudio`，装在 `~/.claude/skills/video-studio` 的旧版本照常能用，只是仓库搬到了 [github.com/zyziyun/reelfold](https://github.com/zyziyun/reelfold)。
 
 ## 相关
 

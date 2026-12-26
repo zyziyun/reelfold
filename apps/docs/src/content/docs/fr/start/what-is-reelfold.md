@@ -1,11 +1,11 @@
 ---
 title: Qu’est-ce que Reelfold
-description: "Reelfold (千剪) est l’atelier open source des créateurs : une phrase transforme vos rushes en une série de vidéos prêtes à publier pour chaque plateforme, en anglais et en chinois, sur votre Mac."
+description: "Reelfold (千剪) est l’atelier des créateurs : une phrase transforme vos rushes en une série de vidéos prêtes à publier pour chaque plateforme, en anglais et en chinois, sur votre Mac."
 ---
 
-Reelfold (千剪) est l’atelier open source des créateurs et des formateurs : une phrase transforme vos rushes en une série de vidéos prêtes à publier pour chaque plateforme, en anglais et en chinois. Open source, gratuit, et tout sur votre Mac. Vous décrivez ce que vous voulez avec vos mots et partez de ce que vous avez : un dossier ou une carte SD, un enregistrement, un cours enregistré, une vidéo finie à reprendre, ou simplement des notes et un sujet. Reelfold planifie les vidéos (demandez « une douzaine » et il prévoit une série de cette taille, chacune avec son angle), les réalise en pilote automatique sur votre propre Mac, quelques-unes à la fois, fait les couvertures, vérifie chaque fichier et ne vous montre que ce qui mérite un coup d’œil. Chaque plateforme reçoit sa version : sa durée, sa langue, ses sous-titres, sa couverture, son titre et ses hashtags. YouTube, TikTok, Instagram, X et LinkedIn d’abord, puis Xiaohongshu, Douyin, Bilibili et WeChat Channels ; le calendrier de publication organise la semaine.
+Reelfold (千剪) est l’atelier des créateurs et des formateurs : une phrase transforme vos rushes en une série de vidéos prêtes à publier pour chaque plateforme, en anglais et en chinois. Gratuit, tout sur votre Mac. Vous décrivez ce que vous voulez avec vos mots et partez de ce que vous avez : un dossier ou une carte SD, un enregistrement, un cours enregistré, une vidéo finie à reprendre, ou simplement des notes et un sujet. Reelfold planifie les vidéos (demandez « une douzaine » et il prévoit une série de cette taille, chacune avec son angle), les réalise en pilote automatique sur votre propre Mac, quelques-unes à la fois, fait les couvertures, vérifie chaque fichier et ne vous montre que ce qui mérite un coup d’œil. Chaque plateforme reçoit sa version : sa durée, sa langue, ses sous-titres, sa couverture, son titre et ses hashtags. YouTube, TikTok, Instagram, X et LinkedIn d’abord, puis Xiaohongshu, Douyin, Bilibili et WeChat Channels ; le calendrier de publication organise la semaine.
 
-Il est gratuit, sous licence MIT et open source. Le code se trouve sur [github.com/zyziyun/reelfold](https://github.com/zyziyun/reelfold).
+Il est gratuit. Le code se trouve sur [github.com/zyziyun/reelfold](https://github.com/zyziyun/reelfold).
 
 ## Créer, monter, publier
 

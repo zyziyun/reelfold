@@ -5,7 +5,7 @@ description: Answers about Reelfold's price and licence, Windows support, what l
 
 ## Is Reelfold free?
 
-Yes. Reelfold is open source under the MIT licence: the engine, the Claude Code skill, the Mac app and the website. You only pay your AI provider, if you use a paid API. With a local model or your own logged-in Claude Code or Codex CLI, there is no API bill. In an internal test, 96 files from one 72-minute lecture cost $0.73 in API calls.
+Yes. You only pay your AI provider, if you use a paid API. With a local model or your own logged-in Claude Code or Codex CLI, there is no API bill. In an internal test, 96 files from one 72-minute lecture cost $0.73 in API calls.
 
 ## Is there a download for Mac? What about Windows?
 
@@ -42,7 +42,7 @@ They are good tools with a different focus. Opus Clip is a hosted service for fi
 - **Batch, then review exceptions.** Many clips run in parallel, every file is checked automatically, and you look at what was flagged.
 - **One recording, every platform.** Per-platform canvas, captions, loudness, cover and copy for 20 platforms.
 - **Bring your own AI**, including none.
-- **Open source** (MIT), so you can read, change and extend it.
+- Source available for noncommercial development.
 - **English and Chinese from one source.** YouTube and TikTok versions in English, Xiaohongshu and Bilibili in Chinese.
 - **Works with your editor.** Any clip exports to Premiere Pro, DaVinci Resolve, CapCut / 剪映 or OpenTimelineIO.
 - **Publishing you control:** YouTube through its official API, upload pages filled in for the rest, nothing posted until you press Publish or Schedule.
@@ -57,7 +57,9 @@ Yes. In `persona.local.yaml`, point any font role (`cjk`, `cjk-bold`, `serif`, `
 
 ## Can I use it for commercial work?
 
-The MIT licence allows commercial use, including client work. Two things to check yourself: your AI provider's terms (subscription CLIs such as Claude Code and Codex are meant for your own use; use an API key or a local model where the terms call for it), and the licences of the fonts, music and footage you put in. The optional RVM matting engine for covers is GPL-3.0 and is downloaded only if you choose it.
+Anyone can use the official app, engine and skill for free, including paid video production. You can reuse code and share forks for noncommercial purposes. Commercial software development and hosted editing services require written permission. Earlier MIT grants remain valid. [License](https://github.com/zyziyun/reelfold/blob/main/LICENSE)
+
+Two things to check yourself: your AI provider's terms (subscription CLIs such as Claude Code and Codex are meant for your own use; use an API key or a local model where the terms call for it), and the licences of the fonts, music and footage you put in. The optional RVM matting engine for covers is GPL-3.0 and is downloaded only if you choose it.
 
 ## Do I have to label AI content?
 
@@ -65,7 +67,7 @@ Follow each platform's rules. Chinese platforms require a declaration for AI-gen
 
 ## What happened to video-studio and Daycut?
 
-Reelfold is the new name. The open-source skill and engine were published as **video-studio**, and the desktop app was called **Daycut** (日剪). The skill is still named `video-studio`, the Python package is still `vstudio`, and existing installs in `~/.claude/skills/video-studio` keep working. Only the repository moved, to [github.com/zyziyun/reelfold](https://github.com/zyziyun/reelfold).
+Reelfold is the new name. The skill and engine were published as **video-studio**, and the desktop app was called **Daycut** (日剪). The skill is still named `video-studio`, the Python package is still `vstudio`, and existing installs in `~/.claude/skills/video-studio` keep working. Only the repository moved, to [github.com/zyziyun/reelfold](https://github.com/zyziyun/reelfold).
 
 ## Related
 

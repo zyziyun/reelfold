@@ -147,7 +147,7 @@ export function aboutText(lang: string, version = app.getVersion(), versions: { 
   return aboutStrings(lang, { app: displayName(lang), version, url: REPO_URL, year: COPYRIGHT_YEAR, versions });
 }
 
-/** The panel body under the name / version: open-source repo, runtime versions, where the licences are. */
+/** The panel body under the name / version: source repository, runtime versions, where the licences are. */
 export function aboutCredits(lang: string, version = app.getVersion(), versions?: { electron: string; chrome: string; node: string }): string {
   const a = aboutText(lang, version, versions);
   return [a['about.openSource'], a['about.platforms'], '', a['about.runtime'], a['about.licencesHint']].join('\n');

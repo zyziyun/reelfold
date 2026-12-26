@@ -9,9 +9,9 @@
   </picture>
 </p>
 
-<p align="center"><b>L’atelier open source des créateurs.</b><br>
+<p align="center"><b>L’atelier des créateurs.</b><br>
 Une phrase transforme vos rushes en une série de vidéos prêtes à publier pour chaque plateforme, en anglais et en
-chinois. Open source, gratuit, et tout sur votre Mac.</p>
+chinois. Gratuit, tout sur votre Mac.</p>
 
 <p align="center">
   <a href="https://reelfold.com/fr/demo/">Voir la démo</a> ·
@@ -19,7 +19,7 @@ chinois. Open source, gratuit, et tout sur votre Mac.</p>
   <a href="https://github.com/zyziyun/reelfold/releases/latest">Télécharger pour macOS</a> ·
   <a href="https://reelfold.com/fr/">reelfold.com</a> ·
   <a href="docs/PRESS_KIT.md">Kit média</a> ·
-  <a href="LICENSE">MIT</a>
+  <a href="LICENSE">Licence</a>
 </p>
 
 <p align="center">
@@ -57,7 +57,7 @@ chinois. Open source, gratuit, et tout sur votre Mac.</p>
 - **Local, privé, gratuit, votre IA.** Le rendu, la transcription et les voix gratuites (Kokoro en anglais, Qwen3-TTS
   en chinois) tournent sur votre Mac. Claude Code, Codex, des agents de code ACP (Gemini CLI, Qwen Code, Kimi CLI…),
   des clés d’API, y compris de fournisseurs disponibles en Chine continentale, ou un modèle local ; l’IA et le modèle
-  se choisissent par demande, ou avec `/model` dans la discussion. Licence MIT.
+  se choisissent par demande, ou avec `/model` dans la discussion.
 
 ![Face caméra · extraits de cours · récit photo · vlog rythmé · podcast masqué · vidéo explicative](docs/demos/strip.jpg)
 
@@ -106,7 +106,9 @@ Plus d'exemples : [exemples de demandes](https://reelfold.com/docs/fr/examples/)
 
 ## Licence
 
-MIT, y compris l'application (`apps/desk`), le site (`apps/site`) et la documentation (`apps/docs`). Les polices et les
+Tout le monde peut utiliser gratuitement l’application officielle, le moteur et le skill, y compris pour des vidéos rémunérées. La réutilisation du code et le partage de versions modifiées sont permis à des fins non commerciales. Le développement commercial et les services de montage en ligne commerciaux exigent une autorisation écrite. Les droits accordés auparavant sous licence MIT restent valables. [Reelfold Community License 1.0](LICENSE)
+
+Les polices et les
 modèles sont téléchargés à l'installation sous leurs propres licences (SIL OFL 1.1, Apache-2.0). Les workflows
 HTML-vers-vidéo reposent sur [HyperFrames](https://hyperframes.heygen.com).
 

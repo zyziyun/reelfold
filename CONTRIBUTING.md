@@ -1,6 +1,6 @@
 # Contributing to Reelfold
 
-Thanks for helping. Reelfold is MIT-licensed and lives in one repository: the engine and Claude Code skill at the
+Thanks for helping. Reelfold lives in one repository: the engine and Claude Code skill at the
 root, the Mac app in `apps/desk`, the website in `apps/site` and the docs in `apps/docs`. Bug reports, platform
 profiles, effects, translations and docs fixes are all welcome, and small pull requests are the easiest to merge.
 
@@ -73,6 +73,6 @@ ci(desk): build signed, notarized mac release drafts on tags
   `persona.local.yaml` is git-ignored for this reason.
 - If the change is user-facing, add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md).
 
-By contributing, you agree that your contribution is licensed under the [MIT licence](LICENSE) of the project, and you
-agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Security problems go through [SECURITY.md](SECURITY.md),
+By contributing, you license your contribution under the license of the affected component (see [LICENSE](LICENSE)).
+You agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Security problems go through [SECURITY.md](SECURITY.md),
 not public issues.

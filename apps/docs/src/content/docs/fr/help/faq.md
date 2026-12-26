@@ -5,7 +5,7 @@ description: Réponses sur le prix et la licence de Reelfold, Windows, ce qui qu
 
 ## Reelfold est-il gratuit ?
 
-Oui. Reelfold est open source sous licence MIT : le moteur, le skill Claude Code, l’app Mac et le site web. Vous ne payez que votre fournisseur d’IA, si vous utilisez une API payante. Avec un modèle local, ou avec votre Claude Code ou Codex CLI déjà connecté, il n’y a aucune facture d’API. Lors d’un test interne, 96 fichiers tirés d’un cours de 72 minutes ont coûté 0,73 $ en appels d’API.
+Oui. Vous ne payez que votre fournisseur d’IA, si vous utilisez une API payante. Avec un modèle local, ou avec votre Claude Code ou Codex CLI déjà connecté, il n’y a aucune facture d’API. Lors d’un test interne, 96 fichiers tirés d’un cours de 72 minutes ont coûté 0,73 $ en appels d’API.
 
 ## Existe-t-il une version à télécharger pour Mac ? Et pour Windows ?
 
@@ -42,7 +42,7 @@ Ce sont de bons outils, avec une autre vocation. Opus Clip est un service en lig
 - **Lancer le lot, puis relire les exceptions.** Plusieurs clips tournent en parallèle, chaque fichier est contrôlé automatiquement, et vous ne regardez que ce qui a été signalé.
 - **Un enregistrement, toutes les plateformes.** Format, sous-titres, volume sonore, couverture et texte adaptés à chacune des 20 plateformes.
 - **Votre propre IA**, ou aucune.
-- **Open source** (MIT) : vous pouvez lire le code, le modifier et l’étendre.
+- Code disponible pour le développement non commercial.
 - **L’anglais et le chinois depuis une même source.** Les versions YouTube et TikTok en anglais, Xiaohongshu et Bilibili en chinois.
 - **Compatible avec votre logiciel de montage.** Chaque clip s’exporte vers Premiere Pro, DaVinci Resolve, CapCut ou OpenTimelineIO.
 - **Une publication que vous gardez en main :** YouTube par son API officielle, les pages de mise en ligne remplies pour les autres, rien ne part sans votre clic sur Publier ou Programmer.
@@ -57,7 +57,9 @@ Oui. Dans `persona.local.yaml`, faites pointer n’importe quel rôle de police 
 
 ## Puis-je l’utiliser pour un usage commercial ?
 
-La licence MIT autorise l’usage commercial, y compris pour des clients. Deux points à vérifier vous-même : les conditions de votre fournisseur d’IA (les CLI par abonnement comme Claude Code et Codex sont destinées à un usage personnel ; utilisez une clé d’API ou un modèle local quand les conditions l’exigent), et les licences des polices, musiques et images que vous utilisez. Le moteur de détourage RVM, optionnel pour les couvertures, est sous GPL-3.0 et n’est téléchargé que si vous le choisissez.
+Tout le monde peut utiliser gratuitement l’application officielle, le moteur et le skill, y compris pour des vidéos rémunérées. La réutilisation du code et le partage de versions modifiées sont permis à des fins non commerciales. Le développement commercial et les services de montage en ligne commerciaux exigent une autorisation écrite. Les droits accordés auparavant sous licence MIT restent valables. [Licence](https://github.com/zyziyun/reelfold/blob/main/LICENSE)
+
+Deux points à vérifier vous-même : les conditions de votre fournisseur d’IA (les CLI par abonnement comme Claude Code et Codex sont destinées à un usage personnel ; utilisez une clé d’API ou un modèle local quand les conditions l’exigent), et les licences des polices, musiques et images que vous utilisez. Le moteur de détourage RVM, optionnel pour les couvertures, est sous GPL-3.0 et n’est téléchargé que si vous le choisissez.
 
 ## Dois-je signaler les contenus générés par IA ?
 
@@ -65,7 +67,7 @@ Respectez les règles de chaque plateforme. Les plateformes chinoises exigent un
 
 ## Que sont devenus video-studio et Daycut ?
 
-Reelfold est le nouveau nom. Le skill et le moteur open source étaient publiés sous le nom **video-studio**, et l’app de bureau s’appelait **Daycut** (日剪). Le skill s’appelle toujours `video-studio`, le paquet Python reste `vstudio`, et les installations existantes dans `~/.claude/skills/video-studio` continuent de fonctionner. Seul le dépôt a déménagé, vers [github.com/zyziyun/reelfold](https://github.com/zyziyun/reelfold).
+Reelfold est le nouveau nom. Le skill et le moteur étaient publiés sous le nom **video-studio**, et l’app de bureau s’appelait **Daycut** (日剪). Le skill s’appelle toujours `video-studio`, le paquet Python reste `vstudio`, et les installations existantes dans `~/.claude/skills/video-studio` continuent de fonctionner. Seul le dépôt a déménagé, vers [github.com/zyziyun/reelfold](https://github.com/zyziyun/reelfold).
 
 ## Voir aussi
 
