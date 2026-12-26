@@ -1,13 +1,13 @@
 ---
 title: What is Reelfold
-description: "Reelfold (千剪) is the open-source workbench for creators: one sentence turns your footage into a batch of ready-to-post videos for every platform, in English and Chinese, on your Mac."
+description: "Reelfold (千剪) is the video workbench for creators: one sentence turns your footage into a batch of ready-to-post videos for every platform, in English and Chinese, on your Mac."
 ---
 
-Reelfold (千剪) is the open-source workbench for self-media and course creators: one sentence turns your footage into a batch of ready-to-post videos for every platform, in English and Chinese. Open source, free, and all on your Mac.
+Reelfold (千剪) is the video workbench for self-media and course creators: one sentence turns your footage into a batch of ready-to-post videos for every platform, in English and Chinese. Free to use, all on your Mac.
 
 You describe what you want in plain language and start from whatever you have: a folder or an SD card, a recording, a recorded class, a finished video you want to keep editing, or just notes and a topic. Reelfold plans the videos (ask for "12 or so" and it plans a set of that size, each with its own angle), edits them on your own Mac on autopilot, a few at a time, makes the covers, checks every file and shows you only what needs a look. Each platform gets its own version: its own length, language, captions, cover, title and tags. YouTube, TikTok, Instagram, X and LinkedIn first, then Xiaohongshu, Douyin, Bilibili and WeChat Channels; the publishing calendar lines up the week.
 
-It is free, MIT licensed and open source. The code lives at [github.com/zyziyun/reelfold](https://github.com/zyziyun/reelfold).
+It is free to use. The code lives at [github.com/zyziyun/reelfold](https://github.com/zyziyun/reelfold).
 
 ## Create, edit, publish
 

@@ -13,7 +13,7 @@ export const softwareApp = (lang: Lang) => ({
   applicationSubCategory: 'Video editor',
   operatingSystem: `macOS ${FACTS.minMacos} or later (Apple Silicon)${SITE.windowsDownloadUrl ? ', Windows (preview)' : ''}`,
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
-  license: 'https://opensource.org/licenses/MIT',
+  license: `${SITE.githubUrl}/blob/${SITE.version ? 'v' + SITE.version : 'main'}/LICENSE`,
   ...(SITE.downloadReady ? { downloadUrl: SITE.downloadUrl, installUrl: SITE.downloadUrl } : {}),
   ...(SITE.version ? { softwareVersion: SITE.version } : {}),
   image: `${site}/og/${lang}.png`,

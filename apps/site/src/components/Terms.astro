@@ -1,5 +1,5 @@
 ---
-import { SITE } from '../config';
+import { SITE, licenseUrl } from '../config';
 import { t, pathFor, type Lang } from '../i18n';
 interface Props { lang: Lang }
 const { lang } = Astro.props;
@@ -10,10 +10,10 @@ const mail = SITE.contactEmail;
   {lang === 'zh' ? (
     <Fragment>
       <h1>使用条款</h1>
-      <p class="muted small">{c.legal.updated}：2026-10-07</p>
+      <p class="muted small">{c.legal.updated}：2026-12-26</p>
 
-      <h2>1. 开源软件</h2>
-      <p>千剪 Reelfold（桌面应用、video-studio 技能和本网站）免费，按 MIT 许可开源（见仓库中的 LICENSE）。软件按现状提供，不附带任何形式的担保；桌面应用目前是预览版，功能可能变化。</p>
+      <h2>1. 软件使用协议</h2>
+      <p>{c.os.l} 详见<a href={licenseUrl}>《Reelfold 社区许可》</a>。旧版已授予的 MIT 权利继续有效。各版本适用其随附许可，第三方组件、素材和服务各有许可。软件按现状提供，不附带担保。</p>
 
       <h2>2. 你的责任</h2>
       <ul>
@@ -36,10 +36,10 @@ const mail = SITE.contactEmail;
     <div lang={lang !== 'en' ? 'en' : undefined}>
       {lang !== 'en' && <p class="draft-banner" lang={lang} role="note">{c.legal.englishOnly}</p>}
       <h1>Terms of use</h1>
-      <p class="muted small">{c.legal.updated}: 2026-10-07</p>
+      <p class="muted small">{c.legal.updated}: 2026-12-26</p>
 
-      <h2>1. Open-source software</h2>
-      <p>Reelfold (the desktop app, the video-studio skill and this website) is free and open source under the MIT licence (see LICENSE in the repository). It is provided as is, without warranty of any kind; the desktop app is a preview and may change.</p>
+      <h2>1. Software license</h2>
+      <p>{t('en').os.l} See the <a href={licenseUrl}>Reelfold Community License</a>. Earlier MIT grants remain valid. Check the license shipped with your version. Third-party components, media and services have separate terms. The software is provided as is, without warranty.</p>
 
       <h2>2. Your responsibilities</h2>
       <ul>

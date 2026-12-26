@@ -3,7 +3,7 @@ title: Contributing
 description: Build Reelfold from source, run a packaged build locally, find your way around the repo, run the tests, add an effect or a platform, translate, edit these docs and open a pull request.
 ---
 
-Reelfold is MIT-licensed and lives in one repository: the engine and Claude Code skill at the root, the Mac app, the website and these docs under `apps/`. Fixes, effects, platform profiles and translations are all welcome.
+Reelfold lives in one repository: the engine and Claude Code skill at the root, the Mac app, the website and these docs under `apps/`. Fixes, effects, platform profiles and translations are all welcome.
 
 ## Build from source
 
@@ -118,7 +118,7 @@ npm run gen -w apps/docs
 - For a platform value, link the source. For a visual change, attach a still or a contact sheet.
 - Never commit API keys, personal paths or footage you don't have the rights to.
 
-By contributing, you agree that your contribution is licensed under the MIT licence of the project.
+Contributions use the license of the affected component. See the [license](https://github.com/zyziyun/reelfold/blob/main/LICENSE).
 
 ## Related
 

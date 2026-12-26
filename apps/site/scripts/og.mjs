@@ -60,7 +60,7 @@ h1 span{display:block;color:#0A7266}
 <div class="logo">${symbol.replace(/<svg /, '<svg aria-hidden="true" ')}<span style="letter-spacing:-.02em">reelfold</span><span class="zhn">千剪</span></div>
 <div class="eyebrow">${c.hero.eyebrow}</div>
 <h1>${c.hero.h1a}<span>${c.hero.h1b}</span>${c.hero.h1c}</h1>
-<div class="fine"><b>MIT</b> · github.com/zyziyun/reelfold</div>
+<div class="fine"><b>macOS</b> · github.com/zyziyun/reelfold</div>
 <ul class="facts">${facts.map((f) => `<li><b>${f.v}</b><span>${f.l}</span></li>`).join('')}</ul>
 </body></html>`;
 };

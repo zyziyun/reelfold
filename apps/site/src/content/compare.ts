@@ -54,14 +54,14 @@ const WIN = Boolean(SITE.windowsDownloadUrl);
 
 /** Reelfold's own column (same for every page). Notes per language where a bare yes/no would mislead. */
 export const REELFOLD: Record<Row, V> = {
-  free: 'yes', oss: 'yes', local: 'yes', mac: SITE.downloadReady ? 'yes' : 'partial', win: WIN ? 'partial' : 'no', web: 'no', mobile: 'no', batch: 'yes',
+  free: 'yes', oss: 'no', local: 'yes', mac: SITE.downloadReady ? 'yes' : 'partial', win: WIN ? 'partial' : 'no', web: 'no', mobile: 'no', batch: 'yes',
   byoai: 'yes', post: 'partial', cn: 'yes', text: 'yes', filler: 'yes', pick: 'yes', team: 'no',
 };
 export const REELFOLD_NOTES: Record<Lang, Partial<Record<Row, string>>> = {
-  en: { mac: SITE.downloadReady ? 'Apple Silicon' : 'Apple Silicon; first release coming soon, build from source today', win: WIN ? 'Preview: unsigned installer' : 'Planned', post: 'YouTube: uploads or schedules through its official API when you press it. Others: fills the upload page, you press publish', free: 'MIT; you pay only for the AI you connect' },
-  zh: { mac: SITE.downloadReady ? 'Apple 芯片' : 'Apple 芯片；正式版即将发布，现在可从源码构建', win: WIN ? '预览版：安装包未签名' : '在计划中', post: 'YouTube：你按下后，走官方接口上传或定时发布。其他平台：替你填好上传页，由你按下发布', free: 'MIT；只为你接入的 AI 付费' },
-  fr: { mac: SITE.downloadReady ? 'Apple Silicon' : 'Apple Silicon ; première version bientôt, compilable dès aujourd’hui', win: WIN ? 'Aperçu : installateur non signé' : 'Prévue', post: 'YouTube : mise en ligne ou programmation par son API officielle quand vous cliquez. Ailleurs : il remplit la page, vous publiez', free: 'MIT ; seule l’IA branchée est payante' },
-  es: { mac: SITE.downloadReady ? 'Apple Silicon' : 'Apple Silicon; primera versión muy pronto, ya se puede compilar', win: WIN ? 'Vista previa: instalador sin firmar' : 'Prevista', post: 'YouTube: sube o programa por su API oficial cuando lo pulsas. Las demás: rellena la página de subida y tú publicas', free: 'MIT; solo pagas la IA que conectes' },
+  en: { mac: SITE.downloadReady ? 'Apple Silicon' : 'Apple Silicon; first release coming soon, build from source today', win: WIN ? 'Preview: unsigned installer' : 'Planned', post: 'YouTube: uploads or schedules through its official API when you press it. Others: fills the upload page, you press publish', free: 'You pay only for the AI you connect' },
+  zh: { mac: SITE.downloadReady ? 'Apple 芯片' : 'Apple 芯片；正式版即将发布，现在可从源码构建', win: WIN ? '预览版：安装包未签名' : '在计划中', post: 'YouTube：你按下后，走官方接口上传或定时发布。其他平台：替你填好上传页，由你按下发布', free: '只为你接入的 AI 付费' },
+  fr: { mac: SITE.downloadReady ? 'Apple Silicon' : 'Apple Silicon ; première version bientôt, compilable dès aujourd’hui', win: WIN ? 'Aperçu : installateur non signé' : 'Prévue', post: 'YouTube : mise en ligne ou programmation par son API officielle quand vous cliquez. Ailleurs : il remplit la page, vous publiez', free: 'Seule l’IA branchée est payante' },
+  es: { mac: SITE.downloadReady ? 'Apple Silicon' : 'Apple Silicon; primera versión muy pronto, ya se puede compilar', win: WIN ? 'Vista previa: instalador sin firmar' : 'Prevista', post: 'YouTube: sube o programa por su API oficial cuando lo pulsas. Las demás: rellena la página de subida y tú publicas', free: 'Solo pagas la IA que conectes' },
 };
 
 interface Item { t: string; b: string }
@@ -89,11 +89,11 @@ const DATA: Record<CompareSlug, CompareEntry> = {
     byLang: {
       en: {
         name: 'Opus Clip',
-        title: 'Reelfold vs Opus Clip: an open-source alternative for batches',
-        description: 'Reelfold vs Opus Clip, compared honestly: hosted clipping in the browser vs a free, open-source Mac app that renders locally with your own AI.',
+        title: 'Reelfold vs Opus Clip: a local alternative for batches',
+        description: 'Reelfold vs Opus Clip, compared honestly: hosted clipping in the browser vs a free Mac app that renders locally with your own AI.',
         kicker: 'Compare',
         h1: 'Reelfold and Opus Clip, side by side.',
-        intro: 'Both turn a long video into short clips with AI. Opus Clip is a hosted web service with credits and a built-in scheduler. Reelfold is a free, open-source Mac app that renders on your machine with the AI you bring. Here is where each one fits.',
+        intro: 'Both turn a long video into short clips with AI. Opus Clip is a hosted web service with credits and a built-in scheduler. Reelfold is a free Mac app that renders on your machine with the AI you bring. Here is where each one fits.',
         theyT: 'Where Opus Clip is strong',
         they: [
           { t: 'Nothing to install', b: 'It runs in the browser on any computer, including Windows, and imports straight from links such as YouTube.' },
@@ -105,7 +105,7 @@ const DATA: Record<CompareSlug, CompareEntry> = {
           { t: 'Local and private', b: 'Cutting and rendering happen on your Mac. There is no upload queue and no per-minute credit.' },
           { t: 'Your own AI', b: 'Use a Claude Code or Codex subscription, an API key or a local model. The 124-minute batch on our home page cost $0.29.' },
           { t: 'Chinese platforms', b: 'Profiles for Xiaohongshu, Douyin, WeChat Channels, Bilibili, Kuaishou, Weibo and Zhihu, plus Chinese captions and fillers.' },
-          { t: 'Open source', b: 'MIT licensed. Read the code, change a workflow, or run the engine as a Claude Code skill.' },
+          { t: 'Source code', b: 'Read the code or run the engine as a Claude Code skill.' },
         ],
         chooseT: 'Which one to pick',
         choose: [
@@ -115,17 +115,17 @@ const DATA: Record<CompareSlug, CompareEntry> = {
         values: OPUS_V,
         notes: { free: 'Free plan with limits; paid plans from $15/month', local: 'Processing runs on Opus Clip’s servers', batch: 'Parallel processing through the API on higher plans', post: 'Scheduler on paid plans', cn: 'Not among its posting targets; Chinese not in its listed video languages', team: 'Pro: up to 4 users; Business: unlimited' },
         faq: [
-          { q: 'Is Reelfold a free Opus Clip alternative?', a: 'Reelfold is free and open source, and it also picks clips from long videos. It runs on your Mac instead of in the browser, so it suits people who want local processing and their own AI.' },
+          { q: 'Is Reelfold a free Opus Clip alternative?', a: 'Reelfold is free to use, and it also picks clips from long videos. It runs on your Mac instead of in the browser, so it suits people who want local processing and their own AI.' },
           { q: 'Can Reelfold post for me like Opus Clip?', a: 'Only when you press it. YouTube uploads or schedules through its official API when you press Publish or Schedule. For the other platforms Reelfold fills in the upload page with the video, cover and copy, and you press publish.' },
         ],
       },
       zh: {
         name: 'Opus Clip',
-        title: '千剪和 Opus Clip 对比：开源、可批量的替代方案 | 千剪',
-        description: '如实对比千剪和 Opus Clip：一个是在浏览器里用的托管剪辑服务，一个是免费开源、在 Mac 本机渲染、用你自己的 AI、支持国内平台的应用。2026 年 10 月核对。',
+        title: '千剪和 Opus Clip 对比：本机批量剪辑的替代方案 | 千剪',
+        description: '如实对比千剪和 Opus Clip：一个是在浏览器里用的托管剪辑服务，一个是免费、在 Mac 本机渲染、用你自己的 AI、支持国内平台的应用。2026 年 10 月核对。',
         kicker: '对比',
         h1: '千剪和 Opus Clip，放在一起看。',
-        intro: '两者都用 AI 把长视频剪成短片。Opus Clip 是按点数计费、自带定时发布的托管网页服务；千剪是免费开源的 Mac 应用，用你自己的 AI 在本机渲染。下面说清楚各自适合谁。',
+        intro: '两者都用 AI 把长视频剪成短片。Opus Clip 是按点数计费、自带定时发布的托管网页服务；千剪是免费的 Mac 应用，用你自己的 AI 在本机渲染。下面说清楚各自适合谁。',
         theyT: 'Opus Clip 擅长的',
         they: [
           { t: '不用安装', b: '在任何电脑的浏览器里都能用，包括 Windows，也能直接从 YouTube 等链接导入。' },
@@ -137,7 +137,7 @@ const DATA: Record<CompareSlug, CompareEntry> = {
           { t: '本机、私密', b: '剪辑和渲染都在你的 Mac 上完成。没有上传排队，也没有按分钟计的点数。' },
           { t: '用你自己的 AI', b: '用 Claude Code 或 Codex 订阅、API Key 或本地模型。首页那批 72 分钟的录像，AI 费用是 0.73 美元。' },
           { t: '国内平台', b: '内置小红书、抖音、视频号、B站、快手、微博、知乎的规格，中文字幕和中文口头禅也能处理。' },
-          { t: '开源', b: 'MIT 协议。可以读代码、改工作流，或者把引擎当作 Claude Code 技能来用。' },
+          { t: '源码', b: '可以读代码，或者把引擎当作 Claude Code 技能来用。' },
         ],
         chooseT: '该选哪个',
         choose: [
@@ -147,17 +147,17 @@ const DATA: Record<CompareSlug, CompareEntry> = {
         values: OPUS_V,
         notes: { free: '免费版有额度限制；付费版每月 15 美元起', local: '在 Opus Clip 的服务器上处理', batch: '更高套餐可通过 API 并行处理', post: '付费版有定时发布', cn: '发布平台里没有国内平台；支持的视频语言里没有中文', team: 'Pro 至多 4 人；Business 不限人数' },
         faq: [
-          { q: '千剪能当免费的 Opus Clip 替代品吗？', a: '千剪免费开源，也能从长视频里挑片段。它在你的 Mac 上运行而不是在浏览器里，适合希望本机处理、用自己 AI 的人。' },
+          { q: '千剪能当免费的 Opus Clip 替代品吗？', a: '千剪免费，也能从长视频里挑片段。它在你的 Mac 上运行而不是在浏览器里，适合希望本机处理、用自己 AI 的人。' },
           { q: '千剪能像 Opus Clip 那样替我发布吗？', a: '要你按下才发。YouTube 在你按下发布或排期时，走官方接口上传或定时发布。其他平台，千剪把视频、封面和文案填进上传页，由你按下发布。' },
         ],
       },
       fr: {
         name: 'Opus Clip',
-        title: 'Reelfold ou Opus Clip : une alternative open source pour les lots',
-        description: 'Reelfold et Opus Clip comparés honnêtement : découpe hébergée dans le navigateur, face à une app Mac gratuite et open source qui rend en local.',
+        title: 'Reelfold ou Opus Clip : une alternative pour les lots',
+        description: 'Reelfold et Opus Clip comparés honnêtement : découpe hébergée dans le navigateur, face à une app Mac gratuite qui rend en local.',
         kicker: 'Comparer',
         h1: 'Reelfold et Opus Clip, côte à côte.',
-        intro: 'Les deux transforment une longue vidéo en clips courts grâce à l’IA. Opus Clip est un service web hébergé, avec des crédits et une programmation intégrée. Reelfold est une app Mac gratuite et open source qui rend sur votre machine, avec l’IA de votre choix. Voici à qui chacun convient.',
+        intro: 'Les deux transforment une longue vidéo en clips courts grâce à l’IA. Opus Clip est un service web hébergé, avec des crédits et une programmation intégrée. Reelfold est une app Mac gratuite qui rend sur votre machine, avec l’IA de votre choix. Voici à qui chacun convient.',
         theyT: 'Les points forts d’Opus Clip',
         they: [
           { t: 'Rien à installer', b: 'Il fonctionne dans le navigateur sur n’importe quel ordinateur, Windows compris, et importe directement depuis un lien, YouTube par exemple.' },
@@ -169,7 +169,7 @@ const DATA: Record<CompareSlug, CompareEntry> = {
           { t: 'Local et privé', b: 'Coupes et rendu se font sur votre Mac. Pas de file d’envoi, pas de crédit à la minute.' },
           { t: 'Votre propre IA', b: 'Un abonnement Claude Code ou Codex, une clé d’API ou un modèle local. Le lot de 124 minutes de notre page d’accueil a coûté 0,29 $.' },
           { t: 'Plateformes chinoises', b: 'Profils pour Xiaohongshu, Douyin, WeChat Channels, Bilibili, Kuaishou, Weibo et Zhihu, avec sous-titres et hésitations en chinois.' },
-          { t: 'Open source', b: 'Licence MIT. Lisez le code, modifiez un workflow, ou utilisez le moteur comme skill Claude Code.' },
+          { t: 'Code source', b: 'Lisez le code ou utilisez le moteur comme skill Claude Code.' },
         ],
         chooseT: 'Lequel choisir',
         choose: [
@@ -179,17 +179,17 @@ const DATA: Record<CompareSlug, CompareEntry> = {
         values: OPUS_V,
         notes: { free: 'Offre gratuite limitée ; offres payantes dès 15 $/mois', local: 'Le traitement se fait sur les serveurs d’Opus Clip', batch: 'Traitement en parallèle via l’API sur les offres supérieures', post: 'Programmation sur les offres payantes', cn: 'Absentes de ses cibles de publication ; chinois absent des langues vidéo listées', team: 'Pro : jusqu’à 4 personnes ; Business : illimité' },
         faq: [
-          { q: 'Reelfold est-il une alternative gratuite à Opus Clip ?', a: 'Reelfold est gratuit et open source, et il choisit lui aussi des clips dans les longues vidéos. Il tourne sur votre Mac plutôt que dans le navigateur : il convient à qui veut un traitement local et sa propre IA.' },
+          { q: 'Reelfold est-il une alternative gratuite à Opus Clip ?', a: 'Reelfold est gratuit, et il choisit lui aussi des clips dans les longues vidéos. Il tourne sur votre Mac plutôt que dans le navigateur : il convient à qui veut un traitement local et sa propre IA.' },
           { q: 'Reelfold peut-il publier pour moi comme Opus Clip ?', a: 'Seulement quand vous cliquez. YouTube est mis en ligne ou programmé par son API officielle quand vous cliquez sur Publier ou Programmer. Pour les autres plateformes, Reelfold remplit la page de mise en ligne avec la vidéo, la couverture et le texte, et c’est vous qui publiez.' },
         ],
       },
       es: {
         name: 'Opus Clip',
-        title: 'Reelfold vs Opus Clip: alternativa de código abierto para lotes',
+        title: 'Reelfold vs Opus Clip: alternativa para lotes',
         description: 'Reelfold y Opus Clip, comparados con honestidad: un servicio en el navegador frente a una app gratuita y abierta para Mac que renderiza en local.',
         kicker: 'Comparar',
         h1: 'Reelfold y Opus Clip, lado a lado.',
-        intro: 'Los dos convierten un video largo en clips cortos con IA. Opus Clip es un servicio web alojado, con créditos y programación integrada. Reelfold es una app gratuita y de código abierto para Mac que renderiza en tu equipo con la IA que tú elijas. Así encaja cada uno.',
+        intro: 'Los dos convierten un video largo en clips cortos con IA. Opus Clip es un servicio web alojado, con créditos y programación integrada. Reelfold es una app gratuita para Mac que renderiza en tu equipo con la IA que tú elijas. Así encaja cada uno.',
         theyT: 'Dónde destaca Opus Clip',
         they: [
           { t: 'Nada que instalar', b: 'Funciona en el navegador de cualquier computadora, Windows incluido, e importa directamente desde enlaces como YouTube.' },
@@ -201,7 +201,7 @@ const DATA: Record<CompareSlug, CompareEntry> = {
           { t: 'Local y privado', b: 'Los cortes y el renderizado se hacen en tu Mac. Sin colas de subida ni créditos por minuto.' },
           { t: 'Tu propia IA', b: 'Una suscripción de Claude Code o Codex, una clave de API o un modelo local. El lote de 124 minutos de nuestra página de inicio costó 0,29 US$.' },
           { t: 'Plataformas chinas', b: 'Perfiles para Xiaohongshu, Douyin, WeChat Channels, Bilibili, Kuaishou, Weibo y Zhihu, con subtítulos y muletillas en chino.' },
-          { t: 'Código abierto', b: 'Licencia MIT. Lee el código, cambia un flujo de trabajo o usa el motor como skill de Claude Code.' },
+          { t: 'Código disponible', b: 'Lee el código o usa el motor como skill de Claude Code.' },
         ],
         chooseT: 'Cuál elegir',
         choose: [
@@ -211,7 +211,7 @@ const DATA: Record<CompareSlug, CompareEntry> = {
         values: OPUS_V,
         notes: { free: 'Plan gratuito con límites; planes de pago desde 15 US$/mes', local: 'El procesamiento ocurre en los servidores de Opus Clip', batch: 'Procesamiento en paralelo vía API en planes superiores', post: 'Programación en los planes de pago', cn: 'No están entre sus destinos de publicación; el chino no figura entre sus idiomas de video', team: 'Pro: hasta 4 personas; Business: sin límite' },
         faq: [
-          { q: '¿Reelfold es una alternativa gratuita a Opus Clip?', a: 'Reelfold es gratis y de código abierto, y también elige clips de videos largos. Funciona en tu Mac en lugar del navegador, así que encaja con quien quiere procesar en local y con su propia IA.' },
+          { q: '¿Reelfold es una alternativa gratuita a Opus Clip?', a: 'Reelfold es gratis, y también elige clips de videos largos. Funciona en tu Mac en lugar del navegador, así que encaja con quien quiere procesar en local y con su propia IA.' },
           { q: '¿Reelfold puede publicar por mí como Opus Clip?', a: 'Solo cuando tú lo pulsas. YouTube sube o programa por su API oficial cuando pulsas Publicar o Programar. Para las demás plataformas, Reelfold rellena la página de subida con el video, la portada y el texto, y tú pulsas publicar.' },
         ],
       },
@@ -243,7 +243,7 @@ const DATA: Record<CompareSlug, CompareEntry> = {
           { t: 'Batches, not one timeline', b: 'Plan 24 clips from one recording, run them in parallel and look only at the ones its checks flag.' },
           { t: 'Twenty platform profiles', b: 'Each clip comes out per platform with captions inside the safe area, a cover, loudness set and copy within limits.' },
           { t: 'Local, with your own AI', b: 'Rendering happens on your Mac; planning uses the AI you choose, including a local model.' },
-          { t: 'Free and open source', b: 'No media-hour quota. MIT licensed, with the engine also available as a Claude Code skill.' },
+          { t: 'Free to use', b: 'No media-hour quota. The engine is also available as a Claude Code skill.' },
         ],
         chooseT: 'Which one to pick',
         choose: [
@@ -260,7 +260,7 @@ const DATA: Record<CompareSlug, CompareEntry> = {
       zh: {
         name: 'Descript',
         title: '千剪和 Descript 对比：Mac 上以批量为主的替代方案 | 千剪',
-        description: '如实对比千剪和 Descript：一个是一次精修一条视频、按文字稿剪辑的成熟编辑器，一个是把一条录像剪成一周短片的免费开源 Mac 应用。2026 年 10 月核对。',
+        description: '如实对比千剪和 Descript：一个是一次精修一条视频、按文字稿剪辑的成熟编辑器，一个是把一条录像剪成一周短片的免费 Mac 应用。2026 年 10 月核对。',
         kicker: '对比',
         h1: '千剪和 Descript，放在一起看。',
         intro: 'Descript 是编辑器：通过改文字稿来精修一条视频，音频工具强，适合协作。千剪是批量工具：一条录像剪成发往很多平台的很多条，在你的 Mac 上渲染。很多人两个都用得上。',
@@ -275,7 +275,7 @@ const DATA: Record<CompareSlug, CompareEntry> = {
           { t: '批量，而不是一条时间线', b: '从一条录像规划 24 条片段，并行跑完，只看没通过检查的几条。' },
           { t: '二十个平台的规格', b: '每条按平台各出一版：字幕在安全区内，封面、响度、文案字数都按规矩。' },
           { t: '本机运行，用你自己的 AI', b: '渲染在你的 Mac 上完成；规划用你选的 AI，也可以是本地模型。' },
-          { t: '免费、开源', b: '没有媒体时长额度。MIT 协议，引擎也能作为 Claude Code 技能使用。' },
+          { t: '免费使用', b: '没有媒体时长额度。引擎也能作为 Claude Code 技能使用。' },
         ],
         chooseT: '该选哪个',
         choose: [
@@ -307,7 +307,7 @@ const DATA: Record<CompareSlug, CompareEntry> = {
           { t: 'Des lots, pas une seule timeline', b: 'Planifiez 24 clips à partir d’un enregistrement, lancez-les en parallèle et ne regardez que ceux que les contrôles signalent.' },
           { t: 'Vingt profils de plateforme', b: 'Chaque clip sort par plateforme : sous-titres dans la zone sûre, couverture, volume réglé, texte dans les limites.' },
           { t: 'En local, avec votre IA', b: 'Le rendu se fait sur votre Mac ; le plan utilise l’IA de votre choix, modèle local compris.' },
-          { t: 'Gratuit et open source', b: 'Pas de quota d’heures. Licence MIT, et le moteur existe aussi comme skill Claude Code.' },
+          { t: 'Gratuit', b: 'Pas de quota d’heures. Le moteur existe aussi comme skill Claude Code.' },
         ],
         chooseT: 'Lequel choisir',
         choose: [
@@ -339,7 +339,7 @@ const DATA: Record<CompareSlug, CompareEntry> = {
           { t: 'Lotes, no una sola línea de tiempo', b: 'Planifica 24 clips de una grabación, procésalos en paralelo y mira solo los que marcan los controles.' },
           { t: 'Veinte perfiles de plataforma', b: 'Cada clip sale por plataforma: subtítulos dentro de la zona segura, portada, volumen ajustado y texto dentro de los límites.' },
           { t: 'En local, con tu IA', b: 'El renderizado ocurre en tu Mac; la planificación usa la IA que elijas, incluido un modelo local.' },
-          { t: 'Gratis y de código abierto', b: 'Sin cupo de horas. Licencia MIT, y el motor también existe como skill de Claude Code.' },
+          { t: 'Gratis', b: 'Sin cupo de horas. El motor también existe como skill de Claude Code.' },
         ],
         chooseT: 'Cuál elegir',
         choose: [
@@ -365,7 +365,7 @@ const DATA: Record<CompareSlug, CompareEntry> = {
       en: {
         name: 'CapCut',
         title: 'Reelfold vs CapCut: batch clips without templates or uploads',
-        description: 'Reelfold vs CapCut, compared honestly: a template-rich editor on every device vs a free, open-source Mac app that turns one recording into many clips.',
+        description: 'Reelfold vs CapCut, compared honestly: a template-rich editor on every device vs a free Mac app that turns one recording into many clips.',
         kicker: 'Compare',
         h1: 'Reelfold and CapCut, side by side.',
         intro: 'CapCut (剪映 in China) is a creative editor on phones, desktops and the web, with a large library of templates and effects. Reelfold is a batch tool for Mac that turns long recordings into many clips for many platforms. They solve different problems.',
@@ -380,7 +380,7 @@ const DATA: Record<CompareSlug, CompareEntry> = {
           { t: 'Many recordings, one plan', b: 'Describe the batch once; Reelfold plans, cuts and renders every clip, then shows you only the flagged ones.' },
           { t: 'Every platform at once', b: 'Each clip is exported for twenty platform profiles, from Xiaohongshu 3:4 to YouTube Shorts 9:16, with covers and copy.' },
           { t: 'Local, your AI', b: 'Rendering on your Mac, planning with the AI you choose. Your recordings stay on your Mac.' },
-          { t: 'Open source', b: 'MIT licensed; you can read exactly what it does with your files.' },
+          { t: 'Source code', b: 'You can read exactly what it does with your files.' },
         ],
         chooseT: 'Which one to pick',
         choose: [
@@ -397,7 +397,7 @@ const DATA: Record<CompareSlug, CompareEntry> = {
       zh: {
         name: '剪映 / CapCut',
         title: '千剪和剪映（CapCut）对比：不靠模板的批量切片 | 千剪',
-        description: '如实对比千剪和剪映（CapCut）：一个是全设备、模板丰富的创意剪辑工具，一个是把一条录像剪成多个平台短片的免费开源 Mac 应用。2026 年 10 月核对。',
+        description: '如实对比千剪和剪映（CapCut）：一个是全设备、模板丰富的创意剪辑工具，一个是把一条录像剪成多个平台短片的免费 Mac 应用。2026 年 10 月核对。',
         kicker: '对比',
         h1: '千剪和剪映，放在一起看。',
         intro: '剪映（海外版叫 CapCut）是手机、电脑、网页都能用的创意剪辑工具，模板和特效很多。千剪是 Mac 上的批量工具，把长录像剪成发往很多平台的很多条。两者解决的是不同的问题。',
@@ -412,7 +412,7 @@ const DATA: Record<CompareSlug, CompareEntry> = {
           { t: '多条录像，一份计划', b: '把这一批说清楚一次；千剪规划、剪辑、渲染每一条，只把被标出的给你看。' },
           { t: '一次覆盖所有平台', b: '每条片段按二十个平台规格导出，从 YouTube Shorts 9:16 到小红书 3:4，封面和文案都配好。' },
           { t: '本机运行，用你的 AI', b: '在你的 Mac 上渲染，用你选的 AI 规划。录像留在你的 Mac 上。' },
-          { t: '开源', b: 'MIT 协议；它怎么处理你的文件，代码里写得清清楚楚。' },
+          { t: '源码', b: '它怎么处理你的文件，代码里写得清清楚楚。' },
         ],
         chooseT: '该选哪个',
         choose: [
@@ -444,7 +444,7 @@ const DATA: Record<CompareSlug, CompareEntry> = {
           { t: 'Plusieurs enregistrements, un plan', b: 'Décrivez le lot une fois ; Reelfold planifie, coupe et rend chaque clip, puis ne vous montre que les clips signalés.' },
           { t: 'Toutes les plateformes d’un coup', b: 'Chaque clip est exporté pour vingt profils, du 3:4 de Xiaohongshu au 9:16 de YouTube Shorts, avec couvertures et textes.' },
           { t: 'En local, avec votre IA', b: 'Rendu sur votre Mac, plan avec l’IA de votre choix. Vos enregistrements restent sur votre Mac.' },
-          { t: 'Open source', b: 'Licence MIT : vous pouvez lire exactement ce qu’il fait de vos fichiers.' },
+          { t: 'Code source', b: 'Vous pouvez lire exactement ce qu’il fait de vos fichiers.' },
         ],
         chooseT: 'Lequel choisir',
         choose: [
@@ -476,7 +476,7 @@ const DATA: Record<CompareSlug, CompareEntry> = {
           { t: 'Muchas grabaciones, un plan', b: 'Describe el lote una vez; Reelfold planifica, corta y renderiza cada clip, y solo te muestra los marcados.' },
           { t: 'Todas las plataformas a la vez', b: 'Cada clip se exporta para veinte perfiles, del 3:4 de Xiaohongshu al 9:16 de YouTube Shorts, con portadas y textos.' },
           { t: 'En local, con tu IA', b: 'Renderizado en tu Mac, planificación con la IA que elijas. Tus grabaciones se quedan en tu Mac.' },
-          { t: 'Código abierto', b: 'Licencia MIT: puedes leer exactamente qué hace con tus archivos.' },
+          { t: 'Código disponible', b: 'Puedes leer exactamente qué hace con tus archivos.' },
         ],
         chooseT: 'Cuál elegir',
         choose: [
