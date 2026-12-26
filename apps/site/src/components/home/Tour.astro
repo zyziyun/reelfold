@@ -1,41 +1,47 @@
 ---
-import { pathFor, type Lang } from '../../i18n';
-import { tour, scenes } from '../../lib/tour';
+import { DOCS_PATH } from '../../config';
+import { pathFor, t, type Lang } from '../../i18n';
+import { tour, scenes, scenePath } from '../../lib/tour';
 const { lang } = Astro.props as { lang: Lang };
 const c = tour[lang];
-const base = '/media/tour-031-';
+const copy = [c.review, ...c.scenes];
+const initial = scenePath(scenes[0].id);
 ---
 <section class="wrap tour" aria-label={c.title} id="tour">
   <div class="choices" role="group" aria-label={c.title}>
     {scenes.map(({ id, seconds }, i) => (
-      <a href={base+id+'.mp4'} aria-current={i===0?'true':'false'} data-path={base+id} aria-controls={'scene-'+id}>
+      <a href={scenePath(id)+'.mp4'} aria-current={i===0?'true':'false'} data-path={scenePath(id)} aria-controls={'scene-'+id}>
         <small>0{i+1}　/　{seconds}s</small>
-        <strong>{c.scenes[i][0]}</strong>
+        <strong>{copy[i][0]}</strong>
       </a>
     ))}
   </div>
   <div class="stage">
     <div class="screen">
-      <video controls muted playsinline preload="none" poster={base+'jobs.jpg'} width="1152" height="648" aria-label={c.scenes[0][0]}>
-        <source src={base+'jobs.mp4'} type="video/mp4" />
+      <video controls muted playsinline preload="none" poster={initial+'.jpg'} width="1600" height="900" aria-label={copy[0][0]}>
+        <source src={initial+'.mp4'} type="video/mp4" />
       </video>
+      <button hidden class="preview" type="button" aria-label={t(lang).hero.watch+' · '+copy[0][0]}>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4a1 1 0 0 1 1.52-.86l13 8a1 1 0 0 1 0 1.72l-13 8A1 1 0 0 1 6 20z"/></svg>
+      </button>
       <a hidden class="failure" href={pathFor(lang,'demo')}>{c.fail}</a>
     </div>
     <div class="chapters">
       {scenes.map(({id,cues},i)=>(
         <div id={'scene-'+id} hidden={i!==0} data-scene>
-          <p>{c.scenes[i][1]}</p>
+          <p>{copy[i][1]}</p>
           <div class="steps-list">
             {cues.map((time,j)=><button type="button" data-time={time} aria-current={j===0?'step':'false'}>
-              <span>0:{String(Math.round(time)).padStart(2,'0')}</span>{c.scenes[i][j+2]}
+              <span>0:{String(Math.round(time)).padStart(2,'0')}</span>{copy[i][j+2]}
             </button>)}
           </div>
+          {id === 'review' && <a href={DOCS_PATH[lang]+'app/review-footage/'}>{c.guide} →</a>}
         </div>
       ))}
       <a href={pathFor(lang,'demo')}>{c.full} →</a>
     </div>
   </div>
-  <p class="tour-note">{c.note}</p>
+  <p class="tour-note">{c.tourNote}</p>
 </section>
 <script>
   for (const tour of document.querySelectorAll<HTMLElement>('.tour')) {
@@ -43,13 +49,25 @@ const base = '/media/tour-031-';
     const failure = tour.querySelector<HTMLElement>('.failure')!;
     const links = tour.querySelectorAll<HTMLAnchorElement>('[data-path]');
     const panels = tour.querySelectorAll<HTMLElement>('[data-scene]');
-    const showError = () => { failure.hidden = false; };
+    const preview = tour.querySelector<HTMLButtonElement>('.preview')!;
+    const revealPlayer = () => {
+      preview.hidden = true;
+      video.controls = true;
+    };
+    const showError = () => { revealPlayer(); failure.hidden = false; };
     video.addEventListener('error', showError);
     video.querySelector('source')?.addEventListener('error', showError);
     const play = () => {
+      revealPlayer();
       failure.hidden = true;
       void video.play().catch(e => { if (e.name !== 'AbortError') showError(); });
     };
+    if (video.paused && !video.currentTime) {
+      video.controls = false;
+      preview.hidden = false;
+    }
+    preview.addEventListener('click', () => { play(); video.focus(); });
+    video.addEventListener('play', revealPlayer);
     let request = 0;
     let localUrl = '';
     links.forEach((link, i) => {
@@ -62,6 +80,7 @@ const base = '/media/tour-031-';
           localUrl = '';
           links.forEach(a => a.setAttribute('aria-current', String(a === link)));
           panels.forEach((panel,j) => { panel.hidden = i !== j; });
+          panels[i].querySelectorAll('button').forEach((b, j) => b.setAttribute('aria-current', j === 0 ? 'step' : 'false'));
           video.poster = link.dataset.path + '.jpg';
           video.src = link.href;
           video.setAttribute('aria-label', link.querySelector('strong')!.textContent!);
@@ -105,29 +124,35 @@ const base = '/media/tour-031-';
 </script>
 <style>
   .tour { padding-block:clamp(26px,3vw,44px) 0; }
-  .choices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+  .choices { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
   a { text-decoration:none; }
   .choices a { padding:12px 4px 16px; display:grid; gap:7px; border-bottom:3px solid var(--rule); }
   small, button span { font:12px var(--mono); color:var(--ink3); }
   strong { font-size:clamp(16px,1.65vw,22px); font-weight:570; text-wrap:balance; }
   .choices a[aria-current=true], .choices a:hover { border-color:var(--teal); color:var(--teal); }
   .stage { margin-top:18px; display:grid; grid-template-columns:minmax(0, 1fr) 26%; align-items:center; gap:3%; }
-  .screen { background:var(--paper2); border-radius:14px; box-shadow:0 0 0 1px var(--rule); overflow:hidden; }
-  video { display:block; width:100%; height:auto; aspect-ratio:16/10; object-fit:contain; }
+  .screen { position:relative; background:var(--paper2); border-radius:14px; box-shadow:0 0 0 1px var(--rule); overflow:hidden; }
+  video { display:block; width:100%; height:auto; aspect-ratio:16/9; object-fit:contain; }
+  .preview[hidden] { display:none; }
+  .preview:not([hidden]) { position:absolute; inset:0; justify-content:center; flex-direction:column; gap:0; background:transparent; color:white; padding:0; }
+  .preview svg { width:clamp(44px,5vw,68px); height:auto; padding:clamp(10px,1.35vw,19px); box-sizing:border-box; border-radius:50%; background:#075c55ed; box-shadow:0 3px 20px #0003; transition:transform .16s; }
+  .preview:hover svg { transform:scale(1.06); }
+  .preview:focus-visible { outline:3px solid var(--teal); outline-offset:-4px; }
   .failure:not([hidden]) { display:block; padding:12px; color:var(--warn); }
   .chapters p { font-size:clamp(16px,1.4vw,21px); line-height:1.45; margin:0 0 16px; text-wrap:pretty; }
-  .chapters a { display:inline-block; margin-top:20px; color:var(--teal); font-size:15px; }
-  button { display:flex; width:100%; align-items:center; gap:14px; color:var(--ink2); padding:10px; background:none; border:0; border-radius:8px; font:inherit; cursor:pointer; min-height:44px; }
+  .chapters a { display:block; width:fit-content; margin-top:20px; color:var(--teal); font-size:15px; }
+  button { text-align:left; display:flex; width:100%; align-items:center; gap:14px; color:var(--ink2); padding:10px; background:none; border:0; border-radius:8px; font:inherit; cursor:pointer; min-height:44px; }
   button:hover, button[aria-current=step] { background:#0a726610; color:var(--teal); }
   .tour-note { color:var(--ink3); margin:14px 0 0; font-size:13px; }
+  #scene-review:not([hidden]) ~ a { display:none; }
   @media(max-width:850px) {
     .stage { display:block; }
     .chapters p { margin:14px 0 8px; }
     .steps-list { display:flex; flex-wrap:wrap; gap:4px; }
     button { width:auto; padding:7px; gap:6px; font-size:14px; }
     .chapters a { margin-top:12px; }
-    .choices { gap:6px; }
-    .choices a { padding:8px 1px; align-content:start; }
+    .choices { gap:4px 14px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .choices a { padding:9px 1px; align-content:start; gap:4px; min-height:48px; }
     strong { font-size:clamp(13px,3.4vw,16px); }
     video[poster*="mobile"], video[poster*="formats"] { aspect-ratio:4/5; max-height:65vh; }
   }

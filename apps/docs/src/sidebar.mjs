@@ -17,6 +17,7 @@ export const sidebar = [
   ]),
   g('The Mac app', 'Mac 应用', "L'app Mac", 'La app para Mac', [
     'app/home',
+    'app/review-footage',
     'app/all-projects',
     'app/autopilot',
     'app/live-run',

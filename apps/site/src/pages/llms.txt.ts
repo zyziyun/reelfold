@@ -30,10 +30,12 @@ const lines = [
   `- [Docs index](${docs('')})`,
   '',
   '## Use cases',
+  `- [Review footage](${site}/#tour): add time-stamped notes to individual clips, attach photos and export each edit separately.`,
   ...USE_CASES.map((s) => `- [${useCase(s, 'en').nav}](${site}/${s}/): ${useCase(s, 'en').description}`),
   '',
   '## Guides',
   ...[
+    ['Review footage one clip at a time', 'app/review-footage/'],
     ['Talking-head videos', 'guides/talking-head/'],
     ['Long video to clips', 'guides/long-video-to-clips/'],
     ['Podcast clips', 'guides/podcast-clips/'],

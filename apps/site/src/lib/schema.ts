@@ -2,6 +2,7 @@
 import { SITE, site } from '../config';
 import { FACTS } from './facts';
 import { promo } from './promo';
+import { tour } from './tour';
 import { t, pathFor, HTML_LANG, type Lang } from '../i18n';
 
 export const softwareApp = (lang: Lang) => ({
@@ -18,7 +19,7 @@ export const softwareApp = (lang: Lang) => ({
   ...(SITE.version ? { softwareVersion: SITE.version } : {}),
   image: `${site}/og/${lang}.png`,
   screenshot: `${site}/media/tour-031-jobs.jpg`,
-  featureList: t(lang).makes.items.map((x) => x.t),
+  featureList: [tour[lang].review[0], ...t(lang).makes.items.map((x) => x.t)],
   author: { '@type': 'Organization', name: SITE.name, url: `${site}/` },
   url: `${site}${pathFor(lang)}`,
   sameAs: SITE.githubUrl,

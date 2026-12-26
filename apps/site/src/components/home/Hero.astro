@@ -41,7 +41,7 @@ const sub = hero.sub.replace('{platforms}', String(FACTS.platforms));
     <video controls playsinline preload="none" poster={film.poster} width="1920" height="1080"
       aria-label={film.title} aria-describedby="recording-note">
       <source src={film.src} type="video/mp4" />
-      {film.captions && <track kind="captions" src={film.captions} srclang={film.mediaLang === 'zh' ? 'zh-Hans' : 'en'} label={film.language} />}
+      {film.captions && <track kind="captions" src={film.captions} srclang={film.captionLang} label={film.captionLabel} default={film.translated} />}
       <a href={demo}>{film.link}</a>
     </video>
     <p id="recording-note">{film.language} · {film.note}</p>
