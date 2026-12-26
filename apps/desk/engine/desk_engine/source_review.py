@@ -92,6 +92,7 @@ class Reviews:
         # A visible suggestion might already be in an unfinished adjustment draft.
         # Preserve its identity, and never resurrect a dismissed/accepted suggestion.
         scan = version["scan"]
+        scan.pop("progress", None)
         if scan.get("hints") or scan.get("consumed"):
             scan.update(state="ready", vision=any(h["reason"] in ("edge", "edgeAll", "blocked") for h in scan["hints"]))
             scan.pop("consumed", None)
@@ -131,6 +132,9 @@ class Reviews:
             def publish(items):
                 with self.lock:
                     if not stopped():
+                        if request.get("checkingModel"):
+                            scan["progress"] = dict(model=request["checkingModel"], sampled=request["sampled"],
+                                                    total=request["total"])
                         scan.update(hints=[item for item in items if item["id"] not in scan.get("consumed", [])])
                         self.data["revision"] += 1
 
@@ -147,9 +151,14 @@ class Reviews:
                         self._interrupt_scan(source)
                         self.data["revision"] += 1
                     continue
+                scan.pop("progress", None)
                 consumed = set(scan.pop("consumed", []))
                 if vision and request.get("checkedBy"):
                     scan["provider"] = request["checkedBy"]
+                    if request.get("checkedModel"):
+                        scan["model"] = request["checkedModel"]
+                elif request.get("localRequested"):
+                    scan["localUnavailable"] = True
                 scan.update(state=state, vision=vision, hints=[h for h in hints if h["id"] not in consumed])
                 try:
                     self.save()

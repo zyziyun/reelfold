@@ -57,6 +57,7 @@ class ReviewTests(unittest.TestCase):
         def scan(source, stopped, publish):
             if source["path"] == self.extra:
                 return [other], False
+            source.update(checkingModel="camera:8b", sampled=1, total=3)
             publish([hint, other])
             started.set()
             release.wait(5)
@@ -67,6 +68,8 @@ class ReviewTests(unittest.TestCase):
             self.act("screen", enabled=True)
             self.assertTrue(started.wait(5))
             self.assertEqual(self.api.get()["batches"][0]["rows"][0]["notes"], [])
+            self.assertEqual(self.api.get()["batches"][0]["rows"][0]["versions"][0]["scan"]["progress"],
+                             dict(model="camera:8b", sampled=1, total=3))
             self.act("dismiss", hint="two")
             self.act("note", at=2, op="crop", start=1, end=3, side="right", value=35, hint="one")
             release.set()
@@ -75,6 +78,7 @@ class ReviewTests(unittest.TestCase):
             render.assert_not_called()
         first, second = self.batch["rows"]
         self.assertEqual(first["versions"][0]["scan"]["hints"], [])
+        self.assertNotIn("progress", first["versions"][0]["scan"])
         self.assertEqual(first["notes"][0]["origin"], "edge")
         self.assertEqual(first["notes"][0]["value"], 35)
         self.assertEqual(second["versions"][0]["scan"]["hints"], [other])
@@ -115,6 +119,32 @@ class ReviewTests(unittest.TestCase):
         for row in self.batch["rows"]:
             self.assertNotIn("scan", row["versions"][0])
             self.assertEqual(row["notes"], [])
+
+    def test_ollama_edge_output_is_strict_and_one_frame_per_call(self):
+        import numpy as np
+        from desk_engine import source_screen
+        frame = np.zeros((64, 64, 3), np.uint8)
+        for word, side in [("NO", None), ("RIGHT.", "right"), ("left", "left")]:
+            with patch.object(source_screen, "_local", return_value={"message": {"content": word}}) as fetch:
+                self.assertEqual(source_screen._obstruction(frame, "camera:8b", lambda: False), side)
+                fetch.assert_called_once()
+                self.assertEqual(len(fetch.call_args.args[1]["messages"][0]["images"]), 1)
+        with patch.object(source_screen, "_local", return_value={"message": {"content": "cut right"}}):
+            with self.assertRaises(ValueError):
+                source_screen._obstruction(frame, "camera:8b", lambda: False)
+
+    def test_pinned_local_screen_never_falls_back_to_cloud_or_another_model(self):
+        from desk_engine import source_screen
+        config = {"vision": "ollama", "visionModel": "missing:8b", "models": {"ollama": "writer:4b"},
+                  "ollamaModels": ["missing:8b", "other:2b"]}
+        with patch("vstudio.llm._routes_file", return_value=config), patch("vstudio.llm.complete") as cloud, patch.object(
+                source_screen, "_local", return_value={"models": [{"name": "other:2b", "size": 2000000000}]}) as fetch:
+            source = source_edits.inspect(self.path)
+            _, vision = source_screen.screen(source, lambda: False, lambda items: None)
+            self.assertFalse(vision)
+            self.assertTrue(source["localRequested"])
+            fetch.assert_called_once_with("tags")
+            cloud.assert_not_called()
 
     def test_screen_real_signal_checks_and_local_model_guard(self):
         from desk_engine import source_screen

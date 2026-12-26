@@ -258,6 +258,7 @@ export function SourceReview() {
             }}
           />
           {t('sr.screen')}
+          {routes?.routes.vision === 'ollama' && ' · Ollama'}
           {routes?.routes.vision === 'edit' && ' · ' + t('aiacc.stage.followEdit')}
         </label>
         <button className="link" data-testid="sr-ai-settings" disabled={locked} onClick={() => (location.hash = '#/settings/ai')}>
@@ -1538,12 +1539,14 @@ function ReviewDesk({
           <div ref={hintPanel} className="sr-suggestions" data-testid="sr-suggestions">
             <small aria-live="polite">
               {!scan || scan.state === 'checking'
-                ? t('sr.checking')
+                ? scan?.progress
+                  ? [scan.progress.model, scan.progress.sampled + '/' + scan.progress.total, t('sr.checking')].join(' · ')
+                  : t('sr.checking')
                 : scan.state === 'failed'
                   ? t('sr.scanFailed')
                   : !scan.vision
-                    ? t('sr.basic')
-                    : [providerName(scan.provider), t('sr.jumpHint')].filter(Boolean).join(' · ')}
+                    ? t(scan.localUnavailable ? 'sr.visionUnavailable' : 'sr.basic')
+                    : [providerName(scan.provider), scan.model, t('sr.jumpHint')].filter(Boolean).join(' · ')}
             </small>
             {scan && scan.state !== 'checking' && (
               <button

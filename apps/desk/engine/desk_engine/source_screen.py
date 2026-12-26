@@ -1,65 +1,39 @@
 """Private, read-only first pass. Return candidates on the source clock, never edits."""
 import base64
 import http.client
-import json
 import os
 import tempfile
 import subprocess
 import uuid
 
+from vstudio.local_ollama import choose, request as _local
+
 from .source_timeline import decision
-
-
-def _local(endpoint, body=None):
-    # Fixed loopback, no proxy, redirects, downloading weights or provider fallback.
-    client = http.client.HTTPConnection("127.0.0.1", 11434, timeout=12 if body else 1)
-    try:
-        client.request("POST" if body else "GET", "/api/" + endpoint,
-                       json.dumps(body) if body else None, {"Content-Type": "application/json"})
-        response = client.getresponse()
-        if response.status != 200:
-            raise OSError("Local vision unavailable")
-        return json.loads(response.read(2_000_000))
-    finally:
-        client.close()
 
 
 def _model():
     from vstudio import llm
     config = llm._routes_file()
-    if config.get("vision") != "ollama":
-        return None
-    selected = (config.get("models") or {}).get("ollama")
-    # Use only an installed, local vision model. Never invoke an Ollama cloud alias.
-    for model in _local("tags")["models"]:
-        name = model["name"]
-        if selected and name != selected:
-            continue
-        if (name.startswith(("qwen3-vl:", "qwen2.5vl:", "llava:", "gemma3:"))
-                and "cloud" not in name.lower() and not model.get("remote_host")
-                and not model.get("remote_model") and model.get("size", 0) > 100_000_000
-                and "vision" in model.get("capabilities", ["vision"])):
-            info = _local("show", {"model": name})
-            if not info.get("remote_host") and not info.get("remote_model") and info.get("projector_info"):
-                return name
+    if config.get("vision") == "ollama":
+        return choose(config, vision=True, fetch=_local)
     return None
 
 
 def _obstruction(frame, model, stopped):
     import cv2
-    data = base64.b64encode(cv2.imencode(".jpg", frame[:, :, ::-1])[1]).decode()
-
-    def ask(prompt):
-        result = _local("chat", dict(model=model, stream=False, options=dict(temperature=0, num_predict=4),
-                                     messages=[dict(role="user", images=[data], content=prompt)]))
-        return result["message"]["content"].strip().strip(".!").upper()
-
-    if ask("Does a close-up hand, finger, or phone partly block the view at the edge? "
-           "Answer only YES or NO. Ignore people who are part of the scene.") != "YES" or stopped():
+    if stopped():
         return None
-    edge = ask("Which edge is obstructed by a close-up hand or phone in the foreground? "
-               "Choose LEFT or RIGHT. Answer with a single word.")
-    return edge.lower() if edge in ("LEFT", "RIGHT") else None
+    data = base64.b64encode(cv2.imencode(".jpg", frame[:, :, ::-1])[1]).decode()
+    prompt = ("Is a large, very close hand, fingertip, or phone directly in front of the camera blocking the view? "
+              "Ignore visitors in the scene, backs of heads, clothes and distant objects. "
+              "Answer NO if absent or uncertain. Otherwise answer RIGHT or LEFT for the side of the obstruction.")
+    result = _local("chat", dict(model=model, stream=False, keep_alive="2m",
+                                 options=dict(temperature=0, num_ctx=2048, num_predict=6),
+                                 messages=[dict(role="user", images=[data], content=prompt)]))
+    edge = result["message"]["content"].strip().rstrip(".!").lower()
+    if edge not in ("no", "left", "right"):
+        raise ValueError("Invalid edge")
+    return None if edge == "no" else edge
 
 
 def _check_frames(samples, stopped):
@@ -205,10 +179,14 @@ def screen(source, stopped, publish):
     try:
         if not samples or stopped():
             return result, False
+        source["localRequested"] = llm._routes_file().get("vision") == "ollama"
         model, edges = _check_frames(samples, stopped)
         if edges is None:
             model = _model()
         if model:
+            if edges is None:
+                source.update(checkingModel=model, sampled=0, total=len(samples))
+                publish(list(result))
             # Emit one suggestion per run of consecutive observations on the same side.
             run = []
             side = None
@@ -221,6 +199,9 @@ def screen(source, stopped, publish):
                 edge = None
                 if frame is not None:
                     edge = edges[index] if edges is not None else _obstruction(frame, model, stopped)
+                    if edges is None:
+                        source["sampled"] = index + 1
+                        publish(list(result))
                 if edge != side:
                     if len(run) >= 2:
                         # A consistent edge at the beginning, middle and end is a
@@ -240,4 +221,6 @@ def screen(source, stopped, publish):
         model = None
     if model:
         source["checkedBy"] = model if edges is not None else "ollama"
+        if edges is None:
+            source["checkedModel"] = model
     return sorted(result, key=lambda x: (x["scope"] != "clip", x["at"])), bool(model)
