@@ -47,10 +47,9 @@ export function useReviewPlayback(video: RefObject<HTMLVideoElement | null>, rat
         (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') ||
         e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing || e.defaultPrevented ||
         !Number.isFinite(player.duration) || document.querySelector('.scrim, .ctx, .flow-screen-film, dialog[open], [aria-modal="true"]') ||
-        (e.target instanceof Element && e.target.closest('input, textarea, select, audio, [contenteditable=true], [role=slider]'))
+        (e.target instanceof Element && e.target.closest('input, textarea, select, audio, [contenteditable=true], [role=slider], [role=separator]'))
       ) return;
       e.preventDefault();
-      e.stopPropagation();
       if (e.repeat || key) return;
       key = e.key;
       timer = window.setTimeout(() => {
@@ -69,7 +68,8 @@ export function useReviewPlayback(video: RefObject<HTMLVideoElement | null>, rat
       e.preventDefault();
       finish(true);
     };
-    window.addEventListener('keydown', down, true);
+    // Focused controls (splitters, scrubbers, menus) handle their arrows first.
+    window.addEventListener('keydown', down);
     window.addEventListener('keyup', up, true);
     window.addEventListener('blur', cancel);
     document.addEventListener('visibilitychange', cancel);
@@ -77,7 +77,7 @@ export function useReviewPlayback(video: RefObject<HTMLVideoElement | null>, rat
     player.addEventListener('ended', cancel);
     return () => {
       cancel();
-      window.removeEventListener('keydown', down, true);
+      window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up, true);
       window.removeEventListener('blur', cancel);
       document.removeEventListener('visibilitychange', cancel);

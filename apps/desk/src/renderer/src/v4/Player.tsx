@@ -397,6 +397,8 @@ export const Player = forwardRef<PlayerApi, PlayerProps>(function Player(p, ref)
         e.preventDefault();
         setLoop((x) => !x);
       } else if (k === 'ArrowLeft' || k === 'ArrowRight') {
+        // Plain arrows in the editor belong to the tap/hold handler, regardless of listener order.
+        if (!full && !e.shiftKey && rate >= 0) return;
         e.preventDefault();
         const dir = k === 'ArrowRight' ? 1 : -1;
         if (full && !e.shiftKey) {
@@ -435,7 +437,7 @@ export const Player = forwardRef<PlayerApi, PlayerProps>(function Player(p, ref)
     if (!keysOn) return;
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
-  }, [keysOn, onClose, toggle, toggleFull, seek, setSel, fps, dur, fullNow, fs, p.trim]);
+  }, [keysOn, onClose, toggle, toggleFull, seek, setSel, fps, dur, fullNow, fs, p.trim, rate]);
 
   const areas = safeAreas(file?.aspect ?? '', file?.safe_box, file?.caption_box, file?.w, file?.h);
   const cue = caps ? (p.captions ?? []).find((c) => !c.removed && cur >= c.start && cur <= c.end) : undefined;
