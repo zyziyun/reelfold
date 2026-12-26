@@ -27,7 +27,7 @@ export const SITE = {
   githubUrl: GITHUB_URL,
 
   /** macOS download: the latest GitHub release of the main repo. */
-  downloadUrl: 'https://github.com/zyziyun/reelfold/releases/latest',
+  downloadUrl: `${GITHUB_URL}/releases/latest`,
 
   /**
    * THE "coming soon" switch, decided at build time. `false` until https://github.com/zyziyun/reelfold/releases/latest
@@ -46,9 +46,7 @@ export const SITE = {
   /** Version of the latest published release (JSON-LD softwareVersion), or null when the build could not tell. */
   version: RELEASE.version,
 
-  /** The latest release's DMG (direct URL, size in bytes), Windows installer size and publish date, for /download/.
-   * null when the build could not reach the GitHub API: the page then links the release page and states no size. */
-  dmgUrl: RELEASE.dmgUrl ?? null,
+  /** Installer sizes and publish date for /download/. Mac downloads open the latest GitHub release. */
   dmgBytes: RELEASE.dmgBytes ?? null,
   windowsBytes: RELEASE.windowsBytes ?? null,
   published: RELEASE.published ?? null,

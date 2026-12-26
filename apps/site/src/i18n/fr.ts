@@ -197,7 +197,7 @@ export const fr: Dict = {
     macT: 'Mac avec Apple Silicon',
     macB: 'L’app complète, signée et notarisée par Apple, avec mises à jour intégrées.',
     req: ['macOS {macos} ou plus récent', 'Apple Silicon, M1 ou plus récent', 'Téléchargement : DMG, {size}', 'Le premier lancement récupère environ {gb} Go de modèles, polices et musiques'],
-    macBtn: 'Télécharger le DMG',
+    macBtn: 'Voir le DMG sur GitHub',
     ver: 'Version {v}, publiée le {date}',
     notReady: 'L’app Mac n’est pas encore publiée. Compilez-la depuis les sources, ou utilisez le skill Claude Code dès aujourd’hui.',
     storeT: 'Mac App Store',

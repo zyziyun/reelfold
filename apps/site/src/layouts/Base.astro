@@ -67,7 +67,7 @@ const beacon = /^[0-9a-f]{32}$/.test(process.env.CF_BEACON_TOKEN ?? '') ? proces
         document.addEventListener('click', function (e) { pops.forEach(function (d) { if (d.open && !d.contains(e.target)) d.open = false; }); });
         document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; pops.forEach(function (d) { if (d.open) { d.open = false; d.querySelector('summary').focus(); } }); });
         document.querySelectorAll('.menu a').forEach(function (a) { a.addEventListener('click', function () { a.closest('details').open = false; }); });
-        // phones: "Copy download link" copies the /download/ URL (no clipboard: the link just opens that page)
+        // phones: "Copy download link" copies the same URL as the link (no clipboard: the link just opens that page)
         document.querySelectorAll('a[data-copy]').forEach(function (a) {
           a.addEventListener('click', function (e) {
             if (!navigator.clipboard) return;

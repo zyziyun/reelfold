@@ -91,6 +91,21 @@ for (const [url, { f, html }] of pages) {
     try { JSON.parse(m[1]); } catch (e) { err(f, `JSON-LD does not parse: ${e.message}`); }
   }
 
+  // Keep the Mac download destination stable across releases, including links shared from phones.
+  const release = 'https://github.com/zyziyun/reelfold/releases/latest';
+  const macLinks = [...body.matchAll(/<a\b[^>]*\sdata-dl="mac"[^>]*>/g)];
+  for (const [tag] of macLinks) {
+    if (attr(tag, 'href') !== release) err(f, 'Mac download must open the latest GitHub release');
+  }
+  if (macLinks.length) {
+    for (const [tag] of body.matchAll(/<a\b[^>]*\sdata-copy="[^"]+"[^>]*>/g)) {
+      if (attr(tag, 'data-copy') !== release || attr(tag, 'href') !== release) err(f, 'phone link differs from GitHub release');
+    }
+    for (const [tag] of body.matchAll(/<a\b[^>]*href="mailto:[^"]*body=[^"]+"[^>]*>/g)) {
+      if (new URL(attr(tag, 'href').replaceAll('&amp;', '&')).searchParams.get('body') !== release) err(f, 'email link differs from GitHub release');
+    }
+  }
+
   // Hero actions should still reach the localized demo with scripts disabled.
   if (/^\/(?:zh\/|fr\/|es\/)?$/.test(url)) {
     const triggers = [...body.matchAll(/<a\b[^>]*\sdata-demo\b[^>]*>/g)];
