@@ -35,7 +35,7 @@ def describe(note, duration, source=None):
         proposal = edits.suggest(note, duration) or matching_accent(note, source or {})
         if proposal:
             note["proposal"] = edits.decision(proposal, duration)
-            if not scope and proposal["op"] == "denoise" and proposal.get("start") == 0 and proposal.get("end") == duration:
+            if not scope and proposal["op"] in ("denoise", "separate") and proposal.get("start") == 0 and proposal.get("end") == duration:
                 note["scope"] = "clip"
     except (ValueError, OverflowError):
         note["review"] = True
@@ -192,6 +192,8 @@ class Reviews:
             paths = [v.get("poster", v["path"]) for b in self.data["batches"] for r in b["rows"] for v in r["versions"]]
             paths.extend(n["audio"] for b in self.data["batches"] for r in b["rows"] for n in r["notes"]
                          if n.get("audio"))
+            paths.extend(v["track"]["path"] for b in self.data["batches"] for r in b["rows"]
+                         for v in r["versions"] if v.get("track"))
             self.history.allow_media(paths)
             return copy.deepcopy(self.data)
 
@@ -376,6 +378,8 @@ class Reviews:
                     else:
                         note.update(edits.decision(dict(b, clip=clip if b.get("op") == "insert" else None,
                                                         photos=photos if b.get("op") == "photo" else None), duration))
+                    if note["op"] == "separate":
+                        need(current(row).get("hasAudio", True), "There is no audio to separate")
                     if note.get("start") == 0 and note.get("end") == duration:
                         note["scope"] = "clip"
                     if b.get("replace"):
@@ -531,6 +535,7 @@ class Reviews:
                 self.save()
             dest = self.path.parent / batch["id"] / (row["id"] + "-" + uid() + ".mp4")
             temp = dest.with_suffix(".partial.mp4")
+            sound = temp.with_suffix(".m4a")
             stage = "plan"
             try:
                 for note in notes:
@@ -541,11 +546,29 @@ class Reviews:
                         row.update(notes=notes, state="failed", error="clarify", detail="")
                     continue
                 edits.timeline(source, ops)
+                if any(op["op"] == "separate" for op in ops) and not source.get("hasAudio", True):
+                    with self.lock:
+                        for note, op in zip(notes, ops):
+                            if op["op"] == "separate":
+                                note["review"] = True
+                        row.update(notes=notes, state="failed", error="noAudio", detail="")
+                    continue
                 stage = "render"
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 mapping = edits.render(source, ops, str(temp))
-                os.replace(temp, dest)
-                version = dict(edits.inspect(str(dest)), notes=notes, edits=ops, mapping=mapping, round=generation, parent=parent)
+                version = dict(edits.inspect(str(temp)), notes=notes, edits=ops, mapping=mapping, round=generation, parent=parent)
+                version["path"] = str(dest)
+                if sound.exists():
+                    track = dest.with_suffix(".m4a")
+                    stat = sound.stat()
+                    version["track"] = dict(path=str(track), stamp=f"{stat.st_size}/{stat.st_mtime_ns}")
+                    os.replace(sound, track)
+                try:
+                    os.replace(temp, dest)
+                except OSError:
+                    if "track" in version:
+                        track.unlink(missing_ok=True)
+                    raise
                 with self.lock:
                     if source["turns"] or source.get("kind") == "photo":
                         version["settings"] = {k: source[k] for k in ("turns", "motion", "duration") if k in source}
@@ -566,5 +589,6 @@ class Reviews:
                     self.save()
                 try:
                     temp.unlink(missing_ok=True)
+                    sound.unlink(missing_ok=True)
                 except OSError:
                     pass
