@@ -21,6 +21,11 @@ function resolvedStatus(status: AuthStatusMsg | null, models: ModelsMsg | null):
   if (!status || !models) return status;
   const providers = status.providers.map((row): AuthRow => {
     const catalog = models.providers.find(m => m.provider === row.provider);
+    if (row.provider === 'ollama' && catalog) {
+      const ids = catalogOf('ollama').map(m => m.id);
+      if (catalog.source !== 'server') return { ...row, state: 'server-down', ready: false, models: [] };
+      return { ...row, state: ids.length ? 'ready' : 'no-models', ready: !!ids.length, models: ids };
+    }
     if (catalog?.source === 'server' && row.kind === 'local' && catalog.models.length) {
       return { ...row, state: 'ready', ready: true, models: catalog.models.map(m => m.id) };
     }
@@ -42,7 +47,7 @@ const subs = new Set<() => void>();
 function set(patch: Partial<State>) {
   if (patch.status !== undefined) rawStatus = patch.status;
   state = { ...state, ...patch };
-  if (patch.status !== undefined || patch.models !== undefined) state.status = resolvedStatus(rawStatus, state.models);
+  if (patch.status !== undefined || patch.models !== undefined || patch.routes !== undefined) state.status = resolvedStatus(rawStatus, state.models);
   subs.forEach((f) => f());
 }
 const subscribe = (f: () => void) => {
@@ -119,7 +124,8 @@ export async function loadModels(opts: { refresh?: boolean; providers?: string[]
   });
   const groups = [
     ...needed.filter(p => subscriptions.includes(p)).map(p => [p]),
-    needed.filter(p => !subscriptions.includes(p)),
+    needed.filter(p => p === 'ollama'),
+    needed.filter(p => p !== 'ollama' && !subscriptions.includes(p)),
   ];
   for (const providers of groups) {
     if (!providers.length) continue;
@@ -155,7 +161,9 @@ export function refreshAccounts(providers?: string[], invalidate = false) {
 }
 
 export function catalogOf(p: string): ModelInfo[] {
-  return modelsOf(state.models, p);
+  const list = modelsOf(state.models, p);
+  const allowed = state.routes?.routes.ollamaModels;
+  return p === 'ollama' && allowed ? list.filter(m => allowed.includes(m.id)) : list;
 }
 
 /** She picked a model (the chip, /model, Settings' current AI): that provider's model for every job, and the job

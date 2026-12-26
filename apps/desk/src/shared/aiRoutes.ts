@@ -179,6 +179,9 @@ export interface AiRoutes {
   /** Audio never goes to a coding CLI. Frame sharing requires a separate opt-in. */
   dictation?: 'mlx' | 'faster';
   vision?: 'edit' | 'ollama';
+  visionModel?: string;
+  /** Missing allows all verified local models. An empty list disables all. */
+  ollamaModels?: string[];
   default: RouteChoice;
   tasks: Partial<Record<AiTask, RouteChoice>>;
   /** the model each provider runs on for every job (a job's own `model` wins); absent = the CLI's / provider's default */
@@ -218,9 +221,11 @@ export function changePrimary(choice: RouteChoice, provider: RouteChoice['provid
   return { provider, fallback };
 }
 
-function mediaChoices(r: Partial<AiRoutes>): Pick<AiRoutes, 'dictation' | 'vision'> {
-  const out: Pick<AiRoutes, 'dictation' | 'vision'> = {};
+function mediaChoices(r: Partial<AiRoutes>): Pick<AiRoutes, 'dictation' | 'vision' | 'visionModel' | 'ollamaModels'> {
+  const out: Pick<AiRoutes, 'dictation' | 'vision' | 'visionModel' | 'ollamaModels'> = {};
   if (r.dictation === 'mlx' || r.dictation === 'faster') out.dictation = r.dictation;
+  if (typeof r.visionModel === 'string' && MODEL_ID.test(r.visionModel)) out.visionModel = r.visionModel;
+  if (Array.isArray(r.ollamaModels)) out.ollamaModels = [...new Set(r.ollamaModels.filter(id => typeof id === 'string' && MODEL_ID.test(id)))];
   if (r.vision === 'ollama' || (r.vision === 'edit' && CAPS.cliLogins)) out.vision = r.vision;
   return out;
 }
@@ -326,7 +331,7 @@ type EngineEntry = { provider: string; model?: string; fallback?: (string | { pr
  * engine ranks the persona's llm.tasks above any default: an omitted task would silently use the persona's route.
  * Each entry carries its model (the job's own, else the provider's) and each fallback its provider's model, so a
  * fallback Codex runs on the model picked for Codex (never on whatever its config.toml says). */
-export function routesFile(r: AiRoutes): Pick<AiRoutes, 'dictation' | 'vision'> & { default: EngineEntry; tasks: Record<string, EngineEntry>; regions?: Partial<Record<ProviderId, Region>>; models?: Partial<Record<ProviderId, string>> } {
+export function routesFile(r: AiRoutes): Pick<AiRoutes, 'dictation' | 'vision' | 'visionModel' | 'ollamaModels'> & { default: EngineEntry; tasks: Record<string, EngineEntry>; regions?: Partial<Record<ProviderId, Region>>; models?: Partial<Record<ProviderId, string>> } {
   const pm = r.models ?? {};
   const entry = (c: RouteChoice): EngineEntry => {
     const model = c.model || (c.provider !== 'none' ? pm[c.provider] : undefined);

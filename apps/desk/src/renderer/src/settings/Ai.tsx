@@ -8,6 +8,7 @@ import type { ModelProblem } from '../../../shared/aiModels';
 import { LiteAiNote } from '../components/Lite';
 import { CAPS } from '../../../shared/edition';
 import type { AiTestMsg, SecretsStatusMsg } from '../../../shared/deskApi';
+import { LocalModels } from './LocalModels';
 import { AiStages } from './AiStages';
 import { AI_TASK_IDS, changePrimary, sameChoice } from '../../../shared/aiRoutes';
 import { fmtAgo, getLang, has, t, tk } from '../i18n';
@@ -67,7 +68,7 @@ export function AiSection({ sub }: SettingsCtx) {
     window.addEventListener('focus', onFocus);
     const timer = window.setInterval(() => {
       if (!document.hidden && document.hasFocus() && !document.querySelector('.s2-model select:focus')) {
-        void loadModels({ refresh: true, providers: ['codex', 'claude-code', 'gemini-cli', 'antigravity'] });
+        void loadModels({ refresh: true, providers: ['codex', 'claude-code', 'gemini-cli', 'antigravity', 'ollama'] });
       }
     }, 60_000);
     void window.desk.secrets.status().then(setKeys);
@@ -436,6 +437,7 @@ export function AiSection({ sub }: SettingsCtx) {
       {sheet === 'local' && (
         <Sheet title={t('s2.ai.local')} onClose={() => setSheet(null)} wide testId="ai-local-sheet">
           <p className="s2-rhint">{t('s2.ai.localBody')}</p>
+          {routes && <LocalModels routes={routes.routes} />}
           <div className="s2-card">
             {LOCAL.map((p) => {
               const r = row(p);

@@ -23,6 +23,7 @@ import { modelItems } from '../v4/AiChip';
 import { rowOf, saveRoutes, useAi } from '../lib/ai';
 import { useUi } from '../v4/ui';
 import { errText } from '../v4/msg';
+import { VisionPicker } from './LocalModels';
 import { Group, Row } from './kit';
 
 const recognizers = { mlx: 'MLX Whisper', faster: 'faster-whisper' } satisfies Record<NonNullable<AiRoutes['dictation']>, string>;
@@ -244,6 +245,7 @@ export function AiStages({ routes }: { routes: AiRoutes }) {
             <option value="ollama">{providerName('ollama')}</option>
           </select>
         </Row>
+        {routes.vision === 'ollama' && <VisionPicker routes={routes} save={save} saving={saving} />}
       </Group>
     </>
   );

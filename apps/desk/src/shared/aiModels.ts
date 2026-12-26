@@ -11,6 +11,8 @@ export interface ModelInfo {
   version?: string;
   aliases?: string[];
   older?: boolean;
+  vision?: boolean;
+  size?: number;
   note?: string;
 }
 

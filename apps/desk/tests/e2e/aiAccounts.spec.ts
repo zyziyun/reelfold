@@ -289,3 +289,38 @@ test('model refresh follows the current login and preserves a saved, unlisted mo
   await expect(select).toHaveValue('gpt-6.3-astra');
   await expect(select.locator('option:checked')).not.toHaveText('gpt-6.3-astra');
 });
+
+test('Ollama screens locally with an independent vision model and saved allowlist', async () => {
+  const file = () => JSON.parse(fs.readFileSync(path.join(tmp, 'profile', 'llm-routes.json'), 'utf8'));
+  const original = file().default;
+  const local = (ids: string[]) => fs.writeFileSync(path.join(mock, 'models.json'), JSON.stringify({
+    providers: [{ provider: 'ollama', source: 'server', models: ids.map(id => ({
+      id, label: id, vision: id.startsWith('vision'), size: 2_500_000_000,
+    })) }],
+  }));
+  local(['text:4b', 'vision:8b', 'vision:2b']);
+  await page.getByTestId('ai-refresh').click();
+  await page.getByTestId('ai-vision').selectOption('ollama');
+  const picker = page.getByTestId('ai-vision-model');
+  await expect(picker).toContainText('vision:8b');
+  await expect(picker).not.toContainText('text:4b');
+  await picker.selectOption('vision:8b');
+  await expect.poll(() => file().visionModel).toBe('vision:8b');
+  await page.getByTestId('ai-local-setup').click();
+  const sheet = page.getByTestId('ollama-models');
+  await sheet.getByTestId('ollama-text-model').selectOption('text:4b');
+  await expect.poll(() => file().models.ollama).toBe('text:4b');
+  await expect(sheet.getByRole('switch', { name: 'vision:8b' })).toBeDisabled();
+  await sheet.getByRole('switch', { name: 'vision:2b' }).click();
+  await expect.poll(() => file().ollamaModels).toEqual(['text:4b', 'vision:8b']);
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await hash('#/settings/ai');
+  await expect(picker).toHaveValue('vision:8b');
+  await expect(picker).not.toContainText('vision:2b');
+  local(['text:4b', 'vision:2b', 'vision:new']);
+  await page.getByTestId('ai-refresh').click();
+  await expect(picker.locator('option:checked')).toHaveText(/Unavailable.*vision:8b/i);
+  await expect(picker).not.toContainText('vision:new');
+  expect(file().default).toEqual(original);
+});
