@@ -1,4 +1,14 @@
 export const reviewEn = {
+  'sr.homeHint': "Trim clips individually",
+  'sr.homeRecord': "Speak with a prompter",
+  'sr.homeEdit': "Edit a finished video",
+  'sr.homeEditHint': "Change cuts or captions",
+  'sr.homeResume': "Resume",
+  'sr.homeWorking': "Processing",
+  'sr.homeResults': "Review results",
+  'sr.fromDraft': "Review attached media ({n})",
+  'sr.toDraft': "Use in a new video",
+  'sr.draftReady': "Updated the Home draft with the selected versions. Add your instructions when ready.",
   'sr.importing': "Reading videos and photos…",
   'sr.reject': "Exclude clip",
   'sr.undoReject': "Restore to batch",
@@ -187,6 +197,16 @@ export const reviewEn = {
 };
 
 export const reviewZh = {
+  'sr.homeHint': "批量导入，逐条精剪",
+  'sr.homeRecord': "用提词器录口播",
+  'sr.homeEdit': "修改已有成片",
+  'sr.homeEditHint': "重剪、改字幕或换尺寸",
+  'sr.homeResume': "继续初剪",
+  'sr.homeWorking': "后台处理中",
+  'sr.homeResults': "复看结果",
+  'sr.fromDraft': "先初剪这 {n} 项素材",
+  'sr.toDraft': "用这批素材创作",
+  'sr.draftReady': "已将选定版本带回首页，填好要求后再开始创作。",
   'sr.importing': "正在读取视频和照片…",
   'sr.reject': "整条弃用",
   'sr.undoReject': "放回批次",
@@ -375,6 +395,16 @@ export const reviewZh = {
 };
 
 export const reviewFr = {
+  'sr.homeHint': "Plan par plan",
+  'sr.homeRecord': "Avec un prompteur",
+  'sr.homeEdit': "Retoucher une vidéo",
+  'sr.homeEditHint': "Recadrer ou sous-titrer",
+  'sr.homeResume': "Reprendre",
+  'sr.homeWorking': "En cours",
+  'sr.homeResults': "Vérifier",
+  'sr.fromDraft': "Dérusher les fichiers ({n})",
+  'sr.toDraft': "Créer avec ce lot",
+  'sr.draftReady': "Versions choisies ajoutées à l’accueil. Précisez vos consignes pour continuer.",
   'sr.importing': "Lecture des vidéos et photos…",
   'sr.reject': "Écarter",
   'sr.undoReject': "Rétablir",

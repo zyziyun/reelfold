@@ -46,6 +46,9 @@ import { useEngine } from '../lib/engine';
 import { media } from './kit';
 import { MediaShelf, Attachments, PhotoPlayer, Poster, ArchiveBatches, finished, dragType } from './SourceReview.media';
 import { errText } from './msg';
+import { go, href } from '../lib/router';
+import { useUi } from './ui';
+import { composerKey, readDraft, reviewedFiles } from './reviewDraft';
 import './SourceReview.css';
 
 const name = (path: string) => path.split(/[\\/]/).pop() || path;
@@ -75,6 +78,7 @@ const opText = (n: SourceEdit, whole = false) =>
 
 export function SourceReview() {
   const { client } = useEngine();
+  const ui = useUi();
 
   const [data, setData] = useState<ReviewData>();
   const [batchId, setBatch] = useState(localStorage.getItem('review-batch'));
@@ -158,6 +162,17 @@ export function SourceReview() {
     setBatch(id);
     localStorage.setItem('review-batch', id);
     select(rid);
+  }
+  function useInDraft() {
+    try {
+      const draft = readDraft();
+      const files = reviewedFiles(draft.files ?? [], rows);
+      sessionStorage.setItem(composerKey, JSON.stringify({ ...draft, files }));
+      go({ name: 'home' });
+      ui.toast(t('sr.draftReady'));
+    } catch (e) {
+      setError(errText(e));
+    }
   }
   async function saveVideos(items: ReviewRow[]) {
     setBusy(true);
@@ -246,6 +261,9 @@ export function SourceReview() {
       }}
     >
       <header>
+        <a className="btn ghost sm" href={href({ name: 'home' })} aria-label={t('nav.home')} data-testid="sr-home">
+          <ChevronLeft className="ico" />{t('nav.home')}
+        </a>
         <h2>{t('sr.title')}</h2>
         <label className="sr-ai-toggle" title={t('sr.localHint')}>
           <input
@@ -415,6 +433,9 @@ export function SourceReview() {
                   onClick={() => void saveVideos(kept)}
                 >
                   {t('sr.saveAll', { n: kept.length })}
+                </button>
+                <button className="btn sm" data-testid="sr-compose" disabled={locked} onClick={useInDraft}>
+                  {t('sr.toDraft')} <ArrowRight className="ico" />
                 </button>
               </>
             )}

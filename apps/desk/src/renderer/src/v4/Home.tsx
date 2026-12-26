@@ -16,7 +16,7 @@ import { FirstCut } from './FirstCut';
 // Every project / clip / post on the page is the same link as everywhere else (lib/nav).
 import { ArtBand } from '../components/ArtBand';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, CalendarDays, Check, ChevronDown, Circle, Clapperboard, File as FileIcon, FileText, Film, Folder, FolderOpen, Image as ImageIcon, Music, Paperclip, Play, Plus, Sparkles, Video, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, ChevronDown, Scissors, Clapperboard, File as FileIcon, FileText, Film, Folder, FolderOpen, Image as ImageIcon, Music, Paperclip, Play, Plus, Sparkles, Video, X } from 'lucide-react';
 import type { HistoryItem } from '../../../shared/v02';
 import type { CalendarPost } from '../../../shared/v04';
 import { fmtAgo, fmtClock, fmtTime, getLang, t, tk, type MessageKey } from '../i18n';
@@ -27,7 +27,9 @@ import { DueBanner } from '../publish/DueBanner';
 import { useHistory } from '../lib/history';
 import { useInbox } from '../lib/inbox';
 import { projectHref, selHref } from '../lib/nav';
-import { href } from '../lib/router';
+import { go, href } from '../lib/router';
+import { HomeTools } from './HomeTools';
+import { composerKey as DRAFT, readDraft, reviewable } from './reviewDraft';
 import { itemStatus } from '../lib/status';
 import { Empty, Mosaic, StatusPill, Thumb } from './kit';
 import { HomeChips, HomeGoingOut, HomeInbox, HomeRunning, HomeSkeleton, homeSignals, runCards, useChipAction, useMyPlatforms } from './HomeTriage';
@@ -86,9 +88,6 @@ const HOME_GIVE_UP_MS = 8000;
  * the fresh answers replace them in place. */
 const homeCache: { cal: Awaited<ReturnType<EngineClient['calendar']>> | null; sug: Awaited<ReturnType<EngineClient['homeSuggestions']>> | null; day: string } = { cal: null, sug: null, day: '' };
 
-/** Remember the last request + files so a reload never loses what she typed. */
-const DRAFT = 'v4.composer';
-
 /** ``startFrom``: opened as #/create (Create's landing is Home's Start from row) - scroll to it. */
 export function Home({ startFrom }: { startFrom?: boolean } = {}) {
   const { client } = useEngine();
@@ -101,16 +100,35 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
   const createOn = useCreateEnabled();
   const experimental = useExperimental();
   const { data: hist, reload: reloadHist, requests: openReqs } = useHistory();
-  const draft = useMemo(() => {
-    try {
-      return JSON.parse(sessionStorage.getItem(DRAFT) ?? '{}') as { prompt?: string; files?: string[]; originItem?: string };
-    } catch {
-      return {};
-    }
-  }, []);
+  const draft = useMemo(readDraft, []);
   const [prompt, setPrompt] = useState(draft.prompt ?? '');
   const [files, setFiles] = useState<string[]>(draft.files ?? []);
   const importHint = useImportHint(files);
+  const reviewFiles = files.filter(reviewable);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  const [reviewing, setReviewing] = useState(false);
+  const reviewAttached = async () => {
+    if (!client || reviewing || !reviewFiles.length) return;
+    if (reviewFiles.length > 200) return ui.toast(t('sr.limit'), { error: true });
+    const from = location.hash;
+    setReviewing(true);
+    try {
+      const result = await client.sourceReview({ action: 'new', paths: reviewFiles });
+      const batch = result.batches[0];
+      if (!mounted.current || location.hash !== from) return;
+      localStorage.setItem('review-batch', batch.id);
+      localStorage.setItem('review-row', batch.rows[0].id);
+      go({ name: 'source-review' });
+    } catch (e) {
+      ui.toast(errText(e), { error: true });
+    } finally {
+      setReviewing(false);
+    }
+  };
   const [sent, setSent] = useState(0);
   // a request made before the one-time downloads finished: planned by itself once they are in (and the engine
   // restarted onto them), never against a half-installed speech model
@@ -170,7 +188,7 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
   };
   const submit = async (req?: { prompt: string; files: string[]; sample: boolean }) => {
     const p = req ?? { prompt: prompt.trim(), files, sample: false };
-    if (!client || busy || !(p.prompt || p.files.length)) return;
+    if (!client || busy || reviewing || !(p.prompt || p.files.length)) return;
     if (!req && files.length && WEEK_WORDS.test(prompt)) return void startWeek();
     if (!modelsReady && p.files.length) {
       setWaitDl(p);
@@ -280,6 +298,7 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
             {firstRun && <p className="muted">{t('home.firstLead')}</p>}
           </div>
         )}
+        <HomeTools />
         <div
           className={`ux-composer ${over ? 'over' : ''} ${prompt ? 'typing' : ''}`}
           data-own-drop
@@ -320,6 +339,12 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
               ))}
             </div>
           )}
+          {reviewFiles.length > 0 && (
+            <button type="button" className="btn sm" data-testid="review-attached" disabled={!client || busy || reviewing || !!waitDl} onClick={() => void reviewAttached()}>
+              <Scissors className="ico" />
+              {reviewing ? t('sr.importing') : t('sr.fromDraft', { n: reviewFiles.length })}
+            </button>
+          )}
           {!planning && importHint && (
             <div className="ux-import-hint" data-testid="composer-import-hint">
               <Film className="ico" />
@@ -351,18 +376,11 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
               >
                 <Paperclip className="ico" />
               </button>
-              {/* record yourself: the teleprompter with her script (or speak freely) */}
-              {createOn && (
-                <a className="btn ghost sm ux-rec" href={href({ name: 'create', path: ['record'] })} data-tip={t('create.start.recordTip')} data-testid="composer-record">
-                  <Circle className="ico rec" />
-                  {t('st.record')}
-                </a>
-              )}
               <PlatformChip value={platforms} onChange={savePlatforms} saved={savedPf} onMakeDefault={makeDefault} />
               <ManyToggle on={many} onChange={setMany} />
               {createOn && <ReferenceButton update={setPrompt} />}
               <span className="sp" />
-              <button className={`btn lg ux-make ${ready ? 'primary' : ''}`} disabled={busy || !ready || !!waitDl} onClick={() => void submit()} data-testid="make-plan">
+              <button className={`btn lg ux-make ${ready ? 'primary' : ''}`} disabled={busy || reviewing || !ready || !!waitDl} onClick={() => void submit()} data-testid="make-plan">
                 <Sparkles className="ico" />
                 {auto ? t('home.submitAuto') : t('home.submit')}
                 <kbd className="ux-kbdin" aria-hidden>
@@ -371,11 +389,6 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
               </button>
             </div>
           )}
-        </div>
-        <div className="row" style={{ justifyContent: 'center', marginTop: 12 }}>
-          <a className="btn ghost sm" href={href({ name: 'source-review' })} data-testid="source-review">
-            <Film className="ico" />{t('sr.title')} <ArrowRight className="ico" />
-          </a>
         </div>
         <HomeStartFrom scrollTo={startFrom} onPick={fill} />
         {!planning && files.length > 0 && !wp.plan && (
