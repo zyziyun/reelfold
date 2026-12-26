@@ -932,7 +932,7 @@ class History:
         r = self.find(item_id)
         need(r["kind"] == "work" and r.get("missing_outputs"), "only missing work outputs can be relinked")
         need(not r.get("pilot") and not r.get("queued") and (r.get("live") or {}).get("state") not in ("running", "waiting"), "wait for the run to finish")
-        need(isinstance(paths, list) and 0 < len(paths) <= 200, "choose finished video files")
+        need(isinstance(paths, list) and paths, "choose finished video files")
         from .outputs import probe
         linked = []
         for p in paths:

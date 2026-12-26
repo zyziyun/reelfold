@@ -238,6 +238,17 @@ class MoreVideos(Base):
 
 
 class Recut(Base):
+    def test_recut_can_use_every_candidate_in_a_large_story(self):
+        goals, gid = self.made_goal()
+        paths = [f"/card/new{i}.MP4" for i in range(205)]
+        story = dict(id="s1", clips=paths)
+        with mock.patch.object(goals, "_doc", return_value=dict(survey=dict(stories=[story]))):
+            candidates = goals.candidates(gid, "v1")
+            self.assertEqual([x["path"] for x in candidates["free"]], paths)
+            result = goals.recut(gid, "v1", add=paths)
+        job = self.intake.jobs[result["videos"][0]["intake"]]
+        self.assertEqual(job["inputs"][-len(paths):], paths)
+
     def test_candidates_and_a_shot_replaced_then_undone(self):
         G, gid = self.made_goal()
         c = G.candidates(gid, "v1")

@@ -807,3 +807,15 @@ def test_single_vlog_shot_outline_does_not_create_multiple_exports(tmp_path):
     assert project["items"]["count"] == 1
     assert "rows" not in project["items"]
     assert len(project["inputs"]["footage"]) == len(vids)
+
+
+def test_analysis_does_not_downgrade_later_files(tmp_path, monkeypatch):
+    monkeypatch.setenv("VSTUDIO_CACHE", str(tmp_path / "cache"))
+    files = [tmp_path / f"{i}.mp4" for i in range(42)] + [tmp_path / f"{i}.jpg" for i in range(14)]
+    for f in files:
+        f.write_text(f.name)
+    monkeypatch.setattr(I, "analyze_video", lambda path, mode, heavy, *args: dict(checked=heavy))
+    monkeypatch.setattr(I, "analyze_image", lambda path, faces: dict(checked=faces))
+    results = I.analyze(files, asr="off", use_cache=False)["files"]
+    assert len(results) == len(files)
+    assert all(f["checked"] for f in results)

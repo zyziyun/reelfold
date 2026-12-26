@@ -98,6 +98,18 @@ class ImportApiTest(unittest.TestCase):
                 return ev
         self.fail(f"no {kind} event")
 
+    def test_long_media_lists_reach_both_engine_commands(self):
+        # Exceeds even macOS argv capacity. Repeated inputs are cheap to analyze.
+        brief = os.path.join(self.tmp, "trip notes.txt")
+        with open(brief, "w", encoding="utf-8") as f:
+            f.write("Trip notes")
+        paths = [brief] * (300000 // len(brief))
+        intake = self.im.runner.sibling("vstudio.intake")
+        analysis = intake.json(["analyze", "--quiet", "--json", "--inputs", *paths])
+        self.assertEqual(analysis["inputs"], paths)
+        result = self.im._proc(["import", "--check", *paths, self.out], lambda event: None)
+        self.assertEqual(result["counts"]["finished"], 2)
+
     def test_copying_job_can_be_polled_more_than_once(self):
         with mock.patch.object(threading.Thread, "start"):
             result = self.im.start([self.out])

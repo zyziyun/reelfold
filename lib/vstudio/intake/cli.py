@@ -305,5 +305,6 @@ def build_parser():
 
 
 def main(argv=None):
-    a = build_parser().parse_args(argv)
+    from vstudio.oscompat import cli_args
+    a = build_parser().parse_args(cli_args(argv))
     return a.fn(a)

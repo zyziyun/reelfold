@@ -16,6 +16,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import threading
 
 V02 = ("plan-segments", "client", "job-edit", "job-rerun", "deliver", "metrics", "timing")
@@ -61,6 +62,21 @@ class CliError(RuntimeError):
         self.doc = doc
 
 
+def start_cli(python, module, args, **options):
+    """Pass long media selections via a temporary stdin file, below Windows and POSIX argv limits."""
+    cmd = [python, "-m", module]
+    if (module, args[0] if args else "") in {
+            ("vstudio.intake", "analyze"), ("vstudio.intake", "plan"),
+            ("vstudio.intake", "goal"), ("vstudio.project", "import")}:
+        if sum(len(str(arg)) + 3 for arg in args) > 12000:
+            # The child inherits a handle. No persistent manifest or pipe that can block an event reader.
+            with tempfile.TemporaryFile() as stream:
+                stream.write(json.dumps([os.fspath(arg) for arg in args]).encode("ascii"))
+                stream.seek(0)
+                return subprocess.Popen([*cmd, "--desk-args-stdin"], stdin=stream, **options)
+    return subprocess.Popen([*cmd, *args], stdin=subprocess.DEVNULL, **options)
+
+
 class CliRunner:
     """Runs ``python -m vstudio.batch <args>`` and returns the JSON document printed on stdout."""
 
@@ -77,11 +93,9 @@ class CliRunner:
     def _run(self, args, timeout=None, cwd=None, track=None, env_extra=None):
         """``track``: a list the child is appended to while it runs (its own process group, so a stop can kill it
         together with the model CLI it started: :func:`kill_tracked`)."""
-        cmd = [self.python, "-m", self.module, *args]
         try:
-            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                 env=self._env(env_extra), cwd=cwd, stdin=subprocess.DEVNULL,
-                                 start_new_session=track is not None)
+            p = start_cli(self.python, self.module, args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                          env=self._env(env_extra), cwd=cwd, start_new_session=track is not None)
         except OSError as e:
             raise CliError(f"{self.module} {args[0]}: {e}") from e
         if track is not None:
@@ -95,7 +109,7 @@ class CliRunner:
         finally:
             if track is not None and p in track:
                 track.remove(p)
-        return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+        return subprocess.CompletedProcess(p.args, p.returncode, out, err)
 
     def text(self, args, timeout=30):
         p = self._run(args, timeout=timeout)
@@ -124,11 +138,9 @@ class CliRunner:
         """``args`` with ``--json-events``: every {event: ...} line goes to ``on_event`` as it arrives; -> the final
         {event: done} line. A child that ends without one raises ``CliError`` (its error event, else stderr's tail).
         ``env_extra``: added to the child's environment; ``on_log``: each stderr line as it comes (the live pane)."""
-        cmd = [self.python, "-m", self.module, *args]
         try:
-            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                 env=self._env(env_extra), stdin=subprocess.DEVNULL,
-                                 start_new_session=track is not None, bufsize=1)
+            p = start_cli(self.python, self.module, args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                          env=self._env(env_extra), start_new_session=track is not None, bufsize=1)
         except OSError as e:
             raise CliError(f"{self.module} {args[0]}: {e}") from e
         if track is not None:
@@ -176,6 +188,9 @@ class CliRunner:
         finally:
             timer.cancel()
             t_err.join(timeout=2)
+            p.stdout.close()
+            if not t_err.is_alive():
+                p.stderr.close()
             if track is not None and p in track:
                 track.remove(p)
         if expired.is_set():

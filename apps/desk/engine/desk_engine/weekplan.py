@@ -83,7 +83,7 @@ class WeekPlans:
     def start(self, b):
         need(isinstance(b, dict), "body must be an object")
         inputs = b.get("inputs")
-        need(isinstance(inputs, list) and 0 < len(inputs) <= 200, "inputs: the folder or files to use")
+        need(isinstance(inputs, list) and inputs, "inputs: the folder or files to use")
         text = b.get("text") or ""
         need(isinstance(text, str) and len(text) <= 300, "text: up to 300 chars")
         for k in ("start", "today"):

@@ -47,7 +47,6 @@ IMAGE = {".jpg", ".jpeg", ".png", ".webp"}
 SKIP_DIRS = {".git", ".vstudio", "node_modules", "__pycache__", "state", "work", "cache", "renders", "tts", "frames",
              "stills"}
 MAX_DEPTH = 4
-MAX_FILES = 3000
 
 # platform words in file names -> (platform id, orientation) - international first (registry order)
 PLATFORM_WORDS = [
@@ -116,8 +115,6 @@ def _walk(inputs):
                     continue
                 seen.update((fp, real))
                 out.append((fp, p))
-                if len(out) >= MAX_FILES:
-                    return out
     return out
 
 

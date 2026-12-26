@@ -51,8 +51,6 @@ LIGHT_JUMP = 0.2            # mean brightness 0..1 jumping this much = another l
 MIN_STORY_S = 12.0          # a story with less footage than this (and no photos) is left out of the rule plan
 MAX_VIDEOS = 8              # she named no number: as many as the footage supports, up to this
 ASK_CAP = 20                # she named a number / a range: up to this
-MAX_CLIPS = 400
-MAX_PHOTOS = 800
 SHEET_TILES = 15
 KINDS = ("history", "film", "reel", "vlog", "essay", "photos")
 # the recipe each kind is made with (the AI planner of each video's own request decides; without a model the video is
@@ -317,7 +315,7 @@ class _FactsCache:
 def scan(inputs, on_event=None, frames=True, workers=4):
     """Inputs -> {items [video / photo / panorama], notes}. Read-only; frames go to the intake cache."""
     _emit(on_event, stage="scan", inputs=len(inputs or []))
-    files, notes = I.walk(inputs, max_files=MAX_CLIPS + MAX_PHOTOS + 4000)
+    files, notes = I.walk(inputs)
     vids, photos, panos = [], [], {}
     for fp, _root in files:
         k = I.kind_of(fp)
@@ -329,12 +327,6 @@ def scan(inputs, on_event=None, frames=True, workers=4):
                 panos.setdefault(parent, []).append(fp)
             elif not fp.lower().endswith(".dng"):
                 photos.append(fp)
-    if len(vids) > MAX_CLIPS:
-        notes.append(f"stopped at {MAX_CLIPS} clips")
-        vids = vids[:MAX_CLIPS]
-    if len(photos) > MAX_PHOTOS:
-        notes.append(f"stopped at {MAX_PHOTOS} photos")
-        photos = photos[:MAX_PHOTOS]
     _emit(on_event, stage="scan", files=len(vids) + len(photos) + len(panos))
     items = []
     done = [0]
@@ -639,8 +631,8 @@ def _inputs_of(v, by_id):
         clips += s.get("clips") or []
         stills += s.get("stills") or []
     if v.get("kind") == "photos":
-        return stills[:60] or clips
-    return clips or stills[:60]
+        return stills or clips
+    return clips or stills
 
 
 # --------------------------------------------------------------------------- how long the footage can carry

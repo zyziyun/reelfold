@@ -214,3 +214,24 @@ def test_the_platforms_she_names_win_over_the_composer_chip(card):
     assert doc["platforms"] == ["youtube", "xiaohongshu", "bilibili"]
     assert all(v["platforms"] == ["youtube", "xiaohongshu", "bilibili"] or v["kind"] == "reel" for v in doc["videos"])
     assert not any("tiktok" in v["platforms"] for v in doc["videos"])
+
+
+def test_survey_keeps_all_media_from_large_cards(tmp_path, monkeypatch):
+    from vstudio.project import imports
+    root = tmp_path / "card"
+    root.mkdir()
+    # Other files on a card must not crowd the last clip out of either folder walker.
+    for i in range(1800):
+        (root / f"a{i:04}.srt").touch()
+    videos = [str(root / f"v{i:04}.mp4") for i in range(401)]
+    photos = [str(root / f"p{i:04}.jpg") for i in range(801)]
+    for name in videos + photos:
+        open(name, "wb").close()
+    assert len(imports._walk([root])) == 3002
+    assert len(G.I.walk([root])[0]) == 3002
+    monkeypatch.setattr(G, "_video_item", lambda p: dict(path=p, kind="video"))
+    monkeypatch.setattr(G, "_photo_facts", lambda p: {})
+    survey = G.scan([root], frames=False)
+    assert not survey["notes"]
+    assert [item["path"] for item in survey["items"]] == videos + photos
+    assert G._inputs_of(dict(kind="photos", stories=["s1"]), {"s1": dict(stills=photos)}) == photos
