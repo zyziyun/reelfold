@@ -1,7 +1,7 @@
 // Shared AI accounts state for the renderer: the routes (which provider each task uses) and the last provider
 // status, kept in one small store so the settings page, the 让 AI 改 chip and the composer chip agree.
 import { useEffect, useSyncExternalStore } from 'react';
-import { effective, type AiRoutes, type AiTask, type AuthRow, type AuthStatusMsg, type ProviderId, type Region, type RouteChoice } from '../../../shared/aiRoutes';
+import { changePrimary, effective, type AiRoutes, type AiTask, type AuthRow, type AuthStatusMsg, type ProviderId, type Region, type RouteChoice } from '../../../shared/aiRoutes';
 import type { AiRoutesMsg } from '../../../shared/deskApi';
 import { modelsOf, withModel, withProviderModel, type ModelInfo, type ModelsMsg } from '../../../shared/aiModels';
 
@@ -34,7 +34,7 @@ function ensureRoutes() {
   if (state.routes || routesLoading || !window.desk?.ai) return;
   routesLoading = window.desk.ai
     .routes()
-    .then((r) => set({ routes: r }))
+    .then((r) => { if (!state.routes) set({ routes: r }); })
     .catch(() => undefined)
     .finally(() => {
       routesLoading = null;
@@ -63,7 +63,7 @@ export async function switchProvider(task: AiTask | 'default', provider: Provide
   const next: AiRoutes = { ...cur, default: { ...cur.default }, tasks: { ...cur.tasks } };
   if (task === 'default') {
     if (!provider) return;
-    next.default = { ...next.default, provider, model: provider === cur.default.provider ? cur.default.model : null, fallback: cur.default.fallback.filter((x) => x !== provider) };
+    next.default = changePrimary(cur.default, provider);
   } else if (!provider) {
     delete next.tasks[task];
   } else {

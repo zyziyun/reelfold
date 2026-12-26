@@ -39,6 +39,8 @@ const routeChoice = z.strictObject({
 });
 const aiRoutes = z.strictObject({
   default: routeChoice,
+  dictation: z.enum(['mlx', 'faster']).optional(),
+  vision: z.enum(['edit', 'ollama']).optional(),
   tasks: z.strictObject(Object.fromEntries(AI_TASK_IDS.map((k) => [k, routeChoice.optional()])) as Record<(typeof AI_TASK_IDS)[number], z.ZodOptional<typeof routeChoice>>),
   models: z.partialRecord(provider, z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,119}$/)).optional(),
   regions: z.partialRecord(provider, z.enum(['cn', 'intl'])).optional(),

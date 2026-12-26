@@ -114,7 +114,7 @@ describe('BB-19 a fresh install routes every AI job to the AI the page shows (no
   const unconfigured = Object.fromEntries(['segment_plan', 'proofread', 'glossary', 'copy', 'script', 'planner', 'intake', 'output_edit', 'default'].map((k) => [k, none]));
   it('no task is pinned to "none"', () => {
     const r = routesFromEngine(unconfigured);
-    expect(r.default.provider).toBe('claude-code');
+    expect(r.default.provider).toBe('codex');
     expect(r.tasks).toEqual({});
   });
   it('a task the persona really routes elsewhere is kept', () => {

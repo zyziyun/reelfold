@@ -112,6 +112,7 @@ test.beforeAll(async () => {
   await page.evaluate(async () => {
     localStorage.setItem('i18n.strict', '1');
     await window.desk.setSettings({ lang: 'en' });
+    await window.desk.ai.setRoutes({ default: { provider: 'claude-code', fallback: ['codex'] }, tasks: {} });
   });
   await page.reload();
   await page.waitForURL(/^app:\/\/desk\//);

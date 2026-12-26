@@ -100,11 +100,12 @@ export class SettingsStore {
   }
 
   set(patch: Partial<Settings>): Settings {
-    this.data = { ...this.data, ...patch };
+    const next = { ...this.data, ...patch };
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = this.file + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(this.data, null, 1));
+    fs.writeFileSync(tmp, JSON.stringify(next, null, 1));
     fs.renameSync(tmp, this.file);
+    this.data = next;
     return this.get();
   }
 }

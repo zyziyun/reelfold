@@ -112,10 +112,10 @@ export function providerAllowed(p: string, caps: EditionCaps = CAPS): boolean {
   return p === 'none' || (isProvider(p) && providerUsable(p, caps));
 }
 
-/** What a fresh profile uses when nothing is configured: her subscription CLIs (Claude Code, Codex as fallback); in
- * the Lite build the Anthropic API, then OpenAI, then a local Ollama (whichever she sets up answers). */
+/** What a fresh profile uses when nothing is configured: her subscription CLIs (Codex, Claude Code as fallback); in
+ * the Lite build the Anthropic API, then OpenAI (whichever she sets up answers). */
 export function defaultChoice(caps: EditionCaps = CAPS): RouteChoice {
-  return caps.cliLogins ? { provider: 'claude-code', model: null, fallback: ['codex'] } : { provider: 'anthropic', model: null, fallback: ['openai', 'ollama'] };
+  return caps.cliLogins ? { provider: 'codex', model: null, fallback: ['claude-code'] } : { provider: 'anthropic', model: null, fallback: ['openai'] };
 }
 
 /** API keys kept in the OS keychain (Electron safeStorage) and handed to the engine as these variables only. */
@@ -163,6 +163,8 @@ export const AI_TASKS = {
   glossary: 'glossary',
   copy: 'copy',
   edit: 'output_edit',
+  script: 'script',
+  planner: 'planner',
 } as const;
 export type AiTask = keyof typeof AI_TASKS;
 export const AI_TASK_IDS = Object.keys(AI_TASKS) as AiTask[];
@@ -174,12 +176,53 @@ export interface RouteChoice {
 }
 /** Saved in the desk settings. A task without an entry follows the default. */
 export interface AiRoutes {
+  /** Audio never goes to a coding CLI. Frame sharing requires a separate opt-in. */
+  dictation?: 'mlx' | 'faster';
+  vision?: 'edit' | 'ollama';
   default: RouteChoice;
   tasks: Partial<Record<AiTask, RouteChoice>>;
   /** the model each provider runs on for every job (a job's own `model` wins); absent = the CLI's / provider's default */
   models?: Partial<Record<ProviderId, string>>;
   /** mainland China or international endpoint of a provider that has both (absent = cn) */
   regions?: Partial<Record<ProviderId, Region>>;
+}
+
+export const STAGES = {
+  speech: ['proofread', 'glossary', 'script'],
+  video: ['plan', 'segments', 'planner', 'edit'],
+  publish: ['copy'],
+} as const satisfies Record<string, readonly AiTask[]>;
+export type Stage = keyof typeof STAGES;
+// A mixed stage keeps every explicit task choice until its owner chooses a replacement.
+export function stageChoice(routes: AiRoutes, stage: Stage): RouteChoice | 'inherit' | 'mixed' {
+  const keys = STAGES[stage];
+  if (keys.every(k => !routes.tasks[k])) return 'inherit';
+  const first = effective(routes, keys[0]);
+  return keys.every(k => routes.tasks[k] && sameChoice(effective(routes, k), first)) ? first : 'mixed';
+}
+
+export function withStage(routes: AiRoutes, stage: Stage, choice: RouteChoice | null): AiRoutes {
+  const tasks = { ...routes.tasks };
+  for (const key of STAGES[stage]) {
+    if (choice) tasks[key] = choice;
+    else delete tasks[key];
+  }
+  return { ...routes, tasks };
+}
+
+export function changePrimary(choice: RouteChoice, provider: RouteChoice['provider']): RouteChoice {
+  if (provider === 'none') return { provider, fallback: [] };
+  if (provider === choice.provider) return choice;
+  // Picking a backup as primary swaps them in place, without inventing a new backup.
+  const fallback = choice.fallback.flatMap(p => p !== provider ? [p] : choice.provider === 'none' ? [] : [choice.provider]);
+  return { provider, fallback };
+}
+
+function mediaChoices(r: Partial<AiRoutes>): Pick<AiRoutes, 'dictation' | 'vision'> {
+  const out: Pick<AiRoutes, 'dictation' | 'vision'> = {};
+  if (r.dictation === 'mlx' || r.dictation === 'faster') out.dictation = r.dictation;
+  if (r.vision === 'ollama' || (r.vision === 'edit' && CAPS.cliLogins)) out.vision = r.vision;
+  return out;
 }
 
 const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,119}$/;
@@ -237,13 +280,13 @@ export function routesFromEngine(
     for (const f of Array.isArray(r?.fallback) ? r.fallback : [])
       if (f && typeof f === 'object' && isProvider((f as { provider?: string }).provider) && typeof (f as { model?: unknown }).model === 'string')
         models[(f as { provider: ProviderId }).provider] ??= (f as { model: string }).model;
-  const engineDef = pick(engine?.default);
+  const engineDef = engine?.default?.source === 'legacy-auto' ? null : pick(engine?.default);
   const def = engineDef && engineDef.provider !== 'none' ? engineDef : defaultChoice(caps);
   const tasks: AiRoutes['tasks'] = {};
   for (const k of AI_TASK_IDS) {
     const raw = engine?.[AI_TASKS[k]];
     // a task that only inherits the engine's default is not a choice of its own: with nothing configured the engine
-    // reports "none" for every task, which used to pin six jobs to rules while the page said Claude Code
+    // reports "none" for every task, which used to pin jobs to rules despite the displayed default
     if (!raw || !ownTaskRoute(raw)) continue;
     const c = pick(raw);
     if (c && !sameChoice(c, def)) tasks[k] = c;
@@ -275,7 +318,7 @@ export function normalizeRoutes(r: unknown): AiRoutes {
   }
   const models = cleanModels(o.models);
   const regions = cleanRegions(o.regions);
-  return { default: def, tasks, ...(Object.keys(models).length ? { models } : {}), ...(Object.keys(regions).length ? { regions } : {}) };
+  return { ...mediaChoices(o), default: def, tasks, ...(Object.keys(models).length ? { models } : {}), ...(Object.keys(regions).length ? { regions } : {}) };
 }
 
 type EngineEntry = { provider: string; model?: string; fallback?: (string | { provider: string; model: string })[] };
@@ -283,7 +326,7 @@ type EngineEntry = { provider: string; model?: string; fallback?: (string | { pr
  * engine ranks the persona's llm.tasks above any default: an omitted task would silently use the persona's route.
  * Each entry carries its model (the job's own, else the provider's) and each fallback its provider's model, so a
  * fallback Codex runs on the model picked for Codex (never on whatever its config.toml says). */
-export function routesFile(r: AiRoutes): { default: EngineEntry; tasks: Record<string, EngineEntry>; regions?: Partial<Record<ProviderId, Region>>; models?: Partial<Record<ProviderId, string>> } {
+export function routesFile(r: AiRoutes): Pick<AiRoutes, 'dictation' | 'vision'> & { default: EngineEntry; tasks: Record<string, EngineEntry>; regions?: Partial<Record<ProviderId, Region>>; models?: Partial<Record<ProviderId, string>> } {
   const pm = r.models ?? {};
   const entry = (c: RouteChoice): EngineEntry => {
     const model = c.model || (c.provider !== 'none' ? pm[c.provider] : undefined);
@@ -292,14 +335,12 @@ export function routesFile(r: AiRoutes): { default: EngineEntry; tasks: Record<s
   };
   const tasks: Record<string, EngineEntry> = {};
   for (const k of AI_TASK_IDS) tasks[AI_TASKS[k]] = entry(effective(r, k));
-  // tasks the desk has no control for (scripts, the batch planner) follow the default too
-  for (const extra of ['script', 'planner']) tasks[extra] = entry(r.default);
   // the endpoint of each provider that has two (the engine reads `regions` on every call)
   const regions = cleanRegions(r.regions);
   // the model picked for each provider: a project on its own AI without a model of its own runs on it
   // (vstudio.llm project_ai)
   const models = cleanModels(r.models);
-  return { default: entry(r.default), tasks, ...(Object.keys(regions).length ? { regions } : {}), ...(Object.keys(models).length ? { models } : {}) };
+  return { ...mediaChoices(r), default: entry(r.default), tasks, ...(Object.keys(regions).length ? { regions } : {}), ...(Object.keys(models).length ? { models } : {}) };
 }
 
 /** Engine fallback record (vstudio.llm complete -> output ai / intake planner). */

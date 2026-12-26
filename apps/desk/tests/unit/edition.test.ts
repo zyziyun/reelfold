@@ -39,8 +39,8 @@ describe('AI providers per edition', () => {
     expect(providerAllowed('codex', lite)).toBe(false);
     expect(providerAllowed('none', lite)).toBe(true);
   });
-  it('a fresh Lite profile routes to the API, then a local model - never a CLI', () => {
-    expect(defaultChoice(lite)).toEqual({ provider: 'anthropic', model: null, fallback: ['openai', 'ollama'] });
+  it('a fresh Lite profile routes to the APIs without opting in to local models or CLIs', () => {
+    expect(defaultChoice(lite)).toEqual({ provider: 'anthropic', model: null, fallback: ['openai'] });
     expect(routesFromEngine(null, lite).default.provider).toBe('anthropic');
     // a persona that names Claude Code (copied from the full version) falls back to the Lite default
     const r = routesFromEngine({ default: { provider: 'claude-code', fallback: ['codex', 'openai'] }, intake: { provider: 'codex', source: 'persona llm.tasks.intake' } }, lite);
@@ -52,7 +52,7 @@ describe('AI providers per edition', () => {
     expect(routesFromEngine({ default: { provider: 'deepseek', fallback: ['ollama'] } }, lite).default.provider).toBe('anthropic');
   });
   it('the full edition still defaults to the subscription CLIs', () => {
-    expect(routesFromEngine(null, capsFor('full')).default).toEqual({ provider: 'claude-code', model: null, fallback: ['codex'] });
+    expect(routesFromEngine(null, capsFor('full')).default).toEqual({ provider: 'codex', model: null, fallback: ['claude-code'] });
     expect(normalizeRoutes({ default: { provider: 'codex', fallback: [] }, tasks: {} }).default.provider).toBe('codex');
   });
 });

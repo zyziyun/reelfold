@@ -54,7 +54,6 @@ import { itemPipeline } from '../lib/pipeline';
 import { keyHint } from '../lib/keys';
 import { goalHref, goalWorking, useGoals } from '../lib/goals';
 import { useAi } from '../lib/ai';
-import { cleanAi, effectiveAi } from '../../../shared/projectAi';
 import { ManyToggle } from './ManyToggle';
 import { useCreateEnabled, useExperimental } from '../create/flag';
 import { HomeKeepCreating, HomeStartFrom } from './HomeCreate';
@@ -183,9 +182,8 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
     const tries = req ? 12 : 1;
     try {
       const auto = (await window.desk.getSettings()).autopilot !== false;
-      const chosenRoutes = aiRoutes ?? await window.desk.ai.routes();
-      // the AI is chosen in Settings only: the request keeps the default it was sent with
-      const pickedAi = cleanAi(effectiveAi(null, chosenRoutes.routes));
+      // Let each step use its own route. A project-wide AI override would mask every stage.
+      if (!aiRoutes) await window.desk.ai.routes();
       for (let i = 0; ; i++) {
         try {
           const r = await (latest.current ?? client).startIntake(p.prompt, p.files, platforms ?? undefined, getLang(), {
@@ -194,7 +192,6 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
             // a fixed intent (the sample, the talking-head start as written): no ~2 min planning call
             recipe: p.sample || FIXED_STARTS.some((k) => t(k) === p.prompt.trim()) ? 'talkinghead' : undefined,
             ...(many && !p.sample ? { goal: true } : {}),
-            ...(pickedAi && !p.sample ? { ai: pickedAi } : {}),
         ...(originItem ? { originItem, goal: false } : {}),
           });
           // the request is a project now (All projects lists it): Home is free for the next one

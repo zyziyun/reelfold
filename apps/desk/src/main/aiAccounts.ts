@@ -237,33 +237,35 @@ export function registerAiIpc(handle: Handle, d: AiDeps) {
       return null;
     }
   };
-  let initial: AiRoutes | null = null;
-  handle('ai:routes', async () => {
+  let initial: Promise<AiRoutes> | undefined;
+  const defaults = () => (initial ??= engineRoutes().then(r => routesFromEngine(r)));
+  const current = async () => {
+    const base = await defaults();
     const saved = d.settings().get().aiRoutes ?? null;
-    initial ??= routesFromEngine(await engineRoutes());
-    return { saved, initial, routes: saved ?? initial };
-  });
+    return { saved, initial: base, routes: saved ?? base };
+  };
+  handle('ai:routes', current);
   handle('ai:setRoutes', async (p) => {
     const routes = p.routes === null ? null : normalizeRoutes(p.routes);
-    d.settings().set({ aiRoutes: routes ?? undefined });
-    writeRoutesFile(d.userData, routes);
-    initial ??= routesFromEngine(await engineRoutes());
-    if (!routes) writeRoutesFile(d.userData, initial); // back to the defaults: the engine follows what is shown
-    const msg = { saved: routes, initial, routes: routes ?? initial };
+    const base = await defaults();
+    const old = d.settings().get().aiRoutes ?? base;
+    writeRoutesFile(d.userData, routes ?? base);
+    try {
+      d.settings().set({ aiRoutes: routes ?? undefined });
+    } catch (error) {
+      writeRoutesFile(d.userData, old);
+      throw error;
+    }
+    const msg = { saved: routes, initial: base, routes: routes ?? base };
     send('ai:routes', msg);
     return msg;
   });
-  /** Fresh profile (nothing saved): the engine follows the routes the page shows (persona values, else Claude Code
-   * with Codex as fallback), instead of "none" while the page claims Claude Code (P1-6). */
   return {
     primeRoutes: async () => {
       if (d.settings().get().aiRoutes) return;
-      initial ??= routesFromEngine(await engineRoutes());
-      try {
-        writeRoutesFile(d.userData, initial);
-      } catch {
-        /* read-only profile */
-      }
+      const base = await defaults();
+      // A late probe must never undo a selection made while the app was opening.
+      if (!d.settings().get().aiRoutes) writeRoutesFile(d.userData, base);
     },
   };
 }
