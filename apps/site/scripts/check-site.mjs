@@ -113,10 +113,11 @@ for (const [url, { f, html }] of pages) {
       err(f, 'hero recording and demo action must link to the localized watch page');
     }
     const modal = body.match(/<dialog\b[^>]*class="screening"[^>]*>([\s\S]*?)<\/dialog>/)?.[1];
-    const expected = `/media/reelfold-demo-${url === '/zh/' ? 'zh' : 'en'}`;
+    const locale = url.split('/')[1] || 'en';
+    const expected = `/media/reelfold-demo-${locale === 'zh' ? 'zh' : 'en'}`;
     if (!modal && resolve(expected + '.mp4')) err(f, 'missing hero player');
     if (modal) {
-      if (!modal.includes(`src="${expected}.mp4"`) || !modal.includes(`src="${expected}.vtt"`)) {
+      if (!modal.includes(`src="${expected}.mp4"`) || !modal.includes(`src="/media/reelfold-demo-${locale}.vtt"`)) {
         err(f, 'hero player needs the matching demo and captions');
       }
     }

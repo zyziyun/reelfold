@@ -31,7 +31,7 @@ const cases = ['podcast-clips','talking-head','course-slicing'] as const;
     {film.available && <figure>
       <div class="print"><video controls playsinline preload="none" poster="/media/tour-031-jobs.jpg" width="1920" height="1080" aria-label={film.title} aria-describedby="film-info">
         <source src={film.src} type="video/mp4" />
-        {film.captions && <track kind="captions" src={film.captions} srclang={film.mediaLang === 'zh' ? 'zh-Hans' : 'en'} label={film.language} />}
+        {film.captions && <track kind="captions" src={film.captions} srclang={film.captionLang} label={film.captionLabel} default={film.translated} />}
         <a href={pathFor(lang,'demo')}>{film.link}</a>
       </video></div>
       <figcaption id="film-info"><a href={pathFor(lang,'demo')}>{film.heading} ↗</a> {film.language} · {film.note}</figcaption>
