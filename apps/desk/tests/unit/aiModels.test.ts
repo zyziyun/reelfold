@@ -49,10 +49,11 @@ describe('her words -> a model', () => {
   });
   it('labels', () => {
     expect(modelLabel('claude-opus-5-5')).toBe('Opus 5.5');
-    expect(modelLabel('opus')).toBe('Opus 5.5');
+    expect(modelLabel('opus')).toBe('opus');
     expect(modelLabel('gpt-6-luna')).toBe('gpt-6-luna');
     expect(modelLabel(null)).toBeNull();
-    expect(modelsOf(null, 'claude-code')).toBe(CLAUDE_MODELS);
+    expect(modelsOf(null, 'claude-code')).toEqual([]);
+    expect(modelsOf({ providers: [{ provider: 'claude-code', source: 'unavailable', models: [] }], at: 1 }, 'claude-code')).toEqual([]);
     expect(modelsOf({ providers: [{ provider: 'codex', source: 'cli', models: CODEX }], at: 0 }, 'codex')).toBe(CODEX);
     expect(modelsOf(null, 'codex')).toEqual([]);
   });

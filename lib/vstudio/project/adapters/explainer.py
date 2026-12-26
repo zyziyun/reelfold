@@ -106,6 +106,11 @@ def voice_payload(env, cp):
     engine = v["engine"]
     cur = env.params.get("voice") or "cedar"
     from vstudio import tts
+    en_engine = tts.prefs().get("en_engine")
+    if (lang == "en" and cur in VOICES and en_engine in ("kokoro", "system")
+            and (env.params.get("tts_engine", "auto") == "auto" or env.params.get("_tts_engine_auto"))):
+        engine = en_engine
+        v = dict(v, engine=engine, need=None, service=None, env=None)
     if lang == "zh" and tts.prefs().get("zh_engine") == "system" and cur in VOICES:
         engine = "system"
         v = dict(v, engine=engine, need=None, service=None, env=None)
@@ -114,6 +119,8 @@ def voice_payload(env, cp):
         from vstudio import tts
         cur = derived = "clone" if engine == "clone" else (tts.zh_voice(tts.zh_engine(engine)) if lang == "zh" else None) or \
             tts.DEFAULT_VOICE.get(engine) or engine
+    if lang == "en" and engine == "system" and derived:
+        cur = derived = tts.system_speaker(lang)
     paid = engine in PAID_ENGINES
     voices = VOICES if engine == "openai" else [cur] if engine else []
     base = file_sha(script) or "none"

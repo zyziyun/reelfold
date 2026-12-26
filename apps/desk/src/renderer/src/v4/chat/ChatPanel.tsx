@@ -105,7 +105,7 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
   // the project's own AI: /model and the chip switch THIS project (her default stays; "Make this my default" sets it)
   const { ai: projAi, supported: hasProjAi } = useProjectAi(client, p.item);
   const projNow = () => {
-    if (!hasProjAi) return currentLine('edit'); // an imported / adopted work: the app-wide edit job
+    if (!hasProjAi || !projAi) return currentLine('edit');
 
     const e = effectiveAi(projAi ?? null, aiState().routes?.routes);
     return e ? { provider: e.provider, model: e.model, name: labelOf(projAi ?? null) } : null;

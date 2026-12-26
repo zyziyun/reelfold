@@ -38,6 +38,7 @@ freezedetect
 gblur
 highpass
 highshelf
+hstack
 loudnorm
 lut3d
 lutrgb
@@ -48,6 +49,7 @@ null
 overlay
 pad
 palettegen
+rotate
 scale
 select
 sendcmd
@@ -60,7 +62,11 @@ split
 tile
 tonemap
 tpad
+transpose
 trim
 unsharp
+v360
 volume
+vstack
 xfade
+zoompan

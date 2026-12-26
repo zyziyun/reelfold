@@ -148,6 +148,15 @@ class Workspace(unittest.TestCase):
             out=self.api.dictate(d['id'],rec)
             self.assertEqual(out['text'],'My exact words.')
             self.assertEqual(transcribe.call_args.kwargs['backend'],'faster')
+            with mock.patch('vstudio.llm._routes_file', return_value={'dictation': 'mlx'}):
+                with self.assertRaises(BadRequest):
+                    self.api.dictate(None, rec)
+                transcribe.assert_called_once()
+            with mock.patch('vstudio.llm._routes_file', return_value={'dictation': 'faster'}), mock.patch(
+                    'vstudio.asr.providers', return_value=[dict(provider=p, kind='local', ready=True)
+                                                           for p in ('mlx', 'faster')]):
+                self.api.dictate(None, rec)
+                self.assertEqual(transcribe.call_args.kwargs['backend'], 'faster')
 
     def test_concurrent_capture_and_retry_mux_once(self):
         import json

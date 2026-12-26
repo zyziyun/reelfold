@@ -53,6 +53,8 @@ export interface Settings {
   zhVoice?: string;
   zhEngine?: 'qwen' | 'system';
   systemZhVoice?: string;
+  enEngine?: 'auto' | 'kokoro' | 'system';
+  systemEnVoice?: string;
   /** Settings > Voice: Kokoro's Mandarin narrates Chinese versions while the free Chinese voice is not downloaded
    * (default off: they get English narration + Chinese subtitles) */
   zhLocal?: boolean;
@@ -100,11 +102,12 @@ export class SettingsStore {
   }
 
   set(patch: Partial<Settings>): Settings {
-    this.data = { ...this.data, ...patch };
+    const next = { ...this.data, ...patch };
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = this.file + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(this.data, null, 1));
+    fs.writeFileSync(tmp, JSON.stringify(next, null, 1));
     fs.renameSync(tmp, this.file);
+    this.data = next;
     return this.get();
   }
 }

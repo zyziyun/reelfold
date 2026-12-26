@@ -108,6 +108,8 @@ test('detection: installed agents as rows, the absent ones folded with their ins
   await hash('#/settings/ai');
   // coding agents sit behind Advanced until asked for
   await expect(page.getByTestId('ai-agents')).toHaveCount(0);
+  await expect(page.getByTestId('ai-others').getByTestId('provider-gemini-cli')).toBeVisible();
+  await expect(page.getByTestId('ai-others').getByTestId('provider-antigravity')).toBeVisible();
   await page.getByTestId('ai-advanced-show').click();
   const group = page.getByTestId('ai-agents');
   await expect(group).toBeVisible();

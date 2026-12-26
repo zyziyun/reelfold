@@ -109,12 +109,12 @@ function api<T>(p: string, body?: unknown): Promise<T> {
   ) as Promise<T>;
 }
 
-test('Home is where the app lands: Home · All projects · Publish · Numbers, Settings and the engine at the bottom', async () => {
+test('Home is where the app lands: Home · Review footage · All projects · Publish · Numbers, Settings and the engine at the bottom', async () => {
   await hash('#/');
   await expect(page.getByTestId('home')).toBeVisible({ timeout: 30000 });
   await expect(page.getByTestId('nav-home')).toHaveAttribute('aria-current', 'page');
   const order = await page.locator('nav.side a.nav').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-  expect(order).toEqual(['nav-home', 'nav-projects', 'nav-publish', 'nav-numbers', 'nav-settings']);
+  expect(order).toEqual(['nav-home', 'nav-review', 'nav-projects', 'nav-publish', 'nav-numbers', 'nav-settings']);
   await expect(page.getByTestId('engine-status')).toContainText('Ready on this computer');
   // one list item carries what needs her: its count is the one Home says
   await expect(page.getByTestId('inbox-badge')).toHaveText(/^[1-9]$/, { timeout: 60000 });
@@ -210,8 +210,18 @@ test('a running card opens its live run page in the Studio', async () => {
 
 test('one list in the sidebar: it opens on what needs her while something does; All is every video', async () => {
   // the badge is what needs her (the Inbox): with one it opens on Needs you, without on everything
-  const needs = (await page.getByTestId('inbox-badge').count()) > 0;
-  await page.getByTestId('nav-projects').click();
+  // The preceding retry can update the badge between Playwright's locator reads and the click.
+  // Read the badge at the actual click, before navigation, and verify both the link and its destination.
+  const link = page.getByTestId('nav-projects');
+  await link.evaluate(el => {
+    el.addEventListener('click', () => {
+      el.dataset.clickedWithInbox = String(!!el.querySelector('[data-testid="inbox-badge"]'));
+      el.dataset.clickedHref = el.getAttribute('href') ?? '';
+    }, { once: true });
+  });
+  await link.click();
+  const needs = (await link.getAttribute('data-clicked-with-inbox')) === 'true';
+  await expect(link).toHaveAttribute('data-clicked-href', needs ? '#/studio?f=you' : '#/studio?f=all');
   await expect(page.getByTestId('studio')).toBeVisible();
   await expect(page.getByTestId(needs ? 'studio-f-you' : 'studio-f-all')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('nav-projects')).toHaveAttribute('aria-current', 'page');

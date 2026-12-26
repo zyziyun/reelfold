@@ -103,7 +103,7 @@ export function DownloadState({ g, testId }: { g: AssetGroupStatus; testId: stri
 export function VoiceSection({ settings: s, save }: SettingsCtx) {
   const assets = useAssets();
   const { client } = useEngine();
-  const [system, setSystem] = useState<SystemVoice[]>([]);
+  const [installed, setSystem] = useState<SystemVoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -120,7 +120,33 @@ export function VoiceSection({ settings: s, save }: SettingsCtx) {
   const sample = useSample();
   const zh = assets?.groups.find((g) => g.id === ZH_VOICE_GROUP);
   const en = assets?.groups.find((g) => g.id === EN_VOICE_GROUP);
+  const system = installed.filter(v => /^(zh|yue)-/.test(v.lang));
+  const english = installed.filter(v => v.lang.startsWith('en-'));
   const current = zhVoiceOf(s.zhVoice);
+  function systemPicker(en: boolean) {
+    const choices = en ? english : system;
+    const value = en ? s.systemEnVoice : s.systemZhVoice;
+    const available = choices.some(v => v.id === value);
+    const id = en ? 'system-en' : 'system';
+    const prefix = en ? 'voice-en-system' : 'voice-system';
+    return (
+      <Row label={t('vo.system.pick')}>
+        <select className="s2-select" style={{ maxWidth: 265 }} value={value ?? ''} data-testid={prefix + '-pick'} onChange={e => {
+          const selected = e.target.value;
+          void save(en ? {systemEnVoice: selected} : {systemZhVoice: selected})
+            .catch(e => ui.toast(errText(e), {error: true}));
+        }}>
+          {!available && <option value={value ?? ''} disabled>{value ? t('vo.system.missing', {name: value}) : t('vo.system.pick')}</option>}
+          {choices.map(v => <option key={v.id} value={v.id}>{v.name.replace(/ \((Chinese|English) .*\)$/, '')} · {v.lang}</option>)}
+        </select>
+        <button className="s2-link" disabled={!client || !available} data-testid={prefix + '-play'}
+          onClick={() => void sample.toggle(id, async () => media((await client!.systemVoicePreview(value!)).path))}>
+          {sample.playing === id ? <Pause className="ico" /> : <Play className="ico" />}
+          {t(sample.playing === id ? 'vo.stop' : 'vo.system.preview')}
+        </button>
+      </Row>
+    );
+  }
   const pick = (v: ZhVoice) => {
     if (v === current) return;
     void save({ zhVoice: v })
@@ -133,10 +159,10 @@ export function VoiceSection({ settings: s, save }: SettingsCtx) {
       .catch((e) => ui.toast(errText(e), { error: true }));
   return (
     <Page title={t('vo.nav')} lead={t('vo.lead')} testId="settings-voice">
-      {assets && !zh && !en && !system.length && <div className="s2-note">{t('vo.noMac')}</div>}
+      {assets && !zh && !en && !installed.length && <div className="s2-note">{t('vo.noMac')}</div>}
       <Group title={t('vo.zh.title')} testId="voice-source">
         <Row label={t('vo.source')} hint={t('vo.source.hint')}>
-          <select value={s.zhEngine ?? 'qwen'} data-testid="voice-source-pick" onChange={e => {
+          <select className="s2-select" style={{ maxWidth: 265 }} value={s.zhEngine ?? 'qwen'} data-testid="voice-source-pick" onChange={e => {
             const zhEngine = e.target.value as 'qwen' | 'system';
             void save({zhEngine, ...(zhEngine === 'system' && !s.systemZhVoice && system[0] ? {systemZhVoice: system[0].id} : {})})
               .catch(e => ui.toast(errText(e), {error: true}));
@@ -149,16 +175,7 @@ export function VoiceSection({ settings: s, save }: SettingsCtx) {
           <button className="s2-link" onClick={() => setRefresh(n => n + 1)} data-testid="voice-system-refresh">{t('vo.refresh')}</button>
         </Row>
         {loading ? <p className="s2-note">{t('vo.loading')}</p> : !system.length || loadError ? <p className="s2-note">{t(loadError ? 'vo.system.error' : 'vo.system.empty')}</p> : null}
-        {s.zhEngine === 'system' && <Row label={t('vo.system.pick')}>
-          <select value={s.systemZhVoice ?? ''} data-testid="voice-system-pick" onChange={e => void save({systemZhVoice: e.target.value}).catch(e => ui.toast(errText(e), {error: true}))}>
-            {!system.some(v => v.id === s.systemZhVoice) && <option value={s.systemZhVoice ?? ''} disabled>{s.systemZhVoice ? t('vo.system.missing', {name: s.systemZhVoice}) : t('vo.system.pick')}</option>}
-            {system.map(v => <option key={v.id} value={v.id}>{v.name} · {v.lang}</option>)}
-          </select>
-          <button className="s2-link" disabled={!client || !system.some(v => v.id === s.systemZhVoice)} data-testid="voice-system-play"
-            onClick={() => void sample.toggle('system', async () => media((await client!.systemVoicePreview(s.systemZhVoice!)).path))}>
-            {sample.playing === 'system' ? <Pause className="ico" /> : <Play className="ico" />}{t(sample.playing === 'system' ? 'vo.stop' : 'vo.system.preview')}
-          </button>
-        </Row>}
+        {s.zhEngine === 'system' && systemPicker(false)}
       </Group>
       {s.zhEngine !== 'system' && <Group title={t('vo.zh.title')} testId="voice-zh">
         <Row label={t('vo.zh.engine')} hint={t('vo.zh.engineHint')}>
@@ -193,12 +210,26 @@ export function VoiceSection({ settings: s, save }: SettingsCtx) {
         </Group>
       )}
       <Group title={t('vo.en.title')} testId="voice-en">
-        <Row label={t('vo.en.engine')} hint={t('vo.en.engineHint')}>
-          {en ? <DownloadState g={en} testId="voice-en" /> : null}
+        <Row label={t('vo.en.source')} hint={t('vo.en.sourceHint')}>
+          <select className="s2-select" style={{ maxWidth: 265 }} value={s.enEngine ?? 'auto'} data-testid="voice-en-source-pick" onChange={e => {
+            const enEngine = e.target.value as 'auto' | 'kokoro' | 'system';
+            const first = english[0];
+            void save({enEngine, ...(enEngine === 'system' && !s.systemEnVoice && first ? {systemEnVoice: first.id} : {})})
+              .catch(e => ui.toast(errText(e), {error: true}));
+          }}>
+            <option value="auto">{t('vo.en.auto')}</option>
+            <option value="kokoro" disabled={!en && s.enEngine !== 'kokoro'}>{t('vo.en.engine')}</option>
+            <option value="system" disabled={!english.length && s.enEngine !== 'system'}>{t('vo.system')}</option>
+          </select>
         </Row>
-        <Row label={t('vo.en.sample')}>
-          <PlayButton id="en" name={t('vo.en.sample')} sample={sample} />
-        </Row>
+        {s.enEngine === 'system' ? systemPicker(true) : <>
+          <Row label={t('vo.en.engine')} hint={t('vo.en.engineHint')}>
+            {en ? <DownloadState g={en} testId="voice-en" /> : null}
+          </Row>
+          <Row label={t('vo.en.sample')}>
+            <PlayButton id="en" name={t('vo.en.sample')} sample={sample} />
+          </Row>
+        </>}
       </Group>
       {s.zhEngine !== 'system' && <p className="s2-lead">{t('vo.keyNote')}</p>}
     </Page>

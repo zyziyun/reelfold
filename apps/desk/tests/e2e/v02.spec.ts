@@ -21,7 +21,7 @@ test.beforeAll(async () => {
   fs.writeFileSync(recording, 'not really a video');
   app = await electron.launch({
     args: [path.resolve(import.meta.dirname, '../..')],
-    env: { ...process.env, DESK_ENGINE_MOCK: '1', DESK_MOCK_STEP: '0.01', DESK_USER_DATA: path.join(tmp, 'profile'), VSTUDIO_HOME: path.join(tmp, 'vhome'), DESK_HISTORY_WATCH: '', DESK_STUDIO: '0', DESK_HIDE_WINDOW: '1', DESK_SHARED_CACHE: path.join(tmp, 'cache'), DESK_HF_HUB: '', VITE_DEV_SERVER_URL: '' },
+    env: { ...process.env, DESK_ENGINE_MOCK: '1', DESK_MOCK_STEP: '0.01', DESK_USER_DATA: path.join(tmp, 'profile'), VSTUDIO_HOME: path.join(tmp, 'vhome'), DESK_HISTORY_WATCH: '', DESK_CREATE: '0', DESK_STUDIO: '0', DESK_HIDE_WINDOW: '1', DESK_SHARED_CACHE: path.join(tmp, 'cache'), DESK_HF_HUB: '', VITE_DEV_SERVER_URL: '' },
   });
   page = await app.firstWindow();
   await page.waitForURL(/^app:\/\/desk\//);
@@ -38,7 +38,7 @@ test.afterAll(async () => {
   await closeApp(app);
 });
 
-test('first open: setup card (look, language, platforms), four-step tour, finish', async () => {
+test('first open: setup card (look, language, platforms), guided tour, finish', async () => {
   await expect(page.getByTestId('first-run')).toBeVisible({ timeout: 30000 });
   await expect(page.getByTestId('fr-brand')).toBeVisible();
   // no engine / port / token words, one primary per step
@@ -60,12 +60,12 @@ test('first open: setup card (look, language, platforms), four-step tour, finish
   await page.getByTestId('fr-platforms').getByRole('button', { name: /Bilibili/ }).click();
   await page.getByTestId('fr-next').click(); // -> tour
   // coach marks over the real UI, keyboard works, Back goes back
-  await expect(page.getByTestId('tour-coach')).toHaveAttribute('data-mark', 'composer');
+  await expect(page.getByTestId('tour-coach')).toHaveAttribute('data-mark', 'review');
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByTestId('tour-coach')).toHaveAttribute('data-mark', 'projects');
+  await expect(page.getByTestId('tour-coach')).toHaveAttribute('data-mark', 'edit');
   await page.getByTestId('fr-back').click();
-  await expect(page.getByTestId('tour-coach')).toHaveAttribute('data-mark', 'composer');
-  for (let i = 0; i < 4; i++) await page.getByTestId('fr-next').click(); // finish
+  await expect(page.getByTestId('tour-coach')).toHaveAttribute('data-mark', 'review');
+  for (let i = 0; i < 5; i++) await page.getByTestId('fr-next').click(); // finish
   await expect(page.getByTestId('first-run')).toHaveCount(0);
   const s = await page.evaluate(() => window.desk.getSettings());
   expect(s.firstRunDone).toBe(true);
@@ -76,11 +76,16 @@ test('first open: setup card (look, language, platforms), four-step tour, finish
 
 test('the tour opens again from Settings, and Esc closes it without touching the setup', async () => {
   await page.evaluate(() => (location.hash = '#/settings/general'));
+  const platforms = await page.evaluate(async () => (await window.desk.getSettings()).defaultPlatforms);
+  await page.getByTestId('sr-menu').click();
   await page.getByTestId('settings-tour').click();
   await expect(page.getByTestId('first-run')).toBeVisible({ timeout: 15000 });
-  await page.getByTestId('fr-next').click();
-  await expect(page.getByTestId('tour-coach')).toBeVisible();
+  await expect(page.getByTestId('tour-coach')).toHaveAttribute('data-mark', 'review');
+  await expect(page.getByTestId('sr-menu')).toHaveAttribute('aria-expanded', 'true');
   await page.keyboard.press('Escape');
+  await expect(page.getByTestId('sr-menu')).toHaveAttribute('aria-expanded', 'false');
+  await page.getByTestId('sr-menu').click();
+  expect(await page.evaluate(async () => (await window.desk.getSettings()).defaultPlatforms)).toEqual(platforms);
   await expect(page.getByTestId('first-run')).toHaveCount(0);
   expect((await page.evaluate(() => window.desk.getSettings())).firstRunDone).toBe(true);
 });

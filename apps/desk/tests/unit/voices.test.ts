@@ -149,3 +149,11 @@ describe('the plan card offers the Chinese voice', () => {
     expect(decideLines(plan([zh]))[0].text).toMatch(/中文版先用英文旁白 \+ 中文字幕/);
   });
 });
+
+it('keeps English and Chinese narration separate and clears an English override on automatic', () => {
+  const prefs = { enEngine: 'system', systemEnVoice: 'Samantha', zhEngine: 'system', systemZhVoice: 'Tingting' } as const;
+  expect(ipcSchemas['settings:set'].safeParse(prefs).success).toBe(true);
+  expect(ipcSchemas['settings:set'].safeParse({ enEngine: 'codex' }).success).toBe(false);
+  expect(ttsPrefsOf(prefs)).toMatchObject({ en_engine: 'system', system_en_voice: 'Samantha', system_voice: 'Tingting' });
+  expect(ttsPrefsOf({ ...prefs, enEngine: 'auto' })).not.toHaveProperty('en_engine');
+});

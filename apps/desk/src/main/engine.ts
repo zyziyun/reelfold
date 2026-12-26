@@ -121,7 +121,7 @@ export function forkSafeEnv(env: NodeJS.ProcessEnv = process.env): Record<string
 
 /** The environment of a Python process that imports vstudio (the sidecar, or a one-off `python -m vstudio.llm`). */
 export function engineProcessEnv(cfg: Pick<EngineConfig, 'env' | 'path' | 'pythonPath' | 'isolatePython' | 'enginePath'>, extra: Record<string, string> = {}): NodeJS.ProcessEnv {
-  let env: NodeJS.ProcessEnv = { ...process.env, ...utf8Env(), ...cfg.env, ...extra, PYTHONUNBUFFERED: '1' };
+  let env: NodeJS.ProcessEnv = { ...process.env, ...utf8Env(), VSTUDIO_DESK_CODEX: '1', ...cfg.env, ...extra, PYTHONUNBUFFERED: '1' };
   Object.assign(env, forkSafeEnv(env));
   if (cfg.isolatePython) {
     delete env.PYTHONPATH;

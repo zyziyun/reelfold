@@ -104,7 +104,7 @@ test.beforeAll(async () => {
     DESK_HF_HUB: '', // never the user's Hugging Face cache
     VSTUDIO_HOME: path.join(work, 'vhome'), // never the user's engine registries
     DESK_HISTORY_WATCH: '', // never scan the user's folders
-    DESK_STUDIO: '0', DESK_HIDE_WINDOW: '1', // never on the user's screen
+    DESK_CREATE: '0', DESK_STUDIO: '0', DESK_HIDE_WINDOW: '1', // never on the user's screen
     DESK_RUNTIME_DIR: fakeRuntime(),
     // CI exports DESK_PYTHON; it outranks the runtime, which would make the app "system" and drop the downloads step
     DESK_PYTHON: '',
@@ -140,11 +140,11 @@ test('the wizard starts the required downloads by itself; they never move her, c
 
   await page.getByTestId('fr-next').click(); // setup -> first tour step, while downloading
   const steps = page.getByTestId('first-run');
-  await expect(steps).toHaveAttribute('data-step', 'composer');
+  await expect(steps).toHaveAttribute('data-step', 'review');
   await expect.poll(async () => (await page.evaluate(() => window.desk.assets.status())).groups.every((g) => g.installed), { timeout: 60000 }).toBe(true);
   await expect(page.getByTestId('dl-strip')).toHaveAttribute('data-state', 'done');
   await expect(page.getByTestId('first-run')).toBeVisible();
-  await expect(steps).toHaveAttribute('data-step', 'composer');
+  await expect(steps).toHaveAttribute('data-step', 'review');
 
   // the env group triggers an engine-sidecar restart: new token, same page (marker kept), same step, window open
   await expect.poll(async () => page.evaluate(async () => (await window.desk.engineInfo()).token), { timeout: 30000 }).not.toBe(tokenBefore);
@@ -153,12 +153,12 @@ test('the wizard starts the required downloads by itself; they never move her, c
   expect(limited).toBe(true); // the real main-process downloader recovered from the first HTTP 429
   expect(st.busy).toBe(false);
   expect(st.restartNeeded).toBe(false);
-  await expect(steps).toHaveAttribute('data-step', 'composer');
+  await expect(steps).toHaveAttribute('data-step', 'review');
   expect(closed).toBe(false);
   expect(app.windows().length).toBe(1);
 
   // only the explicit buttons leave the wizard, and they land on Home
-  for (let i = 0; i < 4; i++) await page.getByTestId('fr-next').click(); // the tour, then finish
+  for (let i = 0; i < 5; i++) await page.getByTestId('fr-next').click(); // the tour, then finish
   await expect(page.getByTestId('home')).toBeVisible({ timeout: 15000 });
   expect(await page.evaluate(() => location.hash)).toBe('#/');
   expect(closed).toBe(false);

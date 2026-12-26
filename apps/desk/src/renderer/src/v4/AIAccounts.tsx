@@ -5,7 +5,7 @@ import { GripVertical, Plus, X } from 'lucide-react';
 import {
   AI_TASK_IDS,
   availableProviders,
-  effective,
+  changePrimary,
   offerable,
   pill,
   PROVIDERS,
@@ -82,7 +82,7 @@ export function RoutesEditor({ routes, own }: { routes: AiRoutes; own: boolean }
         )}
       </div>
       <span className="muted small">
-        {t('aiacc.routesHint')} {!own && t('aiacc.fromPersona')}
+        {t('aiacc.routesHint')}
       </span>
       <RouteRow
         title={t('aiacc.default')}
@@ -97,7 +97,7 @@ export function RoutesEditor({ routes, own }: { routes: AiRoutes; own: boolean }
           key={k}
           title={tk(`aiacc.task.${k}`)}
           choice={routes.tasks[k] ?? null}
-          inherited={effective(routes, k)}
+          inherited={routes.default}
           label={label}
           onChange={(c) => setTask(k, c)}
           testId={`route-${k}`}
@@ -153,7 +153,7 @@ export function RouteRow({
           const v = e.target.value;
           if (v === '__setup') location.hash = '#/settings/ai/more';
           else if (v === '__default') onChange(null);
-          else onChange({ provider: v as ProviderId | 'none', model: null, fallback: cur.fallback.filter((x) => x !== v) });
+          else onChange(changePrimary(cur, v as RouteChoice['provider']));
         }}
         aria-label={title}
         data-testid={`${testId}-provider`}

@@ -172,7 +172,7 @@ def narration_engine(lang, engine="auto"):
     e = str(engine or "auto").lower()
     e = tts.ALIASES.get(e, e)
     if e == "auto":
-        e = tts.available_engine()
+        e = tts.english_engine() if _language(lang) == "en" else tts.available_engine()
     if _language(lang) == "zh":
         e = tts.zh_engine(e)
     elif _language(lang) in ("ja", "ko") and e == "kokoro" and str(engine or "auto").lower() == "auto" and tts.qwen_ready():

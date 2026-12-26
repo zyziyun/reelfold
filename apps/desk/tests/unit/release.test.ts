@@ -33,9 +33,9 @@ describe('AI accounts', () => {
     expect(statusErrorCode('vstudio.llm auth timed out after 45 s')).toBe('timeout');
     expect(statusErrorCode('something else')).toBe('failed');
   });
-  it('an engine with no route configured starts from Claude Code with Codex as fallback', () => {
-    expect(routesFromEngine({ default: { provider: 'none' } }).default).toEqual({ provider: 'claude-code', model: null, fallback: ['codex'] });
-    expect(routesFromEngine(null).default.provider).toBe('claude-code');
+  it('an engine with no route configured starts from Codex with Claude Code as fallback', () => {
+    expect(routesFromEngine({ default: { provider: 'none' } }).default).toEqual({ provider: 'codex', model: null, fallback: ['claude-code'] });
+    expect(routesFromEngine(null).default.provider).toBe('codex');
     expect(routesFromEngine({ default: { provider: 'codex', fallback: [] } }).default.provider).toBe('codex');
   });
 });

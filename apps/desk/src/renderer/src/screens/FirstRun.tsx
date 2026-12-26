@@ -1,6 +1,6 @@
 // First open: show the app by showing the app. One setup card over the real (dimmed) Home with three choices
-// (look, language, where you post), then four coach marks that spotlight the real UI: the composer, the All projects
-// item, Ready to post, Publish. Skippable at every step (Esc), keys move it (arrows, Return). Re-opened from
+// (look, language, where you post), then spotlights over the real controls. Replays start at the first
+// spotlight and leave setup alone. Skippable at every step (Esc), keys move it (arrows, Return).
 // Help › Show the Tour and Settings › General (#/welcome). AI is not a step: it is optional and lives in Settings › AI.
 // The one-time downloads start the moment it opens and run in the background (the Home banner shows them).
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -16,11 +16,13 @@ import { defaultPlatformsFor } from '../lib/firstRun';
 import { PlatformToggles } from '../settings/platformChoices';
 import { IS_LITE } from '../../../shared/edition';
 import { applyTheme, type AccentName, type ThemePref } from '../theme/tokens';
+import { useAi } from '../lib/ai';
+import { providerName } from '../../../shared/aiRoutes';
 import { useArt } from '../lib/art';
 import './tour/tour.css';
 
 interface Mark {
-  id: 'composer' | 'projects' | 'ready' | 'publish';
+  id: 'review' | 'record' | 'edit' | 'composer' | 'projects' | 'publish';
   /** the first selector that is on screen gets the spotlight; none: the card sits in the middle */
   targets: string[];
   title: MessageKey;
@@ -28,9 +30,11 @@ interface Mark {
 }
 
 const MARKS: Mark[] = [
-  { id: 'composer', targets: ['[data-testid="composer"]'], title: 'tour.composer.title', body: 'tour.composer.body' },
+  { id: 'review', targets: ['[data-testid="source-review"]'], title: 'tour.review.title', body: 'tour.review.body' },
+  { id: 'record', targets: ['[data-testid="composer-record"]'], title: 'tour.record.title', body: 'tour.record.body' },
+  { id: 'edit', targets: ['[data-testid="home-import"]'], title: 'tour.edit.title', body: 'tour.edit.body' },
+  { id: 'composer', targets: ['[data-testid="composer-input"]'], title: 'tour.composer.title', body: 'tour.composer.body' },
   { id: 'projects', targets: ['[data-testid="nav-projects"]'], title: 'tour.projects.title', body: 'tour.projects.body' },
-  { id: 'ready', targets: ['[data-testid="home-ready"]', '[data-testid="nav-projects"]'], title: 'tour.ready.title', body: 'tour.ready.body' },
   { id: 'publish', targets: ['[data-testid="nav-publish"]'], title: 'tour.publish.title', body: 'tour.publish.body' },
 ];
 
@@ -40,10 +44,12 @@ const PAD = 8;
 export function FirstRun({ settings, onDone, replay = false }: { settings: SettingsMsg; onDone: (s: SettingsMsg) => void; replay?: boolean }) {
   const assets = useAssets();
   useAutoDownload(replay ? null : assets);
+  const marks = settings.createPage ? MARKS : MARKS.filter((mark) => mark.id !== 'record');
+  const start = replay ? 1 : 0;
   // the step survives a page reload (an engine restart that had to change port): downloads never move the user
   const [step, setStepState] = useState<number>(() => {
     const n = Number(sessionStorage.getItem(STEP_KEY));
-    return Number.isInteger(n) && n >= 0 && n <= MARKS.length ? n : 0;
+    return Number.isInteger(n) && n >= start && n <= marks.length ? n : start;
   });
   const setStep = (n: number) => {
     sessionStorage.setItem(STEP_KEY, String(n));
@@ -54,8 +60,10 @@ export function FirstRun({ settings, onDone, replay = false }: { settings: Setti
   const [platforms, setPlatforms] = useState<string[]>(() => defaultPlatformsFor(getLang(), settings.defaultPlatforms));
   const [touched, setTouched] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const total = MARKS.length;
+  const total = marks.length;
   const art = useArt();
+  const { routes } = useAi();
+  const primary = routes?.routes.default;
 
   // the tour points at Home and its sidebar
   useEffect(() => {
@@ -68,7 +76,7 @@ export function FirstRun({ settings, onDone, replay = false }: { settings: Setti
       try {
         const pf = platforms.length ? platforms : defaultPlatformsFor(getLang());
         // the ONLY place first run is marked done: the explicit finish / skip (never a finished download)
-        const s = replay ? await window.desk.setSettings({ defaultPlatforms: pf }) : await window.desk.firstRun.complete(pf, skipped);
+        const s = replay ? settings : await window.desk.firstRun.complete(pf, skipped);
         sessionStorage.removeItem(STEP_KEY);
         location.hash = then;
         onDone(s);
@@ -76,10 +84,10 @@ export function FirstRun({ settings, onDone, replay = false }: { settings: Setti
         setErr((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
       }
     },
-    [platforms, replay, onDone],
+    [platforms, replay, settings, onDone],
   );
   const next = useCallback(() => (step < total ? setStep(step + 1) : void finish(false)), [step, total, finish]);
-  const back = useCallback(() => step > 0 && setStep(step - 1), [step]);
+  const back = useCallback(() => step > start && setStep(step - 1), [step, start]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -112,11 +120,11 @@ export function FirstRun({ settings, onDone, replay = false }: { settings: Setti
   // a setting changed while the tour stays open: the app follows (theme, language), first run is not done yet
   const onDoneQuiet = (s: SettingsMsg) => onDone({ ...s, firstRunDone: replay ? s.firstRunDone : false });
 
-  const mark = step > 0 ? MARKS[step - 1] : null;
+  const mark = step > 0 ? marks[step - 1] : null;
   return (
     <div className="tour" data-testid="first-run" data-step={mark ? mark.id : 'setup'} role="dialog" aria-modal="true" aria-label={t('tour.welcome.title')}>
       {mark ? (
-        <Spotlight key={mark.id} mark={mark} n={step} total={total} onNext={next} onBack={back} onSkip={() => void finish(true)} last={step === total} err={err} extra={replay ? null : <DownloadStrip status={assets} />} />
+        <Spotlight key={mark.id} mark={mark} n={step} total={total} onNext={next} onBack={step > start ? back : undefined} onSkip={() => void finish(true)} last={step === total} err={err} extra={replay ? null : <DownloadStrip status={assets} />} />
       ) : (
         <>
           <div className="tour-scrim" />
@@ -197,6 +205,7 @@ export function FirstRun({ settings, onDone, replay = false }: { settings: Setti
               </div>
               <p className="muted small tour-ai" data-testid="fr-ai-later">
                 {t('tour.setup.ai')}{' '}
+                {primary && <strong data-testid="fr-ai-default">{t('aiacc.default')} · {primary.provider === 'none' ? t('aiacc.none') : [primary.provider, ...primary.fallback].map(providerName).join(' → ')} </strong>}
                 <button className="link" onClick={() => void finish(false, '#/settings/ai')} data-testid="fr-ai-link">
                   {t('tour.setup.aiLink')}
                 </button>
@@ -276,7 +285,7 @@ function useTarget(targets: string[]): Box | null {
   return box;
 }
 
-function Spotlight({ mark, n, total, onNext, onBack, onSkip, last, err, extra }: { mark: Mark; n: number; total: number; onNext: () => void; onBack: () => void; onSkip: () => void; last: boolean; err: string | null; extra?: ReactNode }) {
+function Spotlight({ mark, n, total, onNext, onBack, onSkip, last, err, extra }: { mark: Mark; n: number; total: number; onNext: () => void; onBack?: () => void; onSkip: () => void; last: boolean; err: string | null; extra?: ReactNode }) {
   const box = useTarget(mark.targets);
   const card = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
@@ -328,10 +337,12 @@ function Spotlight({ mark, n, total, onNext, onBack, onSkip, last, err, extra }:
             ))}
           </span>
           <span className="sp" />
-          <button className="btn ghost" onClick={onBack} data-testid="fr-back">
-            <ArrowLeft className="ico" />
-            {t('tour.back')}
-          </button>
+          {onBack && (
+            <button className="btn ghost" onClick={onBack} data-testid="fr-back">
+              <ArrowLeft className="ico" />
+              {t('tour.back')}
+            </button>
+          )}
           <button className="btn lg primary" onClick={onNext} data-testid="fr-next">
             {last ? t('tour.done') : t('tour.next')}
             {!last && <ArrowRight className="ico" />}

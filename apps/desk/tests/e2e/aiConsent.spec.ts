@@ -34,5 +34,9 @@ test('MAS refuses AI content before transmission and exposes permission reset', 
     expect(fs.existsSync(path.join(profile, 'ai-sharing-permissions.json'))).toBe(false);
     await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById('reset-ai-consent')!.click());
     expect(JSON.parse(fs.readFileSync(path.join(profile, 'ai-sharing-permissions.json'), 'utf8')).grants).toEqual([]);
-  } finally { await closeApp(app); fs.rmSync(profile, { recursive: true, force: true }); }
+  } finally {
+    await closeApp(app);
+    // Chromium can finish writing to this temporary profile just after the app closes.
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
 });

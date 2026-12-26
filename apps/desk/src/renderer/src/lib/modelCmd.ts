@@ -16,7 +16,7 @@ export function currentLine(task: AiTask | 'default'): { provider: string; model
   return { provider: c.provider, model: m, name };
 }
 
-/** Her words against the models known now (the built-in Claude list before the engine's lists arrive); only when
+/** Her words against the models known now; only when
  * they match nothing, wait for the full lists (each provider asked: local servers, CLIs - seconds) and try again. A
  * `/model 5.5` never waits on a slow probe of models it does not need (it used to: nothing showed for 5+ s). */
 export async function soonOrListed<T>(find: () => T | null): Promise<T | null> {

@@ -1,0 +1,566 @@
+import { _electron as electron, expect, test } from '@playwright/test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { closeApp } from './closeApp';
+
+async function reviewApp(clips: number, fakeSpeech = false) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'reelfold-review-'));
+  const files = Array.from({ length: clips }, (_, i) => path.join(root, 'Vlog-' + (i + 1) + '.mp4'));
+  execFileSync('ffmpeg', [
+    '-v',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc2=s=480x270:r=30:d=4',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=600:duration=4',
+    '-c:v',
+    'libx264',
+    '-c:a',
+    'aac',
+    files[0],
+  ]);
+  files.slice(1).forEach((f) => fs.copyFileSync(files[0], f));
+  const app = await electron.launch({
+    args: [path.resolve(import.meta.dirname, '../..')],
+    env: {
+      ...process.env,
+      DESK_USER_DATA: path.join(root, 'profile'),
+      VSTUDIO_HOME: path.join(root, 'home'),
+      VSTUDIO_DEFAULT_PERSONA: '1',
+      VSTUDIO_CACHE: path.join(root, 'cache'),
+      DESK_HISTORY_WATCH: '',
+      DESK_ENGINE_MOCK: fakeSpeech ? '1' : '',
+      DESK_CREATE: '1',
+      DESK_E2E_FAKE_MEDIA: '1',
+      DESK_HIDE_WINDOW: '1',
+      DESK_SKIP_FIRST_RUN: '1',
+      VITE_DEV_SERVER_URL: '',
+      VSTUDIO_LLM_PROVIDER: 'none',
+      VSTUDIO_LLM_OUTPUT_EDIT_PROVIDER: 'none',
+    },
+  });
+  return { root, files, app };
+}
+
+async function openReview(app: Awaited<ReturnType<typeof reviewApp>>['app'], files: string[]) {
+  const page = await app.firstWindow();
+  await page.waitForURL(/^app:\/\/desk\//);
+  await page.evaluate(async () => {
+    await window.desk.setSettings({ lang: 'en' });
+  });
+  await page.evaluate(
+    (files) => sessionStorage.setItem('v4.composer', JSON.stringify({ prompt: 'Keep me', files: files.slice(0, 2) })),
+    files,
+  );
+  await page.reload();
+  await app.evaluate(({ dialog }, paths) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: paths })) as typeof dialog.showOpenDialog;
+  }, files);
+  const get = (id: string) => page.getByTestId('sr-' + id);
+  await page.getByTestId('source-review').click();
+  await expect(get('choose')).toBeVisible({ timeout: 15000 });
+  await expect(get('screen-switch')).toBeChecked();
+  await get('screen-switch').uncheck();
+  await get('choose').click();
+  const movie = get('video');
+  const seek = async (s: number) => {
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(0);
+    await movie.evaluate((v: HTMLVideoElement, t) => {
+      v.pause();
+      v.currentTime = t;
+    }, s);
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(s, 1);
+  };
+  return { page, get, movie, seek };
+}
+
+test('review ten clips, keep notes through reload, compare edits and save the chosen clips separately', async () => {
+  test.setTimeout(150000);
+  const { root, files, app } = await reviewApp(10);
+  try {
+    const { page, get, movie, seek } = await openReview(app, files);
+    await expect(get('row-9')).toBeVisible();
+    await seek(1);
+    await movie.evaluate((v: HTMLVideoElement) => v.play());
+    await page.locator('.source-review textarea').fill('Trim the opening to here');
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+    const pos = await movie.evaluate((v: HTMLVideoElement) => v.currentTime);
+    await get('menu').click();
+    await expect(page.locator('nav.side')).toBeHidden();
+    await get('queue-toggle').click();
+    await expect(get('row-0')).toBeHidden();
+    await expect(page.locator('.source-review textarea')).toHaveValue('Trim the opening to here');
+    expect(await movie.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(pos, 2);
+    await get('save').click();
+    await expect(page.locator('.sr-notes')).toContainText('Trim the opening');
+    await page.reload();
+    await expect(page.locator('.sr-notes')).toContainText('Trim the opening');
+    await expect(page.locator('nav.side')).toBeHidden();
+    await get('menu').click();
+    await expect(page.locator('nav.side')).toBeVisible();
+    await expect(get('row-0')).toBeHidden();
+    await get('queue-toggle').click();
+    await expect(get('row-0')).toBeVisible();
+    for (const choice of ['both', 'accept', 'original']) {
+      await get(choice).click();
+      await expect(get(choice)).toHaveAttribute('aria-pressed', 'true');
+    }
+    await expect(page.locator('.sr-notes')).toContainText('Trim the opening');
+    await page.getByRole('button', { name: 'Remove edit', exact: true }).click();
+    for (let i = 0; i < 10; i++) {
+      await expect(get('row-' + i)).toHaveAttribute('aria-current', 'true');
+      await seek(1);
+      await get('cut').click();
+      await expect(page.locator('.sr-jump')).toHaveCount(1);
+      await get('submit').click();
+    }
+    await expect(get('again')).toBeVisible({ timeout: 60000 });
+    await expect(page.locator('.sr-clip.done')).toHaveCount(10);
+    await get('compare').selectOption('0');
+    await seek(1);
+    await expect
+      .poll(() =>
+        page
+          .locator('.sr-screen video')
+          .first()
+          .evaluate((v: HTMLVideoElement) => v.currentTime),
+      )
+      .toBeCloseTo(2, 1);
+    await get('again').click();
+    await expect(get('cut')).toBeVisible();
+    await seek(1);
+    await get('cut').click();
+    await expect(page.locator('.sr-jump')).toHaveCount(1);
+    await get('submit').click();
+    for (let i = 1; i < 10; i++) {
+      await expect(get('row-' + i)).toHaveAttribute('aria-current', 'true');
+      await get('submit').click();
+    }
+    await expect(get('save-all')).toBeVisible({ timeout: 30000 });
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(2, 1);
+    await get('row-6').click();
+    await get('revise').click();
+    await expect(page.locator('.sr-clip.done')).toHaveCount(9);
+    await seek(0.5);
+    await page.keyboard.press('i');
+    await seek(1.5);
+    await page.keyboard.press('o');
+    await get('op-speed').click();
+    await get('save').click();
+    await expect(page.locator('.sr-jump')).toContainText('1.5×');
+    await get('submit').click();
+    await expect(get('save-all')).toBeVisible({ timeout: 30000 });
+    await get('row-6').click();
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(2.67, 1);
+    await get('revise').click();
+    // Entering a new pass mounts the editing player after the engine confirms the revision.
+    await expect(get('cut')).toBeVisible();
+    await seek(1);
+    await app.evaluate(({ dialog }, f) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [f] })) as typeof dialog.showOpenDialog;
+    }, files[4]);
+    await page.locator('.source-review textarea').fill('Insert a new clip here');
+    await expect(page.getByRole('button', { name: /Choose insert/ })).toBeVisible();
+    await page.locator('.source-review textarea').fill('穿插一小段视频');
+    await page.getByRole('button', { name: /Choose insert/ }).click();
+    await get('save').click();
+    await expect(page.locator('.sr-jump')).toContainText('Vlog-5.mp4');
+    await get('submit').click();
+    await expect(get('save-all')).toBeVisible({ timeout: 30000 });
+    await get('row-6').click();
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(6.67, 1);
+    await get('compare').selectOption('0');
+    await seek(2);
+    await expect(page.locator('.sr-screen')).toContainText('no matching frame');
+    const out = path.join(root, 'clips');
+    fs.mkdirSync(out);
+    await app.evaluate(({ dialog }, dir) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [dir] })) as typeof dialog.showOpenDialog;
+    }, out);
+    await get('save-all').click();
+    await expect.poll(() => fs.readdirSync(out).length).toBe(10);
+    await expect(get('saved')).toContainText('10 files');
+    expect(fs.readdirSync(out).every((f) => /^Vlog-\d+ - v\d+\.mp4$/.test(f))).toBe(true);
+    await get('save-one').click();
+    await expect.poll(() => fs.readdirSync(out).length).toBe(11);
+    expect(fs.readdirSync(out).some((f) => f.startsWith('Vlog-7 - ') && f.endsWith('(2).mp4'))).toBe(true);
+    const draft = await page.evaluate(() => JSON.parse(sessionStorage.getItem('v4.composer') || '{}'));
+    expect(draft.prompt).toBe('Keep me');
+    expect(draft.files).toEqual(files.slice(0, 2));
+    for (const f of files) expect(fs.existsSync(f)).toBe(true);
+  } finally {
+    await closeApp(app);
+  }
+});
+
+test('mix photos and clips, attach assets to a note, rotate, exclude and archive two batches', async () => {
+  test.setTimeout(100000);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mixed-review-'));
+  const clip = path.join(root, 'landscape.mp4'),
+    pic = path.join(root, 'still.png'),
+    extra = path.join(root, 'extra.png');
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=30:d=3', '-c:v', 'libx264', clip]);
+  execFileSync('ffmpeg', ['-v', 'error', '-i', clip, '-frames:v', '1', pic]);
+  fs.copyFileSync(pic, extra);
+  const app = await electron.launch({
+    args: [path.resolve(import.meta.dirname, '../..')],
+    env: {
+      ...process.env,
+      DESK_USER_DATA: path.join(root, 'profile'),
+      VSTUDIO_HOME: path.join(root, 'home'),
+      VSTUDIO_DEFAULT_PERSONA: '1',
+      VSTUDIO_CACHE: path.join(root, 'cache'),
+      DESK_HISTORY_WATCH: '',
+      DESK_ENGINE_MOCK: '',
+      DESK_CREATE: '1',
+      DESK_HIDE_WINDOW: '1',
+      DESK_SKIP_FIRST_RUN: '1',
+      VITE_DEV_SERVER_URL: '',
+      VSTUDIO_LLM_PROVIDER: 'none',
+      VSTUDIO_LLM_OUTPUT_EDIT_PROVIDER: 'none',
+    },
+  });
+  try {
+    const page = await app.firstWindow();
+    await page.waitForURL(new RegExp('^app://desk/'));
+    const get = (id: string) => page.getByTestId('sr-' + id);
+    const choose = async (paths: string[]) =>
+      app.evaluate(({ dialog }, paths) => {
+        dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: paths })) as typeof dialog.showOpenDialog;
+      }, paths);
+    await page.evaluate(async () => {
+      await window.desk.setSettings({ lang: 'en' });
+    });
+    await page.reload();
+    await expect(page.locator('nav.side').getByTestId('sr-menu')).toBeVisible();
+    await get('menu').click();
+    await page.getByTestId('source-review').click();
+    await expect(page.locator('nav.side')).toBeHidden();
+    await get('menu').click();
+    await get('screen-switch').uncheck();
+    await choose([clip, pic, extra]);
+    await get('choose').click();
+    await expect(get('asset')).toHaveCount(3);
+    await expect
+      .poll(() =>
+        get('asset')
+          .first()
+          .evaluate((el) => el.clientHeight),
+      )
+      .toBeGreaterThan(45);
+    await get('shelf').click();
+    await expect(get('asset')).toHaveCount(0);
+    await get('shelf').click();
+    await get('filter-pictures').click();
+    await expect(get('asset')).toHaveCount(2);
+    await get('cw').click();
+    await expect(get('orientation')).toHaveText('Portrait');
+    await page.locator('.source-review textarea').fill('Insert photos on the left for 2 seconds');
+    await get('save').click();
+    await get('asset').first().dragTo(get('note'));
+    await expect(get('attached')).toHaveCount(1);
+    await get('asset').last().dragTo(get('note'));
+    await expect(get('attached')).toHaveCount(2);
+    await get('attached').last().getByRole('button').click();
+    await expect(get('attached')).toHaveCount(1);
+    await page.reload();
+    await expect(get('attached')).toHaveCount(1);
+    await expect(get('orientation')).toHaveText('Portrait');
+    await get('submit').click();
+    await expect(get('photo-length')).toHaveValue('3');
+    await get('photo-motion').selectOption('pulse');
+    await get('photo-length').fill('0');
+    await expect(get('submit')).toBeDisabled();
+    await get('photo-length').fill('1.5');
+    await get('submit').click();
+    await expect(get('row-2')).toHaveAttribute('aria-current', 'true');
+    await get('reject').click();
+    await get('row-2').click();
+    await get('undo-reject').click();
+    await get('reject').click();
+    await expect(get('save-all')).toContainText('2 separate files', { timeout: 30000 });
+    await get('row-0').click();
+    await expect.poll(() => get('video').evaluate((v: HTMLVideoElement) => v.videoHeight)).toBe(320);
+    await expect.poll(() => get('video').evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(5, 1);
+    await get('row-1').click();
+    await expect.poll(() => get('video').evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(1.5, 1);
+    await choose([clip]);
+    await get('new').click();
+    await expect(get('asset')).toHaveCount(1);
+    await get('submit').click();
+    await expect(get('save-all')).toBeVisible();
+    await choose([root]);
+    await get('archive').click();
+    await expect(get('pack-batch')).toHaveCount(2);
+    await get('pack-batch').last().check();
+    await get('pack').click();
+    await expect(get('saved')).toContainText('Archive verified');
+    await expect(get('asset')).toHaveCount(3);
+    await expect(get('note')).toHaveCount(0);
+    const folder = path.join(
+      root,
+      fs.readdirSync(root).find((f) => f.startsWith('Reelfold-'))!,
+    );
+    expect(fs.readdirSync(path.join(folder, 'Selected'))).toHaveLength(3);
+    expect(fs.statSync(path.join(folder, 'Originals.zip')).size).toBeGreaterThan(0);
+    expect(fs.readFileSync(pic).equals(fs.readFileSync(extra))).toBe(true);
+  } finally {
+    await closeApp(app);
+  }
+});
+
+test('dictation starts on press and stops once on a second click or release outside', async () => {
+  const { root, files, app } = await reviewApp(2, true);
+  try {
+    const { page, get, seek } = await openReview(app, files);
+    const gate = path.join(root, 'home', 'hold-dictation');
+    fs.mkdirSync(path.dirname(gate), { recursive: true });
+    fs.writeFileSync(gate, '');
+    const button = page.getByTestId('learning-dictate');
+    await seek(1);
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(button).toContainText('0:01');
+    await expect(get('row-1')).toBeDisabled();
+    await button.click();
+    await expect(get('note')).toContainText('0:01.0');
+    await expect(get('transcribing')).toBeVisible();
+    await expect.poll(() => get('video').evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true);
+    await get('asset').last().click();
+    await expect(get('note')).toHaveCount(0);
+    await seek(2);
+    await button.hover();
+    await page.mouse.down();
+    await expect(button).toContainText('Release');
+    await page.mouse.move(10, 10);
+    await page.mouse.up();
+    await expect(get('note')).toContainText('0:02.0');
+    await expect(get('transcribing')).toBeVisible();
+    await seek(3);
+    const input = page.locator('.source-review textarea');
+    await input.fill('My typed edit');
+    await get('save').click();
+    await expect(get('note')).toHaveCount(2);
+    await input.fill('Next draft');
+    await page.reload();
+    await expect(get('transcribing')).toHaveCount(1);
+    fs.unlinkSync(gate);
+    await expect(get('note').first()).toContainText('Freeze here');
+    await expect(get('note').first()).toContainText('0:02.0');
+    await expect(get('note').last()).toContainText('My typed edit');
+    await expect(input).toHaveValue('Next draft');
+    await get('row-0').click();
+    await expect(get('note')).toHaveCount(1);
+    await expect(get('note')).toContainText('0:01.0');
+    await expect(get('note')).toContainText('Freeze here');
+    await get('row-1').click();
+    await expect(get('row-1')).toBeEnabled();
+    await expect(button).toHaveAttribute('data-state', 'idle');
+    // Releasing while the device is still opening must never start a late recording.
+    await page.evaluate(() => {
+      const devices = navigator.mediaDevices,
+        get = devices.getUserMedia.bind(devices);
+      devices.getUserMedia = async (options) => {
+        const stream = await get(options);
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        return stream;
+      };
+    });
+    await button.hover();
+    await page.mouse.down();
+    await expect(button).toHaveAttribute('data-state', 'opening');
+    await page.waitForTimeout(430);
+    await page.mouse.up();
+    await expect(button).toHaveAttribute('data-state', 'idle');
+    await expect(get('note')).toHaveCount(2);
+    expect(fs.readdirSync(path.join(root, 'home', 'recordings'))).toHaveLength(2);
+    await page.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        throw new DOMException('Denied', 'NotAllowedError');
+      };
+    });
+    await button.press('Enter');
+    await expect(page.locator('.sr-voice [role=alert]')).toContainText('Microphone settings');
+    await expect(get('row-1')).toBeEnabled();
+  } finally {
+    await closeApp(app);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('switch from a thumbnail without adding an attachment, preserve scoped edits and playhead', async () => {
+  const { root, files, app } = await reviewApp(3);
+  try {
+    const { page, get, movie, seek } = await openReview(app, files);
+    const input = page.locator('.source-review textarea');
+    await seek(1.3);
+    await get('whole').click();
+    await input.fill('Speed up 2x');
+    await get('save').click();
+    await expect(get('note')).toContainText('Whole clip');
+    await expect(get('note')).toContainText('0:00.0 – 0:04.0');
+    await seek(2.4);
+    await input.fill('Freeze here');
+    await get('asset').nth(1).click();
+    await expect(get('row-1')).toHaveAttribute('aria-current', 'true');
+    await expect(get('attached')).toHaveCount(0);
+    await expect(get('note')).toHaveCount(0);
+    await expect(input).toHaveValue('');
+    await seek(1);
+    await input.fill('Denoise the whole clip');
+    await get('save').click();
+    await expect(get('note')).toContainText('Whole clip');
+    await get('queue-toggle').click();
+    await get('asset').first().click();
+    await expect(input).toHaveValue('Freeze here');
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(2.4, 1);
+    await get('save').click();
+    await expect(get('note')).toHaveCount(2);
+    await expect(get('note').last()).toContainText('0:02.4');
+    await get('asset').last().click();
+    await get('add-here').first().click();
+    await expect(get('attached')).toHaveCount(1);
+    await get('asset').nth(1).click();
+    await expect(get('note')).toHaveCount(1);
+    await expect(get('note')).toContainText('Denoise');
+    await get('asset').last().click();
+    await expect(get('attached')).toHaveCount(1);
+  } finally {
+    await closeApp(app);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('Home sends only footage for review and receives the selected versions without starting a project', async () => {
+  test.setTimeout(90000);
+  const { app, files, root } = await reviewApp(2);
+  try {
+    const page = await app.firstWindow();
+    await page.waitForURL(/^app:\/\/desk\//);
+    const get = (id: string) => page.getByTestId(id);
+    const script = path.join(root, 'notes.txt');
+    fs.writeFileSync(script, 'Travel notes');
+    await page.evaluate(async () => {
+      await window.desk.setSettings({ lang: 'en' });
+      localStorage.setItem('sr-screen', 'off');
+    });
+    await page.reload();
+    await expect(get('source-review')).toBeInViewport();
+    await expect(get('home-import')).toBeInViewport();
+    // Exercise the real composer. Writing sessionStorage while Home mounts can race its initial draft save.
+    await app.evaluate(({ dialog }, paths) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: paths })) as typeof dialog.showOpenDialog;
+    }, [files[0], script, files[1]]);
+    await get('composer-input').fill('A short trip');
+    await get('composer-attach').click();
+    await get('add-files').click();
+    await expect(get('composer-files').locator('.file')).toHaveCount(3);
+    await expect(get('review-attached')).toContainText('(2)');
+    await page.reload();
+    await expect(get('composer-input')).toHaveValue('A short trip');
+    await expect(get('review-attached')).toContainText('(2)');
+    await get('review-attached').click();
+    await expect(get('nav-review')).toHaveAttribute('aria-current', 'page');
+    await expect(get('sr-asset')).toHaveCount(2);
+    await expect.poll(() => get('sr-video').evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(0);
+    await get('sr-op-freeze').click();
+    await get('sr-save').click();
+    await expect(get('sr-note')).toBeVisible();
+    await get('sr-submit').click();
+    await expect(get('sr-row-1')).toHaveAttribute('aria-current', 'true');
+    await expect(get('sr-compose')).toHaveCount(0);
+    await get('sr-home').click();
+    await expect(get('source-review')).toContainText('Resume', { timeout: 30000 });
+    await get('nav-review').click();
+    await expect(get('sr-row-1')).toHaveAttribute('aria-current', 'true');
+    await get('sr-reject').click();
+    await expect(get('sr-compose')).toBeEnabled({ timeout: 30000 });
+    await get('sr-compose').click();
+    await expect(get('composer-input')).toHaveValue('A short trip');
+    const attachments = get('composer-files').locator('.file');
+    await expect(attachments).toHaveCount(2);
+    await expect(attachments.nth(1)).toHaveAttribute('title', script);
+    const rendered = await attachments.first().getAttribute('title');
+    expect(rendered).toMatch(/\.mp4$/);
+    expect(files).not.toContain(rendered);
+    expect(fs.existsSync(rendered!)).toBe(true);
+    await get('source-review').click();
+    await get('sr-compose').click();
+    await expect(attachments).toHaveCount(2);
+    for (const f of files) expect(fs.existsSync(f)).toBe(true);
+  } finally {
+    await closeApp(app);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('choose a repeat strip and corner push, then render only after submitting', async () => {
+  test.setTimeout(90000);
+  const { files, app } = await reviewApp(1);
+  try {
+    const { page, get, seek } = await openReview(app, files);
+    await seek(0);
+    await get('more').selectOption('triptych');
+    await get('save').click();
+    await expect(page.locator('.sr-notes')).toContainText('Triptych');
+    await seek(3);
+    await get('more').selectOption('tilt');
+    await page.getByRole('combobox', { name: 'Motion', exact: true }).selectOption('se');
+    await get('save').click();
+    await expect(page.locator('.sr-notes')).toContainText('Zoom to bottom right');
+    await expect(page.locator('.sr-clip.done')).toHaveCount(0);
+    await get('submit').click();
+    await expect(get('again')).toBeVisible({ timeout: 50000 });
+    await expect(page.locator('.sr-clip.done')).toHaveCount(1);
+  } finally {
+    await closeApp(app);
+  }
+});
+
+test('tune a dictated-style correction in the same controls as manual effects', async () => {
+  test.setTimeout(90000);
+  const { root, files, app } = await reviewApp(2);
+  try {
+    const { page, get, seek } = await openReview(app, files);
+    await seek(0.5);
+    await page.locator('.source-review textarea').fill('全片逆时针旋转两度');
+    await get('save').click();
+    const hint = page.locator('.sr-hint');
+    await expect(hint).toContainText('-2°');
+    await hint.click();
+    await expect(get('more')).toHaveValue('level');
+    await get('amount').fill('-3.5');
+    await expect(page.locator('.sr-guides')).toBeVisible();
+    await expect(page.locator('.sr-center')).toHaveCSS('transform', /matrix/);
+    await page.getByRole('combobox', { name: 'Motion', exact: true }).selectOption('levelPulse');
+    await get('save').click();
+    await expect(get('note')).toContainText('-3.5°');
+    await expect(get('note')).toContainText('全片逆时针旋转两度');
+    await expect(page.locator('.sr-guides')).toHaveCount(0);
+    await seek(1);
+    await page.locator('.source-review textarea').fill('窗户太亮，压高光百分之二十');
+    await get('save').click();
+    await expect(hint).toContainText('20%');
+    await get('both').click();
+    await get('more').selectOption('cool');
+    await get('whole').click();
+    await get('save').click();
+    await get('row-1').click();
+    await expect(get('note')).toHaveCount(0);
+    await get('row-0').click();
+    await expect(get('note')).toHaveCount(3);
+    await expect(page.locator('.sr-clip.done')).toHaveCount(0);
+    await get('submit').click();
+    await expect(get('row-1')).toHaveAttribute('aria-current', 'true');
+    await expect(page.locator('.sr-clip.done')).toHaveCount(1, { timeout: 50000 });
+  } finally {
+    await closeApp(app);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

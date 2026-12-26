@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const KINDS = new Set(['.mp4', '.mov', '.m4v', '.jpg', '.jpeg', '.png', '.srt', '.vtt']);
+const KINDS = new Set(['.mp4', '.mov', '.m4v', '.mkv', '.webm', '.jpg', '.jpeg', '.png', '.srt', '.vtt']);
 
 /** "Golden hour: TikTok 9:16" -> a file name every OS takes ("Golden hour - TikTok 9x16"), at most 120 chars */
 export function exportName(name: string): string {
