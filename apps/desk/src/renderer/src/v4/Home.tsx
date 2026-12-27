@@ -358,7 +358,7 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
               <ManyToggle on={many} onChange={setMany} />
               {createOn && <ReferenceButton update={setPrompt} />}
               <span className="sp" />
-              <button className={`btn lg ux-make ${ready ? 'primary' : ''}`} disabled={busy || !!reviewing || !ready || !!waitDl} onClick={() => void submit()} data-testid="make-plan">
+              <button className={`btn lg ux-make ${ready ? 'primary' : ''}`} disabled={!client || busy || !!reviewing || !ready || !!waitDl} onClick={() => void submit()} data-testid="make-plan">
                 <Sparkles className="ico" />
                 {auto ? t('home.submitAuto') : t('home.submit')}
                 <kbd className="ux-kbdin" aria-hidden>
