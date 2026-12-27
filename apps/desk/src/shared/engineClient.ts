@@ -849,6 +849,9 @@ export class EngineClient {
       screen ? { ...screen, action: 'screen', since: String(since) } : undefined,
     );
   }
+  sourceReading(id: string) {
+    return this.req<{ done: number }>('GET', '/api/source-review/reading?id=' + encodeURIComponent(id));
+  }
   sourceReview(change?: Record<string, unknown>) {
     return this.req<import('./sourceReview').ReviewData>(change ? 'POST' : 'GET', '/api/source-review', change);
   }

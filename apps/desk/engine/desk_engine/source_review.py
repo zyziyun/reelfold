@@ -9,7 +9,7 @@ import uuid
 from pathlib import Path
 
 from . import source_edits as edits
-from .source_intent import WHOLE, matching_accent
+from .source_intent import WHOLE, frame_cut, matching_accent
 from .source_timeline import EditConflict, IMAGE_TYPES, image, number
 from .source_photos import inspect_photo
 from .common import BadRequest, need, read_json, write_json
@@ -20,7 +20,7 @@ def uid():
 
 
 def needs_scan(row):
-    return row["state"] == "open" and current(row).get("kind") != "photo" and not current(row).get("scan")
+    return row["state"] == "open" and not current(row).get("scan")
 
 
 def current(row):
@@ -33,7 +33,7 @@ def describe(note, duration, source=None):
     try:
         if not scope and WHOLE.search(note["text"]) and edits.bounds(note, duration) == (0, duration):
             note["scope"] = "clip"
-        proposal = edits.suggest(note, duration) or matching_accent(note, source or {})
+        proposal = frame_cut(note, source) or edits.suggest(note, duration) or matching_accent(note, source or {})
         if proposal:
             note["proposal"] = edits.decision(proposal, duration)
             if not scope and proposal["op"] in ("denoise", "separate") and proposal.get("start") == 0 and proposal.get("end") == duration:
@@ -63,6 +63,7 @@ class Reviews:
         self.screening = False
         self.priority = None
         self.screen_batch = None
+        self.imports_in_progress = {}
         # Resume already-submitted local work once. Never repeat a model request after a crash.
         for batch in self.data["batches"]:
             for row in batch["rows"]:
@@ -104,7 +105,7 @@ class Reviews:
     def _next_scan(self):
         batch = next((b for b in self.data["batches"] if b["id"] == self.screen_batch), None)
         if batch:
-            for row in sorted(batch["rows"], key=lambda r: r["id"] != self.priority):
+            for row in sorted(batch["rows"], key=lambda r: (r["id"] != self.priority, not current(r).get("poster"))):
                 if needs_scan(row):
                     return row
         return None
@@ -120,6 +121,9 @@ class Reviews:
                 source = current(row)
                 scan = source["scan"] = dict(state="checking", hints=[])
                 batch = self.screen_batch
+                peers = next(b["rows"] for b in self.data["batches"] if b["id"] == batch)
+                pictures = [r["versions"][0] for r in peers if r["state"] != "rejected"
+                            and r["versions"][0].get("kind") == "photo"]
                 self.data["revision"] += 1
 
             def stopped():
@@ -141,7 +145,7 @@ class Reviews:
                         self.data["revision"] += 1
 
             try:
-                request = dict(source, turns=row.get("turns", 0))
+                request = dict(source, turns=row.get("turns", 0), pictures=pictures)
                 hints, vision = screen(request, stopped, publish)
                 state = "ready"
             except Exception:
@@ -153,10 +157,40 @@ class Reviews:
                         self._interrupt_scan(source)
                         self.data["revision"] += 1
                     continue
+                if state == "ready" and source.get("pendingInset"):
+                    pending = source.pop("pendingInset")
+                    if any(current(r)["path"] == pending["edit"]["clip"]["path"] and r["state"] != "rejected" for r in peers):
+                        hints.append(pending)
+                        scan["paired"] = True
+                if state == "ready" and request.get("pair") and not any(h["edit"]["op"] == "reject" for h in hints):
+                    at, photo = request["pair"]
+                    peer = next((r for r in peers if r["versions"][0] is photo and r["state"] != "rejected"), None)
+                    if peer:
+                        from .source_pairs import hint
+                        hints.append(hint("detail", at, op="photo", start=at, value=3,
+                                          side=request.get("placement", "right"),
+                                          photos=[dict(path=photo["path"])]))
+                        if request.get("pairAI"):
+                            hints[-1]["fromModel"] = True
+                        other = photo.get("scan", {})
+                        if (current(peer) is photo and peer["state"] == "open" and "pendingInset" not in photo
+                                and not other.get("paired") and source["duration"] >= .1):
+                            start = max(0, min(at - 1.5, source["duration"] - 3))
+                            inset = hint("inset", 0, op="insert", start=0, side="right",
+                                         clip=dict(path=source["path"], duration=source["duration"]),
+                                         trimIn=start, trimOut=min(start+3, source["duration"]))
+                            if request.get("pairAI"):
+                                inset["fromModel"] = True
+                            if other.get("state") == "ready":
+                                other["hints"].append(inset)
+                                other["paired"] = True
+                            else:
+                                photo["pendingInset"] = inset
                 scan.pop("progress", None)
                 consumed = set(scan.pop("consumed", []))
                 if vision and request.get("checkedBy"):
                     scan["provider"] = request["checkedBy"]
+                    scan["sampled"] = request.get("sampled", 1)
                     if request.get("checkedModel"):
                         scan["model"] = request["checkedModel"]
                 elif request.get("localRequested"):
@@ -178,6 +212,10 @@ class Reviews:
         write_json(str(self.path), self.data)
         if notify and self.bus:
             self.bus.publish("source-review", revision=self.data["revision"])
+
+    def read_count(self, key):
+        with self.lock:
+            return self.imports_in_progress.get(key, 0)
 
     def progress(self, batch_id):
         """Home needs counts only. Avoid copying all edit histories and granting media access."""
@@ -318,15 +356,24 @@ class Reviews:
                     return None
 
             unique = list(dict.fromkeys(paths))
-            with ThreadPoolExecutor(max_workers=3) as pool:
-                # Executor.map eagerly submits its iterable. Keep pending probes bounded, in picker order.
-                for start in range(0, len(unique), 48):
-                    group = unique[start:start + 48]
-                    for path, clip in zip(group, pool.map(inspect_one, group)):
-                        if clip:
-                            clips.append(clip)
-                        else:
-                            skipped.append(os.path.basename(path))
+            key = b.get("progressId")
+            track = isinstance(key, str) and 0 < len(key) <= 64
+            try:
+                with ThreadPoolExecutor(max_workers=3) as pool:
+                    for start in range(0, len(unique), 48):
+                        group = unique[start:start + 48]
+                        for path, clip in zip(group, pool.map(inspect_one, group)):
+                            if clip:
+                                clips.append(clip)
+                            else:
+                                skipped.append(os.path.basename(path))
+                            if track:
+                                with self.lock:
+                                    self.imports_in_progress[key] = len(clips) + len(skipped)
+            finally:
+                if track:
+                    with self.lock:
+                        self.imports_in_progress.pop(key, None)
             need(clips, "No playable videos or photos found")
         if action == "note" and b.get("op") == "photo":
             paths = b.get("paths")
@@ -368,6 +415,13 @@ class Reviews:
                 if action == "reject":
                     need(target["state"] in ("open", "failed", "done"), "Wait for processing to finish")
                     target.update(priorState=target["state"], state="rejected")
+                    removed = {v["path"] for v in target["versions"]}
+                    for peer in rows:
+                        check = current(peer).get("scan")
+                        if check:
+                            check["hints"] = [h for h in check["hints"] if not any(
+                                item.get("path") in removed for item in
+                                [h["edit"].get("clip") or {}, *h["edit"].get("photos", [])])]
                 else:
                     need(target["state"] == "rejected", "Select an excluded clip")
                     target["state"] = target.pop("priorState", "open")
@@ -407,7 +461,9 @@ class Reviews:
                 need(row and row["state"] in ("open", "failed"), "This clip has already been submitted")
                 notes = row["notes"]
                 still = current(row).get("kind") == "photo"
-                need(not still or action in ("configure", "submit"), "Submit the photo before editing the resulting clip")
+                need(not still or action in ("configure", "submit", "dismiss", "remove") or
+                     (action == "note" and b.get("op") in ("level", "crop", "highlights", "brightness", "warm", "cool", "mono", "insert")),
+                     "Choose a photo adjustment or a video inset")
                 duration = current(row)["duration"]
                 scan = current(row).get("scan", {})
                 hint = None
@@ -422,9 +478,22 @@ class Reviews:
                         need(motion in ("still", "pulse", "push"), "Choose a photo animation")
                         length = number(b.get("duration", duration), .1, 60)
                         current(row).update(duration=length, motion=motion)
+                        for edit in notes + [h["edit"] for h in scan.get("hints", [])]:
+                            if "end" in edit:
+                                edit["end"] = length
                     if turns != row.get("turns", 0):
                         current(row).pop("scan", None)
                     row.update(turns=turns, state="open", error=None)
+                elif action == "retain":
+                    start = number(b.get("start"), 0, duration)
+                    end = number(b.get("end"), start + .1 - 1e-8, duration)
+                    parts = [(a, z) for a, z in ((0, start), (end, duration)) if z > a]
+                    need(parts and len(notes) + len(parts) <= 40 and not any(n["op"] == "cut" for n in notes),
+                         "Check the selected range and any existing cuts")
+                    cuts = [dict(id=uid(), at=a, text="", **edits.decision(dict(op="cut", start=a, end=z), duration))
+                            for a, z in parts]
+                    notes.extend(cuts)
+                    row.update(state="open", error=None)
                 elif action == "retryVoice":
                     note = next((n for n in notes if n["id"] == b.get("note")), None)
                     need(note and voice_failed(note), "Select an unfinished voice note")
@@ -454,6 +523,15 @@ class Reviews:
                                                         photos=photos if b.get("op") == "photo" else None), duration))
                     if note["op"] == "separate":
                         need(current(row).get("hasAudio", True), "There is no audio to separate")
+                    if still:
+                        need(note["start"] == 0, "Photo edits start at zero")
+                        if note["op"] == "insert":
+                            note["side"] = b.get("side", "right")
+                            need(note["side"] in ("left", "right", "center"), "Choose a placement")
+                            need(not any(n["op"] == "insert" and n["id"] != b.get("replace") for n in notes),
+                                 "Use one video inset per photo")
+                        else:
+                            need(note["end"] == duration, "Apply adjustments to the full photo")
                     if note.get("start") == 0 and note.get("end") == duration:
                         note["scope"] = "clip"
                     if b.get("replace"):
@@ -475,6 +553,8 @@ class Reviews:
                         notes.append(note)
                     if hint:
                         note["origin"] = hint["reason"]
+                        if hint.get("fromModel"):
+                            note["fromModel"] = True
                     row.update(state="open", error=None)
                 elif action == "dismiss":
                     need(hint, "Select a suggestion")
@@ -502,6 +582,9 @@ class Reviews:
                     need(not any(voice_failed(n) for n in notes), "Retry or replace failed voice notes")
                     if still:
                         current(row)["duration"] = number(b.get("duration", duration), .1, 60)
+                        for n in notes:
+                            if "end" in n:
+                                n["end"] = current(row)["duration"]
                     row.update(state="queued", queued=time.time_ns(), error=None, resumed=False)
                 else:
                     need(False, "Unknown review action")

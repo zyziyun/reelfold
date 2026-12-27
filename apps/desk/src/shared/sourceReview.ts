@@ -11,6 +11,7 @@ export type EditOp =
   | 'warm'
   | 'cool'
   | 'mono'
+  | 'brightness'
   | 'highlights'
   | 'level'
   | 'tilt'
@@ -35,10 +36,11 @@ export interface SourceEdit {
   trimOut?: number;
 }
 export interface ReviewHint {
+  fromModel?: boolean;
   scope?: 'point' | 'clip';
   id: string;
   at: number;
-  reason: 'lights' | 'horizon' | 'focus' | 'pattern' | 'edge' | 'edgeAll' | 'rumble' | 'soft' | 'flicker' | 'blank' | 'blocked';
+  reason: 'repetition' | 'unusable' | 'cast' | 'detail' | 'inset' | 'lights' | 'horizon' | 'focus' | 'pattern' | 'edge' | 'edgeAll' | 'rumble' | 'soft' | 'flicker' | 'blank' | 'blocked';
   edit: SourceEdit;
 }
 export interface SourceNote extends SourceEdit {

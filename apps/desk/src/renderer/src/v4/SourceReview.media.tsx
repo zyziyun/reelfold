@@ -1,3 +1,5 @@
+import { LevelGrip } from './SourceReview.drag';
+import { ReviewSplit } from './SourceReview.split';
 import { memo, useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Film, Plus, Image as PhotoIcon, X } from 'lucide-react';
 import type { ReviewBatch, ReviewRow, ReviewVersion, SourceNote } from '../../../shared/sourceReview';
@@ -64,6 +66,7 @@ export const MediaShelf = memo(function MediaShelf({
   const pictures = items.filter((r) => r.versions[0].kind === 'photo').length;
   return (
     <section className="sr-shelf" data-closed={closed}>
+      {!closed && <ReviewSplit panel="shelf" />}
       <button
         className="sr-shelf-toggle"
         data-testid="sr-shelf"
@@ -283,7 +286,32 @@ export function ArchiveBatches({
   );
 }
 
+// Preview only. The renderer applies the full-resolution crop and colour transforms.
+function photoPreview(edits: Partial<SourceNote>[], aspect: number) {
+  const transforms: string[] = [];
+  const filters: string[] = [];
+  for (const { op, value = 0, side } of edits) {
+    if (op === 'crop') {
+      const zoom = 100 / (100 - Math.min(60, value));
+      const d = 50 * (zoom - 1);
+      const x = side === 'left' ? -d : side === 'right' ? d : 0;
+      const y = side === 'top' ? -d : side === 'bottom' ? d : 0;
+      transforms.push(`translate(${x}%, ${y}%) scale(${zoom})`);
+    } else if (op === 'level') {
+      const angle = Math.abs(value * Math.PI / 180);
+      transforms.unshift(`rotate(${value}deg) scale(${Math.cos(angle)+Math.max(aspect,1/aspect)*Math.sin(angle)})`);
+    } else if (op === 'warm') filters.push('sepia(.23)');
+    else if (op === 'cool') filters.push('sepia(.18) hue-rotate(160deg)');
+    else if (op === 'mono') filters.push('grayscale(1)');
+    else if (op === 'brightness') filters.push(`brightness(${1+value/100})`);
+    else if (op === 'highlights') filters.push(`contrast(${1-value/500}) brightness(${1-value/800})`);
+  }
+  return {transform: transforms.join(' '), filter: filters.join(' ')};
+}
+
 export function PhotoPlayer({
+  level,
+  edits,
   text,
   setText,
   item,
@@ -291,6 +319,8 @@ export function PhotoPlayer({
   disabled,
   act,
 }: {
+  level?: { value: number; change: (value: number) => void };
+  edits: Partial<SourceNote>[];
   text: string;
   setText: (value: string) => void;
   item: ReviewVersion;
@@ -303,10 +333,14 @@ export function PhotoPlayer({
   const valid = duration >= 0.1 && duration <= 60;
   const ratio = (item.width ?? 1) / (item.height ?? 1);
   const aspect = turns % 2 ? 1 / ratio : ratio;
+  const inset = edits.find((e) => e.op === 'insert' && e.clip);
+  const start = inset?.trimIn ?? 0;
+  const end = Math.min(inset?.trimOut ?? Infinity, start + (valid ? duration : item.duration));
   return (
     <>
       <div className="sr-screen sr-still" data-portrait={aspect < 1}>
         <div style={{ aspectRatio: String(aspect), width: 'min(100cqw,' + 100 * aspect + 'cqh)' }}>
+          <div className="sr-center" style={photoPreview(edits, aspect)}>
           <img
             key={replay + '-' + text + '-' + item.motion + '-' + turns}
             data-testid="sr-photo"
@@ -320,6 +354,19 @@ export function PhotoPlayer({
               height: (turns % 2 ? aspect * 100 : 100) + '%',
             }}
           />
+          </div>
+          {level && <LevelGrip {...level} />}
+          {inset?.clip && <video
+            data-testid="sr-video-inset"
+            key={[replay, start, end, inset.clip.path].join('-')}
+            src={media(inset.clip.path)}
+            muted autoPlay playsInline
+            onLoadedMetadata={(event) => { event.currentTarget.currentTime = start; }}
+            onTimeUpdate={({currentTarget: v}) => { if (v.currentTime >= end) {v.pause(); v.style.visibility = 'hidden';} }}
+            style={{position:'absolute', width:'42%',height:'72%', top:'14%',
+              left: inset.side === 'left' ? '5%' : inset.side === 'center' ? '29%' : '53%',
+              objectPosition: inset.side ?? 'right'}}
+          />}
         </div>
       </div>
       <div className="sr-line sr-photo-options">

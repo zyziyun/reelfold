@@ -111,11 +111,37 @@ def _local_accent(samples, model, stopped, signals):
     return _accent(labels, samples, *signals)
 
 
-def _check_frames(samples, stopped):
+def _check_frames(samples, stopped, prompt=CLASSIFY, allowed_labels=LABELS, *, review=None, on_progress=None):
+    """Bound each CLI call, never discard the rest of a long recording."""
+    from vstudio import llm
+    config = llm._routes_file()
+    labels, votes, owner = [], [], None
+    for start in range(0, len(samples), 16):
+        if stopped() or llm._routes_file() != config:
+            return None, None
+        chunk = samples[start:start + 16]
+        result = {}
+        provider, group = _classify_group(chunk, stopped, prompt, allowed_labels, config,
+                                          result if review is not None else None)
+        if not provider or group is None or (owner and provider != owner) or llm._routes_file() != config:
+            return None, None
+        owner = provider
+        labels.extend(group)
+        votes.append(result.get("pace"))
+        if review is not None:
+            review.update(sampled=len(labels), total=len(samples), checkedModel=result.get("model"))
+            if on_progress and len(labels) < len(samples):
+                review["checkingModel"] = result.get("model") or provider
+                on_progress()
+    if review is not None and votes and all(v == votes[0] for v in votes):
+        review["pace"] = votes[0]
+    return owner, labels
+
+
+def _classify_group(samples, stopped, prompt, allowed_labels, config, review):
     """Only share thumbnails after opt-in. Never use an API, ACP agent or inherited project for these images."""
     from vstudio import llm
     import cv2
-    config = llm._routes_file()
     if config.get("vision") != "edit":
         return None, None
     route = (config.get("tasks") or {}).get("output_edit") or {}
@@ -127,7 +153,13 @@ def _check_frames(samples, stopped):
                (f.get("provider") if isinstance(f, dict) else f) in allowed]
     schema = {"type": "object", "additionalProperties": False, "required": ["edges"],
               "properties": {"edges": {"type": "array", "items": {"type": "string",
-                             "enum": LABELS}}}}
+                             "enum": allowed_labels}}}}
+    if review is not None:
+        schema["required"].append("pace")
+        schema["properties"]["pace"] = {"type": "string", "enum": ["keep", "speed", "discard"]}
+        prompt += (" Also choose pacing across this group. Prefer keep. Speed only for repetitive slow movement "
+                   "without visible speech, text, action or intricate detail. Discard only if ALL frames are "
+                   "unusable, such as a covered lens or accidental pocket footage. Do not infer audio.")
     with tempfile.TemporaryDirectory(prefix="reelfold-frames-") as directory:
         images = []
         for i, (_, frame) in enumerate(samples):
@@ -138,13 +170,15 @@ def _check_frames(samples, stopped):
         if stopped() or llm._routes_file() != config:
             return None, None
         result = llm.complete(
-            "output_edit", CLASSIFY + " Classify in order. Do not look at other files.",
+            "output_edit", prompt + " Classify in order. Do not look at other files.",
             f"Return exactly {len(images)} edges, one per image.", images=images,
             schema=schema, provider=provider, model=route.get("model"), fallback=backups,
             timeout=60, cli_timeout=60, retries=0, repair=False)
+    if review is not None:
+        review.update(pace=(result.get("json") or {}).get("pace"), model=result.get("model"))
     edges = (result.get("json") or {}).get("edges")
     if (not isinstance(edges, list) or len(edges) != len(samples)
-            or any(e not in LABELS for e in edges)):
+            or any(e not in allowed_labels for e in edges)):
         return None, None
     return result.get("provider") or provider, [None if e == "clear" else e for e in edges]
 
@@ -182,6 +216,9 @@ def screen(source, stopped, publish):
     stat = os.stat(path)
     if source["stamp"] != f"{stat.st_size}/{stat.st_mtime_ns}":
         raise ValueError("Source changed")
+    if source.get("kind") == "photo":
+        from .source_pairs import screen_photo
+        return screen_photo(source, stopped, publish)
     info = media.probe(path)
     w, h = info["display_w"], info["display_h"]
     scale = 320 / max(w, h)
@@ -189,7 +226,7 @@ def screen(source, stopped, publish):
     fps = min(15, max(1, info["fps"] or 15))
     samples, light, sharp, movement = [], [], [], []
     previous = None
-    step = max(1, round(fps * min(duration / 3, max(1.25, duration / 12))))
+    step = max(1, round(fps * min(duration / 3, max(1.25, min(12, duration ** .5 / 2)))))
     for i, frame in shots._frames(path, info, fps, w, h):
         if stopped():
             return [], False
@@ -199,8 +236,13 @@ def screen(source, stopped, publish):
         previous = small
         light.append(float(gray.mean()))
         sharp.append(cv2.Laplacian(gray, cv2.CV_32F).var())
-        if i % step == step // 2 and len(samples) < 12:
+        # Sample a new shot after a large visual change, and periodically on long takes.
+        since = i - round(samples[-1][0]*fps) if samples else i
+        if ((not samples and i >= step // 2) or since >= step or
+                (movement[-1] > 44 and since >= fps)):
             samples.append((i / fps, np.rot90(frame, -source.get("turns", 0)).copy()))
+    if light and (not samples or i/fps - samples[-1][0] > step/fps*.75):
+        samples.append((i / fps, np.rot90(frame, -source.get("turns", 0)).copy()))
     if not light:
         raise ValueError("No frames")
     if duration < .3:
@@ -254,12 +296,24 @@ def screen(source, stopped, publish):
         if noisy is not None:
             add(noisy, "rumble", op="denoise", start=0, end=duration, value=10)
 
+    if source.get("pictures") and samples and not stopped():
+        from .source_pairs import companion, features
+        take = samples[::max(1, len(samples)//3)][:3]
+        source["pair"] = companion(source, [(t, features(f)) for t, f in take], stopped)
     publish(list(result))
     try:
         if not samples or stopped():
             return result, False
-        source["localRequested"] = llm._routes_file().get("vision") == "ollama"
-        model, edges = _check_frames(samples, stopped)
+        source["localRequested"] = llm._routes_file().get("vision") in ("ollama", "edit")
+        model, edges = _check_frames(samples, stopped, review=source, on_progress=lambda: publish(list(result)))
+        if model and source.get("pace") == "speed" and duration >= 8 and not any(
+                h["edit"]["op"] in ("reject", "cut", "deflicker") for h in result):
+            add(duration/2, "repetition", op="speed", start=0, end=duration, value=1.5)
+            result[-1]["fromModel"] = True
+        elif model and source.get("pace") == "discard" and len(samples) >= 3 and not any(
+                h["edit"]["op"] == "reject" for h in result):
+            reject("unusable")
+            result[-1]["fromModel"] = True
         if edges is None:
             model = _model()
         if model:
@@ -306,7 +360,15 @@ def screen(source, stopped, publish):
                 if edge:
                     run.append(at)
                     blocked += 1
-            if covers_clip and blocked == len(samples) and not any(h["reason"] == "blank" for h in result):
+            if source.get("pair"):
+                at, _ = source["pair"]
+                focus = labels[next(i for i, sample in enumerate(samples) if sample[0] == at)]
+                if focus in ("left", "right"):
+                    source.pop("pair")
+                elif focus in FOCUS:
+                    # Keep the inset away from the focal point chosen by the vision model.
+                    source["placement"] = "left" if focus in ("ne", "se") else "right"
+            if covers_clip and blocked == len(samples) and not any(h["edit"]["op"] == "reject" for h in result):
                 reject("blocked")
             if not blocked and not any(h["reason"] != "rumble" for h in result):
                 signals = (sharp, light, movement, fps, duration)
@@ -322,6 +384,19 @@ def screen(source, stopped, publish):
                     add(at, reason, **edit)
     except (OSError, http.client.HTTPException, KeyError, TypeError, ValueError, AttributeError, llm.LLMError, cv2.error):
         model = None
+    if model and source.get("pair") and not stopped():
+        from .source_pairs import review_pair
+        at, photo = source["pair"]
+        frame = next(f for t, f in samples if t == at)
+        try:
+            side = review_pair(frame, photo, stopped, model if edges is None else None)
+        except (OSError, http.client.HTTPException, KeyError, TypeError, ValueError, AttributeError,
+                llm.LLMError, cv2.error):
+            side = None  # The geometric suggestion remains labelled as local.
+        if side == "skip":
+            source.pop("pair")
+        elif side in ("left", "right"):
+            source.update(placement=side, pairAI=True)
     if model:
         source["checkedBy"] = model if edges is not None else "ollama"
         if edges is None:

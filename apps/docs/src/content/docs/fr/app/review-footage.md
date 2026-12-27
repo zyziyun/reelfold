@@ -34,6 +34,10 @@ Ajoutez **Séparer le son** avant de lancer le traitement. Vous obtenez un MP4 m
 
 L’**analyse automatique** peut signaler un grondement ou un scintillement. Cliquez sur une suggestion et utilisez les flèches pour examiner les images voisines. Ajoutez la retouche, ajustez-la ou ignorez-la. Seules les retouches retenues sont appliquées.
 
+Glissez la tête de lecture pour naviguer, les bords pour délimiter le passage et le centre pour le déplacer. Faites glisser la grille pour redresser le plan. Vous pouvez aussi régler la luminosité des photos. Faites glisser les séparateurs pour redimensionner les panneaux et double-cliquez pour rétablir leur taille.
+
+Pour retirer une seule image, mettez la vidéo en pause et choisissez **Couper → Sélectionner cette image**. Ajoutez la retouche à la liste ou appuyez sur **M** et saisissez « supprimer cette image ». Le rendu commence à la validation de la liste.
+
 Cliquez sur **Traiter et continuer**. Laissez Reelfold ouvert pendant que vous passez au plan suivant. Comparez les résultats aux originaux, faites une autre passe si besoin et enregistrez chaque plan dans un fichier distinct. **Écarter** conserve l’original sur le disque. L’archivage copie tous les originaux, y compris les plans écartés, dans `Originals.zip` et les versions retenues dans `Selected`.
 
 ## Revenir au brouillon

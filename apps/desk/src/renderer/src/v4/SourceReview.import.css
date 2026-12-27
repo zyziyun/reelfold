@@ -1,0 +1,14 @@
+.sr-importing {
+  width:min(440px,90%); padding:22px; background:var(--surface);
+  border:1px solid var(--border); border-radius:14px; align-self:center;
+  display:grid; gap:12px; margin:clamp(16px,20vh,260px) auto;
+}
+.sr-importing > div { display:flex; gap:8px; align-items:center; font-size:var(--fs-16); }
+.sr-importing span { margin-inline-start:auto; font-variant-numeric:tabular-nums; }
+.sr-importing progress { width:100%; height:7px; }
+.sr-importing svg { color:var(--accent-ink); flex:none; }
+.source-review:has(.sr-layout) .sr-importing, .sr-importing:has(~ .foot) { margin:8px auto; padding:10px; }
+@media (prefers-reduced-motion:no-preference) {
+  .sr-importing svg { animation:sr-reading 1s linear infinite; }
+  @keyframes sr-reading { to { transform:rotate(360deg); } }
+}

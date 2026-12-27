@@ -199,6 +199,25 @@ def needs_design(text):
         r"动画|特效|运镜|效果|放大|三屏|zoom|effect|motion|animation", text, re.I))
 
 
+def frame_cut(note, source):
+    """Match only a direct request for the frame at this note's playhead."""
+    if not source or source.get("kind") == "photo" or note.get("scope") == "clip":
+        return None
+    if not re.fullmatch(
+            r"(?:(?:请)?(?:把)?(?:删除|删掉|剪掉|去掉|截掉)(?:当前|这)(?:一|1)?帧|"
+            r"(?:请)?(?:把)?(?:当前|这)(?:一|1)?帧(?:给我|给它|给)?(?:删掉|删除|剪掉|去掉|截掉)|"
+            r"(?:delete|remove|cut) (?:this|the current) frame|supprimer cette image)[。.!！]?",
+            note["text"].strip(), re.I):
+        return None
+    fps = min(120, source.get("fps") or 30)
+    total = max(1, round(source["duration"] * fps))
+    if total < 2:
+        return None
+    index = min(total - 1, int(note["at"] * fps + .0001))
+    end = source["duration"] if index == total - 1 else (index + 1) / fps
+    return dict(op="cut", start=index / fps, end=end)
+
+
 def suggest(note, duration):
     text, at = note["text"], note["at"]
     def has(pattern):

@@ -5,6 +5,11 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { closeApp } from './closeApp';
 
+function removeReviewFixture(root: string) {
+  // A helper process may finish writing the test profile just after Electron exits.
+  fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+}
+
 async function reviewApp(clips: number, fakeSpeech = false) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'reelfold-review-'));
   const files = Array.from({ length: clips }, (_, i) => path.join(root, 'Vlog-' + (i + 1) + '.mp4'));
@@ -66,8 +71,7 @@ async function openReview(app: Awaited<ReturnType<typeof reviewApp>>['app'], fil
   const get = (id: string) => page.getByTestId('sr-' + id);
   await page.getByTestId('source-review').click();
   await expect(get('choose')).toBeVisible({ timeout: 15000 });
-  await expect(get('screen-switch')).toBeChecked();
-  await get('screen-switch').uncheck();
+  await expect(get('screen-switch')).toHaveCount(0);
   await get('choose').click();
   const movie = get('video');
   const seek = async (s: number) => {
@@ -132,7 +136,9 @@ test('review ten clips, keep notes through reload, compare edits and save the ch
     }
     await expect(get('again')).toBeVisible({ timeout: 60000 });
     await expect(page.locator('.sr-clip.done')).toHaveCount(10);
+    await expect(page.locator('.sr-main > .sr-line').first()).not.toContainText(/(?:Pass|Version) \d+/);
     await get('compare').selectOption('0');
+    await expect(page.locator('.sr-screen')).toContainText('Version 1');
     await seek(1);
     await expect
       .poll(() =>
@@ -254,7 +260,6 @@ test('mix photos and clips, attach assets to a note, rotate, exclude and archive
     await page.getByTestId('source-review').click();
     await expect(page.locator('nav.side')).toBeHidden();
     await get('menu').click();
-    await get('screen-switch').uncheck();
     await choose([clip, pic, extra]);
     await get('choose').click();
     await expect(get('asset')).toHaveCount(3);
@@ -285,6 +290,14 @@ test('mix photos and clips, attach assets to a note, rotate, exclude and archive
     await expect(get('orientation')).toHaveText('Portrait');
     await get('submit').click();
     await expect(get('photo-length')).toHaveValue('3');
+    await get('op-mono').click();
+    await expect(get('photo').locator('..')).toHaveCSS('filter', 'grayscale(1)');
+    await get('save').click();
+    await choose([clip]);
+    await get('op-insert').click();
+    await expect(get('video-inset')).toHaveJSProperty('muted', true);
+    await get('save').click();
+    await expect(get('note')).toHaveCount(2);
     await get('photo-motion').selectOption('pulse');
     await get('photo-length').fill('0');
     await expect(get('submit')).toBeDisabled();
@@ -401,7 +414,7 @@ test('dictation starts on press and stops once on a second click or release outs
     await expect(get('row-1')).toBeEnabled();
   } finally {
     await closeApp(app);
-    fs.rmSync(root, { recursive: true, force: true });
+    removeReviewFixture(root);
   }
 });
 
@@ -444,7 +457,7 @@ test('switch from a thumbnail without adding an attachment, preserve scoped edit
     await expect(get('attached')).toHaveCount(1);
   } finally {
     await closeApp(app);
-    fs.rmSync(root, { recursive: true, force: true });
+    removeReviewFixture(root);
   }
 });
 
@@ -459,7 +472,6 @@ test('Home sends only footage for review and receives the selected versions with
     fs.writeFileSync(script, 'Travel notes');
     await page.evaluate(async () => {
       await window.desk.setSettings({ lang: 'en' });
-      localStorage.setItem('sr-screen', 'off');
     });
     await page.reload();
     expect(await page.evaluate(async () => (await window.desk.engineInfo()).mode)).toBe('real');
@@ -508,7 +520,7 @@ test('Home sends only footage for review and receives the selected versions with
     for (const f of files) expect(fs.existsSync(f)).toBe(true);
   } finally {
     await closeApp(app);
-    fs.rmSync(root, { recursive: true, force: true });
+    removeReviewFixture(root);
   }
 });
 
@@ -573,7 +585,7 @@ test('tune a dictated-style correction in the same controls as manual effects', 
     await expect(page.locator('.sr-clip.done')).toHaveCount(1, { timeout: 50000 });
   } finally {
     await closeApp(app);
-    fs.rmSync(root, { recursive: true, force: true });
+    removeReviewFixture(root);
   }
 });
 
@@ -719,7 +731,7 @@ test('review an edited cut at the playhead, resume notes and open an independent
     await expect.poll(() => player.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(2, 1);
   } finally {
     await closeApp(app);
-    fs.rmSync(root, { recursive: true, force: true });
+    removeReviewFixture(root);
   }
 });
 
@@ -732,7 +744,6 @@ test('Home and review keep a large mixed selection through editing the last clip
     for (const file of photos.slice(1)) fs.copyFileSync(photos[0], file);
     const page = await app.firstWindow();
     await page.waitForURL(/^app:\/\/desk\//);
-    await page.evaluate(() => localStorage.setItem('sr-screen', 'off'));
     await page.reload();
     const get = (id: string) => page.getByTestId(id);
     const pick = (paths: string[]) => app.evaluate(({ dialog }, paths) => {
@@ -746,6 +757,7 @@ test('Home and review keep a large mixed selection through editing the last clip
     await expect(get('composer-file')).toHaveCount(0);
     await expect(get('review-attached')).toContainText('202');
     await get('review-attached').click();
+    await expect(get('sr-loading').locator('progress')).toHaveAttribute('max', '202');
     await expect(get('sr-asset')).toHaveCount(202, { timeout: 30000 });
     await expect(get('sr-row-201')).toContainText('Vlog-1.mp4');
     // Re-select the photos with another video. Only the new file should be appended.
@@ -765,6 +777,128 @@ test('Home and review keep a large mixed selection through editing the last clip
     await expect(get('sr-row-201')).toHaveClass(/open/);
   } finally {
     await closeApp(app);
-    fs.rmSync(root, { recursive: true, force: true });
+    removeReviewFixture(root);
+  }
+});
+
+test('both review rails reach the bottom and scroll independently', async () => {
+  const { root, files, app } = await reviewApp(24);
+  try {
+    const { page, get } = await openReview(app, files);
+    await expect(get('row-23')).toBeAttached();
+    for (const [width, height] of [[1512, 949], [1280, 760]]) {
+      await page.setViewportSize({ width, height });
+      const rails = page.locator('.sr-rail, .source-review aside');
+      await expect.poll(() => rails.evaluateAll(nodes => nodes.map(n =>
+        Math.round(innerHeight - n.getBoundingClientRect().bottom)))).toEqual([8, 8]);
+      await get('row-23').scrollIntoViewIfNeeded();
+      await expect(get('row-23')).toBeInViewport();
+      await expect(get('shelf')).toBeInViewport();
+    }
+  } finally {
+    await closeApp(app);
+    removeReviewFixture(root);
+  }
+});
+
+test('drag playhead, trim both edges, move selection, level and resize', async () => {
+  test.setTimeout(100000);
+  const { root, files, app } = await reviewApp(3);
+  try {
+    const { page, get, movie, seek } = await openReview(app, files);
+    await page.setViewportSize({ width: 1512, height: 949 });
+    await seek(0);
+    const drag = async (id: string, dx: number, dy = 0) => {
+      const b = (await get(id).boundingBox())!;
+      const x = b.x + b.width / 2, y = b.y + b.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + dx, y + dy, { steps: 8 });
+      await page.mouse.up();
+    };
+    const width = (await get('timeline').boundingBox())!.width;
+    await drag('head', width / 4);
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(1, 1);
+    await get('more').selectOption('level');
+    await drag('roll', -36);
+    await expect(get('amount')).toHaveValue('-3.6');
+    await expect(page.locator('.sr-center')).toHaveCSS('transform', /matrix/);
+    // Straightening starts on the entire clip, independent of the playhead.
+    await expect(get('input-start')).toHaveValue('0');
+    await expect(get('input-end')).toHaveValue('4');
+    await drag('grip-start', width * 3 / 8);
+    await expect.poll(async () => Number(await get('input-start').inputValue())).toBeCloseTo(1.5, 1);
+    await drag('grip-end', -width / 8);
+    await expect.poll(async () => Number(await get('input-end').inputValue())).toBeCloseTo(3.5, 1);
+    await drag('move', -width / 4);
+    expect(Number(await get('input-start').inputValue())).toBeCloseTo(0.5, 1);
+    expect(Number(await get('input-end').inputValue())).toBeCloseTo(2.5, 1);
+    await get('save').click();
+    await expect(get('note')).toContainText('-3.6°');
+    const before = (await page.locator('.sr-rail').boundingBox())!.width;
+    await drag('split-left', 45);
+    expect((await page.locator('.sr-rail').boundingBox())!.width).toBeGreaterThan(before + 35);
+    const side = (await page.locator('.source-review aside').boundingBox())!.width;
+    await drag('split-right', -50);
+    expect((await page.locator('.source-review aside').boundingBox())!.width).toBeGreaterThan(side + 40);
+    const shelf = page.locator('.sr-shelf');
+    const height = (await shelf.boundingBox())!.height;
+    await drag('split-shelf', 0, -70);
+    expect((await shelf.boundingBox())!.height).toBeGreaterThan(height + 50);
+    await get('row-1').click();
+    expect((await shelf.boundingBox())!.height).toBeGreaterThan(height + 50);
+  } finally {
+    await closeApp(app);
+    removeReviewFixture(root);
+  }
+});
+
+test('pause to type, switch clips and return to the anchored draft without rendering', async () => {
+  const { root, files, app } = await reviewApp(2);
+  try {
+    const { page, get, movie, seek } = await openReview(app, files);
+    await seek(0);
+    await get('rate').selectOption('1.5');
+    await get('play').click();
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
+    await get('play').click();
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+    await seek(1.5);
+    await get('point').click();
+    const box = page.locator('.sr-compose textarea');
+    await expect(box).toBeFocused();
+    await box.fill('Keep this view');
+    await get('row-1').click();
+    await expect(box).toBeEmpty();
+    await seek(0.5);
+    await get('op-ai').click();
+    await expect(box).toBeFocused();
+    await get('row-0').click();
+    await expect(box).toHaveValue('Keep this view');
+    await expect(get('point')).toContainText('0:01.5');
+    await expect(get('note')).toHaveCount(0);
+    await expect(get('row-0')).toHaveClass(/open/);
+  } finally {
+    await closeApp(app);
+    removeReviewFixture(root);
+  }
+});
+
+test('select exactly one frame without immediately scheduling a cut', async () => {
+  const { root, files, app } = await reviewApp(1);
+  try {
+    const { get, seek } = await openReview(app, files);
+    await seek(1.51);
+    await get('op-cut').click();
+    await get('one-frame').click();
+    await expect(get('input-start')).toHaveValue('1.5');
+    await expect(get('input-end')).toHaveValue('1.533333');
+    await expect(get('note')).toHaveCount(0);
+    await get('save').click();
+    await expect(get('note')).toContainText('0:01.500');
+    await expect(get('row-0')).toHaveClass(/open/);
+  } finally {
+    await closeApp(app);
+    removeReviewFixture(root);
   }
 });
