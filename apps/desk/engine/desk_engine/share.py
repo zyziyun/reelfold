@@ -93,18 +93,18 @@ def _layer(timeline):
 
 def _point_option(item):
     point = item.get("point")
-    if not point:
-        return {}
     ref = item["ref"]
     previews, sources = ref.get("previews", []), ref.get("sources", [])
-    k, at = point["version"], point["ms"]/1000
-    option = dict(at=at, version_label=str(k+1))
+    k, at = (point["version"], point["ms"]/1000) if point else (0, None)
+    option = dict(review_stale=not _sh().is_current(ref), version_label=str(k+1))
+    if point:
+        option["at"] = at
     if k < len(previews):
         preview = previews[k]
         option["version_label"] = preview["label"]
-        if at < preview["duration"] and _unchanged(preview):
+        if (at is None or at < preview["duration"]) and _unchanged(preview):
             option["file"] = preview["path"]
-            if k < len(sources):
+            if point and k < len(sources):
                 option["before"] = _locate(sources[k], at)
     return option
 
@@ -125,7 +125,7 @@ class Share:
         path, layers = file["path"], []
         if c.get("edited"):  # freshly rendered output, including alternate aspects
             from vstudio.project import outrender
-            oid = self.outputs._output_id(e, c)
+            oid = c.get("oid")
             if not oid:
                 return None
             doc = self.outputs._read("show", e["dir"], oid)
@@ -162,12 +162,42 @@ class Share:
         # When there were no edits, the input to the preview is its direct source.
         return dict(path=path, stamp=_stamp(path), layers=layers)
 
-    def _done_clips(self, e):
+    def _done_clips(self, e, want=None):
+        """Never trust the UI's cached output list for a review export."""
+        SH = _sh()
         clips = [c for c in list_clips(e) if c.get("files") and c.get("state") not in ("queued", "running", "failed")
-                 and not c.get("extra")]
-        for c in clips:
-            c["original_files"] = c["files"]
-        return self.outputs._as_published(e, self.outputs._titled(e, clips))
+                 and not c.get("extra") and (want is None or c["id"] in want)]
+        need(want is None or {c["id"] for c in clips} == set(want), "Selected clips changed. Reopen sharing.")
+        reason = "Cannot verify the latest edit. Check the project and try again."
+        try:
+            with self.outputs._list_lock(os.path.realpath(e["dir"])):
+                tracked = self.outputs.real() and e["kind"] != "batch"
+                rows = self.outputs._read("list", e["dir"])["outputs"] if tracked and clips else []
+                by_file = {os.path.realpath(r["file"]): r for r in rows}
+                edited = {r["id"] for r in rows if r["steps"]}
+                for c in clips:
+                    c["original_files"] = c["files"]
+                    files = [f["path"] for f in c["files"]]
+                    records = [by_file[os.path.realpath(path)] for path in files] if tracked else []
+                    edits = [os.path.join(r["edit_dir"], "edit.json") for r in records]
+                    c["revision"] = SH.revision(files, edits)
+                    for path, row in zip(edits, records):
+                        need(c["revision"]["edits"][path][0] == row["steps"], reason)
+                    if records:
+                        c["oid"] = records[0]["id"]
+                        need(not any(r["steps"] for r in records[1:]), "Share separately edited versions individually")
+                index = ({path: row["id"] for path, row in by_file.items()}, edited)
+                self.outputs._as_published(e, self.outputs._titled(e, clips), index=index)
+                for c in clips:
+                    if c.get("edited"):
+                        finals = SH.revision([f["path"] for f in c["files"]], [])
+                        c["revision"]["media"].update(finals["media"])
+                return clips
+        except SH.ShareError as ex:
+            raise _engine_msg(ex) from ex
+        except (OSError, KeyError, TypeError, ValueError, AttributeError) as ex:
+            raise EngineMessage(dict(code="unverified-edit", message=reason, params={},
+                                     message_zh="无法核实最新剪辑，请检查工程后重试。")) from ex
 
     def options(self, item_id):
         e = self.history.find(item_id)
@@ -183,12 +213,11 @@ class Share:
     def start(self, item_id, b):
         need(isinstance(b, dict), "body must be an object")
         e = self.history.find(item_id)
-        clips = self._done_clips(e)
         want = b.get("clips")
         if want is not None:
             need(isinstance(want, list) and 0 < len(want) <= 500 and all(isinstance(x, str) for x in want),
                  "clips: a list of clip ids")
-            clips = [c for c in clips if c["id"] in want]
+        clips = self._done_clips(e, want)
         need(clips, "nothing to share: no finished clips")
         need(not any(c.get("edited_stale") for c in clips), "Render the edited clips before sharing")
         q = b.get("quality") or "standard"
@@ -199,14 +228,13 @@ class Share:
         scan = _sh().privacy_scan(e["dir"], [dict(id=c["id"]) for c in clips])
         need(not scan["needs_ack"] or b.get("ack") is True, "check the privacy warnings first (ack)")
         SH = _sh()
-        sc = [dict(id=c["id"], title=c["title"], caption=_caption(c.get("post")), cover=c.get("cover"),
+        sc = [dict(id=c["id"], title=c["title"], title_custom=c.get("title_custom"), caption=_caption(c.get("post")), cover=c.get("cover"),
                    versions=[dict(file=f["path"], platform=f.get("platform") if f.get("platform") and
                                   not str(f.get("platform")).startswith("None") else None, label=_label(f))
                              for f in c["files"]],
-                   ref=dict(item=c["id"], desk_item=item_id, desk_clip=c["id"], outputs=[])) for c in clips]
-        stamps = [_stamp(v["file"]) for c in sc for v in c["versions"]]
+                   ref=dict(item=c["id"], revision=c["revision"], desk_item=item_id, desk_clip=c["id"], outputs=[])) for c in clips]
         for c, saved in zip(clips, sc):
-            saved["ref"]["sources"] = [self._trace(e, dict(c, files=c["original_files"]), f) for f in c["files"]]
+            saved["ref"]["sources"] = [self._trace(e, c, f) for f in c["files"]]
         title = (b.get("title") or "").strip() or e.get("name") or os.path.basename(e["dir"])
         opts = dict(title=title, footer=b.get("footer", True) is not False, quality=q, lang="auto",
                     expiry_note=(b.get("expiry_note") or "").strip() or None, reply_to=(b.get("reply_to") or "").strip() or None,
@@ -228,12 +256,21 @@ class Share:
                 def prog(p):
                     st.update(done=p["done"], total=p["total"])
                     self._emit(st)
-                r = SH.build_page(sc, SH.default_out(e["dir"], title, sid), title=title, footer=opts["footer"],
+                dest = SH.default_out(e["dir"], title, sid)
+
+                def verify():
+                    current = self._done_clips(e, [c["id"] for c in clips])
+                    for old, new in zip(clips, current):
+                        need(not new.get("edited_stale") and old["id"] == new["id"]
+                             and old["revision"] == new["revision"]
+                             and [f.get("v") for f in old["files"]] == [f.get("v") for f in new["files"]],
+                             "The video changed during sharing. Make a new review.")
+                    need(not os.path.exists(dest) and not os.path.exists(dest + ".zip"), "Review already exists")
+
+                r = SH.build_page(sc, dest, title=title, footer=opts["footer"],
                                   quality=q, expiry_note=opts["expiry_note"], reply_to=opts["reply_to"],
                                   owner_name=opts["owner_name"], make_zip=b.get("zip", True) is not False,
-                                  on_progress=prog, share_id=sid)
-                need(stamps == [_stamp(v["file"]) for c in sc for v in c["versions"]],
-                     "The video changed during sharing. Make a new review.")
+                                  on_progress=prog, share_id=sid, before_publish=verify)
                 SH.remember(e["dir"], r, sc)
                 r["privacy"] = scan
                 st.update(state="done", result=r, done=st["total"])

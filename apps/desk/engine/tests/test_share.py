@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+import zipfile
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -21,7 +22,7 @@ import _isolate  # noqa: E402,F401
 
 from desk_engine import outputs as OU  # noqa: E402
 from desk_mock.outputs_desk import DeskOutputs  # noqa: E402
-from desk_engine.common import EventBus, Registry  # noqa: E402
+from desk_engine.common import BadRequest, EventBus, Registry  # noqa: E402
 from desk_engine.history import History  # noqa: E402
 from desk_engine.inbox import Inbox  # noqa: E402
 from desk_engine.share import Share  # noqa: E402
@@ -87,7 +88,7 @@ class ShareTest(unittest.TestCase):
         self.assertTrue(r["dir"].startswith(os.path.join(self.d, "review-links")))
         with open(r["json"], encoding="utf-8") as f:
             data = json.load(f)
-        self.assertEqual([c["id"] for c in data["clips"]], ["B_two"])
+        self.assertEqual([c["id"] for c in data["clips"]], ["clip-001"])
         self.assertIn("Two title", data["clips"][0]["caption"])
         self.assertFalse(data["footer"])
         self.assertEqual(data["expiry_note"], "Reply by Friday")
@@ -178,6 +179,87 @@ class ShareTest(unittest.TestCase):
             ["B_two", "c", "here", dict(point, ms=600)]])))["items"], 1)
         with self.assertRaises(share.ShareError):
             share.parse_feedback(code_of(r["share"], [["B_two", "c", "bad", dict(point, ms=-1)]]))
+
+    def _real_cut(self):
+        from vstudio.project import works
+        works.adopt(self.d)
+        self.s.outputs = OU.Outputs(os.path.join(self.root, "desk"), self.h, runner=object())
+        oid = "final/B_two.mp4"
+        _clip(os.path.join(self.d, oid), 4)
+        return oid
+
+    def test_cold_and_cached_reads_never_fall_back_to_source(self):
+        from vstudio.project import outputs, outrender
+        oid = self._real_cut()
+        self.s.outputs.clips(self.item)
+        self.s.options(self.item)
+        outputs.edit(self.d, oid, [dict(op="trim", start=2, snap=False)])
+        with self.assertRaisesRegex(BadRequest, "Render"):
+            self._build(clips=["B_two"])
+        outrender.render(self.d, oid, quality="final")
+        with mock.patch.object(self.s.outputs, "_read", side_effect=OSError("index unavailable")):
+            with self.assertRaises(OU.EngineMessage):
+                self._build(clips=["B_two"])
+        self.assertFalse(os.path.exists(os.path.join(self.d, "review-links")))
+        self.s.outputs.set_title(self.item, "B_two", "Public Cut")
+        r = self._build(clips=["B_two"])["result"]
+        with zipfile.ZipFile(r["zip"]) as z:
+            self.assertFalse(any("B_two" in path for path in z.namelist()))
+            for path in z.namelist():
+                if path.endswith((".html", ".json", ".txt")):
+                    self.assertNotIn(b"B_two", z.read(path))
+        with open(r["json"], encoding="utf-8") as f:
+            clip = json.load(f)["clips"][0]
+        self.assertEqual((clip["id"], clip["title"]), ("clip-001", "Public Cut"))
+        self.assertAlmostEqual(clip["versions"][0]["duration"], 2, delta=.06)
+        _, doc = outputs._load(self.d, oid)
+        with open(doc.path, "w", encoding="utf-8") as f:
+            f.write("{")
+        with self.assertRaises(OU.EngineMessage):
+            self._build(clips=["B_two"])
+
+    def test_edit_during_zip_leaves_no_review(self):
+        from vstudio.project import outputs, share
+        oid = self._real_cut()
+        make_zip = share.zip_folder
+
+        def change(*args):
+            make_zip(*args)
+            outputs.edit(self.d, oid, [dict(op="trim", start=.4, snap=False)])
+
+        with mock.patch.object(share, "zip_folder", side_effect=change):
+            job = self._build(clips=["B_two"])
+        self.assertEqual(job["state"], "failed")
+        self.assertIn("changed", job["error"]["message"])
+        self.assertEqual(os.listdir(os.path.join(self.d, "review-links")), [])
+
+    def test_approval_is_only_for_the_reviewed_cut(self):
+        from vstudio.project import outputs, outrender, share
+        oid = self._real_cut()
+
+        def feedback():
+            r = self._build(clips=["B_two"])["result"]
+            self.s.import_feedback(dict(text=code_of(r["share"], [["clip-001", "a", ""]])))
+            item = self.s.inbox_items()[0]
+            option = item["options"][0]
+            self.assertTrue(option["file"].startswith(r["dir"]))
+            self.assertFalse(option["review_stale"])
+            self.assertNotIn("at", option)
+            return item["key"]
+
+        old = feedback()
+        outputs.edit(self.d, oid, [dict(op="trim", start=.6, snap=False), dict(op="speed", value=2)])
+        outrender.render(self.d, oid, quality="final")
+        self.assertTrue(self.s.inbox_items()[0]["options"][0]["review_stale"])
+        self.inbox.answer([old])
+        self.assertFalse(share.ready_marks(self.d))
+        new = feedback()
+        self.inbox.answer([new])
+        share.reopen(self.d, old)
+        self.assertIn("B_two", share.ready_marks(self.d))
+        outputs.edit(self.d, oid, [dict(op="speed", value=1)])
+        self.assertFalse(share.ready_marks(self.d))
+        self.assertEqual(next(c for c in self.s.outputs.clips(self.item)["clips"] if c["id"] == "B_two")["state"], "done")
 
     def test_rendered_cut_and_original_survive_another_edit(self):
         from vstudio.project import outputs, outrender, works

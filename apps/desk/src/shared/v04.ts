@@ -852,6 +852,7 @@ export interface InboxOption {
   detail?: EngineMsg | null;
   quote?: string | null;
   version_label?: string;
+  review_stale?: boolean;
   /** seconds this edit saves (negative) */
   secs?: number | null;
   approx?: boolean;

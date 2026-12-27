@@ -98,7 +98,7 @@ test('Share for review: dialog → folder + zip on disk', async () => {
   expect(data.title).toBe('Week 12 review');
   expect(data.footer).toBe(true);
   expect(data.expiry_note).toBe('Please reply by Friday');
-  expect(data.clips.map((c: { id: string }) => c.id)).toEqual(CLIPS);
+  expect(data.clips.map((c: { id: string }) => c.id)).toEqual(['clip-001', 'clip-002']);
   for (const c of data.clips) for (const v of c.versions) expect(fs.existsSync(path.join(folder, v.file))).toBe(true);
   expect(fs.readFileSync(path.join(folder, 'index.html'), 'utf8')).not.toContain(tmp);
   await dlg.getByTestId('share-finish').click();
@@ -117,7 +117,7 @@ test('the page opens offline from file:// and gives a feedback code', async () =
     // the preview plays from the folder
     const ready = await p.locator('video').first().evaluate((v: HTMLVideoElement) => new Promise<number>((res) => (v.readyState >= 1 ? res(v.duration) : v.addEventListener('loadedmetadata', () => res(v.duration)))));
     expect(ready).toBeGreaterThan(1.5);
-    const [a, b] = [p.locator('[data-clip="A_hook"]'), p.locator('[data-clip="B_story"]')];
+    const [a, b] = [p.locator('[data-clip="clip-001"]'), p.locator('[data-clip="clip-002"]')];
     await a.getByTestId('approve').click();
     await b.locator('video').evaluate((v: HTMLVideoElement) => { v.currentTime = 1; });
     await b.getByTestId('change').click();
@@ -135,7 +135,7 @@ test('the page opens offline from file:// and gives a feedback code', async () =
     await shot(p, '4-review-send');
     // answers survive a reload (kept in the page)
     await p.reload();
-    await expect(p.locator('[data-clip="A_hook"]')).toHaveAttribute('data-decision', 'approve');
+    await expect(p.locator('[data-clip="clip-001"]')).toHaveAttribute('data-decision', 'approve');
     const net = await viewer.evaluate(() => (globalThis as unknown as { __reviewNet: string[] }).__reviewNet);
     expect(net).toEqual([]);
   } finally {
@@ -156,6 +156,8 @@ test('Inbox › Import feedback → two items; Mark ready; the change opens in t
   await expect(page.locator('[data-testid="inbox-item"][data-kind="feedback-change"]')).toContainText('Mia asked for a change');
   await page.locator('[data-testid="inbox-item"][data-kind="feedback-approve"]').click();
   await expect(page.getByTestId('inbox-confirm')).toContainText('Mark ready');
+  await expect(page.getByTestId('cut-preview-video')).toBeVisible();
+  await expect(page.getByText(/Whole cut/)).toBeVisible();
   await shot(page, '6-inbox-feedback');
   await page.getByTestId('inbox-confirm').click();
   await expect(rows).toHaveCount(1, { timeout: 30000 });

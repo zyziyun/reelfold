@@ -365,11 +365,12 @@ function GenericItemPane({ x, onDone, onSkip }: { x: InboxItem; onDone: (answer?
         <p className="muted">{leadOf(x)}</p>
       </div>
       <div className="ux-ipv-body">
-        {where?.version_label && !where.file && <p role="status">{t('inbox.lostVersion')} · {where.version_label} · {reviewTime(where.at ?? 0)}</p>}
+        {where?.review_stale && <p role="status" data-testid="inbox-old-cut">{t('inbox.oldCut')}</p>}
+        {where?.version_label && !where.file && <p role="status">{t('inbox.lostVersion')} · {where.version_label} · {where.at == null ? t('inbox.wholeCut') : reviewTime(where.at)}</p>}
         {opts.some((o) => o.file) && (
           <div className="ux-pvcol">
             <CutPreview opts={opts} cur={cur} onPick={setAct} play={play} />
-            <div className="muted ux-pvhint">{where?.version_label ? [where.version_label, reviewTime(where.at ?? 0), !where.before && t('inbox.noMap')].filter(Boolean).join(' · ') : t('inbox.previewHint')}</div>
+            <div className="muted ux-pvhint">{where?.version_label ? [where.version_label, where.at == null ? t('inbox.wholeCut') : reviewTime(where.at), where.at != null && !where.before && t('inbox.noMap')].filter(Boolean).join(' · ') : t('inbox.previewHint')}</div>
           </div>
         )}
         <div className="ux-opts" data-testid="inbox-options">
@@ -455,7 +456,7 @@ function GenericItemPane({ x, onDone, onSkip }: { x: InboxItem; onDone: (answer?
                 : x.kind === 'review'
                 ? t('inbox.startReview', { m: t('inbox.minutes', { n: x.minutes ?? 1 }) })
                 : x.kind === 'feedback-approve'
-                  ? t('inbox.markReady')
+                  ? t(where?.review_stale ? 'inbox.archiveApproval' : 'inbox.markReady')
                   : x.kind === 'feedback-change'
                     ? t('inbox.feedbackDone')
                 : x.code === 'inbox.spend'

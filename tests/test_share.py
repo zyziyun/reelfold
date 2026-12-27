@@ -120,7 +120,7 @@ def test_quality_footer_selection_and_errors(tmp_path, media):
     w = _work(tmp_path, media)
     r = SH.share(w, outputs=["B_story"], quality="720p", footer=False, make_zip=False)
     data = json.load(open(r["json"], encoding="utf-8"))
-    assert [c["id"] for c in data["clips"]] == ["B_story"] and r["zip"] is None and r["quality"] == "standard"
+    assert [c["id"] for c in data["clips"]] == ["clip-001"] and r["zip"] is None and r["quality"] == "standard"
     assert data["footer"] is False and data["footer_url"] is None
     v = data["clips"][0]["versions"][0]
     assert (v["w"], v["h"]) == (720, 1280)
