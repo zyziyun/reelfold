@@ -180,6 +180,8 @@ test('a 9:16 version is pillarboxed: full height, centred on black', async () =>
 test('Esc leaves full screen even before the page has heard it began (a hidden window on Windows paints late)', async () => {
   const P = '[data-testid=editor-player]';
   const player = page.locator(P);
+  // Wait for React to receive the previous exit before intercepting the next event.
+  await expect(player).toHaveAttribute('data-full', '0');
   // hold back the first fullscreenchange, as a window that has not painted its next frame yet does: the player is the
   // full-screen element but has not re-rendered as full screen
   await page.evaluate(() => window.addEventListener('fullscreenchange', (e) => e.stopImmediatePropagation(), { capture: true, once: true }));

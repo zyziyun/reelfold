@@ -157,12 +157,13 @@ test('the counts never show a number that changes a moment later: they wait unti
     await new Promise((r) => setTimeout(r, 1500));
     await route.continue();
   };
-  await page.route(/\/api\/outputs\/[0-9a-f]{12}(\?.*)?$/, slow);
+  await page.route(/\/api\/(studio-clips|outputs\/[0-9a-f]{12})(\?.*)?$/, slow);
   await page.reload();
   await page.waitForURL(/^app:\/\/desk\//);
   await expect(page.getByTestId('studio-n-wait-all')).toBeVisible({ timeout: 30000 }); // loading, not a number
   await expect(page.locator('[data-testid=studio-row][data-kind=clip]')).toHaveCount(3, { timeout: 30000 });
-  await page.unroute(/\/api\/outputs\/[0-9a-f]{12}(\?.*)?$/, slow);
+  // A late single-project read must finish inside this test too.
+  await page.unrouteAll({ behavior: 'wait' });
   const all = page.getByTestId('studio-n-all');
   await expect(all).toBeVisible({ timeout: 30000 });
   const final = (await all.textContent()) ?? '';
