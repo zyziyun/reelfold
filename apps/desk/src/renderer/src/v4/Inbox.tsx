@@ -337,7 +337,7 @@ function GenericItemPane({ x, onDone, onSkip }: { x: InboxItem; onDone: (answer?
           {where?.clip_id && x.project.id && (
             <>
               <ChevronRight className="ico sep" />
-              <a className="crumb" href={clipHref(x.project.id, where.clip_id, { t: where.at })} data-testid="crumb-clip">
+              <a className="crumb" href={clipHref(x.project.id, where.clip_id, { t: where.version_label ? undefined : where.at })} data-testid="crumb-clip">
                 {where.cover && <img src={media(where.cover)} alt="" />}
                 <span className="clamp1">{clipName(where) || inboxClip(x)}</span>
               </a>
@@ -348,7 +348,7 @@ function GenericItemPane({ x, onDone, onSkip }: { x: InboxItem; onDone: (answer?
         {where?.clip_id && (
           <a className="btn" href={itemTarget(x)} data-testid="inbox-open-editor">
             <ArrowRight className="ico" />
-            {t('inbox.openEditor')}
+            {where.version_label ? t('inbox.currentEditor') : t('inbox.openEditor')}
             <span className="kbd">E</span>
           </a>
         )}
@@ -358,10 +358,11 @@ function GenericItemPane({ x, onDone, onSkip }: { x: InboxItem; onDone: (answer?
         <p className="muted">{leadOf(x)}</p>
       </div>
       <div className="ux-ipv-body">
+        {where?.version_label && !where.file && <p role="status">{t('inbox.lostVersion')} · {where.version_label} · {fmtClock(where.at ?? 0)}</p>}
         {opts.some((o) => o.file) && (
           <div className="ux-pvcol">
             <CutPreview opts={opts} cur={cur} onPick={setAct} play={play} />
-            <div className="muted ux-pvhint">{t('inbox.previewHint')}</div>
+            <div className="muted ux-pvhint">{where?.version_label ? [where.version_label, fmtClock(where.at ?? 0), !where.before && t('inbox.noMap')].filter(Boolean).join(' · ') : t('inbox.previewHint')}</div>
           </div>
         )}
         <div className="ux-opts" data-testid="inbox-options">
@@ -666,10 +667,11 @@ export function CutPreview({ opts, cur, onPick, play = 0 }: { opts: InboxOption[
   const showSide = side === 'before' && canBefore ? 'before' : 'after';
   const src = showSide === 'before' ? o?.before?.file : o?.file;
   const at = (showSide === 'before' ? o?.before?.at : o?.at) ?? 0;
-  const a = Math.max(0, at - 3);
+  const timed = !!o?.version_label;
+  const a = timed ? at : Math.max(0, at - 3);
   const b = o?.at == null && o?.before?.at == null ? Number.POSITIVE_INFINITY : at + 3; // a whole video (e.g. before publishing) plays through
   const idx = o ? opts.indexOf(o) + 1 : 0;
-  const sameClip = opts.filter((x) => x.file && x.file === o?.file && x.at != null);
+  const sameClip = opts.filter((x) => showSide === 'after' && x.file && x.file === o?.file && x.at != null);
   useEffect(() => {
     if (play) autoplay.current = true;
   }, [play]);
@@ -712,7 +714,7 @@ export function CutPreview({ opts, cur, onPick, play = 0 }: { opts: InboxOption[
             onTimeUpdate={(e) => {
               const el = e.target as HTMLVideoElement;
               setTime(el.currentTime);
-              if (!free && (el.currentTime >= b || (dur && el.currentTime >= dur - 0.05))) el.currentTime = a; // loop the 6 s window
+              if (!timed && !free && (el.currentTime >= b || (dur && el.currentTime >= dur - 0.05))) el.currentTime = a; // loop the 6 s window
             }}
             onClick={togglePlay}
             onDoubleClick={fs.toggle}
@@ -723,13 +725,13 @@ export function CutPreview({ opts, cur, onPick, play = 0 }: { opts: InboxOption[
         )}
         <div className="ux-ba" role="tablist">
           <button role="tab" aria-selected={showSide === 'before'} className={showSide === 'before' ? 'on' : ''} disabled={!canBefore} title={canBefore ? undefined : t('inbox.noBefore')} onClick={() => setSide('before')} data-testid="cut-before">
-            {t('inbox.before')}
+            {timed ? t('inbox.sourceFrame') : t('inbox.before')}
           </button>
           <button role="tab" aria-selected={showSide === 'after'} className={showSide === 'after' ? 'on' : ''} onClick={() => setSide('after')} data-testid="cut-after">
-            {t('inbox.after')}
+            {timed ? t('inbox.reviewFrame') : t('inbox.after')}
           </button>
         </div>
-        {idx > 0 && <span className="ux-editn">{t('inbox.editN', { n: idx })}</span>}
+        {!timed && idx > 0 && <span className="ux-editn">{t('inbox.editN', { n: idx })}</span>}
         <div className="ux-pvctl">
           <button className="ux-pvplay" onClick={() => (v.current?.paused ? void v.current.play().catch(() => undefined) : v.current?.pause())} aria-label={playing ? t('player.pause') : t('player.play')}>
             {playing ? <Pause className="ico" /> : <Play className="ico" />}
@@ -765,7 +767,7 @@ export function CutPreview({ opts, cur, onPick, play = 0 }: { opts: InboxOption[
               }
             }}
           >
-            {dur > 0 && <i className="win" style={{ left: `${(a / dur) * 100}%`, width: `${((Math.min(b, dur) - a) / dur) * 100}%` }} />}
+            {!timed && dur > 0 && <i className="win" style={{ left: `${(a / dur) * 100}%`, width: `${((Math.min(b, dur) - a) / dur) * 100}%` }} />}
             {dur > 0 && <i className="head" style={{ left: `${(time / dur) * 100}%` }} />}
             {showSide === 'after' &&
               dur > 0 &&

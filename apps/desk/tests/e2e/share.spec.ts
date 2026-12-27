@@ -115,7 +115,9 @@ test('the page opens offline from file:// and gives a feedback code', async () =
     expect(ready).toBeGreaterThan(1.5);
     const [a, b] = [p.locator('[data-clip="A_hook"]'), p.locator('[data-clip="B_story"]')];
     await a.getByTestId('approve').click();
+    await b.locator('video').evaluate((v: HTMLVideoElement) => { v.currentTime = 1; });
     await b.getByTestId('change').click();
+    await expect(b.getByTestId('marker')).toContainText('0:01');
     await b.locator('textarea').fill('0:01 the caption covers my face');
     await p.locator('#reviewer').fill('Mia');
     await shot(p, '3-review-page');
@@ -155,6 +157,10 @@ test('Inbox › Import feedback → two items; Mark ready; the change opens in t
   expect(clips.clips.find((c) => c.id === 'A_hook')?.state).toBe('approved');
   // the change request: the editor opens with the comment pinned and in the clip's chat
   await page.locator('[data-testid="inbox-item"][data-kind="feedback-change"]').click();
+  const shared = page.getByTestId('cut-preview-video');
+  await expect(shared).toBeVisible();
+  await expect.poll(() => shared.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(1);
+  await expect(page.getByTestId('cut-after')).toHaveText('Shared cut');
   await page.getByTestId('inbox-open-editor').click();
   await expect(page.getByTestId('editor')).toBeVisible({ timeout: 30000 });
   await expect(page.locator('body')).toContainText('0:01 the caption covers my face');

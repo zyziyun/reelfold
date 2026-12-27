@@ -30,9 +30,9 @@ HAVE = bool(shutil.which("ffmpeg")) and os.path.isdir(os.path.join(LIB, "vstudio
 POST = "# 发布文案\n\n## A_one.mp4\n\nOne title\n\nBody one.\n\n#tag\n\n## B_two.mp4\n\nTwo title\n\nBody two.\n"
 
 
-def _clip(path):
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=180x240:rate=25:duration=1",
-                    "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-shortest", "-c:v", "libx264",
+def _clip(path, duration=1):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=size=180x240:rate=25:duration={duration}",
+                    "-f", "lavfi", "-i", f"sine=frequency=440:duration={duration}", "-shortest", "-c:v", "libx264",
                     "-pix_fmt", "yuv420p", "-c:a", "aac", path], check=True)
 
 
@@ -140,6 +140,61 @@ class ShareTest(unittest.TestCase):
         with self.assertRaises(OU.EngineMessage) as cm:
             self.s.import_feedback(dict(text=code_of("c" * 20, [["A_one", "a", ""]])))
         self.assertEqual(cm.exception.doc["code"], "unknown-share")
+
+    def test_review_point_stays_on_shared_version(self):
+        from desk_engine.share import _layer, _locate
+        from vstudio.project import share
+        r = self._build()["result"]
+        point = dict(ms=350, version=0)
+        code = code_of(r["share"], [["B_two", "c", "here", point]])
+        self.assertEqual(self.s.import_feedback(dict(text=code))["items"], 1)
+        full = share.parse_feedback(code)
+        self.assertEqual(self.s.import_feedback(dict(text=json.dumps(full)))["duplicates"], 1)
+        def option():
+            return next(i for i in self.s.inbox_items() if i["kind"] == "feedback-change")["options"][0]
+        preview = option()["file"]
+        self.assertTrue(preview.startswith(r["dir"]))
+        self.assertEqual(option()["at"], .35)
+        self._build(title="New cut")
+        self.assertEqual(option()["file"], preview)
+        stat = os.stat(preview)
+        trace = dict(path=preview, stamp=f"{stat.st_size}/{stat.st_mtime_ns}", layers=[])
+        for speed, time in [(1, 62), (2, 31)]:
+            trace["layers"] = [_layer(dict(speed=speed, joins=[], segments=[[12, 80]]))]
+            self.assertEqual(_locate(trace, time)["at"], 74)
+        trace["layers"] = [_layer(dict(speed=1, joins=[dict(index=0, duration=1)], segments=[[0, 3], [8, 11]]))]
+        self.assertIsNone(_locate(trace, 2.5))
+        self.assertEqual(_locate(trace, 3)["at"], 9)
+        for part in [dict(rate=0), dict(rate=1, inserted=True)]:
+            trace["layers"] = [[dict(start=1, offset=0, **part)]]
+            self.assertIsNone(_locate(trace, .5))
+        os.rename(preview, preview + ".old")
+        self.assertNotIn("file", option())
+        self.assertEqual(option()["text"], "here")
+        self.assertEqual(self.s.import_feedback(dict(text=code_of(r["share"], [
+            ["B_two", "c", "here", dict(point, ms=600)]])))["items"], 1)
+        with self.assertRaises(share.ShareError):
+            share.parse_feedback(code_of(r["share"], [["B_two", "c", "bad", dict(point, ms=-1)]]))
+
+    def test_rendered_cut_and_original_survive_another_edit(self):
+        from vstudio.project import outputs, outrender, works
+        works.adopt(self.d)
+        self.s.outputs = OU.Outputs(os.path.join(self.root, "desk"), self.h, runner=object())
+        oid = "final/B_two.mp4"
+        _clip(os.path.join(self.d, oid), 4)
+        outputs.edit(self.d, oid, [dict(op="trim", start=.2, snap=False), dict(op="speed", value=2)])
+        outrender.render(self.d, oid, quality="final")
+        r = self._build(clips=["B_two"])["result"]
+        outputs.edit(self.d, oid, [dict(op="speed", value=1)])
+        outrender.render(self.d, oid, quality="final")
+        self.s.import_feedback(dict(text=code_of(r["share"], [["B_two", "c", "here", dict(ms=100, version=0)]])))
+        opt = self.s.inbox_items()[0]["options"][0]
+        self.assertAlmostEqual(opt["at"], .1)
+        self.assertAlmostEqual(opt["before"]["at"], .4)
+        self.assertTrue(opt["before"]["file"].endswith("B_two.mp4"))
+        self.assertTrue(opt["file"].startswith(r["dir"]))
+        with open(r["json"], encoding="utf-8") as f:
+            self.assertNotIn(self.root, f.read())
 
     def test_routes(self):
         from desk_engine.app import Api

@@ -588,6 +588,17 @@ def remember(d, result, clips, host="folder", hosted=None):
                title=read_json(result["json"], {}).get("title"), host=host, hosted=hosted,
                created=time.strftime("%Y-%m-%dT%H:%M:%S"),
                clips=[dict(id=c["id"], title=c.get("title"), ref=c.get("ref") or {}) for c in clips])
+    # Private receipt only. Never copy a path or source timing into the review folder.
+    page = read_json(result["json"], {})
+    for saved, public in zip(rec["clips"], page.get("clips", [])):
+        if saved["id"] != public["id"]:
+            continue
+        saved["ref"] = dict(saved["ref"], previews=[])
+        for v in public["versions"]:
+            path = os.path.join(result["dir"], v["file"])
+            stat = os.stat(path)
+            saved["ref"]["previews"].append(dict(path=path, stamp=f"{stat.st_size}/{stat.st_mtime_ns}",
+                                                  duration=v["duration"], label=v["label"]))
     write_json(os.path.join(store, "shares", f"{result['share']}.json"), rec)
     idx = _home_index()
     rows = [r for r in (read_json(idx, []) or []) if isinstance(r, dict) and r.get("share") != result["share"]]
@@ -691,7 +702,8 @@ def parse_feedback(text):
         if short is not None:
             doc = dict(kind=FEEDBACK_KIND, version=short.get("v"), share=short.get("s"), reviewer=short.get("n"),
                        at=short.get("t"), clips=[dict(id=x[0], decision={"a": "approve", "c": "change"}.get(x[1]),
-                                                      comment=x[2] if len(x) > 2 else "")
+                                                      comment=x[2] if len(x) > 2 else "",
+                                                      point=x[3] if len(x) > 3 else None)
                                                  for x in short.get("c") or [] if isinstance(x, list) and len(x) >= 2])
         else:
             s, e = text.find("{"), text.rfind("}")
@@ -724,7 +736,14 @@ def validate_feedback(doc):
             continue
         seen.add(cid)
         com = c.get("comment") if isinstance(c.get("comment"), str) else ""
-        rows.append(dict(id=cid, decision=dec, comment=com.strip()[:MAX_COMMENT]))
+        row = dict(id=cid, decision=dec, comment=com.strip()[:MAX_COMMENT])
+        point = c.get("point")
+        if dec == "change" and point is not None:
+            if not (isinstance(point, dict) and type(point.get("ms")) is int and 0 <= point["ms"] <= 2**53-1
+                    and type(point.get("version")) is int and 0 <= point["version"] < 10000):
+                raise ShareError("bad-feedback", "Invalid review timestamp", "审片时间点无效")
+            row["point"] = dict(ms=point["ms"], version=point["version"])
+        rows.append(row)
     if not rows:
         raise ShareError("empty-feedback", "the feedback has no answers", "反馈里没有任何回复")
     who = doc.get("reviewer") if isinstance(doc.get("reviewer"), str) else ""
@@ -762,6 +781,8 @@ def import_feedback(text, owner=None, pin=True):
             unknown.append(c["id"])
             continue
         fid = feedback_id(doc["share"], doc["reviewer"], c["id"], c["decision"], c["comment"])
+        if "point" in c:
+            fid = sha1_json([fid, c["point"]], 16)
         if fid in have:
             dup.append(fid)
             continue
@@ -769,6 +790,8 @@ def import_feedback(text, owner=None, pin=True):
         it = dict(id=fid, share=doc["share"], clip=c["id"], title=clip.get("title"), decision=c["decision"],
                   comment=c["comment"], reviewer=doc["reviewer"], at=doc["at"], status="open",
                   imported=time.strftime("%Y-%m-%dT%H:%M:%S"), ref=clip.get("ref") or {}, pinned=None)
+        if "point" in c:
+            it["point"] = c["point"]
         if pin and c["decision"] == "change":
             it["pinned"] = pin_comment(owner, it)
         items.append(it)

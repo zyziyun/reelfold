@@ -607,7 +607,7 @@ class Api:
         if hasattr(self.inbox, "post"):            # the group decides what of its projects needs her (goals.py)
             self.inbox.post.append(self.goals.filter_inbox)
         from .share import Share                   # share for review: static page + feedback -> Inbox
-        self.share = Share(engine.data_dir, self.history, self.outputs, self.inbox, bus)
+        self.share = Share(engine.data_dir, self.history, self.outputs, self.inbox, bus, self.reviews)
         from .watermark import Watermark           # Settings › Watermark (vstudio.watermark settings + previews)
         self.watermark = Watermark()
         from .music import Music                   # Settings › Music (vstudio.music library, favourites / bans)

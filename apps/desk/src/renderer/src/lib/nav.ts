@@ -47,7 +47,7 @@ export function itemTarget(x: InboxItem, triage = false): string {
   if (x.href) return x.href; // an item that owns its screen (Create: takes to pick, a paused run)
   const pid = x.project.id;
   const o = (x.options ?? []).find((y) => y.clip_id);
-  if (pid && o?.clip_id) return clipHref(pid, o.clip_id, { t: o.at ?? null, item: x.key, triage });
+  if (pid && o?.clip_id) return clipHref(pid, o.clip_id, { t: o.version_label ? null : o.at ?? null, item: x.key, triage });
   return inboxHref({ item: x.key, triage });
 }
 
