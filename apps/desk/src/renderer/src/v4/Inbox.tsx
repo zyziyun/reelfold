@@ -55,8 +55,13 @@ export function useResolve() {
   );
 }
 
+function reviewTime(at = 0) {
+  const ms = Math.round(at * 1000);
+  return fmtClock(Math.floor(ms / 1000)) + '.' + String(ms % 1000).padStart(3, '0');
+}
+
 export function InboxScreen() {
-  const { items, loading, doneToday, reload } = useInbox();
+  const { items: all, loading, doneToday, reload } = useInbox();
   // while she looks at the Inbox: a missed event (a stream reconnect, an answer that raced a run) never leaves a
   // stale list for long
   useEffect(() => {
@@ -65,6 +70,8 @@ export function InboxScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const q = useRouteQuery();
+  const feedback = q.feedback === '1';
+  const items = useMemo(() => feedback ? all.filter(x => x.source === 'feedback') : all, [feedback, all]);
   // the "review all in a row" queue only while the route says so (?triage=1, like the editor): a queue left through
   // the sidebar stays in sessionStorage and would otherwise put a stale "2 of 2" bar over the plain Inbox
   const queue = useTriageState();
@@ -149,7 +156,7 @@ export function InboxScreen() {
       {triage && cur && <TriageBar item={cur} items={items} onSkip={() => skip(cur)} />}
       <div className="ux-ih">
         <div>
-          <h1>{t('inbox.title')}</h1>
+          <h1>{t(feedback ? 'inbox.replies' : 'inbox.title')}</h1>
           <p className="muted" data-testid="inbox-summary">
             {shown.length ? t('inbox.summaryLine', { n: shown.length, m: minutes }) : t('inbox.empty')}
           </p>
@@ -193,7 +200,7 @@ export function InboxScreen() {
         </div>
       ) : !shown.length ? (
         <div style={{ maxWidth: 720 }}>
-          <Empty title={t('inbox.empty')} hint={t('inbox.emptyHint')} action={<FeedbackLink />} />
+          <Empty title={t('inbox.empty')} hint={t(feedback ? 'feedback.lead' : 'inbox.emptyHint')} action={feedback ? undefined : <FeedbackLink />} />
         </div>
       ) : (
         <div className="ux-isplit">
@@ -204,7 +211,7 @@ export function InboxScreen() {
                 <InboxRow key={x.key} x={x} on={x.key === sel} skipped={skipped.includes(x.key)} onClick={() => setSel(x.key)} />
               ))}
             </div>
-            {(doneToday ?? 0) > 0 && (
+            {!feedback && (doneToday ?? 0) > 0 && (
               <div className="ux-idone muted" data-testid="inbox-done-today">
                 <Check className="ico" />
                 <span>{t('inbox.doneToday', { n: doneToday ?? 0 })}</span>
@@ -358,11 +365,11 @@ function GenericItemPane({ x, onDone, onSkip }: { x: InboxItem; onDone: (answer?
         <p className="muted">{leadOf(x)}</p>
       </div>
       <div className="ux-ipv-body">
-        {where?.version_label && !where.file && <p role="status">{t('inbox.lostVersion')} · {where.version_label} · {fmtClock(where.at ?? 0)}</p>}
+        {where?.version_label && !where.file && <p role="status">{t('inbox.lostVersion')} · {where.version_label} · {reviewTime(where.at ?? 0)}</p>}
         {opts.some((o) => o.file) && (
           <div className="ux-pvcol">
             <CutPreview opts={opts} cur={cur} onPick={setAct} play={play} />
-            <div className="muted ux-pvhint">{where?.version_label ? [where.version_label, fmtClock(where.at ?? 0), !where.before && t('inbox.noMap')].filter(Boolean).join(' · ') : t('inbox.previewHint')}</div>
+            <div className="muted ux-pvhint">{where?.version_label ? [where.version_label, reviewTime(where.at ?? 0), !where.before && t('inbox.noMap')].filter(Boolean).join(' · ') : t('inbox.previewHint')}</div>
           </div>
         )}
         <div className="ux-opts" data-testid="inbox-options">
@@ -736,7 +743,7 @@ export function CutPreview({ opts, cur, onPick, play = 0 }: { opts: InboxOption[
           <button className="ux-pvplay" onClick={() => (v.current?.paused ? void v.current.play().catch(() => undefined) : v.current?.pause())} aria-label={playing ? t('player.pause') : t('player.play')}>
             {playing ? <Pause className="ico" /> : <Play className="ico" />}
           </button>
-          <span className="num">{fmtClock(time)}</span>
+          <span className="num">{timed ? reviewTime(time) : fmtClock(time)}</span>
           <div
             className="ux-pvbar"
             ref={bar}

@@ -51,6 +51,9 @@ export function parseRoute(hash: string): Route {
       return x;
     }
   });
+  // The Studio's Needs You list groups by clip. A review thread needs its own
+  // selection when several people leave feedback on that same clip.
+  if (p[0] === 'inbox' && p[1] === 'review') return { name: 'inbox' };
   const r = parseOwn(p);
   return studioEnabled() ? toStudio(r) : r.name === 'studio' ? { name: 'home' } : r;
 }

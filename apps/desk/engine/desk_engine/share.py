@@ -159,14 +159,15 @@ class Share:
                             if original.get("kind") == "photo" or not _unchanged(original):
                                 return None
                             path = original["path"]
-        return dict(path=path, stamp=_stamp(path), layers=layers) if layers else None
+        # When there were no edits, the input to the preview is its direct source.
+        return dict(path=path, stamp=_stamp(path), layers=layers)
 
     def _done_clips(self, e):
         clips = [c for c in list_clips(e) if c.get("files") and c.get("state") not in ("queued", "running", "failed")
                  and not c.get("extra")]
         for c in clips:
             c["original_files"] = c["files"]
-        return self.outputs._as_published(e, clips)
+        return self.outputs._as_published(e, self.outputs._titled(e, clips))
 
     def options(self, item_id):
         e = self.history.find(item_id)
@@ -211,7 +212,8 @@ class Share:
                     expiry_note=(b.get("expiry_note") or "").strip() or None, reply_to=(b.get("reply_to") or "").strip() or None,
                     owner_name=(b.get("owner_name") or "").strip() or None)
         try:
-            sid = SH.share_id_of(sc, dict(title=title, footer=opts["footer"], quality=q, lang="auto",
+            # Separate receipts even for identical files: their source mappings may differ.
+            sid = SH.share_id_of(sc, dict(receipt=uuid.uuid4().hex, title=title, footer=opts["footer"], quality=q, lang="auto",
                                           expiry=opts["expiry_note"], reply_to=opts["reply_to"], owner=opts["owner_name"]))
         except SH.ShareError as ex:
             raise _engine_msg(ex) from ex

@@ -155,6 +155,9 @@ class ShareTest(unittest.TestCase):
         preview = option()["file"]
         self.assertTrue(preview.startswith(r["dir"]))
         self.assertEqual(option()["at"], .35)
+        repeated = self._build()["result"]
+        self.assertNotEqual(repeated["dir"], r["dir"])
+        self.assertEqual(option()["file"], preview)
         self._build(title="New cut")
         self.assertEqual(option()["file"], preview)
         stat = os.stat(preview)
@@ -195,6 +198,32 @@ class ShareTest(unittest.TestCase):
         self.assertTrue(opt["file"].startswith(r["dir"]))
         with open(r["json"], encoding="utf-8") as f:
             self.assertNotIn(self.root, f.read())
+
+    def test_review_passes_follow_selected_parent_and_skip_inserts(self):
+        import threading
+        from types import SimpleNamespace
+        from desk_engine.share import _stamp
+        source = os.path.join(self.root, "private-take.mov")
+        _clip(source, 5)
+        file = os.path.join(self.d, "final", "A_one.mp4")
+        versions = [dict(path=source, stamp=_stamp(source)),
+                    dict(parent=0, mapping=[dict(offset=0, start=1, rate=2)]),
+                    dict(parent=0, mapping=[]),
+                    dict(parent=1, editor=dict(clip="A_one", file=file, item=self.item),
+                         mapping=[dict(offset=0, start=.2, rate=1), dict(offset=.5, inserted=True, rate=1, start=0)])]
+        self.s.reviews = SimpleNamespace(lock=threading.Lock(), data=dict(batches=[dict(rows=[dict(versions=versions)])]))
+        result = self._build(clips=["A_one"])["result"]
+        with open(result["json"], encoding="utf-8") as f:
+            self.assertNotIn("private-take", f.read())
+        versions[-1]["mapping"] = []
+        for ms in (200, 600):
+            code = code_of(result["share"], [["A_one", "c", str(ms), dict(ms=ms, version=0)]])
+            self.s.import_feedback(dict(text=code))
+        opts = {x["text"]: x["options"][0] for x in self.s.inbox_items()}
+        self.assertEqual(opts["200"]["before"], dict(file=source, at=1.8))
+        self.assertIsNone(opts["600"]["before"])
+        os.rename(source, source + ".moved")
+        self.assertFalse(any(x["options"][0].get("before") for x in self.s.inbox_items()))
 
     def test_routes(self):
         from desk_engine.app import Api

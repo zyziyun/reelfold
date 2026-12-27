@@ -1,11 +1,11 @@
-// Runs the app with the Studio off (DESK_STUDIO=0): the pages before the Studio (2026-10 review step 7) stay
-// supported behind its flag, and this spec covers them.
+// Exercise both classic review and the Studio delivery entry point.
 // Share for review, end to end on the real engine (this repo's lib/: window hidden, isolated profile, a work folder with two tiny clips and
 // post copy): Project › Share for review → the dialog (clips, quality, footer, note) → the folder + zip exist; the
 // page opens offline from file:// in a plain browser window with no network request, the reviewer approves one clip
 // and asks for a change on the other, "Send my feedback" gives a code; Inbox › Import feedback turns it into two
 // Inbox items; "Mark ready" makes the approved clip ready; the change opens the clip editor with the comment.
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { closeApp } from './closeApp';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -37,19 +37,23 @@ test.beforeAll(async () => {
   }
   fs.writeFileSync(path.join(fin, 'post.md'), md);
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+  await launch('0');
+});
+
+async function launch(studio: '0' | '1') {
   app = await electron.launch({
     args: [path.resolve(import.meta.dirname, '../..')],
-    env: { ...process.env, DESK_USER_DATA: path.join(tmp, 'profile'), VSTUDIO_HOME: path.join(tmp, 'vhome'), DESK_HISTORY_WATCH: watch, DESK_STUDIO: '0', DESK_HIDE_WINDOW: '1', DESK_SHARED_CACHE: path.join(tmp, 'cache'), DESK_HF_HUB: '', DESK_SKIP_FIRST_RUN: '1', VITE_DEV_SERVER_URL: '' },
+    env: { ...process.env, DESK_USER_DATA: path.join(tmp, 'profile'), VSTUDIO_HOME: path.join(tmp, 'vhome'), DESK_HISTORY_WATCH: watch, DESK_STUDIO: studio, DESK_HIDE_WINDOW: '1', DESK_SHARED_CACHE: path.join(tmp, 'cache'), DESK_HF_HUB: '', DESK_SKIP_FIRST_RUN: '1', VITE_DEV_SERVER_URL: '' },
   });
   page = await app.firstWindow();
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForURL(/^app:\/\/desk\//);
   await page.evaluate(() => localStorage.setItem('i18n.strict', '1'));
   await expect.poll(async () => (await api<{ mode: string }>('/api/health')).mode, { timeout: 30000 }).toBe('real');
-});
+}
 
 test.afterAll(async () => {
-  await app?.close();
+  if (app) await closeApp(app);
 });
 
 const api = <T,>(p: string) =>
@@ -117,6 +121,9 @@ test('the page opens offline from file:// and gives a feedback code', async () =
     await a.getByTestId('approve').click();
     await b.locator('video').evaluate((v: HTMLVideoElement) => { v.currentTime = 1; });
     await b.getByTestId('change').click();
+    await b.getByText('Whole clip', { exact: true }).click();
+    await expect(b.getByTestId('marker')).toBeEmpty();
+    await b.getByText('Use current time', { exact: true }).click();
     await expect(b.getByTestId('marker')).toContainText('0:01');
     await b.locator('textarea').fill('0:01 the caption covers my face');
     await p.locator('#reviewer').fill('Mia');
@@ -174,4 +181,37 @@ test('Inbox › Import feedback → two items; Mark ready; the change opens in t
     return (await fetch(`${info.baseUrl}/api/feedback/import`, { method: 'POST', headers: { Authorization: `Bearer ${info.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: c }) })).json();
   }, code);
   expect(again.items).toBe(0);
+});
+
+test('Studio delivery opens the correct clip and the saved review without seeking the current cut', async () => {
+  await closeApp(app);
+  await launch('1');
+  const id = await projectId();
+  await page.evaluate(h => (location.hash = h), `#/p/${id}/clip/B_story`);
+  await page.getByTestId('flow-delivery').click({timeout: 20000});
+  await page.getByTestId('editor-share').click();
+  const dlg = page.getByTestId('share-dialog');
+  await expect(dlg.getByTestId('share-clip')).toHaveCount(2);
+  await expect(dlg.locator('[data-clip="B_story"] input')).toBeChecked();
+  await expect(dlg.locator('[data-clip="A_hook"] input')).not.toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(dlg).toHaveCount(0);
+  await shot(page, '8-studio-review');
+  await page.getByTestId('editor-replies').click();
+  await expect(page.getByTestId('feedback-import')).toBeVisible();
+  await expect(page.getByTestId('inbox-item')).toHaveCount(1, {timeout: 15000});
+  const shared = page.getByTestId('cut-preview-video');
+  await expect.poll(() => shared.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(1);
+  await shot(page, '9-studio-feedback');
+  const reviewUrl = await shared.getAttribute('src');
+  await page.getByTestId('cut-before').click();
+  await expect(shared).not.toHaveAttribute('src', reviewUrl!);
+  await expect.poll(() => shared.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(1);
+  await page.getByTestId('cut-after').click();
+  await expect(shared).toHaveAttribute('src', reviewUrl!);
+  await page.getByTestId('inbox-open-editor').click();
+  await expect(page.getByTestId('editor')).toHaveAttribute('data-layout', 'studio');
+  expect(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).has('t')).toBe(false);
+  await page.getByTestId('pinned-reply').click();
+  await expect(shared).toBeVisible();
 });

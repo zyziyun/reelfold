@@ -531,6 +531,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
+  const shareSelection = useMemo(() => [clip], [clip]);
   const [lastFix, setLastFix] = useState<{item: string; clip: string; from: string; to: string}>();
   const fixWord = useCallback(
     async (i: number, text: string) => {
@@ -1399,6 +1400,10 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
             {!ai.open && drawerEl}
             <div className="flow-out" hidden={!finishOpen}>
             <div className="ci cs-media">
+              <div className="flow-review">
+                <ShareButton item={id} clips={shareSelection} testId="editor-share" />
+                <a className="btn ghost" data-testid="editor-replies" href="#/inbox/review?feedback=1">{t('inbox.replies')}</a>
+              </div>
               <div className="ci-sec">
                 <span className="ci-lbl">{t('ci.versions')}</span>
                 <VersionSwitcher doc={odoc} files={files} playing={playingFile?.aspect} platforms={postPfs} onPlay={playMine} onExport={openExport} edit={edit} lang={langs.mine} others={langs.others} other={other} onPlayOther={setOther} />
@@ -1542,7 +1547,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
           </span>
           <RenderPill s={auto.state} onRetry={auto.now} />
           <span className="sp" />
-          <ShareButton item={id} clips={[clip]} label={false} className="btn ghost icon sm" testId="editor-share" />
+          <ShareButton item={id} clips={shareSelection} label={false} className="btn ghost icon sm" testId="editor-share" />
           <div className="grp">
             <button className="btn ghost icon sm" disabled={!doc.undo && !(pending && cuts.canUndo)} onClick={() => (resetAudition(), pending && cuts.canUndo ? cuts.undo() : void undo())} aria-label={t('c.undo')} data-tip={`${t('c.undo')} · ${keyHint('⌘Z')}`} data-testid="editor-undo">
               <Undo2 className="ico" />

@@ -246,6 +246,7 @@ body.resizing .cs-ai-pane { transition: none; }
 .cs-flow .flow-meta [aria-pressed=true] { color: var(--accent-ink); background: var(--surface); }
 .cs-flow .cs-right > .ce-drawer { position: relative; inset: auto; width: 100%; flex: 1; min-height: 0; box-shadow: none; border: none; animation: none; }
 .flow-cut:not([hidden]) { flex: 1; display: flex; flex-direction: column; min-height: min-content; }
+.flow-review { display: flex; flex-wrap: wrap; gap: 8px; }
 .flow-out { padding: 0 0 24px; }
 .flow-out > button { margin: 0 18px; }
 .flow-out .cs-media, .flow-style .ci { overflow: visible; max-height: none; gap: 16px; padding: 16px 18px; border: 0; }
