@@ -287,7 +287,8 @@ class ShareTest(unittest.TestCase):
         from desk_engine.share import _stamp
         source = os.path.join(self.root, "private-take.mov")
         _clip(source, 5)
-        file = os.path.join(self.d, "final", "A_one.mp4")
+        # Import and listing may spell the same path differently (mixed separators on Windows).
+        file = os.path.join(self.d, "final", ".", "A_one.mp4")
         versions = [dict(path=source, stamp=_stamp(source)),
                     dict(parent=0, mapping=[dict(offset=0, start=1, rate=2)]),
                     dict(parent=0, mapping=[]),

@@ -58,6 +58,11 @@ def _stamp(path):
     return f"{stat.st_size}/{stat.st_mtime_ns}"
 
 
+def _same_output(saved, current):
+    # The importer uses native paths and the clip list can use forward slashes.
+    return bool(saved) and os.path.normpath(saved) == os.path.normpath(current)
+
+
 def _unchanged(record):
     try:
         return bool(record and _stamp(record["path"]) == record["stamp"])
@@ -131,7 +136,7 @@ class Share:
             doc = self.outputs._read("show", e["dir"], oid)
             if doc.get("pickups"):
                 return None
-            need(any(r["key"] == file["v"] and r["file"] == path
+            need(any(r["key"] == file["v"] and _same_output(r["file"], path)
                     for r in outrender.fresh_finals(e["dir"], oid).values()), "Render changed during sharing")
             layers.append(_layer(doc["timeline"]))
             path = doc["output"]["file"]
@@ -142,8 +147,8 @@ class Share:
                         versions = row["versions"]
                         for i, v in enumerate(versions):
                             editor = v.get("editor") or {}
-                            if (editor.get("file") != path or editor.get("clip") != c["id"]
-                                    or editor.get("item") != e["id"]):
+                            if (editor.get("clip") != c["id"] or editor.get("item") != e["id"]
+                                    or not _same_output(editor.get("file"), path)):
                                 continue
                             while i > 0:
                                 mapping = versions[i].get("mapping")
