@@ -34,7 +34,7 @@ Añade la separación de audio a la lista antes de procesar el vídeo. Al guarda
 
 Marca el inicio y el final de cada pasaje con **I** y **O** y pulsa **Add to shortlist**. **Play shortlist** reproduce los pasajes del mismo vídeo en orden cronológico a la velocidad de previsualización y se detiene al final del último.
 
-Durante la reproducción pulsa **K** para conservar un pasaje, **S** para saltarlo, **P** para volver al anterior o **Esc** para detener la reproducción. Las marcas solo se guardan en esa versión durante la sesión. No cambian el montaje ni la exportación.
+Durante la reproducción pulsa **K** para conservar un pasaje, **S** para saltarlo, **P** para volver al anterior o **Esc** para detener la reproducción. Pulsa **Play kept** para comparar solo los pasajes marcados con **K**. La selección y las marcas de cada versión se guardan en el dispositivo y se recuperan al volver a abrir la aplicación. No cambian el montaje ni la exportación.
 
 ## Elige las versiones que quieres conservar
 

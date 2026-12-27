@@ -34,7 +34,7 @@ Ajoutez **Séparer le son** avant de lancer le traitement. Vous obtenez un MP4 m
 
 Marquez chaque passage avec **I** et **O**, puis cliquez sur **Ajouter à la sélection**. **Lire la sélection** enchaîne les passages du même plan dans l’ordre chronologique à la vitesse de prévisualisation. La lecture s’arrête à la fin du dernier passage.
 
-Pendant la lecture, appuyez sur **K** pour garder un passage, **S** pour le passer, **P** pour revoir le précédent ou **Échap** pour arrêter. Les marques restent liées à cette version pendant la session. Elles ne modifient ni le montage ni l’export.
+Pendant la lecture, appuyez sur **K** pour garder un passage, **S** pour le passer, **P** pour revoir le précédent ou **Échap** pour arrêter. Choisissez **Lire les extraits retenus** pour comparer uniquement les passages marqués avec **K**. La sélection et les marques restent sur cet appareil après redémarrage, séparément pour chaque version. Elles ne modifient ni le montage ni l’export.
 
 ## Choisir les versions à garder
 

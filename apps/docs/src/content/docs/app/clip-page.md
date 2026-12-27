@@ -35,6 +35,8 @@ Every edit is one Undo step (⌘Z).
 
 Next to **Transcript** and **Timeline**, click the replace icon (**Fix captions**). Enter the exact phrase and the correction. If you just fixed a word with **E**, check the prefilled pair. **Find matches** searches editable captions in the current project, respecting case. Check the clip title, time and surrounding words before selecting each occurrence.
 
+Use the speaker button to hear the original line in context. Listening leaves the checkbox unchanged. A search for `art` skips `start` unless you check **Include partial words** and search again. Chinese phrases can match within a sentence.
+
 Choose **Correct selected**. You can **Undo these corrections** while the confirmation is open. Later, use Undo in each affected clip. Export again to update files already on disk. Burned-in text and the source transcript stay unchanged.
 
 ## Your edits survive the AI

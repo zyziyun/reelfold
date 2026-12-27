@@ -34,7 +34,7 @@ Choose **Split audio** and add it to the list before submitting. Save the result
 
 Press **I** and **O** around a take, then choose **Add to shortlist**. Repeat for the other takes in the same clip. You can also add a range from an existing note. **Play shortlist** plays the ranges in time order at your preview speed and pauses at the end of the last one.
 
-Press **K** to keep a take, **S** to skip it, **P** to replay the previous take or **Esc** to stop. Click a range to start there. These marks last for the current session and stay with that version. They leave the edit list and export untouched.
+Press **K** to keep a take, **S** to skip it, **P** to replay the previous take or **Esc** to stop. Click a range to start there. Choose **Play kept** to compare only the takes marked **K**. Reopen this clip on the same device to resume with the same ranges and marks. Each version has its own shortlist. They leave the edit list and export untouched.
 
 ## Decide what to keep
 
