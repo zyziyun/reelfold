@@ -77,6 +77,14 @@ test.afterAll(async () => {
   await closeApp(app);
 });
 
+// The count can arrive after the row disappears. Only toggle a closed
+// filter group, then let the locator wait for the archived count.
+async function showArchiveFilter() {
+  const more = page.getByTestId('studio-f-more');
+  if (await more.getAttribute('aria-expanded') === 'false') await more.click();
+  await expect(page.getByTestId('studio-f-archived')).toBeVisible();
+}
+
 test('right-click: Archive with undo; ⌫ archives; the Archived filter restores', async () => {
   const p = rowNamed('Studio interview');
   await p.click({ button: 'right' });
@@ -97,8 +105,7 @@ test('right-click: Archive with undo; ⌫ archives; the Archived filter restores
   await page.keyboard.press('Backspace');
   await expect(p).toHaveCount(0);
   const arch = page.getByTestId('studio-f-archived');
-  if (!(await arch.isVisible())) await page.getByTestId('studio-f-more').click(); // the less used filters sit behind More
-  await expect(arch).toBeVisible();
+  await showArchiveFilter();
   await expect(arch).toContainText('1');
   await arch.click();
   const ar = page.getByTestId('studio-archived-row').filter({ hasText: 'Studio interview' });
@@ -262,7 +269,7 @@ test('Archived: Delete permanently needs a second, red step; the Reelfold-made f
   await rowNamed('travel-a').click({ button: 'right' }); // renamed video "Sunrise…", project travel-a
   await page.getByTestId('context-menu').getByTestId('row-archive').click();
   await expect(rowNamed('travel-a')).toHaveCount(0);
-  if (!(await page.getByTestId('studio-f-archived').isVisible())) await page.getByTestId('studio-f-more').click();
+  await showArchiveFilter();
   await page.getByTestId('studio-f-archived').click();
   const ar = page.getByTestId('studio-archived-row').filter({ hasText: 'travel-a' });
   await expect(ar).toBeVisible();
@@ -292,7 +299,7 @@ test('Archived bulk bar: pick several, Delete…, Move to Trash', async () => {
     await page.getByTestId('context-menu').getByTestId('row-archive').click();
     await expect(rowNamed(name)).toHaveCount(0);
   }
-  if (!(await page.getByTestId('studio-f-archived').isVisible())) await page.getByTestId('studio-f-more').click();
+  await showArchiveFilter();
   await page.getByTestId('studio-f-archived').click();
   const rows = page.getByTestId('studio-archived-row');
   const b = rows.filter({ hasText: 'travel-b' });

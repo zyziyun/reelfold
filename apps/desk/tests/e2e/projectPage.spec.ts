@@ -158,6 +158,16 @@ test('while a vlog is made its pieces show up as they appear; the chat pauses it
   await expect(page.locator(`${CHAT}, [data-testid=project-chat-open]`).first()).toBeVisible({ timeout: 30000 });
   if (await page.getByTestId('project-chat-open').count()) await page.getByTestId('project-chat-open').click();
   await expect(page.locator(CHAT)).toBeVisible();
+  // The decoder is released as soon as the poster is painted. Observe the
+  // seek in the capture phase, before the tile drops its video source.
+  await page.evaluate(() => {
+    document.addEventListener('seeked', (event) => {
+      const v = event.target;
+      if (!(v instanceof HTMLVideoElement) || v.readyState < 2 || v.currentTime <= 0 || !/\?v=/.test(v.src)) return;
+      const tile = v.closest<HTMLElement>('[data-testid=work-piece][data-stage=render][data-kind=videos]');
+      if (tile) tile.dataset.sought = 'true';
+    }, true);
+  });
   await api(`/api/history/item/${fresh}/resume`, {});
   // the run page: its pieces in recipe order, updating while it runs
   const run = page.locator('[data-testid=hub-project][data-run=project]');
@@ -175,9 +185,10 @@ test('while a vlog is made its pieces show up as they appear; the chat pauses it
   await expect
     .poll(() => page.locator('[data-testid=work-piece][data-stage=sheets] img').first().evaluate((e: HTMLImageElement) => (e.complete && e.naturalWidth > 0 && /\?v=/.test(e.src) ? 'ok' : e.src)), { timeout: 30000 })
     .toBe('ok');
-  await expect
-    .poll(() => page.locator('[data-testid=work-piece][data-stage=render][data-kind=videos] video').first().evaluate((e: HTMLVideoElement) => (e.readyState >= 2 && e.currentTime > 0 && /\?v=/.test(e.src) ? 'ok' : `${e.readyState} ${e.currentTime}`)), { timeout: 30000 })
-    .toBe('ok');
+  const segment = page.locator('[data-testid=work-piece][data-stage=render][data-kind=videos]').first();
+  await expect(segment).toHaveAttribute('data-sought', 'true', { timeout: 30000 });
+  await expect(segment.locator('canvas')).toBeVisible();
+  await expect(segment.locator('video')).toHaveCount(0);
   await noMissingWords();
   await shot('P4-running-pieces-chat');
   // a piece opens big, with "Ask AI about this" (the chat, her words started)
