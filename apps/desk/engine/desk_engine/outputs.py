@@ -443,20 +443,23 @@ class Outputs:
             raise
 
     def _read(self, act, project, output=None):
-        """The read-only engine calls behind opening a clip (``output list`` / ``output show``), run in this process:
-        the sidecar already imports vstudio, and a CLI start per call (Python start + importing the effect catalogue,
-        2-3 s each) made a cold editor open take 6-8 s. Same functions and the same JSON as the CLI; a refusal is the
-        same EngineMessage."""
+        return self._document("list_outputs", project) if act == "list" else self._document("show", project, output)
+
+    def _document(self, action, project, *args, **kwargs):
+        """Use the sidecar's already-loaded engine for document operations. The action is always a code
+        constant, never request input. Serialize read-modify-write for an owner, just like list reads.
+        AI, transcription and rendering still run in cancellable children with their own environments."""
         from vstudio.project import outputs as O
         try:
-            r = O.list_outputs(project) if act == "list" else O.show(project, output)
+            with self._list_lock(os.path.realpath(project)):
+                r = getattr(O, action)(project, *args, **kwargs)
         except O.OutputError as e:
             raise EngineMessage(dict(e.info)) from e
         return json.loads(json.dumps(r, ensure_ascii=False, default=str))
 
     def _list_lock(self, key):
         with self._lock:
-            return self._list_locks.setdefault(key, threading.Lock())
+            return self._list_locks.setdefault(key, threading.RLock())
 
     def _invalidate_list(self, e):
         # Wait out an in-flight read so it cannot put pre-edit state back in the cache.
@@ -490,6 +493,16 @@ class Outputs:
         stand in for the original files and cover in the listing that publishing, the calendar and the queue read
         (the editor itself keeps editing the original). Edited since the last render: the listing says so
         (``edited_stale``) and keeps the original until the background render is done."""
+        # No file can match a published render on a script-only or
+        # unfinished project. Do not rediscover all outputs just to return [].
+        if not any(c.get("files") for c in cl):
+            return cl
+        # No document tree means there are no edited renders to substitute.
+        # Avoid reading all project jobs again just to find that out.
+        if e.get("kind") == "project":
+            from vstudio.project.outputs import edits_root
+            if not os.path.exists(edits_root(e["dir"], "project")):
+                return cl
         m = self._engine_list(e)
         edited = self.__dict__.get("_edited", {}).get(os.path.realpath(e["dir"])) or set()
         if not m or not edited:
@@ -873,15 +886,14 @@ class Outputs:
         need(turn is None or (isinstance(turn, str) and TURN_RE.match(turn)), "turn: a chat turn id")
         self._adopt_on_first_edit(e)
         oid = self._owned(e, c)
-        args = ["edit", "--project", e["dir"], "--output", oid] + (["--note", note] if note else [])
-        tail = (["--turn", turn] if turn else []) + (["--by", "ai"] if by == "ai" else [])
+        author = "ai" if by == "ai" else "user"
         try:
-            r = self._cli(args + ["--ops", json.dumps(ops, ensure_ascii=False)] + tail)
+            r = self._document("edit", e["dir"], oid, ops, by=author, note=note or None, turn=turn)
         except EngineMessage as m:                       # the engine transcribed other words: cut by time
             if m.doc.get("code") != "stale-words" or not all(o.get("start") is not None for o in ops if o.get("words")):
                 raise
             plain = [{k: v for k, v in o.items() if k not in ("words", "sig")} for o in ops]
-            r = self._cli(args + ["--ops", json.dumps(plain, ensure_ascii=False)] + tail)
+            r = self._document("edit", e["dir"], oid, plain, by=author, note=note or None, turn=turn)
         self._invalidate_list(e)
         self._publish(item_id, clip_id)
         return dict(ok=True, step=r.get("step"), values=r.get("values"), warnings=r.get("warnings") or [])
@@ -972,7 +984,7 @@ class Outputs:
         need(isinstance(step_id, str) and re.match(r"^[\w.:-]{1,80}$", step_id), "step: a history step id")
         e, c = self._clip(item_id, clip_id)
         oid = self._owned(e, c)
-        r = self._cli(["revert", "--project", e["dir"], "--output", oid, "--step", step_id])
+        r = self._document("revert", e["dir"], oid, step_id)
         self._invalidate_list(e)
         self._publish(item_id, clip_id)
         return dict(ok=True, step=r.get("step"), reverted=step_id)
@@ -983,7 +995,7 @@ class Outputs:
         e, c = self._clip(item_id, clip_id)
         clean = _clean_turn(turn)
         oid = self._owned(e, c)
-        r = self._cli(["chat", "--project", e["dir"], "--output", oid, "--add", json.dumps(clean, ensure_ascii=False)])
+        r = self._document("chat_add", e["dir"], oid, clean)
         return dict(ok=True, turn=_public_turn(r.get("turn") or {}))
 
     def chat_update(self, item_id, clip_id, turn_id, patch):
@@ -992,8 +1004,7 @@ class Outputs:
         e, c = self._clip(item_id, clip_id)
         clean = _clean_turn(patch)
         oid = self._owned(e, c)
-        r = self._cli(["chat", "--project", e["dir"], "--output", oid, "--turn", turn_id, "--set",
-                       json.dumps(clean, ensure_ascii=False)])
+        r = self._document("chat_update", e["dir"], oid, turn_id, clean)
         return dict(ok=True, turn=_public_turn(r.get("turn") or {}))
 
     def undo(self, item_id, clip_id, steps=1, redo=False):
@@ -1002,7 +1013,7 @@ class Outputs:
         oid = self._owned(e, c)
         try:
             for _ in range(steps):
-                self._cli(["redo" if redo else "undo", "--project", e["dir"], "--output", oid])
+                self._document("redo" if redo else "undo", e["dir"], oid)
         finally:
             self._invalidate_list(e)
         self._publish(item_id, clip_id)
@@ -1104,8 +1115,7 @@ class Outputs:
         ops = validate_ops(ops) if ops else []
         e, c = self._clip(item_id, clip_id)
         oid = self._owned(e, c)
-        r = self._cli(["preview-edl", "--project", e["dir"], "--output", oid, "--ops",
-                       json.dumps(ops, ensure_ascii=False)], timeout=120)
+        r = self._document("preview_edl", e["dir"], oid, ops)
         return dict(ok=True, keep=r.get("keep") or [], cuts=r.get("cuts") or [], duration=r.get("duration"),
                     source_duration=r.get("source_duration"), dropped=r.get("dropped") or [], engine="real")
 
@@ -1285,8 +1295,7 @@ class Outputs:
                     model=r.get("model"), cost_usd=r.get("cost_usd"), seconds=r.get("seconds"),
                     status="draft" if r.get("proposals") else "note",
                     **({"fallback": r["fallback"]} if isinstance(r.get("fallback"), dict) else {}))
-        doc = self._cli(["chat", "--project", e["dir"], "--output", oid, "--add",
-                         json.dumps(_clean_turn(turn), ensure_ascii=False, default=str)])
+        doc = self._document("chat_add", e["dir"], oid, _clean_turn(turn))
         return (doc.get("turn") or {}).get("id")
 
     def effects(self):

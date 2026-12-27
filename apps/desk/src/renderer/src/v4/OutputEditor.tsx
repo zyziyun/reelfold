@@ -161,7 +161,20 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   const stopAt = useRef<number | null>(null);
   const seekedFromQuery = useRef(false);
   const [n, setN] = useState(0);
-  const reload = useCallback(() => setN((x) => x + 1), []);
+  // An edit returns via HTTP and also emits output-edit. Coalesce the pair
+  // before requesting a fresh transcript, timeline and export manifest.
+  const refreshTimer = useRef<number | undefined>(undefined);
+  const reload = useCallback(() => {
+    if (refreshTimer.current !== undefined) return;
+    refreshTimer.current = window.setTimeout(() => {
+      refreshTimer.current = undefined;
+      setN((x) => x + 1);
+    }, 40);
+  }, []);
+  useEffect(() => () => {
+    window.clearTimeout(refreshTimer.current);
+    refreshTimer.current = undefined;
+  }, [id, clip]);
   /** whose clip `doc` is (it stays on screen while the next clip loads) */
   const docKey = useRef('');
 

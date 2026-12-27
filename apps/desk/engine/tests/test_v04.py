@@ -721,7 +721,7 @@ class PublishedTest(Fixture):
         clip = original["id"]
         row = dict(id="test", file=original["files"][0]["path"], steps=0)
         real._read = mock.Mock(return_value=dict(outputs=[row]))
-        real._cli = mock.Mock(return_value={})
+        real._document = mock.Mock(return_value={})
 
         def stale():
             return bool(real.clips(self.item)["clips"][0].get("edited_stale"))

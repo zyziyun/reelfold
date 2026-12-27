@@ -21,6 +21,26 @@ function harness() {
 }
 
 describe('RenderQueue', () => {
+  it('handles a completed export even when its event beats the start response', async () => {
+    let fire!: () => void;
+    const q = new RenderQueue({
+      onState: () => undefined,
+      start: async () => ({ job: 'fast', targets: 1 }),
+      setTimer: (f, delay) => {
+        expect(delay).toBe(1000);
+        fire = f;
+        return 1 as unknown as ReturnType<typeof setTimeout>;
+      },
+    });
+    q.request();
+    fire();
+    q.event({ job: 'fast', event: 'render-done' });
+    q.event({ job: 'unrelated', event: 'failed' });
+    await Promise.resolve();
+    expect(q.busy).toBe(false);
+    expect(q.state.phase).toBe('done');
+  });
+
   it('a burst of changes = one render after the quiet', async () => {
     const h = harness();
     h.q.request();
