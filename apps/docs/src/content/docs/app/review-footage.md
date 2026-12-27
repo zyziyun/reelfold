@@ -43,3 +43,9 @@ Select **Process & continue** to work on the next clip. Leave Reelfold open. Com
 ## Continue in a new draft
 
 Already attached your files on Home? Choose **Review attached media** to send just the videos and photos to review. After the batch finishes, click **Use in a new video**. The versions you chose replace the originals in the draft. Excluded clips drop out. Your prompt and other attachments stay in place. You can now describe how to put the vlog together. Nothing starts or merges until you submit a new request.
+
+## Keep the rest of the take
+
+Each scan checks every decoded frame at reduced resolution and measures the audio by the second. With the local face detector installed, it also checks every third frame for faces. A possible beat can come from music or background noise. Expand the frame count to inspect the sound and local transcript. Jump to a line to listen, then add a correction or a source alongside the original. Fact prompts need verification.
+
+Try “remove 13s to 15s and 23s to 27s”. Check both ranges in the list. For a useful but repetitive scene, mark just that range and choose **Speed**. Cutting half or more requires a second confirmation. Compare passes, undo a removal or choose **Re-edit original** to start a separate version. Independent versions play side by side by elapsed time.

@@ -12,6 +12,8 @@ App releases are tagged `v*`; engine-only releases are tagged `engine-v*`.
 
 ### Changed
 
+- Review every decoded frame and each second of audio locally. Check speech, possible beats and separate speed or trim suggestions before rendering.
+- Compare independent versions, return to the original and undo a removal. Cutting half or more of a clip now needs confirmation.
 - Open the workspace while optional voice models are still being detected.
 - Load projects in batches and release video decoders once thumbnail frames are ready.
 - Reuse the running engine for edits and undo, handle simple trim and speed requests locally, and refresh previews as soon as a render finishes.
