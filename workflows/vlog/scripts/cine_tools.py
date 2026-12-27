@@ -118,7 +118,7 @@ def voice(clip, work, atten_lim=None, language="zh"):
         with tempfile.TemporaryDirectory() as td:
             src = os.path.join(td, name + ".wav")
             A.write_wav(src, raw, 48000)
-            cmd = [dfn, src, "-o", td] + (["--atten-lim", str(atten_lim)] if atten_lim else [])
+            cmd = [dfn, src, "-o", td] + (["--atten-lim", str(int(round(atten_lim)))] if atten_lim else [])
             subprocess.run(cmd, check=True, capture_output=True)
             out = [p for p in os.listdir(td) if p != name + ".wav" and p.endswith(".wav")][0]
             x = A.decode_audio(os.path.join(td, out), sr=48000, channels=1)
