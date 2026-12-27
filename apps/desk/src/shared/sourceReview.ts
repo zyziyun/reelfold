@@ -40,7 +40,7 @@ export interface ReviewHint {
   scope?: 'point' | 'clip';
   id: string;
   at: number;
-  reason: 'repetition' | 'unusable' | 'cast' | 'detail' | 'inset' | 'lights' | 'horizon' | 'focus' | 'pattern' | 'edge' | 'edgeAll' | 'rumble' | 'soft' | 'flicker' | 'blank' | 'blocked';
+  reason: 'dim' | 'repetition' | 'unusable' | 'cast' | 'detail' | 'inset' | 'lights' | 'horizon' | 'focus' | 'pattern' | 'edge' | 'edgeAll' | 'rumble' | 'soft' | 'flicker' | 'blank' | 'blocked';
   edit: SourceEdit;
 }
 export interface SourceNote extends SourceEdit {
@@ -58,7 +58,16 @@ export interface SourceNote extends SourceEdit {
   fromModel?: boolean;
   review?: boolean;
 }
+export interface ReviewLine {
+  start: number;
+  end: number;
+  text: string;
+  repeat?: boolean;
+  fact?: boolean;
+}
 export interface ReviewVersion {
+  discarded?: boolean;
+  annotations?: Record<number, { original: string; text: string }>;
   stamp?: string;
   hasAudio?: boolean;
   track?: { path: string; stamp: string };
@@ -70,6 +79,17 @@ export interface ReviewVersion {
   settings?: { turns: number; duration: number; motion?: string };
   scan?: {
     state: 'checking' | 'ready' | 'failed';
+    analysis?: {
+      frames: number;
+      faceChecks: number;
+      audioSeconds: number;
+      db?: number;
+      peaks?: number;
+      rumble?: number;
+      pulses?: { start: number; end: number; bpm: number }[];
+      asr: 'missing' | 'none' | 'silent' | 'failed' | 'ready';
+      transcript?: string;
+    };
     vision?: boolean;
     provider?: string;
     model?: string;
@@ -92,7 +112,8 @@ export interface ReviewRow {
   editingRound?: number;
   selected?: number;
   state: 'open' | 'queued' | 'running' | 'failed' | 'done' | 'rejected';
-  error?: 'speech' | 'plan' | 'render' | 'interrupted' | 'clarify' | 'conflict' | 'noAudio';
+  cutKey?: string;
+  error?: 'overcut' | 'speech' | 'plan' | 'render' | 'interrupted' | 'clarify' | 'conflict' | 'noAudio';
   detail?: string;
   versions: ReviewVersion[];
   notes: SourceNote[];
