@@ -5,7 +5,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { closeApp } from './closeApp';
 
-async function reviewApp(clips: number, fakeSpeech = false) {
+async function reviewApp(clips: number, fakeSpeech = false, seconds = 4) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'reelfold-review-'));
   const files = Array.from({ length: clips }, (_, i) => path.join(root, 'Vlog-' + (i + 1) + '.mp4'));
   execFileSync('ffmpeg', [
@@ -14,11 +14,11 @@ async function reviewApp(clips: number, fakeSpeech = false) {
     '-f',
     'lavfi',
     '-i',
-    'testsrc2=s=480x270:r=30:d=4',
+    `testsrc2=s=480x270:r=30:d=${seconds}`,
     '-f',
     'lavfi',
     '-i',
-    'sine=frequency=600:duration=4',
+    `sine=frequency=600:duration=${seconds}`,
     '-c:v',
     'libx264',
     '-c:a',
@@ -813,6 +813,35 @@ test('shortlist ranges without cutting footage, replay and keep each clip separa
     await expect(get('note')).toHaveCount(0);
     expect(await movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(4, 1);
     if (process.env.SHARE_SHOTS) await page.screenshot({path: path.join(process.env.SHARE_SHOTS,'ranges.png')});
+  } finally {
+    await closeApp(app);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('play only the chosen 15 seconds of a 48 second interview at 1.5x', async () => {
+  const { root, files, app } = await reviewApp(1, false, 48);
+  try {
+    const { page, get, movie, seek } = await openReview(app, files);
+    await get('rate').selectOption('1.5');
+    for (const [start, end] of [[5, 9], [20, 24], [40, 47]]) {
+      await seek(start);
+      await page.keyboard.press('i');
+      await seek(end);
+      await page.keyboard.press('o');
+      await get('candidate').click();
+    }
+    await movie.evaluate((v: HTMLVideoElement) => {
+      v.dataset.seeks = '';
+      v.addEventListener('seeking', () => { v.dataset.seeks += v.currentTime.toFixed(3) + ','; });
+    });
+    const start = Date.now();
+    await get('play-ranges').click();
+    await expect(get('shortlist')).toContainText('Finished', {timeout: 20000});
+    console.log('Shortlist playback (ms)', Date.now() - start);
+    await expect(movie).toHaveAttribute('data-seeks', /5.000,20.000,40.000,46.999/);
+    expect(await movie.evaluate((v: HTMLVideoElement) => v.paused && v.playbackRate === 1.5 && v.duration >= 48)).toBe(true);
+    await expect(get('note')).toHaveCount(0);
   } finally {
     await closeApp(app);
     fs.rmSync(root, { recursive: true, force: true });

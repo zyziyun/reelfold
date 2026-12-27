@@ -2,7 +2,11 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { fmtClock, t } from '../i18n';
 
 type Range = { start: number; end: number; verdict?: 'keep' | 'skip' };
-const stamp = (s: number) => fmtClock(Math.floor(s)) + (s % 1 ? '.' + String(Math.round((s % 1) * 1000)).padStart(3, '0').replace(/0+$/, '') : '');
+function stamp(seconds: number) {
+  const ms = Math.round(seconds * 1000);
+  const fraction = String(ms % 1000).padStart(3, '0').replace(/0+$/, '');
+  return fmtClock(Math.floor(ms / 1000)) + (fraction ? '.' + fraction : '');
+}
 const label = (r: Range) => stamp(r.start) + '–' + stamp(r.end);
 const same = (a: Range, b: Range) => a.start === b.start && a.end === b.end;
 
@@ -20,6 +24,10 @@ export function useCandidates(video: RefObject<HTMLVideoElement | null>, key: st
   const [finished, finish] = useState(false);
   const active = ranges[index];
   const sequence = useRef(0);
+  const selected = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    selected.current?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+  }, [index, ranges.length]);
   useEffect(() => {
     if (ranges.length) sessionStorage.setItem(key, JSON.stringify(ranges));
     else sessionStorage.removeItem(key);
@@ -140,7 +148,7 @@ export function useCandidates(video: RefObject<HTMLVideoElement | null>, key: st
       </>}
     </div>
     <div className="sr-range-list">
-      {ranges.map((r,i) => <button key={label(r)+i} className="btn sm" aria-pressed={i===index}
+      {ranges.map((r,i) => <button key={label(r)+i} ref={i === index ? selected : undefined} className="btn sm" aria-pressed={i===index}
         disabled={locked} data-verdict={r.verdict} onClick={() => play(i)}>
         {r.verdict === 'keep' ? '✓ ' : r.verdict === 'skip' ? '– ' : ''}{label(r)}
       </button>)}
