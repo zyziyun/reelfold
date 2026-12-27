@@ -45,6 +45,8 @@ describe('v0.2 IPC schemas', () => {
     expect(() => validateIpc('persona:import', { path: '/etc/passwd' })).toThrow();
     expect(() => validateIpc('persona:import', { path: 'persona.yaml' })).toThrow();
     expect(validateIpc('file:saveText', { defaultName: 'weekly_metrics.csv', text: 'a,b' }).defaultName).toBe('weekly_metrics.csv');
+    expect(validateIpc('file:saveText', { defaultName: 'transcript.srt', text: '1' }).defaultName).toBe('transcript.srt');
+    expect(() => validateIpc('file:saveText', { defaultName: '../transcript.srt', text: '' })).toThrow();
     expect(() => validateIpc('file:saveText', { defaultName: '../../.zshrc', text: '' })).toThrow();
     expect(() => validateIpc('file:saveText', { defaultName: 'x.sh', text: '' })).toThrow();
     expect(() => validateIpc('dialog:openFile', { kind: 'any' })).toThrow();

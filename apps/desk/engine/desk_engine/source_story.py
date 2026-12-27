@@ -55,7 +55,10 @@ def plan(source, lines, request):
     words = []
     for i, s in sorted(nearby):
         note = source.get("annotations", {}).get(str(i), {})
-        words.append(dict(at=s["start"], speech=s["text"][:450],
+        fix = source.get("corrections", {}).get(str(i), {})
+        speech = fix["text"] if (fix.get("key") == report.get("transcript") and
+                                 fix.get("original") == s["text"]) else s["text"]
+        words.append(dict(at=s["start"], speech=speech[:450],
                           context=note["text"][:450] if note.get("original") == s["text"] else ""))
     options = []
     for hint in scan.get("hints", []):

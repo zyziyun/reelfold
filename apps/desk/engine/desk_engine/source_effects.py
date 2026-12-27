@@ -95,6 +95,9 @@ def effects(video, fx, hold, a, b, w, h, count, fps):
     for e in fx:
         if e["op"] == "level":
             video.extend(straighten(e, a, b, w, h, count, fps))
+        if e["op"] == "smooth":
+            # Spatial denoising only. Never sample frames outside this selection.
+            video.append("hqdn3d=4:3:0.01:0.01")
         if e["op"] == "brightness":
             video.append(f"lutyuv=y='clip((val-16)*{1+e['value']/100}+16,16,235)'")
         if e["op"] == "highlights":

@@ -25,6 +25,8 @@ import {
   photoOptions,
   asksForInsert,
   asksForPhoto,
+  asksForCorrection,
+  frameChoices,
   asksForVideo,
   asksToExclude,
   selectedIndex,
@@ -46,6 +48,7 @@ import type {
 } from '../../../shared/sourceReview';
 import { LevelGrip, ReviewTimeline } from './SourceReview.drag';
 import { Story } from './SourceReview.story';
+import { Advice } from './SourceReview.advice';
 import { Evidence } from './SourceReview.evidence';
 import { ReviewSplit } from './SourceReview.split';
 import { useAi } from '../lib/ai';
@@ -70,15 +73,15 @@ const clock = (s: number) => fmtClock(Math.round(s * 10) / 10, true);
 const label = (v: ReviewVersion) => (v.round ? t('sr.round', { n: v.round }) : t('sr.original'));
 const transcribing = (n: SourceNote) => n.voice === 'queued' || n.voice === 'running';
 const voiceFailed = (n: SourceNote) => n.voice === 'failed' || n.voice === 'silence';
-const modelHint = (reason: ReviewHint['reason']) => ['cast', 'edge', 'edgeAll', 'blocked', 'focus', 'pattern'].includes(reason);
+const modelHint = (reason: ReviewHint['reason']) => ['cast', 'edgeSpot', 'edge', 'edgeAll', 'blocked', 'focus', 'pattern'].includes(reason);
 const groups: ['sr.repairGroup' | 'sr.styleGroup' | 'sr.gradeGroup', EditOp[]][] = [
-  ['sr.repairGroup', ['crop', 'level', 'brightness', 'highlights', 'denoise', 'deflicker', 'blend']],
+  ['sr.repairGroup', ['crop', 'level', 'brightness', 'highlights', 'smooth', 'denoise', 'deflicker', 'blend']],
   ['sr.styleGroup', ['tilt', 'triptych', 'extend']],
   ['sr.gradeGroup', ['warm', 'cool', 'mono']],
 ];
 
 function editTime(n: SourceEdit, time: number) {
-  if (n.op !== 'cut' || n.end == null || n.start == null || n.end - n.start >= 0.1) return clock(time);
+  if (n.end == null || n.start == null || n.end - n.start >= 0.1) return clock(time);
   const ms = Math.round(time * 1000);
   return fmtClock(Math.floor(ms / 1000)) + '.' + String(ms % 1000).padStart(3, '0');
 }
@@ -660,6 +663,7 @@ function ReviewDesk({
   const [over, setOver] = useState('');
   const render = !!(row.notes.length || turns || still);
   const [focus, setFocus] = useState(() => sessionStorage.getItem(viewKey + '-focus') ?? '');
+  const [textRequest, setTextRequest] = useState<{at:number; note:string}>();
   const hintPanel = useRef<HTMLDivElement>(null);
   const scan = version.scan;
   const hints = scan?.hints ?? [];
@@ -809,6 +813,36 @@ function ReviewDesk({
                 ? 3
                 : 12,
     }));
+  }
+  function prepareHere(action: string, at: number, note?: SourceNote) {
+    if (pending || locked) return;
+    candidates.stop();
+    pause();
+    const i = Math.min(frameCount - 1, Math.floor(at * fps + .0001));
+    const a = i / fps;
+    const b = i === frameCount - 1 ? duration : (i + 1) / fps;
+    const one = { start: a, end: b, at: a, scope: 'point' as const };
+    const start = Math.max(0, Math.min(at, duration - .1));
+    const span = { start, end: Math.min(duration, start + 3), at: start, scope: 'point' as const };
+    const options: Record<string, Partial<SourceNote>> = {
+      brighter: { ...one, op: 'brightness', value: 15 },
+      darker: { ...one, op: 'brightness', value: -15 },
+      smooth: { ...one, op: 'smooth' },
+      left: { ...one, op: 'crop', side: 'left', value: 15 },
+      right: { ...one, op: 'crop', side: 'right', value: 15 },
+      bottom: { ...one, op: 'crop', side: 'bottom', value: 15 },
+      crop: { ...span, op: 'crop', side: 'right', value: 15 },
+      fasterHere: { ...span, op: 'speed', value: 1.5 },
+      slowerHere: { ...span, op: 'speed', value: .75 },
+      denoise: { ...span, op: 'denoise', value: 7 },
+      cut: { ...span, op: 'cut' },
+      triptych: { ...span, op: 'triptych' },
+      photoIdea: { op: 'photo', start: at, at, value: 3, animate: true, side: 'center' },
+    };
+    const option = options[action];
+    if (!option) return;
+    seek(option.at!);
+    setDraft(note ? { ...option, id: note.id, text: note.text } : option);
   }
   function mark(which: 'start' | 'end') {
     if (op === 'separate' || (draft.text && op === 'ai')) return;
@@ -1087,7 +1121,7 @@ function ReviewDesk({
     setDraft((old) => ({ ...old, value }));
   }};
   const prev = row.versions[against];
-  const inRange = editing && time >= (draft.start ?? 0) && time <= (draft.end ?? duration);
+  const inRange = editing && time >= (draft.start ?? 0) && time < (draft.end ?? duration);
   const previewCrop = inRange && op === 'crop';
   const previewLevel = inRange && op === 'level' && !!w && !!h && amountOk;
   const transform = previewLevel ? levelPreview(draft, time, w, h) : undefined;
@@ -1758,7 +1792,8 @@ function ReviewDesk({
                   {t('sr.cancel')}
                 </button>
               )}
-              {op === 'cut' && !draft.hint && (
+              {op === 'smooth' && <small>{t('sr.grainTip')}</small>}
+              {!still && ['cut','crop','brightness','highlights','smooth'].includes(op) && !draft.hint && (
                 <button className="btn sm" data-testid="sr-one-frame" disabled={locked || frameCount < 2}
                   onClick={() => {
                     pause();
@@ -1909,6 +1944,16 @@ function ReviewDesk({
                   {t('sr.reject')}
                 </button>
               )}
+              {editing && !still && n.op === 'ai' && !n.proposal && !n.voice && n.scope !== 'clip' &&
+                frameChoices(n.text).map(k => <button key={k} className="btn sm" disabled={locked || pending}
+                  data-testid={'sr-repair-' + k} onClick={() => prepareHere(k, n.at, n)}>
+                  {['left','right','bottom'].includes(k) && t('sr.crop') + ' '}{t(`sr.${k}`)}
+                </button>)}
+              {editing && n.op === 'ai' && asksForCorrection(n.text) &&
+                scan?.analysis?.transcript && <button className="btn sm" disabled={locked}
+                  onClick={() => { seek(n.at); setTextRequest({at:n.at, note:n.id}); }}>
+                  {t('sr.textPrompt')}
+                </button>}
               {n.proposal && (
                 <div className="sr-proposal">
                   {(n.choice !== 'original' || n.review) && (
@@ -1990,16 +2035,14 @@ function ReviewDesk({
               </div>
             </div>
           )}
-          {!still && row.state !== 'rejected' && <Story batch={batch} row={row.id} version={version}
-            position={pause} seek={seek} act={act} adopt={adopt} editable={showHints}
-            locked={locked || (!available(row) && row.state !== 'done')} />}
-          <Evidence key={scan?.analysis?.transcript ?? 'local'} version={version} seek={seek} act={act}
-            locked={locked || (!available(row) && row.state !== 'done')} />
+          {editing && <Advice batch={batch} row={row.id} version={version} position={pause} seek={seek}
+            prepare={prepareHere} locked={locked || pending} vision={vision}
+            photos={rows.some(r => r.state !== 'rejected' && latest(r).kind === 'photo')} />}
         {showHints && (
           <div ref={hintPanel} className="sr-suggestions" data-testid="sr-suggestions">
             {!checking && <small aria-live="polite">
               {scan?.state === 'failed' ? t('sr.scanFailed') : scan?.localUnavailable ? t('sr.visionUnavailable')
-                : hints.length ? t('sr.jumpHint') : row.notes.length ? null : t('sr.noResult')}
+                : hints.length ? t('sr.jumpHint') : row.notes.length || scan?.analysis?.transcript ? null : t('sr.noResult')}
             </small>}
             {scan && scan.state !== 'checking' && (
               <button
@@ -2101,6 +2144,11 @@ function ReviewDesk({
             {!!hints.length && <small>{t('sr.unused')}</small>}
           </div>
         )}
+          {!still && row.state !== 'rejected' && <Story batch={batch} row={row.id} version={version}
+            position={pause} seek={seek} act={act} adopt={adopt} editable={showHints}
+            locked={locked || (!available(row) && row.state !== 'done')} />}
+          <Evidence batch={batch} row={row.id} request={textRequest} key={scan?.analysis?.transcript ?? 'local'} version={version} seek={seek} act={act}
+            locked={locked || (!available(row) && row.state !== 'done')} />
           {row.versions
             .slice(row.versions[0].track ? 0 : 1)
             .reverse()

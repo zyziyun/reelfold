@@ -17,6 +17,7 @@ export type EditOp =
   | 'tilt'
   | 'insert'
   | 'photo'
+  | 'smooth'
   | 'denoise'
   | 'crop'
   | 'blend'
@@ -41,7 +42,7 @@ export interface ReviewHint {
   scope?: 'point' | 'clip';
   id: string;
   at: number;
-  reason: 'dim' | 'repetition' | 'unusable' | 'cast' | 'detail' | 'inset' | 'lights' | 'horizon' | 'focus' | 'pattern' | 'edge' | 'edgeAll' | 'rumble' | 'soft' | 'flicker' | 'blank' | 'blocked';
+  reason: 'room' | 'fastAction' | 'edgeSpot' | 'exposure' | 'dim' | 'repetition' | 'unusable' | 'cast' | 'detail' | 'inset' | 'lights' | 'horizon' | 'focus' | 'pattern' | 'edge' | 'edgeAll' | 'rumble' | 'soft' | 'flicker' | 'blank' | 'blocked';
   edit: SourceEdit;
 }
 export interface SourceNote extends SourceEdit {
@@ -69,6 +70,7 @@ export interface ReviewLine {
 export interface ReviewVersion {
   story?: { at: number; text: string }[];
   discarded?: boolean;
+  corrections?: Record<number, { original: string; text: string; key: string }>;
   annotations?: Record<number, { original: string; text: string }>;
   stamp?: string;
   hasAudio?: boolean;
@@ -82,6 +84,7 @@ export interface ReviewVersion {
   scan?: {
     state: 'checking' | 'ready' | 'failed';
     analysis?: {
+      lines?: number;
       frames: number;
       faceChecks: number;
       audioSeconds: number;
@@ -138,7 +141,16 @@ export interface ReviewData {
   batches: ReviewBatch[];
 }
 
-export const asksForPhoto = (text: string) => /(?<!像)照片|相片|图片|相册|叠图|photo|image|picture/i.test(text);
+export function frameChoices(text: string) {
+  if (!/(?:这|当前)(?:一|1)?[帧针]|(?:this|current) frame|cette image/i.test(text) ||
+      /不要|不需要|不用|别|禁止|删|剪掉|音频|声音|字幕|文字|not |ne pas|audio/i.test(text)) return [];
+  if (/手|遮挡|hand|crop|裁边|裁掉|main\b/i.test(text)) return ['left', 'right', 'bottom'] as const;
+  if (/不对|有问题|不好|不太合适|不合适|wrong|bad|problème/i.test(text)) return ['brighter', 'darker', 'smooth'] as const;
+  return [];
+}
+export const asksForCorrection = (text: string) =>
+  /(?:字幕|转写|文字|错字|transcript|subtitle|caption|sous.titre)/i.test(text);
+export const asksForPhoto = (text: string) => /(?<!像)照片|相片|图片|相册|叠图|剪贴画|拼贴画|collage|photo|image|picture/i.test(text);
 export const asksForVideo = (text: string) => /视频|片段|vlog|video|vidéo|clip/i.test(text);
 export const asksToExclude = (text: string) =>
   /^(?:我)?(?:整个?|这(?:一)?(?:个|条|段|部)?|这整条)(?:视频|片子?|素材)?(?:都|就)?(?:不要了?|删掉|弃用|扔掉)[。！!\s]*$|^(?:删除|删掉|去掉|不要|弃用)(?:这)?(?:一|整)(?:条|段|个|部)(?:视频|素材|片子?)?[。！!\s]*$|^(?:discard|reject|exclude|drop) (?:this|the whole|this entire) (?:clip|video)[.!\s]*$/i.test(

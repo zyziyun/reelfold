@@ -870,6 +870,12 @@ export class EngineClient {
       screen ? { ...screen, action: 'screen', since: String(since) } : undefined,
     );
   }
+  reviewProofread(body: Record<string, unknown>) {
+    return this.req<{text: string; model: string}>('POST', '/api/source-review/proofread', body);
+  }
+  reviewRecommend(body: Record<string, unknown>) {
+    return this.req<{action: string; reason: string; model: string; vision: boolean}>('POST', '/api/source-review/recommend', body);
+  }
   reviewStory(body: Record<string, unknown>) {
     return this.req<import('./sourceReview').StoryDraft>('POST', '/api/source-review/story', body);
   }

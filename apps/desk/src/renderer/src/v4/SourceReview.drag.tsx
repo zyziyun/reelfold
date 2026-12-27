@@ -72,7 +72,7 @@ export function ReviewTimeline({ duration, fps, time, selection, seek, change, c
     if (d.part === 'seek') return seek(clamp(frame(at), 0, duration));
     const delta = frame(at - d.at);
     const length = (d.end ?? d.start) - d.start;
-    const minimum = selection?.op === 'cut' ? 1 / fps : 0.1;
+    const minimum = ['cut', 'brightness', 'highlights', 'crop', 'smooth'].includes(selection?.op ?? '') ? 1 / fps : 0.1;
     const patch: Note = { scope: 'point' };
     if (d.part === 'start') patch.start = clamp(d.start + delta, 0, Math.max(0, (d.end ?? duration) - minimum));
     else if (d.part === 'end') patch.end = clamp((d.end ?? duration) + delta, Math.min(duration, d.start + minimum), duration);

@@ -95,29 +95,47 @@ def analyze(source, info, w, h, stopped, progress):
     estimate = max(1, round(duration * (info["fps"] or 30)))
     stride = max(1, round(estimate / max(3, min(12, duration/1.25))))
     checks = 0
-    for i, frame in enumerate(frames(source["path"], info, w, h, stopped)):
-        if isinstance(frame, list):
-            times = frame
-            break
-        gray = cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY)
-        small = cv2.resize(gray, (48, 48), interpolation=cv2.INTER_AREA)
-        movement = float(cv2.absdiff(small, previous).mean()) if previous is not None else 0
-        previous = small
-        if i % stride == stride // 2 and len(samples) < (11 if source.get("pictures") else 12):
-            samples.append((i, np.rot90(frame, -source.get("turns", 0)).copy()))
-        face = False
-        if net is not None and i % 3 == 0:
-            view = np.rot90(frame, -source.get("turns", 0))
-            face = bool(detect(net, cv2.cvtColor(view, cv2.COLOR_RGB2BGR)))
-            checks += 1
-        signals.append((float(gray.mean()), cv2.Laplacian(gray, cv2.CV_32F).var(), movement, face, float(gray.std())))
-        if i and i % 600 == 0:
-            progress(i+1, estimate)
+    from .source_advice import hand_detector, hand_edge
+    hands = hand_detector()
+    observations = []
+    hand_stride = max(1, round((info["fps"] or 30) / 2))
+    try:
+        for i, frame in enumerate(frames(source["path"], info, w, h, stopped)):
+            if isinstance(frame, list):
+                times = frame
+                break
+            gray = cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY)
+            small = cv2.resize(gray, (48, 48), interpolation=cv2.INTER_AREA)
+            movement = float(cv2.absdiff(small, previous).mean()) if previous is not None else 0
+            previous = small
+            if i % stride == stride // 2 and len(samples) < (11 if source.get("pictures") else 12):
+                samples.append((i, np.rot90(frame, -source.get("turns", 0)).copy()))
+            face = False
+            if net is not None and i % 3 == 0:
+                view = np.rot90(frame, -source.get("turns", 0))
+                face = bool(detect(net, cv2.cvtColor(view, cv2.COLOR_RGB2BGR)))
+                checks += 1
+            if hands and i % hand_stride == 0 and len(observations) < 12:
+                try:
+                    view = np.ascontiguousarray(np.rot90(frame, -source.get("turns", 0)))
+                    for landmarks in hands.process(view).multi_hand_landmarks or []:
+                        edge = hand_edge(landmarks.landmark)
+                        if edge:
+                            observations.append((i, *edge))
+                except (OSError, RuntimeError, ValueError, AttributeError):
+                    hands.close()
+                    hands = None
+            signals.append((float(gray.mean()), cv2.Laplacian(gray, cv2.CV_32F).var(), movement, face, float(gray.std())))
+            if i and i % 600 == 0:
+                progress(i+1, estimate)
+    finally:
+        if hands:
+            hands.close()
     if stopped():
         return None
     if not times or len(times) != len(signals):
         raise ValueError("Missing video evidence")
-    return dict(times=np.asarray(times), signals=np.asarray(signals), audio=audio, checks=checks,
+    return dict(times=np.asarray(times), signals=np.asarray(signals), audio=audio, checks=checks, hands=observations,
                 samples=[(times[i], f) for i, f in samples], stride=stride)
 
 

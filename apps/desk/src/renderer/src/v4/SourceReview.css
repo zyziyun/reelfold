@@ -696,3 +696,12 @@
 .sr-story-fields label { display: grid; gap: 4px; }
 .sr-story-fields textarea { min-height: 0; resize: vertical; }
 .sr-story-fields button { white-space: normal; height: auto; }
+.sr-advice { display:grid; gap:5px; margin:6px 0 10px; }
+.sr-advice small, .sr-proof small { display:block; line-height:1.45; color:var(--text-muted); }
+.sr-advice summary, .sr-proof summary { cursor:pointer; padding-block:5px; font-weight:600; }
+.sr-advice .sr-line, .sr-proof .sr-line { gap:5px; margin-block:3px; }
+.sr-answer, .sr-proof { padding:8px; border-radius:9px; background:var(--surface-2); overflow-wrap:anywhere; }
+.sr-answer > * { display:block; margin:4px 0; }
+.sr-proof textarea { width:100%; min-height:64px; }
+.sr-proof article { padding-block:7px; border-top:1px solid var(--border); }
+.sr-proof p { margin:5px 0; }

@@ -8,8 +8,8 @@ import time
 import uuid
 from pathlib import Path
 
-from . import source_edits as edits
-from .source_intent import WHOLE, frame_cut, matching_accent, cut_ranges
+from . import source_edits as edits, source_advice
+from .source_intent import WHOLE, frame_cut, frame_repair, matching_accent, cut_ranges
 from .source_timeline import EditConflict, IMAGE_TYPES, image, number
 from .source_photos import inspect_photo
 from .common import BadRequest, need, read_json, write_json, sha1_json
@@ -33,7 +33,9 @@ def describe(note, duration, source=None):
     try:
         if not scope and WHOLE.search(note["text"]) and edits.bounds(note, duration) == (0, duration):
             note["scope"] = "clip"
-        proposal = frame_cut(note, source) or edits.suggest(note, duration) or matching_accent(note, source or {})
+        proposal = frame_repair(note, source)
+        if not proposal:
+            proposal = frame_cut(note, source) or edits.suggest(note, duration) or matching_accent(note, source or {})
         if proposal:
             note["proposal"] = edits.decision(proposal, duration)
             if not scope and proposal["op"] in ("denoise", "separate") and proposal.get("start") == 0 and proposal.get("end") == duration:
@@ -216,6 +218,8 @@ class Reviews:
                     scan["analysis"] = request["analysis"]
                 scan.update(state=state, vision=vision, hints=[h for h in hints if h["id"] not in consumed])
                 try:
+                    if state == "ready" and not source.get("poster"):
+                        source_advice.supplemental(scan, source["duration"])
                     if state == "ready" and request.get("lines"):
                         key = sha1_json([source["path"], source["stamp"], source.get("track"), request["lines"]])
                         write_json(str(self.path.parent / "transcripts" / (key+".json")), request["lines"])
@@ -243,7 +247,7 @@ class Reviews:
                 for b in self.data["batches"] for r in b["rows"] for v in r["versions"]), "Check the transcript")
             return read_json(self.path.parent / "transcripts" / (key+".json"), [])
 
-    def story(self, request):
+    def story(self, request, *, proofread=False, recommend=False):
         from .source_story import plan
         with self.lock:
             batch = next((b for b in self.data["batches"] if b["id"] == request.get("batch")), None)
@@ -256,6 +260,10 @@ class Reviews:
             lines = self.transcript(key) if key else []
             snapshot = copy.deepcopy(source)
         # Never hold the queue lock during inference or media I/O.
+        if recommend:
+            return source_advice.recommend(snapshot, lines, request)
+        if proofread:
+            return source_advice.correct(snapshot, lines, request)
         return plan(snapshot, lines, request)
 
     def read_count(self, key):
@@ -440,6 +448,9 @@ class Reviews:
                 if self.screen_batch and b.get("retry") and current(target).get("scan", {}).get("state") in ("failed", "ready"):
                     current(target).pop("scan")
                     self.data["revision"] += 1
+                if (self.screen_batch and target["state"] == "open" and not current(target).get("poster")
+                        and source_advice.supplemental(current(target).get("scan", {}), current(target)["duration"])):
+                    self.save()
                 if not self.screening and self._next_scan():
                     self.screening = True
                     threading.Thread(target=self._screen_loop, daemon=True).start()
@@ -485,7 +496,7 @@ class Reviews:
                     if text.strip():
                         cues.append(dict(at=at, text=text.strip()))
                     v["story"] = sorted(cues, key=lambda c: c["at"])
-            elif action == "annotate":
+            elif action in ("annotate", "correctText"):
                 target = next((r for r in rows if r["id"] == b.get("row")), None)
                 need(target and target["state"] in ("open", "failed", "done"), "Select an idle clip")
                 v = current(target)
@@ -495,9 +506,17 @@ class Reviews:
                 index, text = b.get("index"), b.get("text")
                 need(type(index) is int and 0 <= index < len(lines) and lines[index]["text"] == b.get("original")
                      and isinstance(text, str) and len(text) <= 1500, "Check the transcript note")
-                notes = v.setdefault("annotations", {})
+                if action == "correctText":
+                    need(v["stamp"] == b.get("stamp"), "Refresh the clip")
+                if action == "correctText" and b.get("resolve") and text.strip() and text.strip() != lines[index]["text"]:
+                    pending = next((n for n in target["notes"] if n["id"] == b["resolve"]), None)
+                    need(pending and pending["op"] == "ai" and not pending.get("voice"), "Refresh the edit list")
+                    target["notes"].remove(pending)
+                notes = v.setdefault("corrections" if action == "correctText" else "annotations", {})
                 if text.strip():
                     notes[str(index)] = dict(original=lines[index]["text"], text=text.strip())
+                    if action == "correctText":
+                        notes[str(index)]["key"] = key
                 else:
                     notes.pop(str(index), None)
             elif action in ("next", "revise", "restore", "recut", "restart", "discardVersion", "undoDiscard"):

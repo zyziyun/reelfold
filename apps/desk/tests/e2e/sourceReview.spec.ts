@@ -926,6 +926,45 @@ test('exclude from the current clip header and restore its unfinished edit', asy
   }
 });
 
+test('local adjustment choices keep single-frame and short-range edits pending', async () => {
+  const { root, files, app } = await reviewApp(1);
+  try {
+    const { get, page, seek } = await openReview(app, files);
+    await seek(1.51);
+    await get('advice').locator('summary').click();
+    for (const action of ['brighter', 'darker', 'smooth', 'right', 'fasterHere', 'slowerHere', 'triptych', 'cut']) {
+      await get('quick-' + action).click();
+      await expect(get('input-start')).toHaveValue(/^1\.5/);
+      if (['brighter', 'darker', 'smooth', 'right'].includes(action)) {
+        await expect(get('input-end')).toHaveValue('1.533333');
+      } else {
+        await expect(get('input-end')).toHaveValue('4');
+      }
+      await expect(get('save')).toBeEnabled();
+      await page.locator('.sr-compose').getByRole('button', { name: 'Cancel' }).click();
+      await expect(get('note')).toHaveCount(0);
+    }
+    await get('quick-photoIdea').click();
+    await expect(get('save')).toBeDisabled();
+    await page.locator('.sr-compose').getByRole('button', { name: 'Cancel' }).click();
+    await page.locator('.sr-compose textarea').fill('这一帧有手');
+    await get('save').click();
+    await get('repair-left').click();
+    await expect(get('input-end')).toHaveValue('1.533333');
+    await page.locator('.sr-compose').getByRole('button', { name: 'Cancel' }).click();
+    await expect(get('note')).toContainText('这一帧有手');
+    await get('repair-right').click();
+    await get('save').click();
+    await expect(get('note')).toHaveCount(1);
+    await expect(get('note')).toContainText('0:01.500');
+    await expect(get('note')).toContainText('0:01.533');
+    await expect(get('row-0')).toHaveClass(/open/);
+  } finally {
+    await closeApp(app);
+    removeReviewFixture(root);
+  }
+});
+
 test('select exactly one frame without immediately scheduling a cut', async () => {
   const { root, files, app } = await reviewApp(1);
   try {

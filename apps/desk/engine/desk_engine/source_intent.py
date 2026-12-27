@@ -199,6 +199,33 @@ def needs_design(text):
         r"动画|特效|运镜|效果|放大|三屏|zoom|effect|motion|animation", text, re.I))
 
 
+def frame_repair(note, source):
+    if not source or source.get("kind") == "photo" or note.get("scope") == "clip":
+        return None
+    text = note["text"].strip()
+    if not re.search(r"(?:这|当前)(?:一|1)?[帧针]|(?:this|current) frame|cette image", text, re.I):
+        return None
+    if NEGATE.search(text) or re.search(r"不需要|不必|不要|不想|不去|不用|别|禁止|删|剪掉|到第|从第|not |ne pas", text, re.I):
+        return None
+    ops = []
+    for pattern, edit in [
+        (r"提亮|加亮|调亮|太暗|偏暗|brighten|too dark|éclaircir", dict(op="brightness", value=15)),
+        (r"调暗|压暗|太亮|偏亮|darken|too bright|assombrir", dict(op="brightness", value=-15)),
+        (r"降噪|噪点|颗粒|denoise|grain", dict(op="smooth")),
+    ]:
+        if re.search(pattern, text, re.I):
+            ops.append(edit)
+    if re.search("手|遮挡|hand|crop|裁边|裁掉", text, re.I):
+        sides = [side for side, pattern in [("left", "左|left"), ("right", "右|right"),
+                 ("top", "上边|顶部|top"), ("bottom", "下边|底部|bottom")] if re.search(pattern, text, re.I)]
+        if len(sides) == 1:
+            ops.append(dict(op="crop", side=sides[0], value=15))
+    if len(ops) == 1 and not re.search("音频|声音|音轨|audio|同时|然后|或者|[％%]", text, re.I):
+        span = frame_span(note, source)
+        if span:
+            return {**span, **ops[0]}
+
+
 def frame_cut(note, source):
     """Match only a direct request for the frame at this note's playhead."""
     if not source or source.get("kind") == "photo" or note.get("scope") == "clip":
@@ -209,13 +236,18 @@ def frame_cut(note, source):
             r"(?:delete|remove|cut) (?:this|the current) frame|supprimer cette image)[。.!！]?",
             note["text"].strip(), re.I):
         return None
+    span = frame_span(note, source)
+    return dict(op="cut", **span) if span else None
+
+
+def frame_span(note, source):
     fps = min(120, source.get("fps") or 30)
     total = max(1, round(source["duration"] * fps))
     if total < 2:
         return None
     index = min(total - 1, int(note["at"] * fps + .0001))
     end = source["duration"] if index == total - 1 else (index + 1) / fps
-    return dict(op="cut", start=index / fps, end=end)
+    return dict(start=index / fps, end=end)
 
 
 def suggest(note, duration):
@@ -235,6 +267,10 @@ def suggest(note, duration):
         action = rotation(text)
         if not action:
             return None
+    elif has("画面降噪|画面噪点|视频画质降噪|去噪点|reduce grain|picture noise"):
+        action = dict(op="smooth")
+    elif has("太暗|有点暗|偏暗|加亮|调亮|提亮|调暗|压暗|brighten|darken|éclaircir|assombrir"):
+        action = dict(op="brightness", value=-15 if has("调暗|压暗|darken|assombrir") else 15)
     elif LIGHTS.search(text):
         size = has(r"(\d+(?:\.\d+)?)\s*[%％]") or has(rf"百分之\s*({_NUM})")
         action = dict(op="highlights", value=seconds(size[1]) if size else 30)
@@ -254,13 +290,15 @@ def suggest(note, duration):
         span = span or ((0, duration) if note.get("scope") != "point" and not SCENE.search(text) else None)
     elif has("去闪|频闪|闪烁|闪闪|deflicker|flicker") and (has("尝试|消除|去闪|变没|去掉闪|deflicker|remove flicker") or not has("剪掉|裁掉|删")):
         action = dict(op="deflicker")
-    elif has("crop|裁边|裁切|裁掉|裁剪") and has("左|右|上边|下边|手|crop|裁边"):
+    elif has("crop|裁边|裁切|裁掉|裁剪|有手|手挡|手入镜|hand") and has("左|右|上边|下边|手|crop|裁边"):
         size = re.search(r"(\d+(?:\.\d+)?)\s*[%％]", text)
         spoken = re.search(rf"百分之\s*({_NUM})", text)
         side = next((key for key, pattern in [("left", "左|left"), ("right", "右|right"),
                     ("top", "上边|顶部|top"), ("bottom", "下边|底部|bottom")] if has(pattern)), None)
+        if not side and has(r"(?:这|当前)(?:一|1)?[帧针]|(?:this|current) frame|cette image"):
+            return None
         action = dict(op="crop", side=side or "right", value=float(size[1]) if size else seconds(spoken[1]) if spoken else 15)
-    elif has("剪掉|删|干掉|去掉|裁掉|剪去|cut out|remove|trim .*here"):
+    elif has("剪掉|删|干掉|去掉|裁掉|剪去|cut out|remove|trim .*here|这段不太合适|这段不合适|这个片段不合适|这个片段不太合适"):
         action = dict(op="cut")
     elif has("快一|慢一|加速|变速|放慢|倍速|变快|变慢|速度调|faster|slower|speed") or (
             span == (0, duration) and re.fullmatch(
@@ -292,7 +330,7 @@ def unambiguous(note, duration):
     op = action["op"]
     if re.search("如果|不行|或者|然后|顺便|同时|并且", text) and op not in ("freeze", "deflicker"):
         return None
-    if op in ("level", "highlights", "cool", "mono") or IDEA.search(text) or CORNER_PUSH.search(text):
+    if op in ("smooth", "brightness", "level", "highlights", "cool", "mono") or IDEA.search(text) or CORNER_PUSH.search(text):
         return None
     if op == "extend" and not re.search(rf"(?:延长|拉长|加长|extend by)\s*{_NUM}\s*(?:秒|s)", text, re.I):
         return None

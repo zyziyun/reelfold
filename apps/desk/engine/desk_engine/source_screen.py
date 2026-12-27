@@ -229,7 +229,7 @@ def screen(source, stopped, publish):
     result = []
 
     def add(at, reason, **edit):
-        result.append(dict(id=uuid.uuid4().hex[:12], at=round(min(duration, at), 3),
+        result.append(dict(id=uuid.uuid4().hex[:12], at=float(at) if edit["end"]-edit["start"] < .1 else round(min(duration, at), 3),
                            reason=reason, scope="clip" if edit["start"] == 0 and edit["end"] == duration else "point",
                            edit=decision(edit, duration)))
 
@@ -260,7 +260,10 @@ def screen(source, stopped, publish):
         if end-start >= .1:
             add((start+end)/2, "flicker", op="deflicker", start=start, end=end)
     if not any(h["reason"] == "blank" for h in result):
+        from .source_advice import visual, hand_hints
+        hand_hints(evidence.get("hands", []), times, duration, add)
         if not flicker:
+            visual(evidence, duration, add)
             inspect_samples(samples, step / fps, duration, add)
         for start, end in local.intervals(evidence, duration):
             if not any(times[a] < end and times[b+block] > start for a, b in groups):
@@ -325,6 +328,11 @@ def screen(source, stopped, publish):
                         source["sampled"] = index + 1
                         publish(list(result))
                 if edge != side:
+                    if run and step / fps > 3:
+                        # Widely spaced samples only warrant a local preview, never a crop across the gap.
+                        at = run[len(run)//2]
+                        add(at, "edgeSpot", op="crop", side=side, value=15,
+                            start=max(0, at-.5), end=min(duration, at+.5))
                     if len(run) >= 2 and step / fps <= 3:
                         # A consistent edge at the beginning, middle and end is a
                         # whole-clip crop candidate. Keep a representative seek point.

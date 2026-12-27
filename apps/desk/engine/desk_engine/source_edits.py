@@ -6,7 +6,7 @@ import re
 
 from .source_archive import checked
 from .common import BadRequest, need
-from .source_intent import anchor, frame_cut, suggest, unambiguous, bounds, SCENE, ATTACHMENT, needs_design, matching_accent
+from .source_intent import anchor, frame_cut, frame_repair, suggest, unambiguous, bounds, SCENE, ATTACHMENT, needs_design, matching_accent
 from .source_timeline import number, decision, timeline
 from .source_effects import effects, overlays
 from . import source_proposals as proposals
@@ -98,6 +98,9 @@ def prepare(notes, source):
             n["review"] = True
             continue
         try:
+            if repair := frame_repair(n, source):
+                n.update(proposal=decision(repair, duration), review=True)
+                continue
             direct = frame_cut(n, source) or unambiguous(n, duration)
             if direct:
                 ready[n["id"]] = decision(direct, duration)

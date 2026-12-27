@@ -51,7 +51,7 @@ const aiRoutes = z.strictObject({
 const usageInt = z.number().int().min(0).max(100_000);
 const termId = z.string().regex(/^[0-9a-f]{12}$/);
 const termSize = z.number().int().min(10).max(500);
-const fileName = z.string().regex(/^[A-Za-z0-9\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff ._()-]{0,79}\.(csv|md|txt)$/, 'file name');
+const fileName = z.string().regex(/^[A-Za-z0-9\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff ._()-]{0,79}\.(csv|md|txt|srt)$/, 'file name');
 
 export const ipcSchemas = {
   'engine:info': z.undefined(),

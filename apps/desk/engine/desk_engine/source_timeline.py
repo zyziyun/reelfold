@@ -17,7 +17,7 @@ MOTIONS = {
     "level": ("straight", "settle", "levelPulse", "spin", "spinBack"),
 }
 LOOKS = ("warm", "cool", "mono")
-OPS = ("separate", "cut", "speed", "extend", "insert", "photo", "crop", "denoise", "deflicker", "blend",
+OPS = ("separate", "cut", "speed", "extend", "insert", "photo", "crop", "smooth", "denoise", "deflicker", "blend",
        "triptych", "highlights", "brightness", *LOOKS, *MOTIONS)
 
 IMAGE_TYPES = (".png", ".jpg", ".jpeg", ".heic", ".heif", ".webp")
@@ -57,7 +57,7 @@ def decision(n, duration):
             need(item["side"] in ("left", "center", "right") and type(item["animate"]) is bool, "Check placement")
         return item
     end = number(n.get("end"), 0, duration)
-    if op == "cut":
+    if op in ("cut", "smooth", "brightness", "crop", "highlights"):
         need(end > start, "Choose a non-empty cut")
     else:
         need(end - start >= .1 - 1e-8, "Select at least 0.1 seconds")

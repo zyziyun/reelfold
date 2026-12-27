@@ -82,6 +82,101 @@ class ReviewTests(unittest.TestCase):
         self.act("restore", version=0)
         self.assertEqual(self.batch["rows"][0]["selected"], 0)
 
+    def test_corrected_transcript_is_versioned_and_local(self):
+        from desk_engine import source_evidence as local
+        lines = local.text_review([[0, 2, "Visit Nise"], [2, 3, "Nice"]], 6)
+        with patch.object(local, "transcript", return_value=("ready", lines)):
+            self.act("screen", enabled=True)
+            self.wait_screen()
+        source = self.batch["rows"][0]["versions"][0]
+        key = source["scan"]["analysis"]["transcript"]
+        request = dict(batch=self.batch["id"], round=self.batch["round"], row=self.batch["rows"][0]["id"],
+                       stamp=source["stamp"], index=0, key=key, original="Visit Nise")
+        with patch("vstudio.local_ollama.choose", return_value="offline"), patch(
+                "vstudio.local_ollama.request", return_value={"message": {"content": "Visit Nice"}}) as ask:
+            reply = self.api.story(request, proofread=True)
+            self.assertNotIn("images", str(ask.call_args))
+            self.assertEqual(reply["text"], "Visit Nice")
+            with self.assertRaises(BadRequest):
+                self.api.story(dict(request, key="stale"), proofread=True)
+            ask.assert_called_once()
+        self.assertNotIn("corrections", source)
+        self.act("correctText", key=key, index=0, original="Visit Nise", text="Visit Nice", stamp=source["stamp"])
+        self.assertEqual(self.api.transcript(key), lines)
+        self.assertEqual(self.batch["rows"][0]["versions"][0]["corrections"]["0"]["text"], "Visit Nice")
+        self.act("correctText", key=key, index=0, original="Visit Nise", text="", stamp=source["stamp"])
+        self.assertEqual(self.batch["rows"][0]["versions"][0]["corrections"], {})
+
+    def test_repair_only_one_frame_and_preserve_audio_and_neighbours(self):
+        import cv2
+        from desk_engine.source_intent import frame_repair
+        src = self.batch["rows"][0]["versions"][0]
+        for words, op in [("这一帧调亮", "brightness"), ("这帧太亮", "brightness"), ("这帧降噪", "smooth"),
+                          ("这一帧的左边有手", "crop")]:
+            result = frame_repair(dict(text=words, at=1.505), src)
+            self.assertEqual((result["op"], result["start"], result["end"]), (op, 1.5, 46/30))
+        self.assertIsNone(frame_repair(dict(text="不要给这帧调暗", at=1), src))
+        self.act("note", at=1.505, op="ai", text="这帧调亮")
+        note = self.batch["rows"][0]["notes"][0]
+        self.assertEqual(note["proposal"]["value"], 15)
+        self.act("choice", note=note["id"], choice="accept")
+        self.act("note", at=3, op="smooth", start=3, end=91/30)
+        self.act("submit")
+        result = self.wait()
+        self.assertEqual(result["state"], "done")
+        path = result["versions"][-1]["path"]
+        self.assertTrue(media.probe(path)["has_audio"])
+        original, edited = cv2.VideoCapture(self.path), cv2.VideoCapture(path)
+        try:
+            self.assertEqual(edited.get(cv2.CAP_PROP_FRAME_COUNT), 180)
+            for i in [44,45,46,89,91]:
+                original.set(cv2.CAP_PROP_POS_FRAMES, i)
+                edited.set(cv2.CAP_PROP_POS_FRAMES, i)
+                a, b = original.read()[1], edited.read()[1]
+                if i == 45:
+                    self.assertGreater(b.mean()-a.mean(), 6)
+                else:
+                    self.assertLess(cv2.absdiff(a,b).mean(), 4)
+        finally:
+            original.release()
+            edited.release()
+
+    def test_hand_crop_is_local_and_never_guesses_an_edge_for_a_frame(self):
+        from types import SimpleNamespace
+        from desk_engine import source_advice, source_intent
+        points = [SimpleNamespace(x=.02,y=.4), SimpleNamespace(x=.18,y=.7)]
+        self.assertEqual(source_advice.hand_edge(points), ("left", 20))
+        points[1].x = .48
+        self.assertIsNone(source_advice.hand_edge(points))
+        edits = []
+        source_advice.hand_hints([(1, "left", 20), (2, "left", 20)], [0,.03,.067,.1], .1,
+                                 lambda at, why, **kw: edits.append(kw))
+        self.assertEqual(edits, [dict(op="crop", side="left", value=20, start=.03, end=.067)])
+        self.assertIsNone(source_intent.suggest(dict(at=1, text="这一帧有手"), 7))
+        self.assertEqual(source_intent.suggest(dict(at=1, text="整个视频降噪"), 7)["op"], "denoise")
+        self.assertEqual(source_intent.suggest(dict(at=1, text="画面降噪"), 7)["op"], "smooth")
+
+    def test_review_advice_with_faces_stays_local_and_bounded(self):
+        import numpy as np
+        from desk_engine import source_advice
+        scan = dict(state="ready", hints=[], analysis=dict(windows=[
+            dict(start=10, end=20, faceDetected=True, db=-25, backgroundDb=-30)]))
+        self.assertTrue(source_advice.supplemental(scan, 445))
+        self.assertEqual(scan["hints"][0]["edit"], dict(op="denoise", start=10, end=20, value=7))
+        scan["hints"].clear()
+        self.assertFalse(source_advice.supplemental(scan, 445))
+        self.assertFalse(scan["hints"])
+        times = np.arange(60*445)/60
+        data = np.tile([105., 90., 2., 0., 35.], (len(times), 1))
+        data[24001,0] = 38
+        data[110:150,2] = 15
+        evidence = dict(times=times, signals=data, audio=[])
+        edits = []
+        source_advice.visual(evidence, 445, lambda at, why, **kw: edits.append(kw))
+        self.assertEqual(edits[0], dict(op="brightness", value=20, start=24001/60, end=24002/60))
+        self.assertEqual(edits[1]["value"], .75)
+        self.assertFalse(any(e["op"] == "cut" for e in edits))
+
     def test_local_transcript_is_lazy_and_annotations_do_not_replace_speech(self):
         from desk_engine import source_evidence as local
         lines = local.text_review([[0, 2, "Built in 1927"], [2, 3, "um"]], 6)
@@ -434,7 +529,9 @@ class ReviewTests(unittest.TestCase):
 
         for labels in [["ne", "sw", None, None, None], ["ne", "ne", "left", None, None]]:
             self.assertEqual(check(labels), [])
-        self.assertEqual(check(["pattern", "pattern", None, None, None], True), [])
+        pop, = check(["pattern", "pattern", None, None, None], True)
+        self.assertEqual(pop["reason"], "exposure")
+        self.assertEqual(pop["edit"], dict(op="brightness", start=34/30, end=35/30, value=20))
         hint, = check(["pattern"] * 5)
         self.assertEqual(hint["edit"]["op"], "triptych")
         hint, = check(["ne"] * 5)
