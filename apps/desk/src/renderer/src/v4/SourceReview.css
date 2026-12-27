@@ -554,3 +554,16 @@
 .sr-notes audio { max-width: 100%; height: 34px; }
 .sr-tools select { width: auto; max-width: 9em; }
 .sr-duration { color: var(--accent-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.sr-shortlist {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--surface-3);
+}
+.sr-range-list { display: flex; gap: 5px; overflow-x: auto; }
+.sr-range-list button { flex-shrink: 0; }
+.sr-range-list [data-verdict=keep] { color: var(--accent-ink); }
+.sr-range-list [data-verdict=skip] { text-decoration: line-through; }

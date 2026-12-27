@@ -1,3 +1,4 @@
+import { useCandidates } from './SourceReview.candidates';
 import { previewRates, savedPreviewRate, useReviewPlayback } from './SourceReview.playback';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
@@ -711,6 +712,7 @@ function ReviewDesk({
   const op = draft.op ?? 'ai';
 
   const locked = capture || busy;
+  const candidates = useCandidates(video, viewKey + '-ranges-' + version.stamp, duration, locked);
   const now = () => Math.min(duration, Math.round((video.current?.currentTime ?? 0) * 1000) / 1000);
   const pending = !!(draft.text || draft.op || draft.id);
   const pause = () => {
@@ -718,10 +720,12 @@ function ReviewDesk({
     return now();
   };
   const pin = () => {
+    candidates.stop();
     const at = pause();
     setDraft((old) => ({ ...old, at: old.text || old.id || capture ? (old.at ?? at) : at }));
   };
   const seek = (at: number, play = false) => {
+    candidates.stop();
     const v = video.current;
     if (v) {
       v.currentTime = at;
@@ -807,6 +811,7 @@ function ReviewDesk({
   }
   function mark(which: 'start' | 'end') {
     if (op === 'separate' || (draft.text && op === 'ai')) return;
+    candidates.stop();
     const pos = now();
     if (which === 'end') pause();
     setDraft((old) => ({
@@ -1374,6 +1379,7 @@ function ReviewDesk({
             </div>
           </>
         )}
+        {!still && candidates.controls}
         {error && <p role="alert">{error}</p>}
         {editing && (
           <div className="sr-compose">
@@ -1702,6 +1708,8 @@ function ReviewDesk({
                   {t('sr.cancel')}
                 </button>
               )}
+              {op === 'cut' && !draft.id && !draft.hint && !draft.text &&
+                candidates.add(draft.start, draft.end, () => setDraft({}))}
               <button className="btn sm" data-testid="sr-save" disabled={!valid || locked} onClick={() => void save()}>
                 {t(draft.hint ? 'sr.adopt' : draft.id ? 'sr.update' : 'sr.save')}
               </button>
@@ -1835,6 +1843,7 @@ function ReviewDesk({
                   ? n.scope !== 'clip' && clock(n.at)
                   : (n.scope === 'clip' ? ' · ' : '') + opText(n, n.scope === 'clip')}
               </button>
+              {n.scope !== 'clip' && !still && candidates.add(n.proposal?.start ?? n.start, n.proposal?.end ?? n.end)}
               {n.fromModel && !n.origin && <small className="sr-by">{t('sr.fromAI')}</small>}
               {n.origin && <small className="sr-by">{modelHint(n.origin) ? t('sr.fromAI') : t('sr.localCheck')}</small>}
               {transcribing(n) && (

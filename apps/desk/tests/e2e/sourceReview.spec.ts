@@ -768,3 +768,53 @@ test('Home and review keep a large mixed selection through editing the last clip
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('shortlist ranges without cutting footage, replay and keep each clip separate', async () => {
+  const { root, files, app } = await reviewApp(2);
+  try {
+    const { page, get, movie, seek } = await openReview(app, files);
+    await get('rate').selectOption('1.5');
+    const range = async (start: number, end: number) => {
+      await seek(start);
+      await page.keyboard.press('i');
+      await seek(end);
+      await page.keyboard.press('o');
+      await get('candidate').click();
+    };
+    await range(.2, .65);
+    await range(1, 1.4);
+    await range(1.7, 2.01);
+    const list = get('shortlist').locator('.sr-range-list button');
+    await expect(list).toHaveCount(3);
+    await get('row-1').click();
+    await expect(get('shortlist')).toHaveCount(0);
+    await get('row-0').click();
+    await expect(list).toHaveCount(3);
+    await movie.evaluate((v: HTMLVideoElement) => {
+      v.dataset.seeks = '';
+      v.addEventListener('seeking', () => { v.dataset.seeks += v.currentTime.toFixed(3) + ','; });
+    });
+    await get('play-ranges').click();
+    await expect(get('shortlist')).toContainText('Finished');
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(2.009, 3);
+    expect(await movie.evaluate((v: HTMLVideoElement) => v.paused && v.playbackRate === 1.5)).toBe(true);
+    await expect(movie).toHaveAttribute('data-seeks', /0.200,1.000,1.700,2.009/);
+    await get('rate').selectOption('0.25');
+    await get('play-ranges').click();
+    await page.keyboard.press('k');
+    await expect(list.first()).toHaveAttribute('data-verdict', 'keep');
+    await page.keyboard.press('s');
+    await expect(list.nth(1)).toHaveAttribute('data-verdict', 'skip');
+    await page.keyboard.press('p');
+    await expect(list.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await list.last().click();
+    await expect(get('shortlist')).toContainText('Finished');
+    await expect(get('note')).toHaveCount(0);
+    expect(await movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(4, 1);
+    if (process.env.SHARE_SHOTS) await page.screenshot({path: path.join(process.env.SHARE_SHOTS,'ranges.png')});
+  } finally {
+    await closeApp(app);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
