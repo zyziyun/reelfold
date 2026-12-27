@@ -1,3 +1,4 @@
+import { ReadingFootage, reviewImport, type ReviewImport } from './SourceReview.import';
 import { AttachedFiles } from './AttachedFiles';
 import { ReferenceButton } from './ReferenceStudy';
 import { FirstCut } from './FirstCut';
@@ -100,13 +101,14 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-  const [reviewing, setReviewing] = useState(false);
+  const [reviewing, setReviewing] = useState<ReviewImport>();
   const reviewAttached = async () => {
     if (!client || reviewing || !reviewFiles.length) return;
     const from = location.hash;
-    setReviewing(true);
+    const job = reviewImport(reviewFiles);
+    setReviewing(job);
     try {
-      const result = await client.sourceReview({ action: 'new', paths: reviewFiles });
+      const result = await client.sourceReview({ action: 'new', paths: reviewFiles, progressId: job.id });
       const batch = result.batches[0];
       if (!mounted.current || location.hash !== from) return;
       localStorage.setItem('review-batch', batch.id);
@@ -115,7 +117,7 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
     } catch (e) {
       ui.toast(errText(e), { error: true });
     } finally {
-      setReviewing(false);
+      setReviewing(undefined);
     }
   };
   const [sent, setSent] = useState(0);
@@ -315,11 +317,12 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
           />
           {files.length > 0 && <AttachedFiles files={files} onChange={setFiles} />}
           {reviewFiles.length > 0 && (
-            <button type="button" className="btn sm" data-testid="review-attached" disabled={!client || busy || reviewing || !!waitDl} onClick={() => void reviewAttached()}>
+            <button type="button" className="btn sm" data-testid="review-attached" disabled={!client || busy || !!reviewing || !!waitDl} onClick={() => void reviewAttached()}>
               <Scissors className="ico" />
               {reviewing ? t('sr.importing') : t('sr.fromDraft', { n: reviewFiles.length })}
             </button>
           )}
+          {reviewing && client && <ReadingFootage key={reviewing.id} job={reviewing} client={client} />}
           {!planning && importHint && (
             <div className="ux-import-hint" data-testid="composer-import-hint">
               <Film className="ico" />
@@ -355,7 +358,7 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
               <ManyToggle on={many} onChange={setMany} />
               {createOn && <ReferenceButton update={setPrompt} />}
               <span className="sp" />
-              <button className={`btn lg ux-make ${ready ? 'primary' : ''}`} disabled={busy || reviewing || !ready || !!waitDl} onClick={() => void submit()} data-testid="make-plan">
+              <button className={`btn lg ux-make ${ready ? 'primary' : ''}`} disabled={busy || !!reviewing || !ready || !!waitDl} onClick={() => void submit()} data-testid="make-plan">
                 <Sparkles className="ico" />
                 {auto ? t('home.submitAuto') : t('home.submit')}
                 <kbd className="ux-kbdin" aria-hidden>

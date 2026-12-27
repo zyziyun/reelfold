@@ -6,7 +6,7 @@ import re
 
 from .source_archive import checked
 from .common import BadRequest, need
-from .source_intent import anchor, suggest, unambiguous, bounds, SCENE, ATTACHMENT, needs_design, matching_accent
+from .source_intent import anchor, frame_cut, suggest, unambiguous, bounds, SCENE, ATTACHMENT, needs_design, matching_accent
 from .source_timeline import number, decision, timeline
 from .source_effects import effects, overlays
 from . import source_proposals as proposals
@@ -98,7 +98,7 @@ def prepare(notes, source):
             n["review"] = True
             continue
         try:
-            direct = unambiguous(n, duration)
+            direct = frame_cut(n, source) or unambiguous(n, duration)
             if direct:
                 ready[n["id"]] = decision(direct, duration)
                 continue
@@ -133,7 +133,7 @@ def render(source, edits, output):
     with tempfile.TemporaryDirectory(prefix="reelfold-stills-") as folder:
         if source.get("kind") == "photo":
             from .source_photos import render_photo
-            return render_photo(source, output, folder)
+            return render_photo(source, output, folder, edits)
         return _render(source, edits, output, folder)
 
 

@@ -32,7 +32,11 @@ Choose **Split audio** and add it to the list before submitting. Save the result
 
 ## Decide what to keep
 
-**Auto check** can flag problems such as low rumble and flicker. Click a suggestion to pause there and use the arrow keys to inspect nearby frames. Add it to the edits, adjust it or dismiss it. Unaccepted suggestions stay out of the render.
+Screening starts on import. The edit list can flag problems such as low rumble and flicker. Click a suggestion to pause there and use the arrow keys to inspect nearby frames. Add it to the edits, adjust it or dismiss it. Unaccepted suggestions stay out of the render.
+
+Drag the playhead to seek. Drag either edge of a selection to trim it or drag the middle to move it. **Keep only selection** adds the surrounding cuts for review. In **Level & rotate**, drag across the frame to straighten it. For photos, try brightness and edge cropping. Drag the panel dividers to resize and double-click to reset.
+
+To remove just the displayed frame, pause, choose **Remove → Select this frame**, then add the edit to the list. You can also press **M** and type “delete this frame”. Nothing is rendered until you submit the list.
 
 Select **Process & continue** to work on the next clip. Leave Reelfold open. Compare each result with the original, start another pass if needed, then save the selected versions as separate files. **Exclude clip** leaves the source file on disk. Archiving copies the originals, including excluded clips, to `Originals.zip` and places your chosen versions in `Selected`.
 

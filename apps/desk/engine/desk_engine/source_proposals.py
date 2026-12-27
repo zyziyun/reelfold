@@ -29,7 +29,7 @@ Use none for unused side/motion, false for unused animate, 0 for unused numbers.
 separate exports synchronized audio separately for the entire clip only [0,duration].
 cut removes a range. speed multiplier .25-4. extend adds .1-60 seconds by slowing a range.
 freeze holds a frame .1-60 seconds with still, push or pulse. crop removes 1-60 percent at left/right/top/bottom.
-denoise reduces noise 1-30 dB. deflicker reduces rapid flicker. highlights softens bright areas 1-70 percent.
+denoise reduces noise 1-30 dB. deflicker reduces rapid flicker. highlights softens bright areas 1-70 percent. brightness changes overall brightness -50 to 50 percent.
 warm, cool and mono are color looks. triptych repeats the middle third. tilt uses 1-35 percent with motion
 tilt (perspective), push, pulse (in and out), rotate (rock), parallax, nw/ne/sw/se (zoom toward a corner).
 level uses signed degrees (-15 to 15, clockwise positive) from a specified angle or measured correction only.
@@ -53,7 +53,7 @@ def proposal(note, raw, duration):
     if looks(text):
         need(op in looks(text), "Check the color look")
     item = dict(op=op, start=raw.get("start"), end=raw.get("end"))
-    if op in ("speed", "extend", "freeze", "denoise", "crop", "highlights", "photo", "level"):
+    if op in ("speed", "extend", "freeze", "denoise", "crop", "highlights", "brightness", "photo", "level"):
         item["value"] = raw.get("value")
     if op in ("crop", "photo"):
         item["side"] = raw.get("side")

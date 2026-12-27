@@ -18,7 +18,7 @@ MOTIONS = {
 }
 LOOKS = ("warm", "cool", "mono")
 OPS = ("separate", "cut", "speed", "extend", "insert", "photo", "crop", "denoise", "deflicker",
-       "triptych", "highlights", *LOOKS, *MOTIONS)
+       "triptych", "highlights", "brightness", *LOOKS, *MOTIONS)
 
 IMAGE_TYPES = (".png", ".jpg", ".jpeg", ".heic", ".heif", ".webp")
 
@@ -42,6 +42,8 @@ def decision(n, duration):
         need(clip, "Choose a clip to insert")
         a = number(n.get("trimIn", 0), 0, clip["duration"])
         b = number(n.get("trimOut", clip["duration"]), a + .1 - 1e-8, clip["duration"])
+        if n.get("side") in ("left", "center", "right"):
+            item["side"] = n["side"]
         return dict(item, clip=clip, trimIn=a, trimOut=b)
     if op in ("freeze", "photo"):
         item["value"] = number(n.get("value", 3), .1, 60)
@@ -55,7 +57,10 @@ def decision(n, duration):
             need(item["side"] in ("left", "center", "right") and type(item["animate"]) is bool, "Check placement")
         return item
     end = number(n.get("end"), 0, duration)
-    need(end - start >= .1 - 1e-8, "Select at least 0.1 seconds")
+    if op == "cut":
+        need(end > start, "Choose a non-empty cut")
+    else:
+        need(end - start >= .1 - 1e-8, "Select at least 0.1 seconds")
     item["end"] = end
     if op == "separate":
         need(start == 0 and end == duration, "Separate audio for the entire clip")
@@ -68,6 +73,9 @@ def decision(n, duration):
         need(item["side"] in ("left", "right", "top", "bottom"), "Choose a crop edge")
     if op == "denoise":
         item["value"] = number(n.get("value", 12), 1, 30)
+    if op == "brightness":
+        item["value"] = number(n.get("value"), -50, 50)
+        need(item["value"] != 0, "Choose a nonzero brightness")
     if op == "highlights":
         item["value"] = number(n.get("value", 30), 1, 70)
     if op == "level":
@@ -110,7 +118,7 @@ def timeline(source, edits):
             if point["op"] == "insert":
                 parts.append((point["clip"], point["trimIn"], point["trimOut"], 1, [], None))
             else:
-                parts.append((source, a, a, 0, [e for e in active if e["op"] in ("crop", "level", "highlights", *LOOKS)], point))
+                parts.append((source, a, a, 0, [e for e in active if e["op"] in ("crop", "level", "highlights", "brightness", *LOOKS)], point))
         if a == duration:
             break
         timing = [e for e in active if e["op"] in ("speed", "extend", "cut")]

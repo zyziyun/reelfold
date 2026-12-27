@@ -48,6 +48,102 @@ class ReviewTests(unittest.TestCase):
         self.assertFalse(self.api.screening)
         self.batch = self.api.get()["batches"][0]
 
+    def test_long_screening_groups_and_whole_clip_pacing(self):
+        from desk_engine import source_screen
+        import numpy as np
+        samples = [(i, np.zeros((28, 48, 3), dtype=np.uint8)) for i in range(39)]
+        config = {"vision": "edit", "tasks": {"output_edit": {"provider": "codex"}}}
+        def answer(*args, **kw):
+            return {"provider": "codex", "model": "chosen",
+                    "json": {"pace": "speed", "edges": ["center"] * len(kw["images"])}}
+        with patch("vstudio.llm._routes_file", return_value=config), patch(
+                "vstudio.llm.complete", side_effect=answer) as complete:
+            review = {}
+            updates = []
+            _, labels = source_screen._check_frames(
+                samples, lambda: False, review=review,
+                on_progress=lambda: updates.append((review["sampled"], review["total"])))
+            self.assertEqual(updates, [(16, 39), (32, 39)])
+            self.assertEqual(len(labels), 39)
+            self.assertEqual(complete.call_count, 3)
+            self.assertEqual(review["pace"], "speed")
+            source = dict(source_edits.inspect(self.path), duration=9)
+            hints, _ = source_screen.screen(source, lambda: False, lambda h: None)
+            self.assertTrue(any(h["scope"] == "clip" and h["edit"]["op"] == "speed" for h in hints))
+
+    def test_single_frame_request_keeps_neighbors_and_waits_for_submission(self):
+        import cv2
+        from desk_engine.source_intent import frame_cut
+        source = self.batch["rows"][0]["versions"][0]
+        self.assertIsNone(frame_cut(dict(at=1, text="不要删除这一帧"), source))
+        self.assertIsNone(frame_cut(dict(at=1, text="删除这一帧", scope="clip"), source))
+        self.assertIsNone(frame_cut(dict(at=1, text="delete this frame"), dict(source, kind="photo")))
+        self.assertAlmostEqual(frame_cut(dict(at=6, text="delete this frame"), source)["start"], 179 / 30)
+        self.act("note", at=1.505, op="ai", text="把这一帧给它截掉")
+        row = self.batch["rows"][0]
+        self.assertEqual(row["state"], "open")
+        self.assertEqual(len(row["versions"]), 1)
+        self.assertEqual(row["notes"][0]["proposal"], {"op": "cut", "start": 1.5, "end": 46/30})
+        self.act("submit")
+        result = self.wait()
+        self.assertEqual(result["state"], "done")
+        original = cv2.VideoCapture(self.path)
+        edited = cv2.VideoCapture(result["versions"][-1]["path"])
+        try:
+            self.assertEqual(edited.get(cv2.CAP_PROP_FRAME_COUNT), 179)
+            for before, after in ((44, 44), (46, 45), (90, 89)):
+                original.set(cv2.CAP_PROP_POS_FRAMES, before)
+                edited.set(cv2.CAP_PROP_POS_FRAMES, after)
+                self.assertLess(cv2.absdiff(original.read()[1], edited.read()[1]).mean(), 4)
+        finally:
+            original.release()
+            edited.release()
+
+    def test_retain_and_photo_brightness(self):
+        from PIL import Image
+        import cv2
+        self.act("retain", start=1.5, end=4)
+        self.assertEqual(len(self.batch["rows"][0]["notes"]), 2)
+        self.act("submit")
+        row = self.wait()
+        self.assertAlmostEqual(row["versions"][-1]["duration"], 2.5, delta=.06)
+        for value in (25, -25):
+            path = os.path.join(self.root, f"gray{value}.png")
+            Image.new("RGB", (240, 160), (120, 120, 120)).save(path)
+            self.act("add", paths=[path])
+            self.act("note", -1, at=0, start=0, end=3, op="brightness", value=value)
+            self.act("submit", -1, duration=.5)
+            self.wait()
+            cap = cv2.VideoCapture(self.batch["rows"][-1]["versions"][-1]["path"])
+            try:
+                self.assertAlmostEqual(float(cap.read()[1].mean()), 120*(1+value/100), delta=6)
+            finally:
+                cap.release()
+
+    def test_import_counts_are_independent_and_clear_after_read(self):
+        from concurrent.futures import ThreadPoolExecutor
+        real = source_edits.inspect
+        release = threading.Event()
+
+        def inspect(path):
+            if path == self.extra:
+                release.wait(10)
+            return real(path)
+
+        with patch.object(source_edits, "inspect", side_effect=inspect), ThreadPoolExecutor(1) as pool:
+            task = pool.submit(self.api.update, dict(action="new", paths=[self.path, self.path, self.extra],
+                                                     progressId="new-batch"))
+            try:
+                until = time.monotonic() + 8
+                while self.api.read_count("new-batch") == 0 and time.monotonic() < until:
+                    time.sleep(.025)
+                self.assertEqual(self.api.read_count("new-batch"), 1)
+                self.assertEqual(self.api.read_count("other"), 0)
+            finally:
+                release.set()
+            self.assertEqual(len(task.result()["batches"][0]["rows"]), 2)
+            self.assertEqual(self.api.read_count("new-batch"), 0)
+
     def test_home_progress_only_returns_counts_for_the_requested_batch(self):
         batch_id = self.batch["id"]
         self.act("keep")
@@ -550,6 +646,83 @@ class ReviewTests(unittest.TestCase):
             hints, vision = source_screen.screen(source_edits.inspect(self.extra), lambda: False, lambda items: None)
             self.assertFalse(vision)
             local.assert_not_called()
+
+    def test_photo_checks_without_auto_apply_and_video_inset(self):
+        import cv2
+        from PIL import Image
+        photo = os.path.join(self.root, "photo.png")
+        Image.new("RGB", (480, 270), "navy").save(photo)
+        self.act("add", paths=[photo])
+        self.act("keep")
+        self.act("keep", 1)
+        with patch("desk_engine.source_screen._check_frames", return_value=("codex", ["left"])):
+            self.act("screen", 2, enabled=True)
+            self.wait_screen()
+        row = self.batch["rows"][2]
+        check = row["versions"][0]["scan"]
+        self.assertEqual(check["provider"], "codex")
+        self.assertFalse(row["notes"])
+        edge = next(h for h in check["hints"] if h["reason"] == "edge")
+        self.act("note", 2, at=0, hint=edge["id"], **edge["edit"])
+        self.act("note", 2, at=0, start=0, end=3, op="level", value=2)
+        self.act("note", 2, at=0, start=0, end=3, op="warm")
+        self.act("note", 2, at=0, start=0, op="insert", side="left", path=self.extra)
+        with self.assertRaises(BadRequest):
+            self.act("note", 2, at=0, start=0, op="insert", path=self.path)
+        self.act("submit", 2, duration=1.6)
+        self.wait()
+        result = self.batch["rows"][2]["versions"][-1]
+        self.assertAlmostEqual(result["duration"], 1.6, delta=.04)
+        self.assertEqual(result["edits"][0]["end"], 1.6)
+        c = cv2.VideoCapture(result["path"])
+        try:
+            self.assertGreater(int(c.read()[1][134, 86, 2]), 155)
+            c.set(1, 38)
+            self.assertLess(int(c.read()[1][134, 86, 2]), 85)
+        finally:
+            c.release()
+        self.assertFalse(media.probe(result["path"])["has_audio"])
+
+    def test_video_before_photo_offers_both_directions(self):
+        from PIL import Image
+        photo = os.path.join(self.root, "detail.png")
+        Image.new("RGB", (480, 270), "navy").save(photo)
+        self.act("add", paths=[photo])
+        self.act("keep", 1)
+        def pair(source, samples, stopped):
+            return samples[0][0], source["pictures"][0]
+        with patch("desk_engine.source_pairs.companion", side_effect=pair):
+            self.act("screen", 0, enabled=True)
+            self.wait_screen()
+        def hints(i):
+            return [h["reason"] for h in self.batch["rows"][i]["versions"][0]["scan"]["hints"]]
+        self.assertIn("detail", hints(0))
+        self.assertIn("inset", hints(2))
+        self.act("reject", 0)
+        self.assertNotIn("inset", hints(2))
+
+    def test_optional_pair_vision_route_can_choose_or_veto(self):
+        import numpy as np
+        from desk_engine.source_pairs import review_pair
+        rgb = np.zeros((180, 320, 3), dtype=np.uint8)
+        with patch("desk_engine.source_pairs.poster", return_value=rgb), patch(
+                "desk_engine.source_screen._classify", return_value="skip") as local, patch(
+                "desk_engine.source_screen._check_frames", return_value=("codex", ["left"])) as cli:
+            self.assertEqual(review_pair(rgb, {}, lambda: False, "local-vision"), "skip")
+            cli.assert_not_called()
+            self.assertEqual(review_pair(rgb, {}, lambda: False, None), "left")
+            local.assert_called_once()
+            self.assertEqual(cli.call_args.args[0][0][1].shape, (320, 640, 3))
+
+    def test_visual_pair_and_unrelated_photo(self):
+        from desk_engine.source_pairs import features, match
+        import numpy as np
+        rng = np.random.default_rng(16)
+        sample = rng.integers(0, 256, (200, 320, 3), dtype=np.uint8)
+        f = features(sample)
+        self.assertGreater(match(f, features(np.roll(sample, 5, axis=1))), 10)
+        self.assertEqual(match(f, features(np.zeros_like(sample))), 0)
+        self.assertEqual(match(f, features(rng.integers(0, 256, sample.shape, dtype=np.uint8))), 0)
 
     def test_mixed_review_posters_submission_and_rotation(self):
         from PIL import Image
