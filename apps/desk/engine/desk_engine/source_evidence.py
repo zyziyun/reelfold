@@ -19,9 +19,9 @@ from vstudio import media, shots
 from .source_archive import checked
 
 
-def sound(path, stopped):
+def sound(path, stopped, stream=0):
     cmd = [media.ffmpeg_bin(), "-v", "error", "-nostdin", "-xerror", "-threads", "1", "-i", path,
-           "-map", "0:a:0", "-vn", "-af", "aresample=16000:async=1:first_pts=0",
+           "-map", f"0:a:{stream}", "-vn", "-af", "aresample=16000:async=1:first_pts=0",
            "-ac", "1", "-ar", "16000", "-f", "f32le", "-"]
     rows = []
     with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
@@ -88,7 +88,8 @@ def analyze(source, info, w, h, stopped, progress):
     except (OSError, ValueError, RuntimeError, cv2.error):
         net = None
     audio_path = str(checked(source["track"])) if source.get("track") else None
-    audio = sound(audio_path or source["path"], stopped) if audio_path or info["has_audio"] else []
+    stream = 0 if audio_path else info.get("audio_index", 0)
+    audio = sound(audio_path or source["path"], stopped, stream) if audio_path or info["has_audio"] else []
     previous = None
     signals, samples, times = [], [], []
     duration = source["duration"]
@@ -179,7 +180,7 @@ def beat(rows):
         return round(3000 / lag)
 
 
-def transcript(path, duration, stopped):
+def transcript(path, duration, stopped, stream=0):
     """Only explicit installed models, no downloads, sidecars or provider fallback."""
     model = next(((backend, os.environ[key]) for backend, key in
                   (("mlx", "VSTUDIO_WHISPER_MLX"), ("faster", "VSTUDIO_WHISPER_FW"))
@@ -189,7 +190,13 @@ def transcript(path, duration, stopped):
     # Reclaim inference memory between clips and allow a foreground seek to preempt.
     script = """import json, sys
 from vstudio.asr import transcribe
-path, backend, model, out = sys.argv[1:]
+path, backend, model, out, stream = sys.argv[1:]
+if int(stream):
+    from vstudio import media
+    wav = out + ".wav"
+    media.run(["ffmpeg", "-nostdin", "-i", path, "-map", "0:a:" + stream, "-vn",
+               "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav])
+    path = wav
 result = transcribe(path, language="auto", backend=backend, model=model, cache=False,
                     fix_terms=False, prompt="", word_timestamps=True)
 with open(out, "w", encoding="utf-8") as f:
@@ -200,7 +207,7 @@ with open(out, "w", encoding="utf-8") as f:
             out = os.path.join(folder, "segments.json")
             env = dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
                        PYTHONPATH=os.pathsep.join(sys.path))
-            with subprocess.Popen([sys.executable, "-c", script, path, *model, out], env=env,
+            with subprocess.Popen([sys.executable, "-c", script, path, *model, out, str(stream)], env=env,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as proc:
                 deadline = time.monotonic() + max(120, duration*2)
                 while proc.poll() is None:

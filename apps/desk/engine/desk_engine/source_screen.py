@@ -192,7 +192,7 @@ def screen(source, stopped, publish):
     from vstudio import llm
     import numpy as np
     import cv2
-    from vstudio import media
+    from .source_edits import review_info
     from . import source_evidence as local
     path, duration = source["path"], source["duration"]
     stat = os.stat(path)
@@ -201,7 +201,7 @@ def screen(source, stopped, publish):
     if source.get("kind") == "photo":
         from .source_pairs import screen_photo
         return screen_photo(source, stopped, publish)
-    info = media.probe(path)
+    info = review_info(path)
     w, h = info["display_w"], info["display_h"]
     scale = 320 / max(w, h)
     w, h = [max(2, round(v * scale / 2) * 2) for v in (w, h)]
@@ -220,7 +220,8 @@ def screen(source, stopped, publish):
         source.update(checkingModel="transcript", sampled=len(times), total=len(times))
         publish([])
         evidence["asr"], evidence["lines"] = local.transcript(
-            (source.get("track") or {}).get("path", path), duration, stopped)
+            (source.get("track") or {}).get("path", path), duration, stopped,
+            0 if source.get("track") else info.get("audio_index", 0))
         source["lines"] = evidence["lines"]
     source["analysis"] = local.summarize(evidence, duration)
     source.pop("checkingModel", None)

@@ -82,6 +82,42 @@ class ReviewTests(unittest.TestCase):
         self.act("restore", version=0)
         self.assertEqual(self.batch["rows"][0]["selected"], 0)
 
+    def test_only_empty_legacy_failed_mov_scans_are_retried_once(self):
+        from desk_engine.source_review import needs_scan
+        scan = dict(state="failed", hints=[])
+        row = dict(state="open", versions=[dict(path="take.MOV", scan=scan)])
+        self.assertTrue(needs_scan(row))
+        scan.update(audioChecked=True)
+        self.assertFalse(needs_scan(row))
+        scan.update(audioChecked=False, state="ready")
+        self.assertFalse(needs_scan(row))
+        scan.update(state="failed", hints=[dict(id="saved")])
+        self.assertFalse(needs_scan(row))
+
+    def test_unsupported_first_audio_track_uses_stereo_for_review_and_render(self):
+        from desk_engine import source_evidence, source_screen
+        path = os.path.join(self.root, "two-tracks.mov")
+        media.run(["ffmpeg", "-i", self.path, "-map", "0:v", "-map", "0:a", "-map", "0:a",
+                   "-c:v", "copy", "-c:a:0", "pcm_s16le", "-c:a:1", "aac", "-ac", "2", path])
+        # Preserve the second AAC track and make only the first sample description unknown.
+        from pathlib import Path
+        raw = Path(path).read_bytes()
+        pos = raw.index(b"sowt", raw.index(b"stsd", raw.index(b"soun")))
+        Path(path).write_bytes(raw[:pos] + b"zzzz" + raw[pos+4:])
+        meta = source_edits.review_info(path)
+        self.assertEqual((meta["audio_index"], meta["acodec"]), (1, "aac"))
+        src = source_edits.inspect(path)
+        with patch.object(source_evidence, "transcript", return_value=("silent", [])) as asr:
+            source_screen.screen(src, lambda: False, lambda hints: None)
+            self.assertEqual(asr.call_args.args[-1], 1)
+        self.assertAlmostEqual(src["analysis"]["audioSeconds"], 6, delta=.08)
+        for op in [dict(op="brightness", start=0, end=1, value=10),
+                   dict(op="denoise", start=0, end=6, value=7), dict(op="separate", start=0, end=6)]:
+            out = os.path.join(self.root, op["op"]+".mp4")
+            source_edits.render(src, [op], out)
+            audio = out.replace(".mp4", ".m4a") if op["op"] == "separate" else out
+            self.assertTrue(media.probe(audio)["has_audio"])
+
     def test_corrected_transcript_is_versioned_and_local(self):
         from desk_engine import source_evidence as local
         lines = local.text_review([[0, 2, "Visit Nise"], [2, 3, "Nice"]], 6)

@@ -20,7 +20,13 @@ def uid():
 
 
 def needs_scan(row):
-    return row["state"] == "open" and not current(row).get("scan")
+    source = current(row)
+    scan = source.get("scan")
+    # Retry legacy MOV failures once, through the normal screen queue. Leave
+    # successful scans and any previously offered edits untouched.
+    return row["state"] == "open" and (not scan or (
+        scan.get("state") == "failed" and not scan.get("audioChecked") and not scan.get("hints")
+        and source["path"].lower().endswith(".mov")))
 
 
 def current(row):
@@ -138,7 +144,7 @@ class Reviews:
                     self.screening = False
                     return
                 source = current(row)
-                scan = source["scan"] = dict(state="checking", hints=[])
+                scan = source["scan"] = dict(state="checking", hints=[], audioChecked=True)
                 batch = self.screen_batch
                 peers = next(b["rows"] for b in self.data["batches"] if b["id"] == batch)
                 pictures = [r["versions"][0] for r in peers if r["state"] != "rejected"

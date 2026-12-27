@@ -12,12 +12,27 @@ from .source_effects import effects, overlays
 from . import source_proposals as proposals
 
 
-def _video_info(path):
+def review_info(path):
+    """Some phone MOVs put an unsupported spatial track before the stereo mix."""
     from vstudio import media
+    info = media.probe(path)
+    if info["has_audio"] and info.get("acodec") in (None, "", "unknown"):
+        probe = media.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries",
+                           "stream=codec_name,channels,sample_rate", "-of", "json", path], capture=True)
+        for i, stream in enumerate(json.loads(probe.stdout_text).get("streams", [])):
+            codec = stream.get("codec_name")
+            if codec and codec != "unknown" and int(stream.get("channels") or 0) > 0:
+                info.update(audio_index=i, acodec=codec, channels=int(stream["channels"]),
+                            sample_rate=int(stream.get("sample_rate") or 0))
+                break
+    return info
+
+
+def _video_info(path):
     need(isinstance(path, str) and os.path.isabs(path) and os.path.isfile(path)
          and os.path.splitext(path)[1].lower() in ('.mp4', '.mov', '.mkv', '.webm', '.m4v'),
          "Choose an available video file")
-    return media.probe(path)
+    return review_info(path)
 
 
 def inspect(path, info=None):
@@ -150,6 +165,7 @@ def _render(source, edits, output, folder):
             info[path] = _video_info(path)
         need(inspect(path, info[path])["stamp"] == clip["stamp"], "A video has changed. Import it again.")
     base = info[source["path"]]
+    main_audio = f"0:a:{base.get('audio_index', 0)}"
     # Always derive output from the decoded source, never the screening thumbnail.
     w, h = (int(base[k]) // 2 * 2 for k in ("display_w", "display_h"))
     if source.get("turns", 0) % 2:
@@ -174,7 +190,7 @@ def _render(source, edits, output, folder):
             and source["path"].lower().endswith((".mp4", ".mov", ".m4v"))):
         audio = ("aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo,"
                  f"highpass=f=75,afftdn=nr={edits[0]['value']}:nf=-36:tn=1")
-        media.run(["ffmpeg", "-i", source["path"], "-map", "0:V:0", "-map", "0:a:0",
+        media.run(["ffmpeg", "-i", source["path"], "-map", "0:V:0", "-map", main_audio,
                    "-c:v", "copy", "-af", audio, "-c:a", "aac", "-b:a", "192k",
                    "-map_metadata", "-1", "-map_chapters", "-1", "-movflags", "+faststart", output])
         result = media.probe(output)
@@ -187,7 +203,7 @@ def _render(source, edits, output, folder):
             and source["path"].lower().endswith((".mp4", ".mov", ".m4v"))):
         # Plain demux: avoid a generation of loss and a full video encode.
         media.run(["ffmpeg", "-i", source["path"], "-map", "0:V:0", "-c:v", "copy", "-an",
-                   "-movflags", "+faststart", output, "-map", "0:a:0", "-c:a", "copy", "-vn", audio_path])
+                   "-movflags", "+faststart", output, "-map", main_audio, "-c:a", "copy", "-vn", audio_path])
         picture, sound = media.probe(output), media.probe(audio_path)
         if (picture["has_video"] and native(picture) and not picture["has_audio"] and sound["has_audio"] and not sound["has_video"]
                 and abs(picture["duration"] - sound["duration"]) < .08
@@ -226,12 +242,14 @@ def _render(source, edits, output, folder):
         label = "bg" if photos else "v"
         graph.append(f"[{index}:v:0]" + ",".join(filter(None, video)) + f"[{label}{i}]")
         has_audio = meta["has_audio"]
+        stream = meta.get("audio_index", 0)
         if track and clip is source and not hold:
             # Follow the same cuts and timing as the silent video on later passes.
             index += 1
             cmd.extend(["-ss", f"{seek:.8f}", "-t", f"{span:.8f}", "-i", str(track)])
             has_audio = True
-        audio = (f"[{index}:a:0]aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo"
+            stream = 0
+        audio = (f"[{index}:a:{stream}]aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo"
                  if has_audio and not hold else "anullsrc=r=48000:cl=stereo")
         for effect in fx:
             if effect["op"] == "denoise":
