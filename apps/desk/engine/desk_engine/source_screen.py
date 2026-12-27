@@ -4,7 +4,6 @@ import hashlib
 import http.client
 import os
 import tempfile
-import subprocess
 import uuid
 
 from vstudio.local_ollama import choose, request as _local
@@ -183,35 +182,13 @@ def _classify_group(samples, stopped, prompt, allowed_labels, config, review):
     return result.get("provider") or provider, [None if e == "clear" else e for e in edges]
 
 
-def _rumble(path, duration, stopped):
-    import numpy as np
-    from vstudio import media
-    # Compare sub-75 Hz power against the rest of the signal, in one-second windows.
-    cmd = [media.ffmpeg_bin(), "-nostdin", "-v", "error", "-threads", "1", "-i", path,
-           "-vn", "-ac", "1", "-ar", "8000", "-f", "f32le", "-"]
-    scores = []
-    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
-        try:
-            while not stopped():
-                samples = np.frombuffer(proc.stdout.read(32000), "<f4")
-                if len(samples) < 8000:
-                    break
-                power = abs(np.fft.rfft(samples * np.hanning(8000))) ** 2
-                scores.append(float(power[12:75].sum() / max(power[12:].sum(), 1))
-                              if np.mean(samples ** 2) > .0001 else 0)
-        finally:
-            if proc.poll() is None:
-                proc.terminate()
-    if scores and sum(v > .18 for v in scores) >= max(1, len(scores) * .35):
-        return min(duration, scores.index(max(scores)) + .5)
-
-
 def screen(source, stopped, publish):
     """One bounded, low-resolution decode, local signal checks and optional vision."""
     from vstudio import llm
     import numpy as np
     import cv2
-    from vstudio import media, shots
+    from vstudio import media
+    from . import source_evidence as local
     path, duration = source["path"], source["duration"]
     stat = os.stat(path)
     if source["stamp"] != f"{stat.st_size}/{stat.st_mtime_ns}":
@@ -223,29 +200,26 @@ def screen(source, stopped, publish):
     w, h = info["display_w"], info["display_h"]
     scale = 320 / max(w, h)
     w, h = [max(2, round(v * scale / 2) * 2) for v in (w, h)]
-    fps = min(15, max(1, info["fps"] or 15))
-    samples, light, sharp, movement = [], [], [], []
-    previous = None
-    step = max(1, round(fps * min(duration / 3, max(1.25, min(12, duration ** .5 / 2)))))
-    for i, frame in shots._frames(path, info, fps, w, h):
-        if stopped():
-            return [], False
-        gray = cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY)
-        small = cv2.resize(gray, (48, 48), interpolation=cv2.INTER_AREA)
-        movement.append(float(cv2.absdiff(small, previous).mean()) if previous is not None else 0)
-        previous = small
-        light.append(float(gray.mean()))
-        sharp.append(cv2.Laplacian(gray, cv2.CV_32F).var())
-        # Sample a new shot after a large visual change, and periodically on long takes.
-        since = i - round(samples[-1][0]*fps) if samples else i
-        if ((not samples and i >= step // 2) or since >= step or
-                (movement[-1] > 44 and since >= fps)):
-            samples.append((i / fps, np.rot90(frame, -source.get("turns", 0)).copy()))
-    if light and (not samples or i/fps - samples[-1][0] > step/fps*.75):
-        samples.append((i / fps, np.rot90(frame, -source.get("turns", 0)).copy()))
-    if not light:
-        raise ValueError("No frames")
-    if duration < .3:
+    def progress(done, total):
+        source.update(checkingModel="frames", sampled=done, total=max(done, total))
+        publish([])
+
+    evidence = local.analyze(source, info, w, h, stopped, progress)
+    if evidence is None:
+        return [], False
+    times, audio = evidence["times"], evidence["audio"]
+    light, sharp, movement = evidence["signals"].T[:3]
+    samples, step = evidence["samples"], evidence["stride"]
+    fps = max(1, info["fps"] or 30)
+    if audio:
+        source.update(checkingModel="transcript", sampled=len(times), total=len(times))
+        publish([])
+        evidence["asr"], evidence["lines"] = local.transcript(
+            (source.get("track") or {}).get("path", path), duration, stopped)
+        source["lines"] = evidence["lines"]
+    source["analysis"] = local.summarize(evidence, duration)
+    source.pop("checkingModel", None)
+    if stopped() or duration < .1:
         return [], False
     result = []
 
@@ -258,7 +232,7 @@ def screen(source, stopped, publish):
         result.append(dict(id=uuid.uuid4().hex[:12], at=duration/2, reason=reason, scope="clip",
                            edit=dict(op="reject", start=0, end=duration)))
 
-    if np.percentile(light, 98) < 10 or np.percentile(light, 2) > 248:
+    if not audio and (max(light) < 10 or min(light) > 248) and evidence["signals"][:, 4].max() < 6:
         reject("blank")
 
     # Ignore isolated exposure changes. Require sustained rapid oscillations.
@@ -266,35 +240,37 @@ def screen(source, stopped, publish):
     changes = np.abs(np.diff(light, n=2))
     flicker = [i for i in range(0, len(changes) - block + 1, block)
                if np.median(changes[i:i+block]) > 7 and np.mean(changes[i:i+block]) > 10]
-    if flicker:
-        a = b = max(flicker, key=lambda i: np.mean(changes[i:i+block]))
-        while a - block in flicker:
-            a -= block
-        while b + block in flicker:
-            b += block
+    groups = []
+    for index in flicker:
+        if groups and groups[-1][1]+block == index:
+            groups[-1][1] = index
+        else:
+            groups.append([index, index])
+    for a, b in groups:
         # Extend only a continuous run covering every full measurement window.
-        throughout = a == 0 and b + 2 * block > len(changes) and (b + block) / fps >= duration * .9
-        add((a + block / 2) / fps, "flicker", op="deflicker", start=a / fps,
-            end=duration if throughout else min(duration, (b + block) / fps))
-    # Limit trim suggestions to an unusually dark or blurred lead-in/out, never an interior cut.
-    baseline = np.median(sharp)
-    for tail in (False, True):
-        idx = range(len(light)-1, -1, -1) if tail else range(len(light))
-        length = 0
-        for i in idx:
-            if light[i] > 12 and sharp[i] > min(18, baseline * .09):
-                break
-            length += 1
-        span = length / fps
-        if .35 <= span <= min(5, duration * .3) and np.median(light) > 26:
-            add(duration - span / 2 if tail else span / 2, "soft", op="cut",
-                start=duration-span if tail else 0, end=duration if tail else span)
-    if not flicker and not stopped() and not any(h["reason"] == "blank" for h in result):
-        inspect_samples(samples, step / fps, duration, add)
-    if info["has_audio"] and not stopped():
-        noisy = _rumble(path, duration, stopped)
-        if noisy is not None:
-            add(noisy, "rumble", op="denoise", start=0, end=duration, value=10)
+        start = float(times[a]) if a else 0
+        end = float(times[b+block])
+        if b+2*block > len(changes) and end >= duration*.9:
+            end = duration
+        if end-start >= .1:
+            add((start+end)/2, "flicker", op="deflicker", start=start, end=end)
+    if not any(h["reason"] == "blank" for h in result):
+        if not flicker:
+            inspect_samples(samples, step / fps, duration, add)
+        for start, end in local.intervals(evidence, duration):
+            if not any(times[a] < end and times[b+block] > start for a, b in groups):
+                add((start+end)/2, "soft", op="cut", start=start, end=end)
+        for start, end in local.pacing(evidence, duration):
+            add((start+end)/2, "repetition", op="speed", start=start, end=end, value=2 if end-start > 30 else 1.5)
+    if audio:
+        noisy = np.array([r["rumble"] > .18 and not r.get("pulse") for r in audio])
+        if noisy.mean() >= .65:
+            add(float(np.argmax(noisy))+.5, "rumble", op="denoise", start=0, end=duration, value=10)
+        else:
+            breaks = np.flatnonzero(np.diff(np.r_[False, noisy, False]))
+            for a, b in breaks.reshape(-1, 2):
+                if b-a >= 2 and a+.1 < duration:
+                    add(a+.5, "rumble", op="denoise", start=float(a), end=min(duration, float(b)), value=10)
 
     if source.get("pictures") and samples and not stopped():
         from .source_pairs import companion, features
@@ -306,14 +282,11 @@ def screen(source, stopped, publish):
             return result, False
         source["localRequested"] = llm._routes_file().get("vision") in ("ollama", "edit")
         model, edges = _check_frames(samples, stopped, review=source, on_progress=lambda: publish(list(result)))
-        if model and source.get("pace") == "speed" and duration >= 8 and not any(
-                h["edit"]["op"] in ("reject", "cut", "deflicker") for h in result):
-            add(duration/2, "repetition", op="speed", start=0, end=duration, value=1.5)
-            result[-1]["fromModel"] = True
-        elif model and source.get("pace") == "discard" and len(samples) >= 3 and not any(
-                h["edit"]["op"] == "reject" for h in result):
-            reject("unusable")
-            result[-1]["fromModel"] = True
+        # Sparse semantic votes cannot justify rejecting or retiming an entire take.
+        if model and source.get("pace") == "speed":
+            for hint in result:
+                if hint["reason"] == "repetition":
+                    hint["fromModel"] = True
         if edges is None:
             model = _model()
         if model:
@@ -348,10 +321,10 @@ def screen(source, stopped, publish):
                         source["sampled"] = index + 1
                         publish(list(result))
                 if edge != side:
-                    if len(run) >= 2:
+                    if len(run) >= 2 and step / fps <= 3:
                         # A consistent edge at the beginning, middle and end is a
                         # whole-clip crop candidate. Keep a representative seek point.
-                        entire = covers_clip and len(run) == len(samples)
+                        entire = duration <= 12 and covers_clip and len(run) == len(samples)
                         add(run[(len(run)-1)//2], "edgeAll" if entire else "edge", op="crop", side=side, value=25,
                             start=0 if entire else max(0, run[0]-half),
                             end=duration if entire else min(duration, run[-1]+half))
@@ -368,7 +341,7 @@ def screen(source, stopped, publish):
                 elif focus in FOCUS:
                     # Keep the inset away from the focal point chosen by the vision model.
                     source["placement"] = "left" if focus in ("ne", "se") else "right"
-            if covers_clip and blocked == len(samples) and not any(h["edit"]["op"] == "reject" for h in result):
+            if duration <= 12 and covers_clip and blocked == len(samples) and not any(h["edit"]["op"] == "reject" for h in result):
                 reject("blocked")
             if not blocked and not any(h["reason"] != "rumble" for h in result):
                 signals = (sharp, light, movement, fps, duration)
@@ -384,7 +357,7 @@ def screen(source, stopped, publish):
                     add(at, reason, **edit)
     except (OSError, http.client.HTTPException, KeyError, TypeError, ValueError, AttributeError, llm.LLMError, cv2.error):
         model = None
-    if model and source.get("pair") and not stopped():
+    if model and edges is None and source.get("pair") and not stopped():
         from .source_pairs import review_pair
         at, photo = source["pair"]
         frame = next(f for t, f in samples if t == at)

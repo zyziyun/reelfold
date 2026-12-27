@@ -9,10 +9,10 @@ import uuid
 from pathlib import Path
 
 from . import source_edits as edits
-from .source_intent import WHOLE, frame_cut, matching_accent
+from .source_intent import WHOLE, frame_cut, matching_accent, cut_ranges
 from .source_timeline import EditConflict, IMAGE_TYPES, image, number
 from .source_photos import inspect_photo
-from .common import BadRequest, need, read_json, write_json
+from .common import BadRequest, need, read_json, write_json, sha1_json
 
 
 def uid():
@@ -40,6 +40,23 @@ def describe(note, duration, source=None):
                 note["scope"] = "clip"
     except (ValueError, OverflowError):
         note["review"] = True
+
+
+def expand_cuts(notes, note, duration):
+    if note["op"] != "ai" or note.get("voice") or note.get("scope") == "clip":
+        return
+    try:
+        spans = cut_ranges(note["text"], duration)
+    except BadRequest:
+        note["review"] = True
+        return
+    if not spans or len(notes)+len(spans)-1 > 40:
+        return
+    index = notes.index(note)
+    cuts = [dict(id=uid(), at=a, text=note["text"], op="cut", start=a, end=b) for a, b in spans]
+    if note.get("audio"):
+        cuts[0]["audio"] = note["audio"]
+    notes[index:index+1] = cuts
 
 
 def waiting_for_voice(row):
@@ -195,8 +212,14 @@ class Reviews:
                         scan["model"] = request["checkedModel"]
                 elif request.get("localRequested"):
                     scan["localUnavailable"] = True
+                if state == "ready" and request.get("analysis"):
+                    scan["analysis"] = request["analysis"]
                 scan.update(state=state, vision=vision, hints=[h for h in hints if h["id"] not in consumed])
                 try:
+                    if state == "ready" and request.get("lines"):
+                        key = sha1_json([source["path"], source["stamp"], source.get("track"), request["lines"]])
+                        write_json(str(self.path.parent / "transcripts" / (key+".json")), request["lines"])
+                        scan["analysis"]["transcript"] = key
                     self.save()
                 except OSError:
                     scan.update(state="failed")
@@ -212,6 +235,13 @@ class Reviews:
         write_json(str(self.path), self.data)
         if notify and self.bus:
             self.bus.publish("source-review", revision=self.data["revision"])
+
+    def transcript(self, key):
+        with self.lock:
+            need(len(key) == 40 and all(c in "0123456789abcdef" for c in key) and any(
+                v.get("scan", {}).get("analysis", {}).get("transcript") == key
+                for b in self.data["batches"] for r in b["rows"] for v in r["versions"]), "Check the transcript")
+            return read_json(self.path.parent / "transcripts" / (key+".json"), [])
 
     def read_count(self, key):
         with self.lock:
@@ -425,12 +455,42 @@ class Reviews:
                 else:
                     need(target["state"] == "rejected", "Select an excluded clip")
                     target["state"] = target.pop("priorState", "open")
-            elif action in ("next", "revise", "restore", "recut"):
+            elif action == "annotate":
+                target = next((r for r in rows if r["id"] == b.get("row")), None)
+                need(target and target["state"] in ("open", "failed", "done"), "Select an idle clip")
+                v = current(target)
+                key = v.get("scan", {}).get("analysis", {}).get("transcript")
+                need(key and key == b.get("key"), "Refresh the transcript")
+                lines = self.transcript(key)
+                index, text = b.get("index"), b.get("text")
+                need(type(index) is int and 0 <= index < len(lines) and lines[index]["text"] == b.get("original")
+                     and isinstance(text, str) and len(text) <= 1500, "Check the transcript note")
+                notes = v.setdefault("annotations", {})
+                if text.strip():
+                    notes[str(index)] = dict(original=lines[index]["text"], text=text.strip())
+                else:
+                    notes.pop(str(index), None)
+            elif action in ("next", "revise", "restore", "recut", "restart", "discardVersion", "undoDiscard"):
                 targets = [r for r in rows if r["state"] != "rejected" and (action == "next" or r["id"] == b.get("row"))]
                 need(targets and all(r["state"] == "done" for r in targets), "Finish the selected clips first")
-                if action == "restore":
+                if action in ("discardVersion", "undoDiscard"):
+                    target = targets[0]
+                    versions = target["versions"]
+                    idx = b.get("version")
+                    need(type(idx) is int and 0 < idx < len(versions), "Choose a rendered version")
+                    if action == "undoDiscard":
+                        versions[idx].pop("discarded", None)
+                    else:
+                        need(versions[idx] is current(target), "Refresh the current version")
+                        prior = next((i for i in range(idx-1, -1, -1) if not versions[i].get("discarded")
+                                      and versions[i].get("kind") != "photo"), None)
+                        need(prior is not None, "Select a previous video")
+                        versions[idx]["discarded"] = True
+                        target["selected"] = prior
+                elif action == "restore":
                     idx = b.get("version")
                     need(type(idx) is int and 0 <= idx < len(targets[0]["versions"])
+                         and not targets[0]["versions"][idx].get("discarded")
                          and targets[0]["versions"][idx].get("kind") != "photo", "Choose a video version")
                     targets[0]["selected"] = idx
                 else:
@@ -438,6 +498,10 @@ class Reviews:
                     for r in targets:
                         previous = current(r)
                         pending = []
+                        if action == "restart":
+                            r["selected"] = 0
+                            r.pop("turns", None)
+                            current(r).pop("scan", None)
                         if action == "recut":
                             need(previous.get("notes") or previous.get("settings"), "Choose an edited version")
                             pending = copy.deepcopy(previous["notes"])
@@ -448,7 +512,9 @@ class Reviews:
                                 need(effect["op"] == "deflicker", "Choose a deflicker edit")
                                 pending[i] = dict(id=uid(), at=effect["start"], op="cut", text=pending[i]["text"],
                                                   start=effect["start"], end=effect["end"])
-                            r["selected"] = previous.get("parent", r["versions"].index(previous)-1)
+                            parent = previous.get("parent", r["versions"].index(previous)-1)
+                            need(not r["versions"][parent].get("discarded"), "Restore the parent first")
+                            r["selected"] = parent
                             r["turns"] = previous.get("settings", {}).get("turns", 0)
                             if current(r).get("kind") == "photo":
                                 current(r).update({k: previous["settings"][k] for k in ("duration", "motion")})
@@ -555,6 +621,7 @@ class Reviews:
                         note["origin"] = hint["reason"]
                         if hint.get("fromModel"):
                             note["fromModel"] = True
+                    expand_cuts(notes, note, duration)
                     row.update(state="open", error=None)
                 elif action == "dismiss":
                     need(hint, "Select a suggestion")
@@ -585,6 +652,11 @@ class Reviews:
                         for n in notes:
                             if "end" in n:
                                 n["end"] = current(row)["duration"]
+                    if b.get("confirmCut"):
+                        need(row.get("error") == "overcut" and row.get("cutKey") == b["confirmCut"],
+                             "Check how much of this version will remain")
+                        row["approvedCut"] = row["cutKey"]
+                    row.pop("cutKey", None)
                     row.update(state="queued", queued=time.time_ns(), error=None, resumed=False)
                 else:
                     need(False, "Unknown review action")
@@ -652,6 +724,7 @@ class Reviews:
                     note.pop("recorded")
                     note.pop("previous", None)
                     describe(note, current(row)["duration"], current(row))
+                    expand_cuts(row["notes"], note, current(row)["duration"])
                 try:
                     self.save()
                 except OSError:
@@ -686,6 +759,7 @@ class Reviews:
                 _, batch, row = min(pending, key=lambda x: x[0])
                 row["state"] = "running"
                 source, notes = current(row), copy.deepcopy(row["notes"])
+                approval = row.pop("approvedCut", None)
                 parent = row["versions"].index(source)
                 source = dict(source, turns=row.get("turns", 0))
                 generation = row.get("editingRound", batch["round"])
@@ -703,6 +777,16 @@ class Reviews:
                         row.update(notes=notes, state="failed", error="clarify", detail="")
                     continue
                 edits.timeline(source, ops)
+                cuts = [op for op in ops if op["op"] == "cut"]
+                removed = sum(op["end"]-op["start"] for op in cuts)
+                if removed >= source["duration"]*.5:
+                    signature = sha1_json([parent, source["stamp"], ops])
+                    if signature != approval:
+                        with self.lock:
+                            remaining = source["duration"]-removed
+                            row.update(state="failed", notes=notes, error="overcut", cutKey=signature,
+                                       detail=f'{source["duration"]:.2f} s → {remaining:.2f} s')
+                        continue
                 if any(op["op"] == "separate" for op in ops) and not source.get("hasAudio", True):
                     with self.lock:
                         for note, op in zip(notes, ops):
