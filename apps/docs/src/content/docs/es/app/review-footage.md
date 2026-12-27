@@ -51,3 +51,11 @@ Si ya tienes archivos adjuntos en **Home**, pulsa **Review attached media** para
 Reelfold analiza cada fotograma decodificado a resolución reducida y el audio segundo a segundo. Si tienes instalado el detector local, busca caras cada tres fotogramas. Un posible ritmo también puede proceder del ruido ambiental. Despliega el recuento de fotogramas para consultar el sonido y la transcripción local. Pulsa una marca de tiempo para escuchar y añadir una corrección o una fuente. Verifica los datos señalados.
 
 Marca por separado los intervalos que quieras cortar. Si una escena se repite pero aporta información, acelera solo ese tramo. Quitar al menos la mitad requiere una segunda confirmación. Puedes comparar versiones, deshacer la retirada de una versión o volver a editar desde el original. Las versiones independientes se comparan por tiempo transcurrido.
+
+## Ampliar la narración en un punto del vídeo
+
+En **Story & narration**, indica el tema, el público y las fuentes del lote. Pausa y pulsa **Draft at this point**. Un modelo local de Ollama usa el diálogo cercano, tus anotaciones y las mediciones de imagen y sonido disponibles. Si eliges la visión local de Ollama, también recibe el fotograma actual. Contrasta los datos históricos con tus fuentes. El modelo no consulta la web.
+
+Añade el borrador, edítalo y guárdalo. Pulsa la marca de tiempo para volver al plano. Cada versión mantiene sus notas de narración sin generar voz. Aprueba cada edición por separado.
+
+**Blend adjacent frames** mezcla tres fotogramas vecinos del intervalo elegido sin alterar la duración. Cada vídeo conserva sus dimensiones originales, incluso en 4K. Al girarlo 90 grados se intercambian el ancho y el alto. El recorte y la recodificación pueden perder detalle. Los formatos para plataformas pueden tener otras dimensiones.

@@ -55,3 +55,11 @@ Already attached your files on Home? Choose **Review attached media** to send ju
 Each scan checks every decoded frame at reduced resolution and measures the audio by the second. With the local face detector installed, it also checks every third frame for faces. A possible beat can come from music or background noise. Expand the frame count to inspect the sound and local transcript. Jump to a line to listen, then add a correction or a source alongside the original. Fact prompts need verification.
 
 Try “remove 13s to 15s and 23s to 27s”. Check both ranges in the list. For a useful but repetitive scene, mark just that range and choose **Speed**. Cutting half or more requires a second confirmation. Compare passes, undo a removal or choose **Re-edit original** to start a separate version. Independent versions play side by side by elapsed time.
+
+## Write narration at the playhead
+
+Open **Story & narration** and enter a topic, audience and reference notes for this batch. Pause and choose **Draft at this point**. An installed Ollama model uses nearby speech, your annotations and available picture and sound measurements. Selecting local Ollama vision also lets it see the current frame. The draft does not check the web. Verify historical claims against your sources.
+
+Append or rewrite the draft and save. Click a saved time to return to the shot. Each version has its own narration notes. They do not dub the video. Approve an edit separately to add it to the list.
+
+**Blend adjacent frames** mixes three neighbouring frames in the selected range without changing the duration. Independent video edits keep the source dimensions, including 4K. Rotating a quarter turn swaps width and height. Cropping and re-encoding can still reduce detail. Platform exports may use their own sizes.

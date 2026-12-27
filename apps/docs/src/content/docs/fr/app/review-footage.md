@@ -55,3 +55,11 @@ Si vos fichiers sont déjà joints au brouillon de l’accueil, cliquez sur **D�
 Reelfold analyse chaque image décodée à résolution réduite et le son seconde par seconde. Si le détecteur local est installé, il recherche les visages toutes les trois images. Un rythme apparent peut venir du bruit ambiant. Dépliez le compteur d’images pour consulter le son et la transcription locale. Cliquez sur un repère pour écouter et ajouter une correction ou une source. Vérifiez les faits signalés.
 
 Indiquez les passages à couper, par exemple « supprimer 13s à 15s et 23s à 27s ». Accélérez uniquement les passages répétitifs à conserver. Une deuxième confirmation est nécessaire pour retirer au moins la moitié de la prise. Comparez les versions, annulez un retrait ou repartez de l’original. Les montages indépendants se comparent par temps écoulé.
+
+## Développer la narration à un instant précis
+
+Dans **Sujet et narration**, indiquez le sujet, le public et les sources du lot. Mettez en pause et choisissez **Développer ici**. Un modèle Ollama installé utilise les paroles voisines, les annotations et les mesures audio et vidéo disponibles. Avec la vision locale Ollama, il reçoit aussi l’image actuelle. Vérifiez les faits historiques auprès de vos sources. Le modèle ne consulte pas le Web.
+
+Ajoutez le brouillon, modifiez-le et enregistrez-le. Cliquez sur un repère pour revoir le plan. Les notes restent propres à chaque version, sans doublage automatique. Validez séparément les modifications proposées.
+
+**Fusionner les images voisines** mélange trois images dans la sélection sans modifier la durée. Chaque vidéo conserve ses dimensions, y compris en 4K. Un quart de tour inverse largeur et hauteur. Le recadrage et le réencodage peuvent réduire les détails. Les exports destinés à une plateforme suivent son format.
