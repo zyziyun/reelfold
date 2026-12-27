@@ -43,3 +43,9 @@ Cliquez sur **Traiter et continuer**. Laissez Reelfold ouvert pendant que vous p
 ## Revenir au brouillon
 
 Si vos fichiers sont déjà joints au brouillon de l’accueil, cliquez sur **Dérusher les fichiers** pour envoyer uniquement les vidéos et les photos au dérushage. Une fois le lot terminé, choisissez **Créer avec ce lot**. Les versions retenues remplacent les originaux dans le brouillon. Les plans écartés disparaissent du brouillon, mais vos consignes et les autres pièces jointes restent en place. Précisez l’ordre des plans avant de lancer le montage. Rien ne s’assemble automatiquement.
+
+## Garder le reste de la prise
+
+Reelfold analyse chaque image décodée à résolution réduite et le son seconde par seconde. Si le détecteur local est installé, il recherche les visages toutes les trois images. Un rythme apparent peut venir du bruit ambiant. Dépliez le compteur d’images pour consulter le son et la transcription locale. Cliquez sur un repère pour écouter et ajouter une correction ou une source. Vérifiez les faits signalés.
+
+Indiquez les passages à couper, par exemple « supprimer 13s à 15s et 23s à 27s ». Accélérez uniquement les passages répétitifs à conserver. Une deuxième confirmation est nécessaire pour retirer au moins la moitié de la prise. Comparez les versions, annulez un retrait ou repartez de l’original. Les montages indépendants se comparent par temps écoulé.

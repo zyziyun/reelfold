@@ -39,3 +39,9 @@ Pulsa **Process & continue** y deja Reelfold abierto mientras revisas la siguien
 ## Volver al borrador
 
 Si ya tienes archivos adjuntos en **Home**, pulsa **Review attached media** para revisar solo los vídeos y las fotos. Al terminar el lote, elige **Use in a new video**. Las versiones seleccionadas sustituyen a los originales en el borrador. Las tomas descartadas salen del borrador y se conservan las instrucciones y los demás adjuntos. Indica en qué orden quieres montar el vlog. Las tomas siguen separadas hasta que envíes una nueva solicitud.
+
+## Conservar el resto de la toma
+
+Reelfold analiza cada fotograma decodificado a resolución reducida y el audio segundo a segundo. Si tienes instalado el detector local, busca caras cada tres fotogramas. Un posible ritmo también puede proceder del ruido ambiental. Despliega el recuento de fotogramas para consultar el sonido y la transcripción local. Pulsa una marca de tiempo para escuchar y añadir una corrección o una fuente. Verifica los datos señalados.
+
+Marca por separado los intervalos que quieras cortar. Si una escena se repite pero aporta información, acelera solo ese tramo. Quitar al menos la mitad requiere una segunda confirmación. Puedes comparar versiones, deshacer la retirada de una versión o volver a editar desde el original. Las versiones independientes se comparan por tiempo transcurrido.
