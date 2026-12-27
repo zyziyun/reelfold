@@ -902,3 +902,39 @@ test('select exactly one frame without immediately scheduling a cut', async () =
     removeReviewFixture(root);
   }
 });
+
+test('protect the original, compare two branches and undo removal', async () => {
+  const { root, files, app } = await reviewApp(1);
+  try {
+    const { get, page, seek, movie } = await openReview(app, files);
+    await expect(get('analysis')).toContainText('120', { timeout: 20000 });
+    await seek(3);
+    await get('cut').click();
+    await expect(get('budget')).toHaveAttribute('data-large', 'true');
+    await get('submit').click();
+    await expect(get('submit')).toContainText('Confirm large cut');
+    await get('submit').click();
+    await expect(get('restart')).toBeVisible({ timeout: 20000 });
+    await get('restart').click();
+    await seek(1);
+    await get('cut').click();
+    await get('submit').click();
+    await expect(get('restart')).toBeVisible({ timeout: 20000 });
+    await get('compare').selectOption('1');
+    await expect(page.locator('.sr-screen video').first()).toBeVisible();
+    await expect(page.locator('.sr-screen')).toContainText('By elapsed time');
+    await get('discard-version').click();
+    await expect(get('undo-discard')).toBeVisible();
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(1, 1);
+    await get('undo-discard').click();
+    await get('compare').selectOption('2');
+    await get('restore').click();
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(3, 1);
+    await get('undo-version').click();
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(1, 1);
+    expect(fs.existsSync(files[0])).toBe(true);
+  } finally {
+    await closeApp(app);
+    removeReviewFixture(root);
+  }
+});

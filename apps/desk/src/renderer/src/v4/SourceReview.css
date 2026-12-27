@@ -658,3 +658,15 @@
   .sr-transport kbd { display:none; }
   .sr-main > .sr-transport .btn { padding-inline:5px; }
 }
+
+.sr-evidence, .sr-budget {
+  border-radius: 9px;
+  padding: 6px 9px;
+  margin-block: 4px;
+  background: var(--surface-2);
+  font-size: var(--fs-13);
+}
+.sr-evidence textarea { width: 100%; min-height: 76px; }
+.sr-annotation { border-inline-start: 2px solid currentColor; padding-inline-start: 8px; }
+.sr-budget[data-large=true] { background: var(--warn-soft); }
+.sr-version-tools { margin: 8px 0 12px; }

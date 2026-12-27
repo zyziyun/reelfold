@@ -39,6 +39,7 @@ import type {
   EditOp,
 } from '../../../shared/sourceReview';
 import { LevelGrip, ReviewTimeline } from './SourceReview.drag';
+import { Evidence } from './SourceReview.evidence';
 import { ReviewSplit } from './SourceReview.split';
 import { useAi } from '../lib/ai';
 import { IS_LITE } from '../../../shared/edition';
@@ -659,6 +660,10 @@ function ReviewDesk({
       hintPanel.current?.querySelector('[data-focused=true]')?.scrollIntoView({ block: 'nearest' });
   }, [showHints, focus]);
   const why = (h: ReviewHint) => t(`sr.why_${h.reason}`);
+  const cuts = row.notes.map((n) => n.op === 'ai' && n.choice !== 'original' ? n.proposal : n)
+    .filter((n) => n?.op === 'cut');
+  const removed = cuts.reduce((sum, n) => sum + (n?.end ?? 0) - (n?.start ?? 0), 0);
+  const previous = row.versions.findLastIndex((v, i) => i < selectedIndex(row) && !v.discarded && !v.poster);
   const count = row.notes.length;
   const list = useRef<HTMLDivElement>(null);
   function showNotes() {
@@ -701,7 +706,14 @@ function ReviewDesk({
   }, [draft, row.id]);
   const temporary = useReviewPlayback(video, rate, locked);
   // Map through every intervening pass, skipping deleted time. Inserts have no earlier frame.
+  const ancestors = new Set<number>();
+  for (let i = selectedIndex(row); i > 0; ) {
+    i = row.versions[i].parent ?? i - 1;
+    ancestors.add(i);
+  }
+  const elapsed = against >= 0 && !ancestors.has(against);
   function mapped(at: number) {
+    if (elapsed) return Math.min(at, row.versions[against].duration);
     for (let i = selectedIndex(row); i !== against; i = row.versions[i].parent ?? i - 1) {
       if (i <= 0) return null;
       const part = row.versions[i].mapping?.findLast((m) => m.offset <= at);
@@ -1090,9 +1102,9 @@ function ReviewDesk({
             >
               <option value={-1}>{t('sr.compare')}</option>
               {row.versions.map((v, i) =>
-                i === selectedIndex(row) ? null : (
+                i === selectedIndex(row) || v.discarded ? null : (
                   <option value={i} key={v.path}>
-                    {t('sr.against')} {label(v)}
+                    {t('sr.against')} {label(v)} · {clock(v.duration)}
                   </option>
                 ),
               )}
@@ -1144,7 +1156,7 @@ function ReviewDesk({
                       }}
                     />
                   )}
-                  <span>{match === null ? t('sr.unmatched') : label(prev)}</span>
+                  <span>{match === null ? t('sr.unmatched') : label(prev) + (elapsed ? ' · ' + t('sr.elapsed') : '')}</span>
                 </div>
               )}
               <div className="sr-viewport">
@@ -1733,11 +1745,29 @@ function ReviewDesk({
           <div className="sr-checking" role="status" data-testid="sr-checking">
             <LoaderCircle size={16} /><div>
               <b>{vision ? t('sr.generate') : t('sr.checking')}</b>
-              <small>{scan?.progress ? t('sr.frameCount', { done: scan.progress.sampled, total: scan.progress.total }) : t('sr.keepWatching')}</small>
+              <small>{scan?.progress?.model === 'transcript' ? t('sr.transcribingText') : scan?.progress ? t('sr.frameCount', { done: scan.progress.sampled, total: scan.progress.total }) : t('sr.keepWatching')}</small>
             </div>
           </div>
         )}
         <div className="sr-notes" ref={list} data-testid="sr-notes">
+          {row.state === 'done' && row.versions.length > 1 && (
+            <div className="sr-line sr-version-tools">
+              <small>{t('sr.original')} {clock(row.versions[0].duration)} → {label(version)} {clock(duration)}</small>
+              {previous >= 0 && <>
+                <button className="btn sm" data-testid="sr-undo-version" disabled={locked}
+                  onClick={() => void act({ action: 'restore', version: previous })}>{t('sr.undoTo')} {label(row.versions[previous])}</button>
+                <button className="btn sm ghost" data-testid="sr-discard-version" disabled={locked}
+                  onClick={() => void act({ action: 'discardVersion', version: selectedIndex(row) })}>{t('sr.discardVersion')}</button>
+              </>}
+              <button className="btn sm" data-testid="sr-restart" disabled={locked}
+                onClick={() => void act({ action: 'restart' })}>{t('sr.restart')}</button>
+            </div>
+          )}
+          {cuts.length > 0 && <div className="sr-budget" data-testid="sr-budget" data-large={removed >= duration / 2}>
+            {t('sr.budget', { n: cuts.length, remove: clock(removed), left: clock(Math.max(0, duration - removed)), total: clock(duration) })}
+          </div>}
+          <Evidence key={scan?.analysis?.transcript ?? 'local'} version={version} seek={seek} act={act}
+            locked={locked || (!available(row) && row.state !== 'done')} />
           {still && available(row) && <p className="muted">{t('sr.stillHelp')}</p>}
           {row.state === 'rejected' && <small>{t('sr.excludeInfo')}</small>}
 
@@ -2000,9 +2030,13 @@ function ReviewDesk({
             .slice(row.versions[0].track ? 0 : 1)
             .reverse()
             .map((v) => (
-              <details key={v.path} open={!editing && v === version}>
+              v.discarded ? <div className="sr-line" key={v.path}>
+                <small>{label(v)} · {clock(v.duration)}</small>
+                <button disabled={locked || row.state !== 'done'} className="btn sm ghost" data-testid="sr-undo-discard"
+                  onClick={() => void act({ action: 'undoDiscard', version: row.versions.indexOf(v) })}>{t('sr.undoDiscard')}</button>
+              </div> : <details key={v.path} open={!editing && v === version}>
                 <summary>
-                  {label(v)} · {t('sr.history')}
+                  {label(v)} · {clock(v.duration)} · {t('sr.history')}
                 </summary>
                 {v.track && (
                   <div className="sr-line">
@@ -2106,13 +2140,14 @@ function ReviewDesk({
                 pause();
                 void act({
                   action: render ? 'submit' : 'keep',
+                  ...(row.error === 'overcut' ? { confirmCut: row.cutKey } : {}),
                   ...(still ? { duration: Number(photoLength) } : {}),
                 }).then((ok) => {
                   if (ok && still) sessionStorage.removeItem(photoKey);
                 });
               }}
             >
-              {t(still ? 'sr.makePhoto' : finishedCut ? (render ? 'sr.processCut' : 'sr.keepCut') : render ? 'sr.submit' : 'sr.keep')}
+              {t(row.error === 'overcut' ? 'sr.confirmCut' : still ? 'sr.makePhoto' : finishedCut ? (render ? 'sr.processCut' : 'sr.keepCut') : render ? 'sr.submit' : 'sr.keep')}
               <ArrowRight className="ico" />
             </button>
           </>
