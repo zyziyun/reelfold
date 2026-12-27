@@ -25,6 +25,9 @@ def screen_photo(source, stopped, publish):
     def add(reason, **edit):
         hints.append(hint(reason, 0, **decision(dict(start=0, end=duration, **edit), duration)))
 
+    source["analysis"] = dict(frames=1, faceChecks=0, audioSeconds=0, asr="none", lines=0)
+    if 8 < gray.mean() < 65 and gray.std() > 10:
+        add("dim", op="brightness", value=20)
     angle = correction(gray)
     if angle:
         add("horizon", op="level", value=round(angle, 1))

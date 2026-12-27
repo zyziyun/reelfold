@@ -48,6 +48,86 @@ class ReviewTests(unittest.TestCase):
         self.assertFalse(self.api.screening)
         self.batch = self.api.get()["batches"][0]
 
+    def test_multi_cut_original_branches_and_soft_removal(self):
+        from desk_engine.source_intent import cut_ranges
+        text = "第十三秒到十五秒删，然后第二十七秒到二十三秒删，第四分半到第五分钟删"
+        self.assertEqual(cut_ranges(text, 1799.1), [(13, 15), (23, 27), (270, 300)])
+        self.assertFalse(cut_ranges("不要删1秒到2秒和3秒到4秒", 6))
+        self.assertFalse(cut_ranges("1秒到2秒加速，3秒到4秒删", 6))
+        self.act("note", at=1, op="ai", text="删1秒到1.5秒和4秒到4.5秒")
+        self.assertEqual(len(self.batch["rows"][0]["notes"]), 2)
+        self.act("submit")
+        row = self.wait()
+        self.assertAlmostEqual(row["versions"][1]["duration"], 5, delta=.06)
+        self.act("restart")
+        self.act("retain", start=.5, end=1)
+        self.act("submit")
+        first = self.wait()
+        self.assertEqual(first["error"], "overcut")
+        self.assertEqual(first["selected"], 0)
+        self.act("note", op="cut", at=0, replace=first["notes"][0]["id"], start=0, end=.3)
+        with self.assertRaises(BadRequest):
+            self.act("submit", confirmCut=first["cutKey"])
+        self.act("submit")
+        self.act("submit", confirmCut=self.wait()["cutKey"])
+        row = self.wait()
+        self.assertEqual([v.get("parent") for v in row["versions"]], [None, 0, 0])
+        self.act("discardVersion", version=2)
+        self.assertEqual(self.batch["rows"][0]["selected"], 1)
+        self.assertTrue(os.path.isfile(row["versions"][2]["path"]))
+        with self.assertRaises(BadRequest):
+            self.act("restore", version=2)
+        self.act("undoDiscard", version=2)
+        self.act("restore", version=2)
+        self.act("restore", version=0)
+        self.assertEqual(self.batch["rows"][0]["selected"], 0)
+
+    def test_local_transcript_is_lazy_and_annotations_do_not_replace_speech(self):
+        from desk_engine import source_evidence as local
+        lines = local.text_review([[0, 2, "Built in 1927"], [2, 3, "um"]], 6)
+        self.assertTrue(lines[0]["fact"] and lines[1]["repeat"])
+        with patch.object(local, "transcript", return_value=("ready", lines)):
+            self.act("screen", enabled=True)
+            self.wait_screen()
+        source = self.batch["rows"][0]["versions"][0]
+        report = source["scan"]["analysis"]
+        self.assertEqual(report["frames"], 180)
+        self.assertAlmostEqual(report["audioSeconds"], 6, delta=.08)
+        self.assertNotIn("1927", str(report))
+        key = report["transcript"]
+        self.act("annotate", key=key, index=0, original=lines[0]["text"], text="Check the plaque")
+        self.assertEqual(self.api.transcript(key), lines)
+        with self.assertRaises(BadRequest):
+            self.api.transcript("../other")
+        self.assertEqual(self.batch["rows"][0]["versions"][0]["annotations"]["0"]["text"], "Check the plaque")
+
+    def test_every_frame_and_multiple_local_defects(self):
+        import numpy as np
+        from desk_engine import source_evidence as local
+        from desk_engine.source_screen import screen
+        path = os.path.join(self.root, "three.mp4")
+        media.run(["ffmpeg", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=3",
+                   "-vf", "drawbox=color=black:t=fill:enable='between(n,11,20)+between(n,61,70)'",
+                   *media.delivery_args(audio=False), path])
+        src = source_edits.inspect(path)
+        with patch("vstudio.face_privacy.detector", return_value=object()), patch(
+                "vstudio.face_privacy.detect", return_value=[]) as detect:
+            hints, _ = screen(src, lambda: False, lambda h: None)
+        self.assertEqual((src["analysis"]["frames"], detect.call_count), (90, 30))
+        cuts = [h["edit"] for h in hints if h["edit"]["op"] == "cut"]
+        self.assertEqual([(round(c["start"]*30), round(c["end"]*30)) for c in cuts], [(11, 21), (61, 71)])
+        times = np.arange(180*30)/30
+        data = np.tile([110., 50., 2., 0., 35.], (len(times), 1))
+        data[:450, 2] = 50
+        evidence = dict(times=times, signals=data, audio=[])
+        self.assertEqual(list(local.pacing(evidence, 180)), [(15.3, 179.7)])
+        evidence["lines"] = [dict(start=22, end=31)]
+        intervals = list(local.pacing(evidence, 180))
+        self.assertTrue(all(b <= 22 or a >= 31 for a, b in intervals))
+        envelope = np.zeros(50)
+        envelope[::25] = 1
+        self.assertEqual(local.beat([dict(envelope=envelope)]*10), 120)
+
     def test_long_screening_groups_and_whole_clip_pacing(self):
         from desk_engine import source_screen
         import numpy as np
@@ -69,7 +149,7 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(review["pace"], "speed")
             source = dict(source_edits.inspect(self.path), duration=9)
             hints, _ = source_screen.screen(source, lambda: False, lambda h: None)
-            self.assertTrue(any(h["scope"] == "clip" and h["edit"]["op"] == "speed" for h in hints))
+            self.assertFalse(any(h["scope"] == "clip" and h["edit"]["op"] == "speed" for h in hints))
 
     def test_single_frame_request_keeps_neighbors_and_waits_for_submission(self):
         import cv2
@@ -105,6 +185,9 @@ class ReviewTests(unittest.TestCase):
         self.act("retain", start=1.5, end=4)
         self.assertEqual(len(self.batch["rows"][0]["notes"]), 2)
         self.act("submit")
+        row = self.wait()
+        self.assertEqual(row["error"], "overcut")
+        self.act("submit", confirmCut=row["cutKey"])
         row = self.wait()
         self.assertAlmostEqual(row["versions"][-1]["duration"], 2.5, delta=.06)
         for value in (25, -25):
@@ -281,9 +364,10 @@ class ReviewTests(unittest.TestCase):
 
         def check(labels, change=False):
             def frames(*_):
-                for i in range(90):
-                    yield i, frame if i != 17 or not change else frame // 2
-            with patch("vstudio.shots._frames", frames), patch.object(
+                for i in range(180):
+                    yield frame if i != 34 or not change else frame // 2
+                yield [i/30 for i in range(180)]
+            with patch("desk_engine.source_evidence.frames", frames), patch.object(
                     source_screen, "_check_frames", return_value=("codex", labels)):
                 hints, _ = source_screen.screen(source, lambda: False, lambda items: None)
                 return hints
@@ -1135,6 +1219,9 @@ class ReviewTests(unittest.TestCase):
         self.act("note", at=9, op="cut", start=0, end=9)
         self.act("submit")
         row = self.wait()
+        self.assertEqual(row["error"], "overcut")
+        self.act("submit", confirmCut=row["cutKey"])
+        row = self.wait()
         self.assertEqual(len(row["versions"]), 3, row)
         self.assertAlmostEqual(row["versions"][-1]["duration"], 6, delta=.12)
         self.assertAlmostEqual(media.probe(result["path"])["duration"], 15, delta=.08)
@@ -1228,6 +1315,9 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(failed["state"], "failed")
         self.act("note", 1, replace=failed["notes"][0]["id"], at=.5, op="cut", start=0, end=.5)
         self.act("submit", 1)
+        self.wait()
+        self.assertEqual(self.batch["rows"][1]["error"], "overcut")
+        self.act("submit", 1, confirmCut=self.batch["rows"][1]["cutKey"])
         self.wait()
         self.assertEqual(self.batch["rows"][1]["state"], "done")
 

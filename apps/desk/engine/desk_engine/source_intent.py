@@ -301,3 +301,20 @@ def unambiguous(note, duration):
     if op == "speed" and not re.search(r"倍|[×x]|快一点|慢一点|faster|slower", text, re.I):
         return None
     return action
+
+
+def cut_ranges(text, duration):
+    """Split only explicit lists of cuts. Never extract destructive clauses from mixed prose."""
+    text = re.sub(r"分(?:钟)?半", "分30秒", text)
+    pairs = _RANGE.findall(text)
+    if len(pairs) < 2 or not re.search(r"删|剪掉|去掉|\b(?:delete|remove|cut|supprimer)\b", text, re.I):
+        return []
+    rest = _RANGE.sub("", text)
+    if re.sub(r"删除|删掉|删|剪掉|去掉|把|再|和|第|从|然后|以及|还有|给我|\b(?:delete|remove|cut|supprimer|and|et|from)\b|[\s,，、。.;；:：]", "", rest, flags=re.I):
+        return []
+    spans = []
+    for left, right in pairs:
+        a, b = sorted((clock(left), clock(right)))
+        need(0 <= a < b <= duration, "Check the cut ranges")
+        spans.append((a, b))
+    return spans
