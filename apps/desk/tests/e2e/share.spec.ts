@@ -139,7 +139,7 @@ test('the page opens offline from file:// and gives a feedback code', async () =
     const net = await viewer.evaluate(() => (globalThis as unknown as { __reviewNet: string[] }).__reviewNet);
     expect(net).toEqual([]);
   } finally {
-    await viewer.close();
+    await closeApp(viewer);
   }
 });
 
