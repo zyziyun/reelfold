@@ -10,6 +10,33 @@ export interface ClipsAsk {
   v: string;
 }
 
+/** Group only the concurrent lookups of this round. No result survives
+ * an edit or a refresh. The next group starts after these promises settle. */
+export function groupClips<T>(load: (ids: string[]) => Promise<Record<string, T>>) {
+  let group = new Map<string, { resolve: (value: T) => void; reject: (error: unknown) => void }[]>();
+  async function flush() {
+    const pending = group;
+    group = new Map();
+    try {
+      const result = await load([...pending.keys()]);
+      for (const [id, waits] of pending) {
+        for (const wait of waits) {
+          if (Object.hasOwn(result, id)) wait.resolve(result[id]);
+          else wait.reject(new Error('Project unavailable'));
+        }
+      }
+    } catch (error) {
+      for (const waits of pending.values()) for (const wait of waits) wait.reject(error);
+    }
+  }
+  return (id: string) => new Promise<T>((resolve, reject) => {
+    if (!group.size) queueMicrotask(() => void flush());
+    const waits = group.get(id) ?? [];
+    waits.push({ resolve, reject });
+    group.set(id, waits);
+  });
+}
+
 export class ClipsRounds<T> {
   /** project -> the version asked for (being asked or answered) */
   private seen: Record<string, string> = {};
@@ -22,6 +49,11 @@ export class ClipsRounds<T> {
   /** Ask that project again on the next round (its clips changed without a new version). */
   forget(id: string): void {
     delete this.seen[id];
+  }
+
+  retain(ids: Set<string>) {
+    for (const id of Object.keys(this.seen)) if (!ids.has(id)) delete this.seen[id];
+    for (const id of Object.keys(this.shown)) if (!ids.has(id)) delete this.shown[id];
   }
 
   /** Start a round: ``fetch`` what has a new version, ``put`` each answer (never one older than what is shown),

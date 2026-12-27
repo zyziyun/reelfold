@@ -77,9 +77,14 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
   // a project registered / re-registered by another process (an agent's `vstudio.project register` / `touch`) shows
   // up without navigating away and back: a cheap registry stamp is polled while the window is visible, and the list
   // reloads when the window comes back to the front
+  // useLoad fetches on first connect and on a new client. Only reconnects
+  // on the same client need an extra refresh for potentially missed events.
+  const connectedClient = useRef<typeof client>(null);
   useEffect(() => {
-    if (connected) reload();
-  }, [connected, reload]);
+    if (!connected || !client) return;
+    if (connectedClient.current === client) reload();
+    connectedClient.current = client;
+  }, [client, connected, reload]);
   const stampRef = useRef<string | null>(null);
   useEffect(() => {
     if (!client) return;

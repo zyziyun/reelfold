@@ -296,6 +296,7 @@ export type StreamEvent =
   | { type: 'run-start'; batch: string; cmd: string[]; ts: number }
   | { type: 'run-exit'; batch: string; code: number; status: string; ts: number }
   | { type: 'batches'; ts: number }
+  | { type: 'source-review'; revision: number; ts: number }
   | { type: 'clients'; ts: number }
   | { type: 'plan'; plan: string; state: string; progress: string; ts: number }
   | { type: 'job-edit'; batch: string; job: string; ts: number }

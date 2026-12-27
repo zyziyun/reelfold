@@ -1,5 +1,6 @@
 """Private, read-only first pass. Return candidates on the source clock, never edits."""
 import base64
+import hashlib
 import http.client
 import os
 import tempfile
@@ -266,6 +267,9 @@ def screen(source, stopped, publish):
                 source.update(checkingModel=model, sampled=0, total=len(samples))
                 publish(list(result))
             # Emit one suggestion per run of consecutive observations on the same side.
+            # Repeated stills and freeze frames need one local model call. Retain
+            # every sample time for run lengths and whole-clip decisions.
+            seen = {}
             run, labels = [], []
             side = None
             blocked = 0
@@ -276,7 +280,13 @@ def screen(source, stopped, publish):
                     return [], False
                 edge = None
                 if frame is not None:
-                    edge = edges[index] if edges is not None else _obstruction(frame, model, stopped)
+                    if edges is not None:
+                        edge = edges[index]
+                    else:
+                        key = hashlib.sha256(frame).digest()
+                        if key not in seen:
+                            seen[key] = _obstruction(frame, model, stopped)
+                        edge = seen[key]
                     labels.append(edge)
                     if edge not in ("left", "right"):
                         edge = None

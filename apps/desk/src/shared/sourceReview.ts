@@ -57,6 +57,7 @@ export interface SourceNote extends SourceEdit {
   review?: boolean;
 }
 export interface ReviewVersion {
+  stamp?: string;
   hasAudio?: boolean;
   track?: { path: string; stamp: string };
   kind?: 'photo';

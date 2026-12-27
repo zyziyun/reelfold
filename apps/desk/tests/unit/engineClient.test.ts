@@ -84,3 +84,11 @@ describe('EngineClient (mocked fetch)', () => {
     expect(got).toEqual([{ type: 'batches' }, { type: 'log', batch: 'b', line: 'x' }]);
   });
 });
+
+it('only sends validated project ids to the studio page endpoint', async () => {
+  const f = mockFetch(200, { projects: { abcdefabcdef: [] } });
+  const c = new EngineClient(BASE, TOKEN, f);
+  expect(() => c.studioClips(['../x'])).toThrow(EngineError);
+  expect((await c.studioClips(['abcdefabcdef', '123456789abc'])).projects).toEqual({ abcdefabcdef: [] });
+  expect(f.mock.calls[0][0]).toBe(BASE + '/api/studio-clips?id=abcdefabcdef&id=123456789abc');
+});

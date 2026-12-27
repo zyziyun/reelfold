@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ClipsRounds } from '../../src/renderer/src/lib/clipsRounds';
+import { ClipsRounds, groupClips } from '../../src/renderer/src/lib/clipsRounds';
 
 /** a fetch whose answers she releases by hand (a slow engine) */
 function slowFetch() {
@@ -72,4 +72,24 @@ describe('the Studio clip rounds', () => {
     r.round([{ id: 'a', v: '1' }], fetch, () => undefined, () => undefined);
     expect(calls).toHaveLength(2);
   });
+});
+
+it('batches a whole library in small pages, retries missing clips and forgets obsolete entries', async () => {
+  const rounds = new ClipsRounds<string[]>(16);
+  const pages: string[][] = [];
+  const fetch = groupClips(async (ids) => {
+    pages.push(ids);
+    return Object.fromEntries(ids.filter(id => id !== '25' || pages.length > 3).map(id => [id, [id]]));
+  });
+  const projects = Array.from({ length: 37 }, (_, i) => ({ id: String(i), v: 'first' }));
+  const shown = new Map<string, string[]>();
+  const load = () => rounds.round(projects, fetch, (id, clips) => shown.set(id, clips), () => undefined).done;
+  expect((await load()).failed).toBe(true);
+  expect(pages.map(page => page.length)).toEqual([16, 16, 5]);
+  expect(shown.size).toBe(36);
+  expect(shown.has('25')).toBe(false);
+  rounds.forget('1');
+  expect((await load()).failed).toBe(false);
+  expect(pages[3]).toEqual(['1', '25']);
+  expect(shown.size).toBe(37);
 });

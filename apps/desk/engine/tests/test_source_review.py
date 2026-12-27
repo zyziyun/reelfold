@@ -967,6 +967,14 @@ class ReviewTests(unittest.TestCase):
         self.assertAlmostEqual(media.probe(result["path"])["duration"], 15, delta=.08)
         self.assertAlmostEqual(media.probe(self.path)["duration"], 6, delta=.08)
 
+    def test_two_notes_on_one_frame_share_scene_detection(self):
+        notes = [dict(id=str(i), at=2, op="ai", text=t) for i, t in enumerate(
+            ("这个场景变快一点", "这个场景降噪"))]
+        with patch.object(source_edits, "scene_hint", return_value=[1, 3]) as detect:
+            self.assertIsNone(source_edits.prepare(notes, dict(duration=6)))
+        self.assertEqual(detect.call_count, 1)
+        self.assertEqual([n["proposal"]["op"] for n in notes], ["speed", "denoise"])
+
     def test_scene_at_pause_uses_both_nearby_cuts(self):
         path = os.path.join(self.root, "shots.mp4")
         media.run(["ffmpeg", "-f", "lavfi", "-i",
@@ -974,6 +982,52 @@ class ReviewTests(unittest.TestCase):
                    "color=black:s=320x180:d=2[c];[a][b][c]concat=n=3:v=1:a=0",
                    *media.delivery_args(audio=False), path])
         self.assertEqual(source_edits.scene_hint(source_edits.inspect(path), 3), [2, 6])
+
+    def test_full_denoise_keeps_video_packets_and_changes_audio(self):
+        def digest(path, stream):
+            return media.run(["ffmpeg", "-v", "error", "-i", path, "-map", stream, "-c", "copy",
+                              "-f", "hash", "-"], capture=True).stdout_text.strip()
+        self.act("note", at=0, op="denoise", start=0, end=6)
+        self.act("submit")
+        row = self.wait()
+        self.assertEqual(row["state"], "done")
+        version = row["versions"][-1]
+        self.assertAlmostEqual(version["duration"], 6, delta=.08)
+        self.assertEqual(digest(self.path, "0:v"), digest(version["path"], "0:v"))
+        self.assertNotEqual(digest(self.path, "0:a"), digest(version["path"], "0:a"))
+
+    def test_render_pushes_completion_without_repeating_probes(self):
+        from desk_engine.common import EventBus
+        self.api.bus = bus = EventBus()
+        events = bus.subscribe()
+        self.act("note", op="freeze", at=1, start=1, value=1)
+        with patch.object(media, "probe", wraps=media.probe) as probe:
+            self.act("submit")
+            row = self.wait()
+            self.assertEqual(row["state"], "done")
+            self.assertEqual(probe.call_count, 2)
+        event = events.get(timeout=1)
+        self.assertEqual(event["type"], "source-review")
+        latest = events.get(timeout=1)
+        self.assertEqual(latest["revision"], self.api.get()["revision"])
+        with patch.object(self.api.history, "allow_media") as allow:
+            self.assertIsNone(self.api.get(str(latest["revision"])))
+            allow.assert_not_called()
+        self.assertEqual(self.api.get(str(event["revision"]))["batches"][0]["rows"][0], row)
+
+    def test_identical_local_frames_keep_their_times(self):
+        from desk_engine import source_screen
+        path = os.path.join(self.root, "still.mp4")
+        media.run(["ffmpeg", "-f", "lavfi", "-i", "color=blue:s=320x180:r=30:d=6",
+                   *media.delivery_args(audio=False), path])
+        source = source_edits.inspect(path)
+        with patch.object(source_screen, "_model", return_value="vision"), patch.object(
+                source_screen, "_obstruction", return_value="left") as check:
+            hints, ok = source_screen.screen(source, lambda: False, lambda items: None)
+        self.assertTrue(ok)
+        self.assertEqual(check.call_count, 1)
+        self.assertGreater(source["sampled"], 2)
+        self.assertTrue(any(h["reason"] == "edgeAll" and h["edit"]["end"] == 6 for h in hints))
 
     def test_queue_and_failure_recovery(self):
         entered, release = threading.Event(), threading.Event()

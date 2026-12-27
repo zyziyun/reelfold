@@ -1,5 +1,5 @@
 import { previewRates, savedPreviewRate, useReviewPlayback } from './SourceReview.playback';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -87,12 +87,18 @@ const opText = (n: SourceEdit, whole = false) =>
     .join(' ');
 
 export function SourceReview() {
-  const { client } = useEngine();
+  const { client, subscribe } = useEngine();
   const ui = useUi();
 
   const history = useHistory();
   const [opening, setOpening] = useState(false);
   const [data, setData] = useState<ReviewData>();
+  const revision = useRef(-1);
+  function accept(next: ReviewData | null) {
+    if (!next || next.revision <= revision.current) return;
+    revision.current = next.revision;
+    setData(next);
+  }
   const [batchId, setBatch] = useState(localStorage.getItem('review-batch'));
   const [selected, setSelected] = useState(localStorage.getItem('review-row'));
   const [busy, setBusy] = useState(false);
@@ -130,9 +136,9 @@ export function SourceReview() {
     if (!client || !batchKey || !rowKey) return;
     let disposed = false;
     void client
-      .sourceReview({ action: 'screen', batch: batchKey, round, row: rowKey, enabled: auto })
+      .reviewChanges(revision.current, { batch: batchKey, round, row: rowKey, enabled: auto })
       .then((next) => {
-        if (!disposed) setData((old) => (!old || next.revision >= old.revision ? next : old));
+        if (!disposed) accept(next);
       })
       .catch((e) => {
         if (!disposed) setError(errText(e));
@@ -164,33 +170,63 @@ export function SourceReview() {
       setOpening(false);
     }
   }
+  // Push completion immediately. Poll only while active for incremental
+  // scan progress and missed events. Never overlap large snapshots.
+  const wake = useRef<() => void>(() => undefined);
   useEffect(() => {
     if (!client) return;
     let disposed = false;
+    let loading = false;
+    let again = false;
     async function refresh() {
+      if (loading) {
+        again = true;
+        return;
+      }
+      loading = true;
       try {
-        const next = await client!.sourceReview();
-        if (!disposed) setData((old) => (!old || next.revision >= old.revision ? next : old));
+        const next = await client!.reviewChanges(revision.current);
+        if (!disposed) accept(next);
       } catch (e) {
         if (!disposed) setError(errText(e));
+      } finally {
+        loading = false;
+        if (again && !disposed) {
+          again = false;
+          void refresh();
+        }
       }
     }
+    wake.current = refresh;
+    let timer: number | undefined;
+    const off = subscribe((event) => {
+      if (event.type !== 'source-review' || event.revision <= revision.current || timer !== undefined) return;
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        void refresh();
+      }, 80);
+    });
     void refresh();
-    const id = active ? window.setInterval(refresh, speech ? 500 : 1200) : undefined;
     return () => {
       disposed = true;
-      window.clearInterval(id);
+      window.clearTimeout(timer);
+      off();
     };
-  }, [client, active, speech]);
+  }, [client, subscribe]);
+  useEffect(() => {
+    if (!active) return;
+    const id = window.setInterval(() => wake.current(), speech ? 500 : 1200);
+    return () => window.clearInterval(id);
+  }, [active, speech]);
   useEffect(() => {
     document.querySelector('.sr-clip[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [row?.id, hideClips]);
-  function select(id: string, play = false) {
+  const select = useCallback((id: string, play = false) => {
     setAutoplay(play ? id : '');
     setSelected(id);
     localStorage.setItem('review-row', id);
     setError('');
-  }
+  }, []);
   function switchBatch(id: string, rid: string) {
     setSaved('');
     setBatch(id);
@@ -237,7 +273,7 @@ export function SourceReview() {
     if (change.action !== 'screen') setSaved('');
     try {
       const next = await client.sourceReview({ batch: batch?.id, round: batch?.round, row: row?.id, ...change });
-      setData((old) => (!old || next.revision >= old.revision ? next : old));
+      accept(next);
       if (change.action === 'archive') {
         if (next.nextBatch) switchBatch(next.nextBatch, next.batches[0].rows[0].id);
         setSaved(t('sr.archived') + ' · ' + next.archived);
@@ -939,6 +975,12 @@ function ReviewDesk({
       setPanel('notes');
     }
   }
+  // Playback ticks and typing update the current note, not every tile.
+  // Read the latest attachment handler so a drop always uses the current draft.
+  const attachRef = useRef(attach);
+  useLayoutEffect(() => { attachRef.current = attach; });
+  const addFromShelf = useCallback((item: ReviewVersion) => attachRef.current(item), []);
+
   function dropTarget(id: string, add: (v: ReviewVersion) => void) {
     return {
       'data-drop': over === id,
@@ -1992,7 +2034,7 @@ function ReviewDesk({
           locked={locked}
           onSelect={select}
           enabled={editing && !locked}
-          onAdd={attach}
+          onAdd={addFromShelf}
         />
         {row.state === 'rejected' ? (
           <button

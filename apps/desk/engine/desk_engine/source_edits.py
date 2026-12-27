@@ -12,12 +12,17 @@ from .source_effects import effects, overlays
 from . import source_proposals as proposals
 
 
-def inspect(path):
+def _video_info(path):
     from vstudio import media
     need(isinstance(path, str) and os.path.isabs(path) and os.path.isfile(path)
          and os.path.splitext(path)[1].lower() in ('.mp4', '.mov', '.mkv', '.webm', '.m4v'),
          "Choose an available video file")
-    info = media.probe(path)
+    return media.probe(path)
+
+
+def inspect(path, info=None):
+    if info is None:
+        info = _video_info(path)
     need(info["has_video"] and info["duration"] > 0, "This video has no playable duration")
     stat = os.stat(path)
     return dict(path=path, hasAudio=info["has_audio"], width=info["display_w"], height=info["display_h"], duration=info["duration"], fps=info["fps"] or 30, stamp=f"{stat.st_size}/{stat.st_mtime_ns}")
@@ -71,7 +76,7 @@ def plan(notes, duration, source=None):
 def prepare(notes, source):
     """Analyze once on submission. Keep speculative choices separate from raw notes."""
     duration = source["duration"]
-    ready, pending = {}, []
+    ready, pending, scenes = {}, [], {}
     for n in notes:
         if n["op"] != "ai":
             ready[n["id"]] = decision(n, duration)
@@ -93,14 +98,17 @@ def prepare(notes, source):
             n["review"] = True
             continue
         try:
-            raw = dict(n)
-            if SCENE.search(n["text"]) and not bounds(n, duration):
-                raw["scene"] = scene_hint(source, n["at"])
-            # Detected boundaries are proposals, never part of the original request.
             direct = unambiguous(n, duration)
             if direct:
                 ready[n["id"]] = decision(direct, duration)
-            elif candidate := suggest(raw, duration):
+                continue
+            # Reuse the same local scene analysis for notes on one frame.
+            raw = dict(n)
+            if SCENE.search(n["text"]) and not bounds(n, duration):
+                if n["at"] not in scenes:
+                    scenes[n["at"]] = scene_hint(source, n["at"])
+                raw["scene"] = scenes[n["at"]]
+            if candidate := suggest(raw, duration):
                 n["proposal"] = decision(candidate, duration)
                 n["review"] = True
             else:
@@ -136,8 +144,8 @@ def _render(source, edits, output, folder):
     for clip in [source] + [part[0] for part in parts]:
         path = clip["path"]
         if path not in info:
-            need(inspect(path)["stamp"] == clip["stamp"], "A video has changed. Import it again.")
-            info[path] = media.probe(path)
+            info[path] = _video_info(path)
+        need(inspect(path, info[path])["stamp"] == clip["stamp"], "A video has changed. Import it again.")
     base = info[source["path"]]
     track = checked(source["track"]) if source.get("track") else None
     separate = bool(track) or any(edit["op"] == "separate" for edit in edits)
@@ -145,6 +153,24 @@ def _render(source, edits, output, folder):
     with_audio = bool(track) or any(info[clip["path"]]["has_audio"] and not hold
                                     for clip, _, _, _, _, hold in parts)
     audio_path = os.path.splitext(output)[0] + ".m4a"
+    # Whole-clip noise removal leaves the picture and the source clock
+    # untouched. Preserve compressed frames unless a cover must be applied.
+    if (not separate and not source.get("turns") and not source.get("firstCover") and len(edits) == 1
+            and edits[0]["op"] == "denoise" and edits[0]["start"] == 0
+            and edits[0]["end"] == source["duration"] and base["has_audio"]
+            and base["vcodec"] == "h264" and base["pix_fmt"] == "yuv420p"
+            and not base["hdr"] and not base["rotation"]
+            and source["path"].lower().endswith((".mp4", ".mov", ".m4v"))):
+        audio = ("aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo,"
+                 f"highpass=f=75,afftdn=nr={edits[0]['value']}:nf=-36:tn=1")
+        media.run(["ffmpeg", "-i", source["path"], "-map", "0:V:0", "-map", "0:a:0",
+                   "-c:v", "copy", "-af", audio, "-c:a", "aac", "-b:a", "192k",
+                   "-map_metadata", "-1", "-map_chapters", "-1", "-movflags", "+faststart", output])
+        result = media.probe(output)
+        if (result["has_video"] and result["has_audio"]
+                and abs(result["duration"] - base["duration"]) < .08):
+            return [dict(offset=0, start=0, rate=1, inserted=False)], result
+        os.remove(output)
     if (separate and not track and len(edits) == 1 and not source.get("turns")
             and base["vcodec"] == "h264" and base["acodec"] == "aac"
             and source["path"].lower().endswith((".mp4", ".mov", ".m4v"))):
@@ -155,7 +181,7 @@ def _render(source, edits, output, folder):
         if (picture["has_video"] and not picture["has_audio"] and sound["has_audio"] and not sound["has_video"]
                 and abs(picture["duration"] - sound["duration"]) < .08
                 and abs(picture["duration"] - base["duration"]) < .08):
-            return [dict(offset=0, start=0, rate=1, inserted=False)]
+            return [dict(offset=0, start=0, rate=1, inserted=False)], picture
         # Rebuild unequal streams against the source clock.
         os.remove(output)
         os.remove(audio_path)
@@ -236,4 +262,4 @@ def _render(source, edits, output, folder):
              "Could not verify the separated audio")
     need(result["has_video"] and result["has_audio"] == (with_audio and not separate) and abs(result["duration"] - frames/fps) < .15,
          "Could not verify the edited video duration")
-    return mapping
+    return mapping, result
