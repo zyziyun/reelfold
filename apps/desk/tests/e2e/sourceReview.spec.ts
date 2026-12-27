@@ -916,6 +916,9 @@ test('protect the original, compare two branches and undo removal', async () => 
     await get('submit').click();
     await expect(get('restart')).toBeVisible({ timeout: 20000 });
     await get('restart').click();
+    // The old one-second result can still accept a seek before the new video mounts.
+    await expect(get('cut')).toBeVisible();
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(4, 1);
     await seek(1);
     await get('cut').click();
     await get('submit').click();
