@@ -205,11 +205,12 @@ test('Redo the visuals: no model -> said plainly, the old video kept; then every
   await expect(vis.getByTestId('ci-visuals-redo')).toBeEnabled({ timeout: 30000 });
   await vis.getByTestId('ci-visuals-redo').click();
   await expect(page.getByTestId('ci-visuals').first()).toHaveAttribute('data-busy', '1', { timeout: 30000 });
+  // Watch the transient toast before polling disk and waiting for the engine to go idle.
+  await expect(page.getByTestId('toast').filter({ hasText: 'The visuals are redrawn' })).toBeVisible({ timeout: 300000 });
   await expect.poll(() => renders(fx.plain), { timeout: 240000, intervals: [2000] }).toBe(before + 1);
   await idle(id);
   expect(aiScenes(fx.plain)).toBe(true);
   expect(fs.statSync(nar).mtimeMs).toBe(narT);
-  await expect(page.getByTestId('toast').filter({ hasText: 'The visuals are redrawn' })).toBeVisible({ timeout: 60000 });
   await expect(page.getByTestId('ci-visuals').first()).toHaveAttribute('data-by', 'ai', { timeout: 60000 });
   await shot('V5-redrawn');
 });
@@ -263,6 +264,7 @@ test('a scene that keeps calling fetch() is kept as before; the other is redrawn
   const vis = page.getByTestId('ci-visuals').first();
   await expect(vis.getByTestId('ci-visuals-redo')).toBeEnabled({ timeout: 30000 });
   await vis.getByTestId('ci-visuals-redo').click();
+  await expect(page.getByTestId('toast').filter({ hasText: '1 of 2 scenes redrawn; scene 2 kept as before' })).toBeVisible({ timeout: 300000 });
   await expect.poll(() => renders(fx.plain), { timeout: 300000, intervals: [2000] }).toBe(before + 1); // made anyway
   await idle(id);
   const calls = sceneCalls().slice(calls0);
@@ -273,7 +275,6 @@ test('a scene that keeps calling fetch() is kept as before; the other is redrawn
   expect(fs.readFileSync(path.join(comp, `${s1}.html`), 'utf8')).toContain('reelfold:scene by=ai');
   const kept = page.getByTestId('ci-visuals-kept');
   await expect(kept).toContainText('1 of 2 scenes redrawn; scene 2 kept as before', { timeout: 60000 });
-  await expect(page.getByTestId('toast').filter({ hasText: '1 of 2 scenes redrawn; scene 2 kept as before' })).toBeVisible({ timeout: 60000 });
   const row = await projectRow(fx.plain);
   expect(row.status).not.toBe('failed');
   expect(row.failure ?? null).toBeNull();
@@ -317,9 +318,9 @@ test('a redo that drew no scene: which and why on the Ready clip, Try again draw
   fetchy([]);
   const calls1 = sceneCalls().length;
   await note.getByTestId('ci-visuals-retry').click();
+  await expect(page.getByTestId('toast').filter({ hasText: 'The visuals are redrawn' })).toBeVisible({ timeout: 300000 });
   await expect.poll(() => renders(fx.plain), { timeout: 300000, intervals: [2000] }).toBe(before + 1);
   await idle(id);
   expect(sceneCalls().slice(calls1).length).toBe(ids.length); // the missing ones, once each
   await expect(page.getByTestId('ci-visuals-failed')).toHaveCount(0, { timeout: 60000 });
-  await expect(page.getByTestId('toast').filter({ hasText: 'The visuals are redrawn' })).toBeVisible({ timeout: 60000 });
 });
