@@ -87,6 +87,15 @@ test('review ten clips, keep notes through reload, compare edits and save the ch
   try {
     const { page, get, movie, seek } = await openReview(app, files);
     await expect(get('row-9')).toBeVisible();
+    // A real frame remains visible without a paused decoder for every tile.
+    const poster = page.locator('.sr-rail .sr-thumb').first();
+    await expect(poster.locator('canvas')).toBeVisible({ timeout: 15000 });
+    await expect.poll(() => page.locator('.sr-thumb video').count(), { timeout: 15000 }).toBeLessThanOrEqual(3);
+    await poster.hover();
+    await expect.poll(() => poster.locator('video').evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(1);
+    await page.mouse.move(1, 1);
+    await expect(poster.locator('video')).toHaveCount(0);
+    await expect(poster.locator('canvas')).toBeVisible();
     await seek(1);
     await movie.evaluate((v: HTMLVideoElement) => v.play());
     await page.locator('.source-review textarea').fill('Trim the opening to here');

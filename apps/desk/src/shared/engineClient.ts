@@ -414,6 +414,10 @@ export class EngineClient {
   }
 
   // ---------------------------------------------------------------- v0.4: outputs, intake, inbox, calendar
+  studioClips(ids: string[]) {
+    const query = ids.map((id) => 'id=' + bid(id)).join('&');
+    return this.req<{ projects: Record<string, ClipsDoc['clips']> }>('GET', '/api/studio-clips?' + query);
+  }
   clips(item: string) {
     return this.req<ClipsDoc>('GET', `/api/outputs/${bid(item)}`);
   }
@@ -838,6 +842,12 @@ export class EngineClient {
   }
   openReviewed(batch: string, row: string, round: number, path: string) {
     return this.req<ImportJob>('POST', '/api/source-review/editor', { batch, row, round, path });
+  }
+  reviewChanges(since: number, screen?: Record<string, unknown>) {
+    return this.req<import('./sourceReview').ReviewData | null>(
+      screen ? 'POST' : 'GET', screen ? '/api/source-review' : '/api/source-review?since=' + since,
+      screen ? { ...screen, action: 'screen', since: String(since) } : undefined,
+    );
   }
   sourceReview(change?: Record<string, unknown>) {
     return this.req<import('./sourceReview').ReviewData>(change ? 'POST' : 'GET', '/api/source-review', change);

@@ -53,6 +53,18 @@ class ServerTest(unittest.TestCase):
         raw = r.read()
         return r.status, (json.loads(raw) if raw else None), dict(r.getheaders())
 
+    def test_studio_clips_partial_results_and_review_revision(self):
+        from unittest.mock import patch
+        item = "a" * 12
+        missing = "b" * 12
+        with patch.object(self.api.outputs, "clips", side_effect=[dict(clips=[]), KeyError()]) as load:
+            status, body, _ = self.req("GET", f"/api/studio-clips?id={item}&id={missing}&id={item}")
+            self.assertEqual((status, body), (200, {"projects": {item: []}}))
+            self.assertEqual(load.call_count, 2)
+            self.assertEqual(self.req("GET", "/api/studio-clips?id=bad")[0], 400)
+        _, data, _ = self.req("GET", "/api/source-review")
+        self.assertEqual(self.req("GET", "/api/source-review?since=" + str(data["revision"]))[:2], (200, None))
+
     def test_auth_required(self):
         self.assertEqual(self.req("GET", "/api/health", token=None)[0], 401)
         self.assertEqual(self.req("GET", "/api/health", token="x" * 48)[0], 401)

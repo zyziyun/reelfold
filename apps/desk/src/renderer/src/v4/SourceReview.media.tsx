@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Film, Plus, Image as PhotoIcon, X } from 'lucide-react';
 import type { ReviewBatch, ReviewRow, ReviewVersion, SourceNote } from '../../../shared/sourceReview';
 import { fmtClock, t } from '../i18n';
@@ -8,23 +8,33 @@ export const fileName = (path: string) => path.split(/[\\/]/).pop() || path;
 export const dragType = 'application/x-reelfold-review-id';
 export const finished = (batch: ReviewBatch) => batch.rows.every((r) => r.state === 'done' || r.state === 'rejected');
 
-export function Poster({ item, className }: { item: ReviewVersion; className?: string }) {
-  // Don't allocate a decoder for every off-screen movie in a large batch.
+const visiblePosters = new WeakMap<Element, (visible: boolean) => void>();
+let observer: IntersectionObserver | undefined;
+
+export const Poster = memo(function Poster({ item, className }: { item: ReviewVersion; className?: string }) {
+  // A shared observer avoids a separate browser callback queue per clip.
   const box = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { rootMargin: '60px' });
-    observer.observe(box.current!);
-    return () => observer.disconnect();
+    const element = box.current!;
+    visiblePosters.set(element, setVisible);
+    observer ??= new IntersectionObserver((entries) => {
+      for (const entry of entries) visiblePosters.get(entry.target)?.(entry.isIntersecting);
+    }, { rootMargin: '60px' });
+    observer.observe(element);
+    return () => {
+      visiblePosters.delete(element);
+      observer?.unobserve(element);
+    };
   }, []);
   return (
     <div ref={box} className={'sr-thumb ' + (className ?? '')}>
-      {visible && <Thumb src={item.poster} video={item.poster ? null : item.path} ratio="4/3" v={item.path} />}
+      {visible && <Thumb src={item.poster} video={item.poster ? null : item.path} ratio="4/3" v={item.stamp ?? item.path} />}
     </div>
   );
-}
+}, (a, b) => a.item.path === b.item.path && a.item.stamp === b.item.stamp && a.item.poster === b.item.poster && a.className === b.className);
 
-export function MediaShelf({
+export const MediaShelf = memo(function MediaShelf({
   rows,
   enabled,
   selected,
@@ -138,7 +148,7 @@ export function MediaShelf({
       )}
     </section>
   );
-}
+});
 
 export function Attachments({
   note,

@@ -51,7 +51,8 @@ def voice_failed(note):
 
 
 class Reviews:
-    def __init__(self, data_dir, history, dictate=None):
+    def __init__(self, data_dir, history, dictate=None, bus=None):
+        self.bus = bus
         self.path = Path(data_dir) / "source-review" / "batches.json"
         self.history = history
         self.lock = threading.RLock()
@@ -172,9 +173,11 @@ class Reviews:
         with self.lock:
             return int(self.active) + int(self.transcribing)
 
-    def save(self):
+    def save(self, notify=True):
         self.data["revision"] += 1
         write_json(str(self.path), self.data)
+        if notify and self.bus:
+            self.bus.publish("source-review", revision=self.data["revision"])
 
     def progress(self, batch_id):
         """Home needs counts only. Avoid copying all edit histories and granting media access."""
@@ -188,8 +191,10 @@ class Reviews:
                         seen=sum(r["state"] in ("done", "rejected") for r in rows),
                         working=any(r["state"] in ("queued", "running") for r in rows))
 
-    def get(self):
+    def get(self, since=None):
         with self.lock:
+            if since == str(self.data["revision"]):
+                return None
             paths = [v.get("poster", v["path"]) for b in self.data["batches"] for r in b["rows"] for v in r["versions"]]
             paths.extend(n["audio"] for b in self.data["batches"] for r in b["rows"] for n in r["notes"]
                          if n.get("audio"))
@@ -342,10 +347,11 @@ class Reviews:
                 self.priority = target["id"]
                 if self.screen_batch and b.get("retry") and current(target).get("scan", {}).get("state") in ("failed", "ready"):
                     current(target).pop("scan")
+                    self.data["revision"] += 1
                 if not self.screening and self._next_scan():
                     self.screening = True
                     threading.Thread(target=self._screen_loop, daemon=True).start()
-                return self.get()
+                return self.get(b.get("since"))
             old = copy.deepcopy(batch)
             rows = batch["rows"]
             if action in ("new", "add"):
@@ -504,7 +510,7 @@ class Reviews:
                     if scan["state"] == "checking":
                         scan.setdefault("consumed", []).append(hint["id"])
             try:
-                self.save()
+                self.save(notify=False)  # the command returns the full updated snapshot
             except OSError:
                 if action == "new":
                     self.data["batches"].pop(0)
@@ -623,8 +629,8 @@ class Reviews:
                     continue
                 stage = "render"
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                mapping = edits.render(source, ops, str(temp))
-                version = dict(edits.inspect(str(temp)), notes=notes, edits=ops, mapping=mapping, round=generation, parent=parent)
+                mapping, info = edits.render(source, ops, str(temp))
+                version = dict(edits.inspect(str(temp), info), notes=notes, edits=ops, mapping=mapping, round=generation, parent=parent)
                 version["path"] = str(dest)
                 if source.get("firstCover"):
                     version["firstCover"] = source["firstCover"]

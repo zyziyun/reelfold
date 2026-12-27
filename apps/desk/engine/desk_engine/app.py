@@ -561,7 +561,7 @@ class Api:
                            outputs=self.outputs)
         self.inbox = Inbox(engine.data_dir, self.history, runner, engine.mode, bus)
         from .source_review import Reviews
-        self.reviews = Reviews(engine.data_dir, self.history, self.inbox.learning.dictate)
+        self.reviews = Reviews(engine.data_dir, self.history, self.inbox.learning.dictate, bus)
         self.inbox.outputs = self.outputs
         self.autopilot = K["Autopilot"](self.history, runner if real else None, bus, intake=self.intake)
         self.project_ask.autopilot = self.autopilot
@@ -1296,9 +1296,21 @@ class Api:
             return self.reviews.open_editor(body or {}, self.imports)
         if method == "GET" and parts == ["source-review", "progress"]:
             return dict(progress=self.reviews.progress((query.get("batch") or [None])[0]))
+        if method == "GET" and parts == ["studio-clips"]:
+            # The Studio requests a small page at a time. One missing project must
+            # not discard its neighbours or turn a failed lookup into an empty list.
+            ids = query.get("id", [])
+            need(0 < len(ids) <= 24 and all(ID_RE.fullmatch(i) for i in ids), "bad project page")
+            results = {}
+            for ident in dict.fromkeys(ids):
+                try:
+                    results[ident] = self.outputs.clips(ident)["clips"]
+                except Exception:  # noqa: BLE001  (absent ids use the existing per-project retry)
+                    continue
+            return dict(projects=results)
         if parts == ["source-review"]:
             if method == "GET":
-                return self.reviews.get()
+                return self.reviews.get((query.get("since") or [None])[0])
             if method == "POST":
                 return self.reviews.update(body or {})
         if parts == ["source-review", "dictate"] and method == "POST":

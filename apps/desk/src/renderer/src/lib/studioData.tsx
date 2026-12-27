@@ -2,7 +2,7 @@
 // exact video and ⌘K all read the same rows. Loaded only with the Studio on.
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CalendarPost, Clip } from '../../../shared/v04';
-import { ClipsRounds, type ClipsAsk } from './clipsRounds';
+import { ClipsRounds, groupClips, type ClipsAsk } from './clipsRounds';
 import { useEngine, useLoad } from './engine';
 import { useHistory } from './history';
 import { useInbox } from './inbox';
@@ -25,7 +25,7 @@ const StudioCtx = createContext<Ctx>({ rows: [], posts: [], ready: false, clips:
 export const SETTLE_GIVE_UP_MS = 15_000;
 
 /** How many projects' clips are asked for at once (200+ projects at start-up: a few at a time, newest first). */
-export const CLIPS_AT_ONCE = 6;
+export const CLIPS_AT_ONCE = 16;
 
 /** Every recent project's clips, loaded once per project version (a run's new clip shows as soon as it exists), a
  * few projects at a time (``ClipsRounds``: a refresh of the list never throws away an answer still coming). A clip
@@ -37,6 +37,9 @@ function useClipsOf(ids: ClipsAsk[], on: boolean) {
   const [clips, setClips] = useState<Record<string, Clip[] | undefined>>({});
   const rounds = useRef(new ClipsRounds<Clip[]>(CLIPS_AT_ONCE));
   const mounted = useRef(true);
+  // Archive, delete and age-out must also free the cached clip documents.
+  const active = useRef(new Set<string>());
+  active.current = new Set(on ? ids.map(i => i.id) : []);
   useEffect(() => {
     mounted.current = true;
     return () => void (mounted.current = false);
@@ -53,25 +56,34 @@ function useClipsOf(ids: ClipsAsk[], on: boolean) {
   );
   const key = ids.map((x) => `${x.id}:${x.v}`).join('|');
   useEffect(() => {
+    const keep = active.current;
+    rounds.current.retain(keep);
+    setClips(prev => {
+      if (Object.keys(prev).every(id => keep.has(id))) return prev;
+      return Object.fromEntries(Object.entries(prev).filter(([id]) => keep.has(id)));
+    });
     if (!client || !on) return;
     // the answers are put in together a few times a second, not one re-render of the whole list per project
     let pending: Record<string, Clip[]> = {};
     let flushT = 0;
     const flush = () => {
       flushT = 0;
-      const p = pending;
+      const p = Object.fromEntries(Object.entries(pending).filter(([id]) => active.current.has(id)));
       pending = {};
       if (mounted.current && Object.keys(p).length) setClips((c) => ({ ...c, ...p }));
     };
     const r = rounds.current.round(
       ids,
-      async (id) => (await client.clips(id)).clips,
+      groupClips<Clip[]>(async (ids) => {
+        if (ids.length === 1) return { [ids[0]]: (await client.clips(ids[0])).clips };
+        return (await client.studioClips(ids)).projects;
+      }),
       (id, cl) => {
         pending[id] = cl;
         if (!flushT) flushT = window.setTimeout(flush, 150);
       },
       // not read this time (the engine busy, a project being moved): no videos for now, asked again later
-      (id) => mounted.current && setClips((c) => (c[id] ? c : { ...c, [id]: [] })),
+      (id) => mounted.current && active.current.has(id) && setClips((c) => (c[id] ? c : { ...c, [id]: [] })),
     );
     void r.done.then(({ failed }) => {
       window.clearTimeout(flushT);

@@ -1,5 +1,6 @@
 // Small building blocks for the v0.4 screens: status pill, thumbnails (hover to scrub), mosaic, skeletons, empty
 // states, segmented control. Icons: Lucide only, one size / stroke (CSS .ico).
+import { PosterQueue } from '../lib/posterQueue';
 import { ArtBand } from '../components/ArtBand';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight, ExternalLink, Film, Play } from 'lucide-react';
@@ -43,17 +44,9 @@ export function posterAt(duration: number): number {
   return Math.min(duration * 0.4, 3, Math.max(0, duration - 0.05));
 }
 
-export function Thumb({
-  src,
-  video,
-  ratio = '3/4',
-  dur,
-  label,
-  play,
-  className = '',
-  v: ver,
-  children,
-}: {
+const posterQueue = new PosterQueue(3);
+
+type ThumbProps = {
   src?: string | null;
   video?: string | null;
   /** the file's version (mtime, a render key): a file written again in place, or one still being written when it
@@ -65,18 +58,76 @@ export function Thumb({
   play?: boolean;
   className?: string;
   children?: ReactNode;
-}) {
+};
+
+/** Rows with an image or a placeholder need no video state, queue or playback effects. */
+export function Thumb(props: ThumbProps) {
+  const { src, v, ratio = '3/4', className = '', label, children } = props;
+  if (props.video || props.dur || props.play) return <VideoThumb {...props} />;
+  const url = media(src, v);
+  return (
+    <div className={`th ${src ? '' : 'ph-thumb'} ${className}`} style={{ aspectRatio: ratio }}>
+      {src ? <StaticThumb key={url} url={url} label={label} /> : label ?? <Film className="ico lg" />}
+      {children}
+    </div>
+  );
+}
+
+function StaticThumb({ url, label }: { url: string; label?: ReactNode }) {
+  const [failed, setFailed] = useState(false);
+  return failed ? label ?? <Film className="ico lg" /> : <img src={url} alt="" loading="lazy" draggable={false} onError={() => setFailed(true)} />;
+}
+
+function VideoThumb({
+  src,
+  video,
+  ratio = '3/4',
+  dur,
+  label,
+  play,
+  className = '',
+  v: ver,
+  children,
+}: ThumbProps) {
   const v = useRef<HTMLVideoElement | null>(null);
   const [hover, setHover] = useState(false);
+  const [broken, setBroken] = useState(false);
+  const still = useRef<HTMLCanvasElement>(null);
+  const [captured, setCaptured] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  const key = video ? media(video, ver) : '';
+  const fallback = !src || broken;
+  const [slot, setSlot] = useState('');
+  const pending = !!video && fallback && !failed && captured !== key && !hover;
+  useEffect(() => {
+    if (!pending) return;
+    let timer: number | undefined;
+    const release = posterQueue.request(() => {
+      setSlot(key);
+      // A damaged file cannot block the rest of the library.
+      timer = window.setTimeout(() => {
+        setFailed(true);
+        release();
+      }, 12000);
+    });
+    return () => {
+      window.clearTimeout(timer);
+      release();
+      setSlot('');
+    };
+  }, [key, pending]);
+  const showVideo = !!video && (hover || (pending && slot === key));
   const [ready, setReady] = useState(false);
   const [x, setX] = useState<number | null>(null);
-  const [broken, setBroken] = useState(false);
   // a new version of the file: try it again (an image read while it was being written may have failed)
-  const [seen, setSeen] = useState(ver);
-  if (seen !== ver) {
-    setSeen(ver);
+  const identity = JSON.stringify([src, video, ver]);
+  const [seen, setSeen] = useState(identity);
+  if (seen !== identity) {
+    setSeen(identity);
     setBroken(false);
     setReady(false);
+    setCaptured(undefined);
+    setFailed(false);
   }
   useEffect(() => {
     const el = v.current;
@@ -84,9 +135,31 @@ export function Thumb({
     if (hover) void el.play().catch(() => undefined);
     else {
       el.pause();
+      if (el.readyState >= 2 && !el.seeking) el.currentTime = posterAt(el.duration);
       setX(null);
     }
-  }, [hover]);
+  }, [hover, key, showVideo]);
+
+  // A paused video holds its decoder and full-size frames. Keep one
+  // downscaled still while idle and recreate the player on hover.
+  const snapshot = (el: HTMLVideoElement) => {
+    const canvas = still.current;
+    if (!canvas || !fallback || hover || !el.videoWidth || !el.videoHeight || el.readyState < 2) return;
+    const scale = Math.min(1, 320 / Math.max(el.videoWidth, el.videoHeight));
+    canvas.width = Math.max(1, Math.round(el.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(el.videoHeight * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return setFailed(true);
+    try {
+      ctx.drawImage(el, 0, 0, canvas.width, canvas.height);
+    } catch {
+      setFailed(true);
+      return;
+    }
+    setCaptured(key);
+    el.removeAttribute('src');
+    el.load();
+  };
   const onMove = (e: React.MouseEvent) => {
     const el = v.current;
     if (!el || !el.duration) return;
@@ -100,26 +173,36 @@ export function Thumb({
       className={`th ${!src && !video ? 'ph-thumb' : ''} ${className}`}
       style={{ aspectRatio: ratio }}
       onMouseEnter={() => video && setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      onMouseLeave={() => { setHover(false); setX(null); setReady(false); }}
       onMouseMove={video ? onMove : undefined}
     >
       {src && !broken ? <img key={String(ver ?? '')} src={media(src, ver)} alt="" loading="lazy" draggable={false} onError={() => setBroken(true)} /> : !video ? label ?? <Film className="ico lg" /> : null}
-      {video && (hover || !src || broken) && (
+      {video && failed && !hover && <Film className="ico lg" />}
+      {video && fallback && (
+        <canvas ref={still} aria-hidden="true" style={{ width: '100%', height: '100%', objectFit: 'cover', display: captured === key ? 'block' : 'none' }} />
+      )}
+      {showVideo && (
         <video
           ref={v}
+          key={key}
           className={`hov ${ready ? 'ready' : ''}`}
-          style={!src || broken ? { opacity: 1, position: 'static' } : undefined}
-          src={media(video, ver)}
+          style={fallback && captured !== key ? { opacity: 1, position: 'static' } : undefined}
+          src={key}
           muted
           playsInline
           loop
           preload="metadata"
+          onError={() => { if (!hover && fallback) setFailed(true); }}
           // a still of the video, not its first frame (black at a fade-in): a frame well inside it
           onLoadedMetadata={(e) => {
             const el = e.currentTarget;
             if (!hover && el.duration > 0 && Number.isFinite(el.duration)) el.currentTime = posterAt(el.duration);
           }}
-          onLoadedData={() => setReady(true)}
+          onSeeked={(e) => snapshot(e.currentTarget)}
+          onLoadedData={(e) => {
+            setReady(true);
+            if (!e.currentTarget.seeking && e.currentTarget.currentTime >= posterAt(e.currentTarget.duration)) snapshot(e.currentTarget);
+          }}
         />
       )}
       {x !== null && <i className="scrubline" style={{ width: `${x * 100}%` }} />}

@@ -55,5 +55,6 @@ def render_photo(source, output, folder):
     filters = ["format=yuv444p", *(move or [f"tpad=stop_mode=clone:stop={count-1}"]), "setsar=1"]
     media.run(["ffmpeg", "-filter_threads", "2", "-framerate", "30", "-i", path, "-vf", ",".join(filters),
                "-frames:v", str(count), *media.delivery_args(crf=16, preset="veryfast", audio=False), "-threads", "4", output])
-    need(abs(media.probe(output)["duration"] - count/30) < .05, "Could not verify the photo duration")
-    return [dict(offset=0, start=0, rate=1, inserted=False)]
+    result = media.probe(output)
+    need(abs(result["duration"] - count/30) < .05, "Could not verify the photo duration")
+    return [dict(offset=0, start=0, rate=1, inserted=False)], result

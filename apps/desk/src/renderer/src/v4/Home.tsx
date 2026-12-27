@@ -393,7 +393,7 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
           </div>
         )}
         <HomeKeepCreating />
-        {!planning && !waitDl && (firstRun || practice ? <FirstRunSample expanded={practice} close={() => setPractice(false)} onOwn={() => { setPractice(false); ta.current?.focus(); void pickImport(); }} onSample={() => void trySample()} /> : <Below fill={fill} addFile={(f) => setFiles((x) => [...new Set([...x, f])])} />)}
+        {!planning && !waitDl && (firstRun || practice ? <FirstRunSample expanded={practice} close={() => setPractice(false)} onOwn={() => { setPractice(false); ta.current?.focus(); void pickImport(); }} onSample={() => void trySample()} /> : <Below goals={homeGoals} fill={fill} addFile={(f) => setFiles((x) => [...new Set([...x, f])])} />)}
       </div>
     </div>
   );
@@ -501,17 +501,16 @@ function FirstRunSample({ onSample, onOwn, expanded, close }: { expanded: boolea
 /** Triage: the chips, the Inbox, what runs, what goes out today - held on a skeleton until every source has
  * answered (then kept: later changes update in place, nothing pops in). Without the Studio the Continue tiles too
  * (with it, All projects is the workbench and Home does not repeat it). */
-function Below({ fill, addFile }: { fill: (p: string) => void; addFile: (path: string) => void }) {
+function Below({ goals, fill, addFile }: { goals: ReturnType<typeof useGoals>['goals']; fill: (p: string) => void; addFile: (path: string) => void }) {
   const { data, live, requests, requestsLoaded = true } = useHistory();
   const inbox = useInbox();
   const studio = useStudioEnabled();
   const st = useStudioData();
   // goal mode: a group of videos being read / made is one card in Running (its own jobs are not repeated)
-  const { goals } = useGoals();
   const runGoals = useMemo(() => goals.filter(goalWorking), [goals]);
   const { subscribe } = useEngine();
-  const { data: calNow, error: calErr, reload: reloadCal } = useLoad((c) => c.calendar(today()), []);
-  const { data: sugNow, error: sugErr } = useLoad((c) => c.homeSuggestions(), [data?.items.length]);
+  const { data: calNow, error: calErr, reload: reloadCal } = useLoad((c) => c.calendar(today(), { queue: false }), []);
+  const { data: sugNow, error: sugErr } = useLoad((c) => data ? c.homeSuggestions() : Promise.resolve(null), [data?.items.length]);
   if (homeCache.day !== today()) Object.assign(homeCache, { cal: null, sug: null, day: today() });
   if (calNow) homeCache.cal = calNow;
   if (sugNow) homeCache.sug = sugNow;

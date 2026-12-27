@@ -134,7 +134,7 @@ def new_recordings(watch, used, project_dirs, now=None):
 def suggestions(history, intake, now=None):
     jobs = [j for j in list(intake.jobs.values()) if not j.get("discarded")]
     try:
-        items = history.list()["items"]
+        items = history.recent() if hasattr(history, "recent") else history.list()["items"]
     except Exception:  # noqa: BLE001  (no history yet: nothing to leave out)
         items = []
     dirs = [i["dir"] for i in items if i.get("dir")]

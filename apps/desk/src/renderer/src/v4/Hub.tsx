@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, CalendarPlus, Check, Sparkles, Trash2 } from 'lucide-react';
 import type { HistoryItem } from '../../../shared/v02';
-import type { AutopilotDecision, AutopilotDoc, CalendarPost, Clip, OpenRequest } from '../../../shared/v04';
+import type { AutopilotDecision, AutopilotDoc, CalendarPost, Clip, ClipsDoc, OpenRequest } from '../../../shared/v04';
 import { fmtAgo, fmtMinutes, getLang, has, t, tk, type MessageKey } from '../i18n';
 import { providerName } from '../../../shared/aiRoutes';
 import { clipStatus } from '../lib/status';
@@ -291,11 +291,25 @@ export function RequestDetail({ r, onApplied }: { r: OpenRequest; onApplied: (di
 }
 
 // ---------------------------------------------------------------- a project
-export function ProjectDetail({ i, p: initialPipeline, posts }: { i: HistoryItem; p: Pipeline; posts: CalendarPost[] }) {
+type DetailProps = { i: HistoryItem; p: Pipeline; posts: CalendarPost[] };
+type ClipSource = { data: ClipsDoc | null; reload: () => void };
+
+export function ProjectDetail({ shared, ...props }: DetailProps & { shared?: ClipSource }) {
+  if (shared) return <DetailBody {...props} source={shared} />;
+  return <StandaloneDetail {...props} />;
+}
+
+function StandaloneDetail(props: DetailProps) {
+  const { i } = props;
+  const source = useLoad((c) => c.clips(i.id), [i.id, i.updated]);
+  return <DetailBody {...props} source={source} />;
+}
+
+function DetailBody({ i, p: initialPipeline, posts, source }: DetailProps & { source: ClipSource }) {
   const { client, subscribe } = useEngine();
   const { reload: reloadHist } = useHistory();
   const ui = useUi();
-  const { data: clipsDoc, reload: reloadClips } = useLoad((c) => c.clips(i.id), [i.id, i.updated]);
+  const { data: clipsDoc, reload: reloadClips } = source;
   const p = clipsDoc ? itemPipeline(i, posts, initialPipeline.state === 'you', clipsDoc.clips) : initialPipeline;
   const live = p.state === 'run' || p.state === 'queued';
   const { data: ap, reload: reloadAp } = useLoad((c) => c.autopilot(i.id).catch(() => null as AutopilotDoc | null), [i.id, i.updated]);

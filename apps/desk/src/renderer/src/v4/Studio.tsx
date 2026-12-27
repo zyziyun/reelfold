@@ -187,14 +187,18 @@ export function Studio({ id, clip }: { id?: string; clip?: string }) {
   const order: StudioGroup[] = inArchive ? [] : filter === 'all' ? ['you', 'run', 'draft', 'ready', 'scheduled'] : [filter];
   // a project with several videos is one header with its videos under it (its question as the header's badge)
   const collections = useMemo(() => seriesGroups(freeRows), [freeRows]);
-  const collectionKeys = new Set(collections.flatMap(g => g.rows.map(r => r.key)));
-  const listRows = freeRows.filter(r => !collectionKeys.has(r.key));
+  const listRows = useMemo(() => {
+    if (!collections.length) return freeRows;
+    const keys = new Set(collections.flatMap(g => g.rows.map(r => r.key)));
+    return freeRows.filter(r => !keys.has(r.key));
+  }, [collections, freeRows]);
   const [openSeries, setOpenSeries] = useState<Set<string>>(new Set());
   const shownSeries = collections.filter(g => filter === 'all' || g.rows.some(r => r.group === filter));
   const pieces = useMemo(() => screenPieces(listRows, order), [listRows, order.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const shownGoals = inArchive || finding(dfind) ? [] : goals.filter((g) => filter === 'all' || (filter === 'run' && goalActive(g) && g.state !== 'planned') || (filter === 'you' && (g.state === 'planned' || g.state === 'failed' || g.counts.you > 0)) || (filter === 'ready' && g.state === 'done'));
   const ordinaryList = pieces.flatMap((x) => x.pieces.flatMap((pc) => (pc.kind === 'row' ? [pc.r] : pc.r ? [pc.r] : [])));
   const list = [...shownSeries.filter(g => openSeries.has(g.id)).flatMap(g => g.rows), ...ordinaryList];
+  const positions = new Map(list.map((r, i) => [r.key, i + 1]));
   // the Archived filter: archived requests and projects, each with Restore (nothing in it counts anywhere else)
   const archived = useMemo(() => archivedTargets(archDoc?.items ?? [], archivedRequests), [archDoc, archivedRequests]);
   const nArchived = (archDoc ? archDoc.items.length : typeof hist?.archived === 'number' ? hist.archived : 0) + nArchivedRequests;
@@ -546,7 +550,7 @@ export function Studio({ id, clip }: { id?: string; clip?: string }) {
                 {open ? <ChevronDown className="ico" /> : <ChevronRight className="ico" />}
                 <span><b className="clamp2">{g.name}</b><small className="muted">{t('st.series.progress', {n: g.rows.length, made})}</small></span>
               </button>
-              {open && g.rows.map(r => <StudioListRow key={r.key} r={r} nested on={cur?.key === r.key} n={list.indexOf(r) + 1} picked={picked.has(r.key)} onPick={pick} onMenu={menuAt} />)}
+              {open && g.rows.map(r => <StudioListRow key={r.key} r={r} nested on={cur?.key === r.key} n={positions.get(r.key) ?? 0} picked={picked.has(r.key)} onPick={pick} onMenu={menuAt} />)}
             </section>;
           })}
           {shownGoals.map((g) => (
@@ -576,9 +580,9 @@ export function Studio({ id, clip }: { id?: string; clip?: string }) {
                 {!shut &&
                   pc.map((x) =>
                     x.kind === 'head' ? (
-                      <ProjectHead key={`h:${x.item}`} x={x} kids={pc} on={!!x.r && cur?.key === x.r.key} n={x.r ? list.indexOf(x.r) + 1 : 0} picked={!!x.r && picked.has(x.r.key)} onPick={pick} onMenu={menuAt} />
+                      <ProjectHead key={`h:${x.item}`} x={x} kids={pc} on={!!x.r && cur?.key === x.r.key} n={x.r ? positions.get(x.r.key) ?? 0 : 0} picked={!!x.r && picked.has(x.r.key)} onPick={pick} onMenu={menuAt} />
                     ) : (
-                      <StudioListRow key={x.r.key} r={x.r} nested={x.nested} on={cur?.key === x.r.key} n={list.indexOf(x.r) + 1} picked={picked.has(x.r.key)} onPick={pick} onMenu={menuAt} />
+                      <StudioListRow key={x.r.key} r={x.r} nested={x.nested} on={cur?.key === x.r.key} n={positions.get(x.r.key) ?? 0} picked={picked.has(x.r.key)} onPick={pick} onMenu={menuAt} />
                     ),
                   )}
               </section>
@@ -1013,7 +1017,7 @@ function ProjectPage({ r, posts, head, notice = null }: { r: StudioRow; posts: C
       <div className="st-detail st-withmore">
         {head}
         {notice}
-        <ProjectDetail i={i} p={itemPipeline(i, posts)} posts={posts} />
+        <ProjectDetail shared={{ data, reload }} i={i} p={itemPipeline(i, posts)} posts={posts} />
       </div>
     </WithProjectChat>
   );
