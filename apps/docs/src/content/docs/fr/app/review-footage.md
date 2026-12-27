@@ -30,6 +30,12 @@ Pour accélérer le montage, choisissez **Vitesse → 2×** ou **4×**, puis **A
 
 Ajoutez **Séparer le son** avant de lancer le traitement. Vous obtenez un MP4 muet et un fichier M4A de même nom. Les coupes et les changements de vitesse restent synchronisés. Écoutez la piste dans l’historique des versions. L’original est conservé.
 
+## Comparer plusieurs prises
+
+Marquez chaque passage avec **I** et **O**, puis cliquez sur **Ajouter à la sélection**. **Lire la sélection** enchaîne les passages du même plan dans l’ordre chronologique à la vitesse de prévisualisation. La lecture s’arrête à la fin du dernier passage.
+
+Pendant la lecture, appuyez sur **K** pour garder un passage, **S** pour le passer, **P** pour revoir le précédent ou **Échap** pour arrêter. Les marques restent liées à cette version pendant la session. Elles ne modifient ni le montage ni l’export.
+
 ## Choisir les versions à garder
 
 L’**analyse automatique** peut signaler un grondement ou un scintillement. Cliquez sur une suggestion et utilisez les flèches pour examiner les images voisines. Ajoutez la retouche, ajustez-la ou ignorez-la. Seules les retouches retenues sont appliquées.
