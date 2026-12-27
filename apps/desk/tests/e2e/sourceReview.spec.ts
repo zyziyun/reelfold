@@ -1024,7 +1024,7 @@ test('shortlist ranges without cutting footage, replay and keep each clip separa
     await expect(page.getByTestId('sr-note')).toHaveCount(0);
   } finally {
     await closeApp(reopened);
-    fs.rmSync(root, { recursive: true, force: true });
+    removeReviewFixture(root);
   }
 });
 
@@ -1053,7 +1053,7 @@ test('play only the chosen 15 seconds of a 48 second interview at 1.5x', async (
     await expect(get('note')).toHaveCount(0);
   } finally {
     await closeApp(app);
-    fs.rmSync(root, { recursive: true, force: true });
+    removeReviewFixture(root);
   }
 });
 
@@ -1074,7 +1074,7 @@ test('copy timed review notes without exposing local directories', async () => {
       .toBe('Vlog-1.mp4 · Original\n0:01.0 — Keep the menu opening');
   } finally {
     await closeApp(app);
-    fs.rmSync(root, { recursive: true, force: true });
+    removeReviewFixture(root);
   }
 });
 
