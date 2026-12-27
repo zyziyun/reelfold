@@ -15,7 +15,7 @@ dialog.caption-terms {
   background: var(--surface);
   white-space: normal;
 }
-.caption-terms::backdrop { background: rgb(0 0 0 / 34%); }
+.caption-terms::backdrop { background: var(--scrim); }
 .caption-terms header, .caption-terms form, .term-list label {
   display: flex;
   align-items: center;
