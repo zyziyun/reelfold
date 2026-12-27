@@ -153,3 +153,9 @@
 .rs-cam.sharing { aspect-ratio: 16 / 9; width: 100%; height: auto; }
 .rs-cam.sharing .rs-screen-main { width: 100%; height: 100%; object-fit: contain; }
 .rs-cam.sharing .rs-camera-pip { position: absolute; width: 22%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; right: 1.5%; bottom: 1.5%; border-radius: 10px; box-shadow: 0 2px 15px #0006; }
+
+.rs-temporary-input {
+  position: absolute; bottom: 12px; left: 12px; right: 12px; padding: 8px 10px;
+  color: var(--on-media); background: var(--black-a8); border-radius: 8px;
+  font-size: var(--fs-14); overflow-wrap: anywhere; pointer-events: none;
+}

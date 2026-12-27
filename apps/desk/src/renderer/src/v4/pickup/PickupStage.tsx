@@ -153,6 +153,9 @@ export function PickupStage({ item, clip, doc, spot, onDone, onCancel }: { item:
       <div className="rs-cam pk-cam">
         {rec.stream ? <video ref={video} autoPlay muted playsInline className={prefs.mirrorPreview ? 'mirror' : ''} data-testid="pickup-preview" /> : null}
         {prompt && spot.text && <Teleprompter lines={[spot.text]} cur={0} progress={0} size={SIZE_PX[prefs.size]} mirror={prefs.mirrorText} />}
+        {phase === 'ready' && rec.deviceNotice && (
+          <span className="rs-temporary-input" role="status" data-testid="rec-temporary-input">{rec.deviceNotice}</span>
+        )}
         {phase === 'recording' && (
           <span className="rs-badge" data-testid="pickup-live">
             <i />

@@ -588,6 +588,9 @@ export function RecordStudio({ sid, eid, shot }: { sid?: string; eid?: string; s
               {rec.screenOn && <video ref={screenVideo} autoPlay muted playsInline className="rs-screen-main" data-testid="rec-screen-preview" />}
               <video ref={video} autoPlay muted playsInline className={`${prefs.mirrorPreview ? 'mirror' : ''} ${rec.screenOn ? 'rs-camera-pip' : ''}`} data-testid="create-rec-preview" />
               {useScript && lines.length > 0 && <Teleprompter lines={lines} cur={tp.cur} progress={tp.progress} size={SIZE_PX[prefs.size]} mirror={prefs.mirrorText} />}
+              {phase === 'ready' && rec.deviceNotice && (
+                <span className="rs-temporary-input" role="status" data-testid="rec-temporary-input">{rec.deviceNotice}</span>
+              )}
               {(phase === 'recording' || phase === 'paused') && (
                 <span className={`rs-badge ${phase}`} data-testid="create-rec-live">
                   <i />

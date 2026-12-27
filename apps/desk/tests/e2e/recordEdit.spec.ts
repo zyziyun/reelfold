@@ -1137,3 +1137,36 @@ test('chunk delivery delay does not shift microphone alignment', async () => {
     }
   } finally { await closeApp(app); }
 });
+
+for (const missing of ['cam', 'mic'] as const) {
+  test('temporary device when missing ' + missing + ' preserves saved inputs on exit', async () => {
+    const { app, page } = await launch('fallback-' + missing, { DESK_STUDIO: '1' });
+    try {
+      const original = await page.evaluate(async (key) => {
+        const sample = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+        const saved = { cam: sample.getVideoTracks()[0].getSettings().deviceId!, mic: sample.getAudioTracks()[0].getSettings().deviceId! };
+        sample.getTracks().forEach(track => track.stop());
+        saved[key] = 'unplugged';
+        localStorage.setItem('rec.devices', JSON.stringify(saved));
+        location.hash = '#/create/record';
+        return saved;
+      }, missing);
+      await page.getByTestId('create-rec-allow').click();
+      await expect(page.getByTestId('rec-temporary-input')).toContainText('Saved input unavailable');
+      const current = await page.getByTestId('create-rec-preview').evaluate((player: HTMLVideoElement) => {
+        const inputs = player.srcObject as MediaStream;
+        return { cam: inputs.getVideoTracks()[0].getSettings().deviceId, mic: inputs.getAudioTracks()[0].getSettings().deviceId };
+      });
+      const kept = missing === 'cam' ? 'mic' : 'cam';
+      expect(current[kept]).toBeTruthy();
+      expect(current[kept]).toBe(original[kept]);
+      expect(current[missing]).not.toBe('unplugged');
+      await shot(page, 'temporary-' + missing);
+      await page.evaluate(() => (location.hash = '#/'));
+      await expect(page.getByTestId('create-rec-preview')).toHaveCount(0);
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('rec.devices')!))).toEqual(original);
+    } finally {
+      await closeApp(app);
+    }
+  });
+}

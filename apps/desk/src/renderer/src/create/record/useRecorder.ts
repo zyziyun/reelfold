@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../../i18n';
 import { recorderLifecycle } from './recorderLifecycle';
+import { openInputs } from './openInputs';
 import { recordingQueue } from './recordingQueue';
 
 export type RecTrack = 'camera' | 'mic' | 'screen';
@@ -35,10 +36,10 @@ interface Session {
   pausedAt: number | null;
 }
 
-/** Seconds of recording at ``now``: wall time since the start minus every pause. */
+
 const DEVICES_KEY = 'rec.devices';
 
-/** The camera and mic last recorded with (pickups use the same ones). */
+/** Preferred inputs for recordings and pickups. Temporary replacements are not persisted. */
 export function loadDevices(): { cam: string | null; mic: string | null } {
   try {
     const v = JSON.parse(localStorage.getItem(DEVICES_KEY) ?? 'null') as { cam?: unknown; mic?: unknown } | null;
@@ -100,6 +101,7 @@ export function useRecorder() {
   const [elapsed, setElapsed] = useState(0);
   const [cameras, setCameras] = useState<Device[]>([]);
   const [mics, setMics] = useState<Device[]>([]);
+  const [deviceNotice, setDeviceNotice] = useState('');
   const [cameraId, setCameraId] = useState<string | null>(null);
   const [micId, setMicId] = useState<string | null>(null);
   const [screenOn, setScreenOn] = useState(false);
@@ -189,7 +191,7 @@ export function useRecorder() {
   }, []);
 
   /** Ask (macOS) and open the camera + mic (``cam`` / ``mic``: a device id, else the system default). */
-  const open = useCallback(async (want: { cam?: string | null; mic?: string | null } = {}) => {
+  const open = useCallback(async (want: { cam?: string | null; mic?: string | null } = {}, changed?: 'camera' | 'mic') => {
     const request = ++openRequest.current;
     const active = () => mounted.current && openRequest.current === request;
     setState('asking');
@@ -212,15 +214,8 @@ export function useRecorder() {
           video: { width: { ideal: 1080 }, height: { ideal: 1920 }, frameRate: { ideal: 30 }, ...(cam ? { deviceId: { exact: cam } } : {}) },
           audio: { noiseSuppression: false, echoCancellation: false, autoGainControl: false, ...(mic ? { deviceId: { exact: mic } } : {}) },
         });
-      let s: MediaStream;
-      try {
-        s = await ask(want.cam, want.mic);
-      } catch (e) {
-        if (!active()) return;
-        // the camera / mic used last time is gone (unplugged): the system default instead
-        if (!(want.cam || want.mic) || !['OverconstrainedError', 'NotFoundError'].includes((e as Error).name)) throw e;
-        s = await ask(null, null);
-      }
+      const s = await openInputs(want, ask, active);
+      if (!s) return;
       if (!active()) {
         stopStream(s);
         return;
@@ -232,11 +227,25 @@ export function useRecorder() {
         }, { once: true });
       }
       setStream(s);
-      const cam = s.getVideoTracks()[0]?.getSettings().deviceId ?? want.cam ?? null;
-      const mic = s.getAudioTracks()[0]?.getSettings().deviceId ?? want.mic ?? null;
+      const video = s.getVideoTracks()[0];
+      const audio = s.getAudioTracks()[0];
+      if (!video || video.readyState === 'ended') throw new Error(t('rec.cameraDisconnected'));
+      if (!audio || audio.readyState === 'ended') throw new Error(t('rec.micDisconnected'));
+      const cam = video.getSettings().deviceId ?? null;
+      const mic = audio.getSettings().deviceId ?? null;
       setCameraId(cam);
       setMicId(mic);
-      saveDevices({ cam, mic }); // a pickup later records with the same camera and mic
+      // Changing one input must not make a temporary fallback on the other permanent.
+      const saved = loadDevices();
+      const preferred = {
+        cam: (changed === 'mic' ? saved.cam : want.cam) || cam,
+        mic: (changed === 'camera' ? saved.mic : want.mic) || mic,
+      };
+      const replacements = [
+        preferred.cam && preferred.cam !== cam && (video.label || t('rec.camera')),
+        preferred.mic && preferred.mic !== mic && (audio.label || t('rec.mic')),
+      ].filter(Boolean);
+      setDeviceNotice(replacements.length ? t('rec.temporaryInput', { device: replacements.join(' / ') }) : '');
       void listDevices().catch(() => undefined);
       if (raf.current) cancelAnimationFrame(raf.current);
       void actx.current?.close().catch(() => undefined);
@@ -254,6 +263,7 @@ export function useRecorder() {
         raf.current = requestAnimationFrame(tick);
       };
       tick();
+      if (!replacements.length || (changed === 'camera' && cam === want.cam) || (changed === 'mic' && mic === want.mic)) saveDevices(preferred);
       setState('ready');
     } catch (e) {
       if (!active()) return;
@@ -273,7 +283,7 @@ export function useRecorder() {
     async (kind: 'camera' | 'mic', id: string) => {
       if (sess.current || beginning.current) return;
       stopStream(stream);
-      await open(kind === 'camera' ? { cam: id, mic: micId } : { cam: cameraId, mic: id });
+      await open(kind === 'camera' ? { cam: id, mic: micId } : { cam: cameraId, mic: id }, kind);
     },
     [open, stream, stopStream, cameraId, micId],
   );
@@ -484,5 +494,5 @@ export function useRecorder() {
   }, [releaseCamera, stopScreen]);
 
   const interruptionMessage = interruption ? t(interruption === 'encoder' ? 'rec.encoderInterrupted' : interruption === 'camera' ? 'rec.cameraInterrupted' : interruption === 'mic' ? 'rec.micInterrupted' : 'rec.screenInterrupted') : null;
-  return { state, starting, stream, level, error, elapsed, cameras, mics, cameraId, micId, screenOn, screenStream, interruption, interruptionMessage, open, switchDevice, start, stop, pause, resume, mark, shareScreen, stopScreen };
+  return { state, deviceNotice, starting, stream, level, error, elapsed, cameras, mics, cameraId, micId, screenOn, screenStream, interruption, interruptionMessage, open, switchDevice, start, stop, pause, resume, mark, shareScreen, stopScreen };
 }
