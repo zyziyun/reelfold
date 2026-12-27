@@ -279,6 +279,8 @@ test('mix photos and clips, attach assets to a note, rotate, exclude and archive
     await expect(get('orientation')).toHaveText('Portrait');
     await page.locator('.source-review textarea').fill('Insert photos on the left for 2 seconds');
     await get('save').click();
+    await expect(get('note')).toBeInViewport();
+    await expect(get('asset').first()).toHaveAttribute('draggable', 'true');
     await get('asset').first().dragTo(get('note'));
     await expect(get('attached')).toHaveCount(1);
     await get('asset').last().dragTo(get('note'));

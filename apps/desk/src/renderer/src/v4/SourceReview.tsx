@@ -1741,14 +1741,6 @@ function ReviewDesk({
             {t(`sr.${row.error}`)} {row.detail}
           </p>
         )}
-        {checking && (
-          <div className="sr-checking" role="status" data-testid="sr-checking">
-            <LoaderCircle size={16} /><div>
-              <b>{vision ? t('sr.generate') : t('sr.checking')}</b>
-              <small>{scan?.progress?.model === 'transcript' ? t('sr.transcribingText') : scan?.progress ? t('sr.frameCount', { done: scan.progress.sampled, total: scan.progress.total }) : t('sr.keepWatching')}</small>
-            </div>
-          </div>
-        )}
         <div className="sr-notes" ref={list} data-testid="sr-notes">
           {row.state === 'done' && row.versions.length > 1 && (
             <div className="sr-line sr-version-tools">
@@ -1766,8 +1758,6 @@ function ReviewDesk({
           {cuts.length > 0 && <div className="sr-budget" data-testid="sr-budget" data-large={removed >= duration / 2}>
             {t('sr.budget', { n: cuts.length, remove: clock(removed), left: clock(Math.max(0, duration - removed)), total: clock(duration) })}
           </div>}
-          <Evidence key={scan?.analysis?.transcript ?? 'local'} version={version} seek={seek} act={act}
-            locked={locked || (!available(row) && row.state !== 'done')} />
           {still && available(row) && <p className="muted">{t('sr.stillHelp')}</p>}
           {row.state === 'rejected' && <small>{t('sr.excludeInfo')}</small>}
 
@@ -1920,6 +1910,17 @@ function ReviewDesk({
               )}
             </article>
           ))}
+          {/* Keep the drop targets still when background analysis finishes mid-drag. */}
+          {checking && (
+            <div className="sr-checking" role="status" data-testid="sr-checking">
+              <LoaderCircle size={16} /><div>
+                <b>{vision ? t('sr.generate') : t('sr.checking')}</b>
+                <small>{scan?.progress?.model === 'transcript' ? t('sr.transcribingText') : scan?.progress ? t('sr.frameCount', { done: scan.progress.sampled, total: scan.progress.total }) : t('sr.keepWatching')}</small>
+              </div>
+            </div>
+          )}
+          <Evidence key={scan?.analysis?.transcript ?? 'local'} version={version} seek={seek} act={act}
+            locked={locked || (!available(row) && row.state !== 'done')} />
         {showHints && (
           <div ref={hintPanel} className="sr-suggestions" data-testid="sr-suggestions">
             {!checking && <small aria-live="polite">
@@ -2098,7 +2099,7 @@ function ReviewDesk({
           selected={row.id}
           locked={locked}
           onSelect={select}
-          enabled={available(row) && !locked}
+          enabled={available(row)}
           onAdd={addFromShelf}
         />
         {row.state === 'rejected' ? (

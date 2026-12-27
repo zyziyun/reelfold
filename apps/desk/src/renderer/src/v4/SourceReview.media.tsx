@@ -108,7 +108,7 @@ export const MediaShelf = memo(function MediaShelf({
                 <div className="sr-tile" key={r.id}>
                   <button
                     aria-current={r.id === selected}
-                    draggable={enabled}
+                    draggable={enabled && !locked}
                     disabled={locked}
                     data-testid="sr-asset"
                     data-kind={photo ? 'photo' : 'video'}
@@ -135,6 +135,7 @@ export const MediaShelf = memo(function MediaShelf({
                   {enabled && (
                     <button
                       className="sr-tile-add"
+                      disabled={locked}
                       data-testid="sr-add-here"
                       title={t('sr.addHere')}
                       aria-label={t('sr.addHere') + ' ' + fileName(v.path)}
