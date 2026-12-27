@@ -682,3 +682,9 @@
 .sr-range-list button { flex-shrink: 0; }
 .sr-range-list [data-verdict=keep] { color: var(--accent-ink); }
 .sr-range-list [data-verdict=skip] { text-decoration: line-through; }
+.sr-story-fields { display: grid; min-width: 0; gap: 8px; padding-block: 8px; overflow-wrap: anywhere; }
+.sr-story-fields > * { min-width: 0; }
+.sr-story-fields p { margin: 0; white-space: pre-wrap; }
+.sr-story-fields label { display: grid; gap: 4px; }
+.sr-story-fields textarea { min-height: 0; resize: vertical; }
+.sr-story-fields button { white-space: normal; height: auto; }

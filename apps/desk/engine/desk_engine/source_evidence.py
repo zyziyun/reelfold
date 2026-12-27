@@ -206,7 +206,7 @@ def text_review(segments, duration):
         if not text or not 0 <= a < b or a >= duration:
             continue
         line = dict(start=a, end=min(duration, b), text=text)
-        if re.search(r"\b[12]\d{3}|\d{3,4}年|世纪|建于|始于|历史|century|siècle|founded|built in", text, re.I):
+        if re.search(r"\b[12]\d{3}|\d{3,4}年|世纪|建于|始于|历史|建成|起源|年代|朝代|century|siècle|founded|built in|history|historic|historia|siglo|fondé|construit", text, re.I):
             line["fact"] = True
         if (lines and lines[-1]["text"] == text) or re.fullmatch(r"[嗯呃啊]+|um+|uh+|euh+", text, re.I):
             line["repeat"] = True
@@ -263,4 +263,36 @@ def summarize(evidence, duration):
                 for r in window:
                     r["pulse"] = True
         report["pulses"] = pulses
+    # Align concise, local context to source PTS. Keep raw pictures, PCM and full
+    # per-frame arrays out of the persisted batch and the model request.
+    windows = []
+    times = evidence["times"]
+    for start in range(0, math.ceil(duration), 10):
+        end = min(start+10, duration)
+        i, j = np.searchsorted(times, (start, end))
+        if i >= j:
+            continue
+        light, sharp, move, faces, _ = evidence["signals"][i:j].T
+        window = dict(start=start, end=end, frames=int(j-i), brightness=round(float(light.mean()), 1),
+                      brightnessRange=[round(float(light.min()), 1), round(float(light.max()), 1)],
+                      movement=round(float(move.mean()), 2), faceDetected=bool(faces.any()))
+        rows = audio[start:start+10]
+        if rows:
+            # Distinguish continuous background from a possible musical pulse.
+            # A rhythmic machine or applause can produce the same evidence.
+            envelope = np.concatenate([r["envelope"] for r in rows])
+            floor = 20*math.log10(max(1e-6, float(np.percentile(envelope, 15))))
+            window.update(backgroundDb=round(floor, 1), db=round(10*math.log10(sum(10**(r["db"]/10) for r in rows)/len(rows)), 1),
+                          rumbleSeconds=sum(r["rumble"] > .18 for r in rows),
+                          bpm=next((p["bpm"] for p in report["pulses"] if p["start"] == start), None))
+            if window["bpm"] and floor > -58:
+                window["possibleMusic"] = True
+        windows.append(window)
+    report["windows"] = windows
+    if audio:
+        report["backgroundDb"] = round(float(np.median([w["backgroundDb"] for w in windows
+                                                         if "backgroundDb" in w] or [-120])), 1)
+        for pulse in report["pulses"]:
+            if any(w["start"] == pulse["start"] and w.get("possibleMusic") for w in windows):
+                pulse["possibleMusic"] = True
     return report

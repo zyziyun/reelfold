@@ -25,7 +25,7 @@ CLASSIFY = (
 )
 
 
-def _window(labels, samples, sharp, light, movement, fps, duration):
+def _window(labels, samples, sharp, light, movement, fps, duration, times=None, avoid=()):
     """Offer at most one short accent, with two matching views and a continuous quiet window."""
     if duration < 2 or any(label in ("left", "right") for label in labels):
         return None
@@ -40,7 +40,12 @@ def _window(labels, samples, sharp, light, movement, fps, duration):
         span = max(b - a, 1.5 if label == "pattern" else 2)
         start = min(max(0, at - span/2), duration - span)
         end = min(duration, start + span)
-        lo, hi = round(start * fps), round(end * fps)
+        if any(a < end and start < b for a, b in avoid):
+            continue
+        if times is not None:
+            lo, hi = times.searchsorted([start, end])
+        else:
+            lo, hi = round(start * fps), round(end * fps)
         if (hi > len(sharp) or hi - lo < 5 or min(sharp[lo:hi]) < 22
                 or min(light[lo:hi]) < 24 or max(light[lo:hi]) > 230 or max(movement[lo:hi]) > 12):
             continue
@@ -274,8 +279,7 @@ def screen(source, stopped, publish):
 
     if source.get("pictures") and samples and not stopped():
         from .source_pairs import companion, features
-        take = samples[::max(1, len(samples)//3)][:3]
-        source["pair"] = companion(source, [(t, features(f)) for t, f in take], stopped)
+        source["pair"] = companion(source, [(t, features(f)) for t, f in samples], stopped)
     publish(list(result))
     try:
         if not samples or stopped():
@@ -343,8 +347,10 @@ def screen(source, stopped, publish):
                     source["placement"] = "left" if focus in ("ne", "se") else "right"
             if duration <= 12 and covers_clip and blocked == len(samples) and not any(h["edit"]["op"] == "reject" for h in result):
                 reject("blocked")
-            if not blocked and not any(h["reason"] != "rumble" for h in result):
-                signals = (sharp, light, movement, fps, duration)
+            if not blocked and not any(h["edit"]["op"] == "reject" for h in result):
+                avoid = [(h["edit"]["start"], h["edit"]["end"]) for h in result
+                         if h["edit"]["op"] in ("cut", "deflicker", "speed", "level")]
+                signals = (sharp, light, movement, fps, duration, times, avoid)
                 if edges is None:
                     try:
                         accent = _local_accent(samples, model, stopped, signals)

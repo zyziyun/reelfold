@@ -34,6 +34,7 @@ import {
   reviewCueSheet,
 } from '../../../shared/sourceReview';
 import type {
+  ReviewBatch,
   ReviewData,
   ReviewHint,
   ReviewRow,
@@ -43,6 +44,7 @@ import type {
   EditOp,
 } from '../../../shared/sourceReview';
 import { LevelGrip, ReviewTimeline } from './SourceReview.drag';
+import { Story } from './SourceReview.story';
 import { Evidence } from './SourceReview.evidence';
 import { ReviewSplit } from './SourceReview.split';
 import { useAi } from '../lib/ai';
@@ -571,6 +573,7 @@ export function SourceReview() {
               </div>
             </div>
             <ReviewDesk
+              batch={batch}
               key={row.id + '-' + batch.round + '-' + selectedIndex(row) + '-' + row.versions.length}
               select={select}
               finishedCut={!!batch.origin && rows.length === 1}
@@ -588,6 +591,7 @@ export function SourceReview() {
 }
 
 type DeskProps = {
+  batch: ReviewBatch;
   vision: boolean;
   rows: ReviewRow[];
   row: ReviewRow;
@@ -605,6 +609,7 @@ type DeskProps = {
 };
 
 function ReviewDesk({
+  batch,
   vision,
   rows,
   resume,
@@ -1953,6 +1958,9 @@ function ReviewDesk({
               </div>
             </div>
           )}
+          {!still && row.state !== 'rejected' && <Story batch={batch} row={row.id} version={version}
+            position={pause} seek={seek} act={act} adopt={adopt} editable={showHints}
+            locked={locked || (!available(row) && row.state !== 'done')} />}
           <Evidence key={scan?.analysis?.transcript ?? 'local'} version={version} seek={seek} act={act}
             locked={locked || (!available(row) && row.state !== 'done')} />
         {showHints && (

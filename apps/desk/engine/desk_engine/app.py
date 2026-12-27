@@ -1302,6 +1302,8 @@ class Api:
             return dict(ok=True, **e.health(), background=background() + self.reviews.background())
         if method == "POST" and parts == ["source-review", "editor"]:
             return self.reviews.open_editor(body or {}, self.imports)
+        if method == "POST" and parts == ["source-review", "story"]:
+            return self.reviews.story(body or {})
         if method == "GET" and parts == ["source-review", "transcript"]:
             return self.reviews.transcript((query.get("key") or [""])[0])
         if method == "GET" and parts == ["source-review", "reading"]:

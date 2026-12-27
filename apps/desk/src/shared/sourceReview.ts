@@ -67,6 +67,7 @@ export interface ReviewLine {
   fact?: boolean;
 }
 export interface ReviewVersion {
+  story?: { at: number; text: string }[];
   discarded?: boolean;
   annotations?: Record<number, { original: string; text: string }>;
   stamp?: string;
@@ -87,7 +88,8 @@ export interface ReviewVersion {
       db?: number;
       peaks?: number;
       rumble?: number;
-      pulses?: { start: number; end: number; bpm: number }[];
+      backgroundDb?: number;
+      pulses?: { possibleMusic?: boolean; start: number; end: number; bpm: number }[];
       asr: 'missing' | 'none' | 'silent' | 'failed' | 'ready';
       transcript?: string;
     };
@@ -119,7 +121,9 @@ export interface ReviewRow {
   versions: ReviewVersion[];
   notes: SourceNote[];
 }
+export type StoryDraft = { model: string; vision: boolean; narration: string; check: string; reason: string; choice: string };
 export interface ReviewBatch {
+  brief?: { topic: string; context: string; references: string };
   origin?: { item: string; clip: string };
   title?: string;
   id: string;

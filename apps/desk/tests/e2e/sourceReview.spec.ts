@@ -1077,3 +1077,33 @@ test('copy timed review notes without exposing local directories', async () => {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('batch context follows the next clip while narration stays at its own frame', async () => {
+  const { root, files, app } = await reviewApp(2);
+  try {
+    const { get, seek, movie } = await openReview(app, files);
+    await seek(1.25);
+    await expect(get('resolution')).toHaveText('480 × 270');
+    const open = () => get('story').locator('summary').click();
+    await open();
+    await get('topic').fill('Walking tour');
+    await get('references').fill('Check the date on the plaque');
+    await get('narration').fill('At the entrance');
+    await get('save-story').click();
+    await expect(get('story-cue')).toHaveCount(1);
+    await get('row-1').click();
+    await open();
+    await expect(get('topic')).toHaveValue('Walking tour');
+    await expect(get('story-cue')).toHaveCount(0);
+    await get('row-0').click();
+    await open();
+    await seek(2);
+    await get('story-cue').click();
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(1.25, 2);
+    await expect(get('narration')).toHaveValue('At the entrance');
+    await expect(get('note')).toHaveCount(0);
+  } finally {
+    await closeApp(app);
+    removeReviewFixture(root);
+  }
+});

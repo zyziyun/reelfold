@@ -870,6 +870,9 @@ export class EngineClient {
       screen ? { ...screen, action: 'screen', since: String(since) } : undefined,
     );
   }
+  reviewStory(body: Record<string, unknown>) {
+    return this.req<import('./sourceReview').StoryDraft>('POST', '/api/source-review/story', body);
+  }
   reviewTranscript(key: string) {
     return this.req<import('./sourceReview').ReviewLine[]>('GET', '/api/source-review/transcript?key=' + encodeURIComponent(key));
   }

@@ -101,6 +101,66 @@ class ReviewTests(unittest.TestCase):
             self.api.transcript("../other")
         self.assertEqual(self.batch["rows"][0]["versions"][0]["annotations"]["0"]["text"], "Check the plaque")
 
+    def test_story_uses_the_right_clip_without_mutating_speech_or_edits(self):
+        import json
+        from desk_engine import source_evidence as local
+        from vstudio import local_ollama
+        lines = local.text_review([[0, 3, "This building has a long history"]], 6)
+        with patch.object(local, "transcript", return_value=("ready", lines)):
+            self.act("screen", enabled=True)
+            self.wait_screen()
+        row = self.batch["rows"][0]
+        v = row["versions"][0]
+        key = v["scan"]["analysis"]["transcript"]
+        self.assertEqual(v["scan"]["analysis"]["windows"][0]["frames"], 180)
+        self.act("annotate", key=key, index=0, original=lines[0]["text"], text="See plaque")
+        brief = dict(topic="Walking tour", context="Visitors", references="Plaque")
+        request = dict(batch=self.batch["id"], round=self.batch["round"], row=row["id"],
+                       stamp=v["stamp"], at=1, language="en", brief=brief)
+        response = dict(narration="Look up.", check="When was it built?", reason="Keep speech", choice="none")
+        with patch.object(local_ollama, "choose", return_value="installed"), patch.object(
+                local_ollama, "request", return_value={"message": {"content": json.dumps(response)}}) as call:
+            draft = self.api.story(request)
+            msg = call.call_args.args[1]["messages"][1]
+            self.assertNotIn("images", msg)
+            self.assertNotIn(self.root, msg["content"])
+            data = json.loads(msg["content"])
+            self.assertEqual(data["nearby"][0]["context"], "See plaque")
+            self.assertEqual(data["brief"], brief)
+            self.assertEqual(data["window"]["frames"], 180)
+            self.assertEqual(draft["choice"], "none")
+            call.return_value = {"message": {"content": json.dumps(dict(response, choice="cut"))}}
+            with self.assertRaises(BadRequest):
+                self.api.story(request)
+        self.assertNotIn("story", self.api.get()["batches"][0]["rows"][0]["versions"][0])
+        self.act("story", stamp=v["stamp"], at=1, brief=brief, text=draft["narration"])
+        self.act("story", stamp=v["stamp"], at=1, brief=brief, text="")
+        self.assertEqual(self.batch["rows"][0]["versions"][0]["story"], [dict(at=1, text="Look up.")])
+        self.assertEqual(self.batch["rows"][0]["notes"], [])
+        self.assertNotIn("story", self.batch["rows"][1]["versions"][0])
+        self.assertEqual(self.api.transcript(key), lines)
+        with self.assertRaises(BadRequest):
+            self.act("story", stamp="old", at=1, brief=brief, text="stale")
+        self.act("story", stamp=v["stamp"], at=1, brief=brief, text="", remove=True)
+        self.assertFalse(self.batch["rows"][0]["versions"][0]["story"])
+
+    def test_protect_rhythmic_background_and_choose_an_unobstructed_motion_window(self):
+        import numpy as np
+        from desk_engine import source_evidence as local, source_screen
+        times = np.arange(300)/30
+        data = np.tile([110., 50., 2., 0., 35.], (len(times), 1))
+        envelope = np.ones(50)*.02
+        envelope[::25] = 1
+        audio = [dict(envelope=envelope, seconds=1, db=-30, rumble=0, peak=.2) for _ in range(10)]
+        evidence = dict(times=times, signals=data, audio=audio, checks=0, asr="ready")
+        report = local.summarize(evidence, 10)
+        self.assertTrue(report["pulses"][0]["possibleMusic"])
+        self.assertEqual(list(local.pacing(evidence, 10)), [])
+        samples = [(t, None) for t in (1, 2, 6, 7)]
+        result = source_screen._accent(["center"]*4, samples, data[:,1], data[:,0], data[:,2],
+                                       30, 10, times, [(0, 4)])
+        self.assertEqual(result[0], 6.5)
+
     def test_every_frame_and_multiple_local_defects(self):
         import numpy as np
         from desk_engine import source_evidence as local

@@ -243,6 +243,21 @@ class Reviews:
                 for b in self.data["batches"] for r in b["rows"] for v in r["versions"]), "Check the transcript")
             return read_json(self.path.parent / "transcripts" / (key+".json"), [])
 
+    def story(self, request):
+        from .source_story import plan
+        with self.lock:
+            batch = next((b for b in self.data["batches"] if b["id"] == request.get("batch")), None)
+            need(batch and batch["round"] == request.get("round"), "Refresh the current review")
+            row = next((r for r in batch["rows"] if r["id"] == request.get("row")), None)
+            need(row and row["state"] in ("open", "failed", "done"), "Select an idle clip")
+            source = current(row)
+            need(source["stamp"] == request.get("stamp") and not source.get("poster"), "Refresh the clip")
+            key = source.get("scan", {}).get("analysis", {}).get("transcript")
+            lines = self.transcript(key) if key else []
+            snapshot = copy.deepcopy(source)
+        # Never hold the queue lock during inference or media I/O.
+        return plan(snapshot, lines, request)
+
     def read_count(self, key):
         with self.lock:
             return self.imports_in_progress.get(key, 0)
@@ -455,6 +470,21 @@ class Reviews:
                 else:
                     need(target["state"] == "rejected", "Select an excluded clip")
                     target["state"] = target.pop("priorState", "open")
+            elif action == "story":
+                from .source_story import brief
+                target = next((r for r in rows if r["id"] == b.get("row")), None)
+                need(target and target["state"] in ("open", "failed", "done"), "Select an idle clip")
+                v = current(target)
+                need(v["stamp"] == b.get("stamp"), "Refresh the clip")
+                text = b.get("text")
+                need(isinstance(text, str) and len(text) <= 1500, "Check the narration")
+                at = number(b.get("at"), 0, v["duration"])
+                batch["brief"] = brief(b.get("brief"))
+                if text.strip() or b.get("remove") is True:
+                    cues = [c for c in v.get("story", []) if abs(c["at"]-at) >= .0005]
+                    if text.strip():
+                        cues.append(dict(at=at, text=text.strip()))
+                    v["story"] = sorted(cues, key=lambda c: c["at"])
             elif action == "annotate":
                 target = next((r for r in rows if r["id"] == b.get("row")), None)
                 need(target and target["state"] in ("open", "failed", "done"), "Select an idle clip")
@@ -671,6 +701,10 @@ class Reviews:
                     self.data["batches"].pop(0)
                 else:
                     # Restore rows in place so the current worker keeps its references.
+                    if "brief" in old:
+                        batch["brief"] = old["brief"]
+                    else:
+                        batch.pop("brief", None)
                     batch["round"] = old["round"]
                     batch["skipped"] = old.get("skipped", [])
                     del rows[len(old["rows"]):]

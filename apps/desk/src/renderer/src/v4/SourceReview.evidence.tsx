@@ -32,9 +32,10 @@ export function Evidence({ version, seek, act, locked }: {
       {open && <>
         {!version.poster && <small>{t('sr.faceFrames', { n: report.faceChecks })}</small>}
         {report.db !== undefined && <p>{t('sr.levels', { db: report.db, low: report.rumble ?? 0, peaks: report.peaks ?? 0 })}</p>}
+        {report.backgroundDb != null && <small>{t('sr.backgroundDb', { db: report.backgroundDb })}</small>}
         {report.pulses?.map((p) => (
           <button key={p.start} className="btn ghost sm" onClick={() => seek(p.start)}>
-            {fmtClock(p.start)} – {fmtClock(p.end)} · {t('sr.pulseHint')} {p.bpm} BPM
+            {fmtClock(p.start)} – {fmtClock(p.end)} · {t(p.possibleMusic ? 'sr.musicHint' : 'sr.pulseHint')} {p.bpm} BPM
           </button>
         ))}
         {!version.poster && <p>{t(`sr.text_${report.asr}`)}</p>}
