@@ -19,6 +19,7 @@ export type EditOp =
   | 'photo'
   | 'denoise'
   | 'crop'
+  | 'blend'
   | 'deflicker'
   | 'freeze'
   | 'reject';

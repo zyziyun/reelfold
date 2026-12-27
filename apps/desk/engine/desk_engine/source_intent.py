@@ -245,6 +245,10 @@ def suggest(note, duration):
         need(note.get("scope") != "clip", "Choose a frame to freeze")
         return dict(op="freeze", start=at, value=amount(re.split("延长|定格|暂停|停留|freeze", text)[-1], 3),
                     motion="pulse" if has("放大|缩小|zoom") else "push" if has("拉近|推近") else "still")
+    elif has(r"帧融合|混帧|融合(?:相邻|视频)?帧|(?:视频)?帧合并|合并(?:相邻|视频)帧|blend (?:adjacent )?frames|fusionner les images"):
+        if has("加速|降噪|剪掉|删|变速|speed|cut|denoise"):
+            return None
+        action = dict(op="blend")
     elif has("降噪|杂音|噪音|噪声|denoise|noise reduction"):
         action = dict(op="denoise", value=12)
         span = span or ((0, duration) if note.get("scope") != "point" and not SCENE.search(text) else None)

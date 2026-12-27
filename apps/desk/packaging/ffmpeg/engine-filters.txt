@@ -60,6 +60,7 @@ showinfo
 silencedetect
 split
 tile
+tmix
 tonemap
 tpad
 transpose

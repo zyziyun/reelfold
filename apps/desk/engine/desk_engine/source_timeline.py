@@ -17,7 +17,7 @@ MOTIONS = {
     "level": ("straight", "settle", "levelPulse", "spin", "spinBack"),
 }
 LOOKS = ("warm", "cool", "mono")
-OPS = ("separate", "cut", "speed", "extend", "insert", "photo", "crop", "denoise", "deflicker",
+OPS = ("separate", "cut", "speed", "extend", "insert", "photo", "crop", "denoise", "deflicker", "blend",
        "triptych", "highlights", "brightness", *LOOKS, *MOTIONS)
 
 IMAGE_TYPES = (".png", ".jpg", ".jpeg", ".heic", ".heif", ".webp")

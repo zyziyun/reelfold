@@ -1243,6 +1243,28 @@ class ReviewTests(unittest.TestCase):
                    *media.delivery_args(audio=False), path])
         self.assertEqual(source_edits.scene_hint(source_edits.inspect(path), 3), [2, 6])
 
+    def test_native_4k_master_with_range_edits_and_animated_overlay(self):
+        from desk_engine.source_timeline import image
+        from desk_engine.source_intent import suggest
+        from PIL import Image
+        note = suggest(dict(at=0, text="0秒到1秒帧融合"), 3)
+        self.assertEqual((note["op"], note["start"], note["end"]), ("blend", 0, 1))
+        png = os.path.join(self.root, "art.png")
+        Image.new("RGB", (240, 180), "orange").save(png)
+        for w, h in [(3840, 2160), (2160, 3840)]:
+            path = os.path.join(self.root, f"source-{w}.mp4")
+            out = os.path.join(self.root, f"master-{w}.mp4")
+            media.run(["ffmpeg", "-f", "lavfi", "-i", f"color=blue:s={w}x{h}:r=10:d=1",
+                       "-f", "lavfi", "-i", "sine=frequency=600:duration=1",
+                       *media.delivery_args(preset="ultrafast"), path])
+            edits = [dict(op="blend", start=.1, end=.5), dict(op="cut", start=.5, end=.6),
+                     dict(op="photo", start=.6, value=.3, side="left", animate=True, photos=[image(png)]),
+                     dict(op="speed", start=.6, end=1, value=2)]
+            _, result = source_edits.render(source_edits.inspect(path), edits, out)
+            self.assertEqual((result["display_w"], result["display_h"]), (w, h))
+            self.assertTrue(result["has_audio"])
+            self.assertAlmostEqual(result["duration"], 1, delta=.06)
+
     def test_full_denoise_keeps_video_packets_and_changes_audio(self):
         def digest(path, stream):
             return media.run(["ffmpeg", "-v", "error", "-i", path, "-map", stream, "-c", "copy",

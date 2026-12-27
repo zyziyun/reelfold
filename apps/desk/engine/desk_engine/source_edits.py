@@ -147,6 +147,14 @@ def _render(source, edits, output, folder):
             info[path] = _video_info(path)
         need(inspect(path, info[path])["stamp"] == clip["stamp"], "A video has changed. Import it again.")
     base = info[source["path"]]
+    # Always derive output from the decoded source, never the screening thumbnail.
+    w, h = (int(base[k]) // 2 * 2 for k in ("display_w", "display_h"))
+    if source.get("turns", 0) % 2:
+        w, h = h, w
+
+    def native(info):
+        return (info["display_w"], info["display_h"]) == (w, h)
+
     track = checked(source["track"]) if source.get("track") else None
     separate = bool(track) or any(edit["op"] == "separate" for edit in edits)
     need(not separate or track or base["has_audio"], "There is no audio to separate")
@@ -167,7 +175,7 @@ def _render(source, edits, output, folder):
                    "-c:v", "copy", "-af", audio, "-c:a", "aac", "-b:a", "192k",
                    "-map_metadata", "-1", "-map_chapters", "-1", "-movflags", "+faststart", output])
         result = media.probe(output)
-        if (result["has_video"] and result["has_audio"]
+        if (result["has_video"] and native(result) and result["has_audio"]
                 and abs(result["duration"] - base["duration"]) < .08):
             return [dict(offset=0, start=0, rate=1, inserted=False)], result
         os.remove(output)
@@ -178,16 +186,13 @@ def _render(source, edits, output, folder):
         media.run(["ffmpeg", "-i", source["path"], "-map", "0:V:0", "-c:v", "copy", "-an",
                    "-movflags", "+faststart", output, "-map", "0:a:0", "-c:a", "copy", "-vn", audio_path])
         picture, sound = media.probe(output), media.probe(audio_path)
-        if (picture["has_video"] and not picture["has_audio"] and sound["has_audio"] and not sound["has_video"]
+        if (picture["has_video"] and native(picture) and not picture["has_audio"] and sound["has_audio"] and not sound["has_video"]
                 and abs(picture["duration"] - sound["duration"]) < .08
                 and abs(picture["duration"] - base["duration"]) < .08):
             return [dict(offset=0, start=0, rate=1, inserted=False)], picture
         # Rebuild unequal streams against the source clock.
         os.remove(output)
         os.remove(audio_path)
-    w, h = (int(base[k]) // 2 * 2 for k in ("display_w", "display_h"))
-    if source.get("turns", 0) % 2:
-        w, h = h, w
     fps = min(120, base["fps"] or 30)
     cmd = ["ffmpeg", "-filter_complex_threads", "2"]
     graph, labels = [], []
@@ -260,6 +265,7 @@ def _render(source, edits, output, folder):
         sound = media.probe(audio_path)
         need(sound["has_audio"] and not sound["has_video"] and abs(sound["duration"] - result["duration"]) < .08,
              "Could not verify the separated audio")
-    need(result["has_video"] and result["has_audio"] == (with_audio and not separate) and abs(result["duration"] - frames/fps) < .15,
+    need(result["has_video"] and native(result), "Edited video resolution differs from the original")
+    need(result["has_audio"] == (with_audio and not separate) and abs(result["duration"] - frames/fps) < .15,
          "Could not verify the edited video duration")
     return mapping, result

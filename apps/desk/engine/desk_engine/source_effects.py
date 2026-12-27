@@ -82,6 +82,10 @@ def effects(video, fx, hold, a, b, w, h, count, fps):
             x = {"left": w-cw, "right": 0}.get(side, (w-cw)//2)
             y = {"top": h-ch, "bottom": 0}.get(side, (h-ch)//2)
             video.extend([f"crop={cw}:{ch}:{x}:{y}", f"scale={w}:{h}", "setsar=1"])
+        # Blend neighbours before retiming. Each timeline part has its own
+        # input, so no frame leaks across a cut or into an adjacent range.
+        if e["op"] == "blend" and not hold:
+            video.append("tmix=frames=3:weights='1 2 1'")
         if e["op"] == "deflicker" and count >= 5:
             video.append("deflicker=size=5:mode=am")
     video.append(f"fps={fps:.8f}")

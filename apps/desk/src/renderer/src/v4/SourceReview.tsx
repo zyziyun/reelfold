@@ -69,7 +69,7 @@ const transcribing = (n: SourceNote) => n.voice === 'queued' || n.voice === 'run
 const voiceFailed = (n: SourceNote) => n.voice === 'failed' || n.voice === 'silence';
 const modelHint = (reason: ReviewHint['reason']) => ['cast', 'edge', 'edgeAll', 'blocked', 'focus', 'pattern'].includes(reason);
 const groups: ['sr.repairGroup' | 'sr.styleGroup' | 'sr.gradeGroup', EditOp[]][] = [
-  ['sr.repairGroup', ['crop', 'level', 'brightness', 'highlights', 'denoise', 'deflicker']],
+  ['sr.repairGroup', ['crop', 'level', 'brightness', 'highlights', 'denoise', 'deflicker', 'blend']],
   ['sr.styleGroup', ['tilt', 'triptych', 'extend']],
   ['sr.gradeGroup', ['warm', 'cool', 'mono']],
 ];
@@ -1096,6 +1096,7 @@ function ReviewDesk({
               {t(w === h ? 'sr.square' : portrait ? 'sr.portrait' : 'sr.landscape')}
             </small>
           )}
+          {!still && !!w && !!h && <small className="muted" data-testid="sr-resolution">{w} × {h}</small>}
           {available(row) &&
             (['ccw', 'cw'] as const).map((d) => (
               <button
