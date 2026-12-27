@@ -78,6 +78,20 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.req("GET", "/api/health", origin="https://evil.example")[0], 403)
         self.assertEqual(self.req("GET", "/api/health", host="evil.example:80")[0], 421)
 
+    def test_large_media_request_preserves_tail_and_validates_every_path(self):
+        from unittest.mock import patch
+        paths = [os.path.join(self.tmp, f"{i:05}-" + "a" * 140 + ".mp4") for i in range(7500)]
+        with patch.object(self.api.reviews, "update", return_value={"ok": True}) as update:
+            status, _, _ = self.req("POST", "/api/source-review", dict(action="new", paths=paths))
+            self.assertEqual(status, 200)
+            self.assertEqual(update.call_args.args[0]["paths"], paths)
+        inputs = [self.tmp] * 501
+        with patch.object(self.api.imports, "check", return_value={"ok": True}) as check:
+            self.assertEqual(self.req("POST", "/api/import/check", dict(inputs=inputs))[0], 200)
+            check.assert_called_once_with(inputs)
+            self.assertEqual(self.req("POST", "/api/import/check", dict(inputs=inputs + ["relative.mp4"]))[0], 400)
+            check.assert_called_once()
+
     def test_validation(self):
         st, body, _ = self.req("POST", "/api/batches", dict(name="../x", recipe="longform-slices"))
         self.assertEqual(st, 400)

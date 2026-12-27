@@ -965,7 +965,8 @@ def _arg_project(a):
 
 
 def main(argv=None):
-    args = sys.argv[1:] if argv is None else list(argv)
+    from vstudio.oscompat import cli_args
+    args = cli_args(argv)
     if args[:1] == ["--version"]:                      # the desk's start-up handshake (vstudio.project.API_VERSION)
         from . import API_VERSION
         info = dict(api_version=API_VERSION, engine="vstudio")

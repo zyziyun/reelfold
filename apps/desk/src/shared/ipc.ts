@@ -220,7 +220,7 @@ export const ipcSchemas = {
   'update:install': z.undefined(),
   'history:watch': z.strictObject({ roots: z.array(absPath).max(20) }),
   // Lite (Mac App Store) build: keep access to dropped files / folders across launches (main/access.ts)
-  'access:grant': z.strictObject({ paths: z.array(absPath).min(1).max(200) }),
+  'access:grant': z.strictObject({ paths: z.array(absPath).min(1) }),
   'cleanup:confirm': z.strictObject({ batchId }),
   // Delete › Move to Trash: the engine's pending delete moved to the Trash once its Undo toast is gone (main/trash.ts)
   'delete:trash': z.strictObject({ id: z.string().regex(/^[0-9a-f]{12}$/) }),

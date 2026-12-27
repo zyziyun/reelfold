@@ -180,3 +180,15 @@ def replace(src, dst, wait=5.0):
             if not WINDOWS or time.monotonic() >= end:
                 raise
             time.sleep(0.02)
+
+
+def cli_args(argv):
+    """Reconstruct long desktop arguments before normal CLI parsing and validation."""
+    import sys
+    args = sys.argv[1:] if argv is None else list(argv)
+    if args == ["--desk-args-stdin"]:
+        import json
+        args = json.load(sys.stdin)
+        if not isinstance(args, list) or not all(isinstance(arg, str) for arg in args):
+            raise ValueError("Expected a list of CLI arguments")
+    return args

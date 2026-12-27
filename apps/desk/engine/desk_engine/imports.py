@@ -23,6 +23,7 @@ import time
 import tempfile
 import uuid
 
+from .caps import start_cli
 from .common import batch_id, need, read_json
 from .outputs import EngineMessage
 
@@ -49,9 +50,8 @@ class Imports:
 
     def _proc(self, args, on_event, timeout=4 * 3600):
         """``python -m vstudio.project <args> --json-events`` -> its done result (events passed on)."""
-        cmd = [self.runner.python, "-m", "vstudio.project", *args, "--json-events"]
-        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=self.runner.env,
-                             stdin=subprocess.DEVNULL)
+        p = start_cli(self.runner.python, "vstudio.project", [*args, "--json-events"], stdout=subprocess.PIPE,
+                      stderr=subprocess.PIPE, text=True, env=self.runner.env)
         done, err = None, None
         t0 = time.time()
         for line in p.stdout:
@@ -102,8 +102,8 @@ class Imports:
         pairs = IM.pair_sources(r["clips"], r["sources"]) if r["clips"] else {}
         for c in clips:
             c["sources"] = len(pairs.get(c["key"]) or [])
-        return dict(ok=True, verdict=r["verdict"], counts=r["counts"], clips=clips, sources=r["sources"][:500],
-                    raw=[dict(path=f["path"], why=f["why"]) for f in r["files"] if f["role"] == "raw"][:50])
+        return dict(ok=True, verdict=r["verdict"], counts=r["counts"], clips=clips, sources=r["sources"],
+                    raw=[dict(path=f["path"], why=f["why"]) for f in r["files"] if f["role"] == "raw"])
 
     # ------------------------------------------------------------------ import
     def start(self, inputs, sources=None, title=None, reviewed=None, audio=None):

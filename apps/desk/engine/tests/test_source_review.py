@@ -58,6 +58,51 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(self.api.progress("missing"), dict(round=1, total=1, seen=0, working=False))
         self.api.history.allow_media.assert_not_called()
 
+    def test_large_batch_screens_and_edits_last_video_without_merging(self):
+        import cv2
+        from PIL import Image
+        photos = []
+        for i in range(201):
+            path = os.path.join(self.root, f"frame{i}.png")
+            Image.new("RGB", (36, 36), "blue" if i == 200 else "green").save(path)
+            photos.append(path)
+        paths = [self.path, *photos, self.extra]
+        self.batch = self.api.update(dict(action="new", paths=paths + [self.path]))["batches"][0]
+        self.assertEqual([r["versions"][0]["path"] for r in self.batch["rows"]], paths)
+        self.act("screen", enabled=True)
+        self.wait_screen()
+        rows = self.batch["rows"]
+        for row in (rows[0], rows[-1]):
+            self.assertEqual(row["versions"][0]["scan"]["state"], "ready")
+        self.act("note", -1, at=.5, op="photo", paths=photos, start=.5, value=1)
+        self.act("submit", -1)
+        self.wait()
+        rows = Reviews(self.root, Mock()).get()["batches"][0]["rows"]
+        self.assertEqual(len(rows), len(paths))
+        self.assertTrue(all(r["state"] == "open" and len(r["versions"]) == 1 for r in rows[:-1]))
+        self.assertEqual(rows[-1]["state"], "done")
+        result = rows[-1]["versions"][-1]
+        self.assertNotEqual(result["path"], self.extra)
+        self.assertAlmostEqual(result["duration"], 2, delta=.06)
+        self.assertEqual(len(result["edits"][0]["photos"]), len(photos))
+        # Decode the hold. The final tile is blue, the other 200 are green on a red source.
+        cap = cv2.VideoCapture(result["path"])
+        try:
+            cap.set(cv2.CAP_PROP_POS_MSEC, 1100)
+            ok, frame = cap.read()
+            self.assertTrue(ok)
+            self.assertTrue((frame[:, :, 0] > 170).any())
+            self.assertTrue((frame[:, :, 1] > 100).any())
+        finally:
+            cap.release()
+        self.assertAlmostEqual(media.probe(self.extra)["duration"], 1, delta=.06)
+
+    def test_invalid_selection_does_not_change_the_batch(self):
+        for paths in ([], self.path, [self.extra, None]):
+            with self.assertRaises(BadRequest):
+                self.act("add", paths=paths)
+        self.assertEqual(self.api.get()["batches"][0], self.batch)
+
     def test_screen_queue_keeps_candidates_out_of_the_render_list(self):
         from desk_engine import source_screen
         started, release = threading.Event(), threading.Event()

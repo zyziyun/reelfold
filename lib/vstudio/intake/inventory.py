@@ -9,10 +9,10 @@ Per file kind:
           (``vstudio.face``), talking head / multi-person / screen share / burned-in captions; filename hints
           (zoom / meet / screen recording / final export)
   audio   probe + speech sample (podcast vs music)
-  image   size, EXIF capture time + coarse location (1 decimal), faces on a sample of up to 12 images
+  image   size, EXIF capture time + coarse location (1 decimal), face detection
   text    pdf / docx / pptx / md / txt / srt / vtt via ``docs.analyze`` (title, headings, 300-char excerpt, shape:
           script / slides / outline / notes / article / subtitles, URLs found - never fetched)
-Folders are walked recursively (hidden files, VCS / dependency folders and symlinks skipped; ``MAX_FILES``,
+Folders are walked recursively (hidden files, VCS / dependency folders and symlinks skipped;
 ``MAX_DEPTH``); photos / clips of one folder are summarised as a group. Every file gets a content hash
 (``qhash``: sha1 of size + three 1 MiB windows - fast on multi-GB recordings) and its facts are cached under
 ``$VSTUDIO_CACHE/intake/`` by that hash + the analyzer version, so a second analyze / plan is instant.
@@ -42,10 +42,7 @@ from . import docs as D
 from ..oscompat import relpath as _relpath
 
 VERSION = 3
-MAX_FILES = 2000
 MAX_DEPTH = 8
-HEAVY_VIDEOS = 40          # videos beyond this get probe facts only (no ASR / faces)
-FACE_IMAGES = 12
 SAMPLE_S = 20.0
 FULL_ASR_MAX_S = 3 * 3600  # never transcribe more than this per file in "full" mode
 SKIP_DIRS = {".git", ".svn", "node_modules", "__pycache__", ".venv", "venv", ".cache", "state", "exports"}
@@ -127,7 +124,7 @@ def qhash(path, win=1 << 20):
 
 
 # --------------------------------------------------------------------------- walk
-def walk(inputs, max_files=MAX_FILES, max_depth=MAX_DEPTH):
+def walk(inputs, max_files=None, max_depth=MAX_DEPTH):
     """-> (files [(abs path, root it came from)], notes)."""
     out, notes, seen = [], [], set()
     for raw in inputs:
@@ -154,7 +151,7 @@ def walk(inputs, max_files=MAX_FILES, max_depth=MAX_DEPTH):
                 real = os.path.realpath(fp) if os.path.islink(fp) else fp
                 if fp in seen or real in seen or not os.path.isfile(real):
                     continue
-                if len(out) >= max_files:
+                if max_files is not None and len(out) >= max_files:
                     notes.append(f"stopped at {max_files} files (MAX_FILES) under {raw}")
                     return out, notes
                 seen.update((fp, real))
@@ -546,7 +543,7 @@ def _cache_put(root, key, facts):
 
 
 # --------------------------------------------------------------------------- public
-def analyze(inputs, asr="sample", use_cache=True, language=None, max_files=MAX_FILES, echo=None, on_event=None):
+def analyze(inputs, asr="sample", use_cache=True, language=None, max_files=None, echo=None, on_event=None):
     """-> analysis dict. asr: off | sample | full | auto (auto = sample; ``plan`` upgrades a video to full when the
     request selects content inside it). ``on_event``: progress events (module docstring)."""
     t0 = time.time()
@@ -561,7 +558,7 @@ def analyze(inputs, asr="sample", use_cache=True, language=None, max_files=MAX_F
     emit(on_event, stage="scan", inputs=len(inputs))
     files, notes = walk(inputs, max_files=max_files)
     emit(on_event, stage="scan", inputs=len(inputs), files=len(files))
-    out_files, n_heavy, n_face_imgs = [], 0, 0
+    out_files = []
     for k, (fp, base) in enumerate(files):
         kind = kind_of(fp)
         st = os.stat(fp)
@@ -576,15 +573,7 @@ def analyze(inputs, asr="sample", use_cache=True, language=None, max_files=MAX_F
         h = qhash(fp)
         entry["qhash"] = h[:16]
         mode = asr if kind in ("video", "audio") else "-"
-        heavy = True
-        if kind == "video":
-            n_heavy += 1
-            heavy = n_heavy <= HEAVY_VIDEOS
-        faces = False
-        if kind == "image":
-            faces = n_face_imgs < FACE_IMAGES
-            n_face_imgs += 1
-        key = f"{h[:24]}.v{VERSION}.{kind}.{mode}.{'h' if heavy else 'l'}{'.f' if faces else ''}"
+        key = f"{h[:24]}.v{VERSION}.{kind}.{mode}.h{'.f' if kind == 'image' else ''}"
         if language and kind in ("video", "audio") and mode != "off":
             key += f".{re.sub(r'[^A-Za-z0-9-]', '', str(language))[:12]}"   # an English pass never reuses a zh transcript
         facts = _cache_get(root, key) if use_cache else None
@@ -597,9 +586,9 @@ def analyze(inputs, asr="sample", use_cache=True, language=None, max_files=MAX_F
             if echo:
                 echo(f"intake: analyzing {rel}")
             if kind in ("video", "audio"):
-                facts = analyze_video(fp, mode, heavy, root, key, kind, language, fev)
+                facts = analyze_video(fp, mode, True, root, key, kind, language, fev)
             elif kind == "image":
-                facts = analyze_image(fp, faces)
+                facts = analyze_image(fp, faces=True)
             else:
                 facts = D.analyze(fp)
             if not facts.get("note", "").startswith(("probe failed", "text extraction failed")):

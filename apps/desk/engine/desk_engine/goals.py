@@ -47,7 +47,6 @@ RETRY_BLOCKERS = ("needs-input", "needs-model")
 
 FANOUT_KEEP = 6              # the edits across the group the page keeps (newest last)
 FANOUT_PARALLEL = 2          # clips asked / edited at once in one edit across the group
-RECUT_AI_PICK = 6            # 「Let AI pick」: this many unused clips of the video's own stories go in for its planner
 MORE_MAX = 10
 
 
@@ -1024,7 +1023,7 @@ class Goals:
                 self.history.allow_media([x["thumb"] for x in [*shots, *free] if x.get("thumb")])
             except Exception:  # noqa: BLE001
                 pass
-        return dict(video=vid, shots=shots[:80], free=free[:80], used_elsewhere=len(taken - mine))
+        return dict(video=vid, shots=shots, free=free, used_elsewhere=len(taken - mine))
 
     def recut(self, gid, vid, add=None, drop=None, shots=None, pick=None):
         """Re-cut one made video: ``add`` clips (paths from ``candidates``), ``drop`` clips / ``shots`` (their numbers
@@ -1036,8 +1035,8 @@ class Goals:
         need(v.get("state") == "made", "only a made video can be re-cut")
         need(pick in (None, "ai"), "pick: ai")
         add, drop, shots = list(add or []), list(drop or []), list(shots or [])
-        need(all(isinstance(x, str) for x in add + drop) and len(add) <= 40 and len(drop) <= 40, "add / drop: paths")
-        need(all(isinstance(x, int) and not isinstance(x, bool) for x in shots) and len(shots) <= 40, "shots: numbers")
+        need(all(isinstance(x, str) for x in add + drop), "add / drop: paths")
+        need(all(isinstance(x, int) and not isinstance(x, bool) for x in shots), "shots: numbers")
         c = self.candidates(gid, vid)
         free = {x["path"] for x in c["free"]}
         need(all(p in free for p in add), "only clips no video of the group plays can be added")
@@ -1045,15 +1044,15 @@ class Goals:
         need(all(n in by_n for n in shots), "no such shot in this video")
         drop = list(dict.fromkeys([*drop, *[by_n[n] for n in shots]]))
         if pick == "ai" and not add:
-            add = [x["path"] for x in c["free"] if x["same"]][:RECUT_AI_PICK] or \
-                [x["path"] for x in c["free"]][:RECUT_AI_PICK]
+            add = [x["path"] for x in c["free"] if x["same"]] or \
+                [x["path"] for x in c["free"]]
         need(add or drop, "pick a clip to add or a shot to leave out")
         need(add or len(set(v.get("inputs") or []) - set(drop)) > 0, "the video would have no footage left")
         if drop and not add and shots:          # 「换掉第 3 个镜头」 with nothing picked: another clip in its place
             add = [x["path"] for x in c["free"] if x["same"]][:max(1, len(shots))] or \
                 [x["path"] for x in c["free"]][:max(1, len(shots))]
-        inputs = [p for p in v.get("inputs") or [] if p not in drop]
-        inputs += [p for p in add if p not in inputs]
+        removed = set(drop)
+        inputs = list(dict.fromkeys([p for p in v.get("inputs") or [] if p not in removed] + add))
         base = v.get("request_base") or v.get("request") or ""
         words = []
         if add:

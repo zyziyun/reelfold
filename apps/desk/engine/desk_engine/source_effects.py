@@ -123,27 +123,36 @@ def overlays(folder, cmd, graph, hold, i, index, w, h, length, fps):
     from PIL import Image, ImageOps
     from vstudio.project.adapters.photo_inputs import _readable
     photos = hold["photos"]
-    cols = min(len(photos), 3)
-    rows = (len(photos)+cols-1)//cols
+    # Keep the original stagger for small sets. A large grid enters as one layer so the
+    # last photo is visible even on short holds and FFmpeg doesn't open a file per tile.
+    grid = len(photos) > 6
+    cols = math.ceil(math.sqrt(len(photos))) if grid else min(len(photos), 3)
+    rows = math.ceil(len(photos) / cols)
     side = hold["side"]
     width = .44 if side != "center" else (.54 if cols == 1 else .82)
     cx = {"left": .26, "center": .5, "right": .74}[side]
+    canvas = Image.new("RGBA", (w, h)) if grid else None
     label = f"bg{i}"
     for j, photo in enumerate(photos):
         need(image(photo["path"]) == photo, "Photo changed. Select it again.")
         key = f"still{i}_{j}"
         with Image.open(_readable(photo["path"], folder, key)) as source:
             img = ImageOps.exif_transpose(source).convert("RGBA")
-            img.thumbnail((int(w*width/cols*.96), int(h*.72/rows)), Image.Resampling.LANCZOS)
-            path = os.path.join(folder, key + ".png")
-            img.save(path)
-        cmd.extend(["-i", path])
+            img.thumbnail((max(1, int(w*width/cols*.96)), max(1, int(h*.72/rows))), Image.Resampling.LANCZOS)
         x = w * (cx + ((j % cols) - (min(cols, len(photos)-j//cols*cols)-1)/2)*width/cols)
         y = h * (.5 + (j//cols - (rows-1)/2)*.77/rows)
+        if canvas is not None:
+            canvas.alpha_composite(img, (round(x-img.width/2), round(y-img.height/2)))
+            if j < len(photos)-1:
+                continue
+            img, x, y = canvas, w/2, h/2
+        path = os.path.join(folder, key + ".png")
+        img.save(path)
+        cmd.extend(["-i", path])
         offset = ""
         filters = f"format=rgba,tpad=stop_mode=clone:stop_duration={length+.2},fps={fps:.8f}"
         if hold["animate"]:
-            delay = min(.11, length*.06)*j
+            delay = 0 if grid else min(.11, length*.06)*j
             duration = min(.32, length*.28)
             filters += f",fade=t=in:st={delay}:d={duration}:alpha=1"
             offset = f"+{h*.08}*pow(1-clip((t-{delay})/{duration},0,1),3)"

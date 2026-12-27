@@ -193,6 +193,11 @@ from .common import JOB_RE, NAME_RE, BadRequest, batch_id, need
 from .v02store import CLIENT_RE
 
 MAX_BODY = 1 << 20
+# Large, authenticated path lists need more room, especially with long Unicode filenames.
+# Retain a byte budget on requests, independent of how many files they describe.
+MEDIA_BODY = 32 << 20
+MEDIA_ROUTE = re.compile(r"/api/(?:source-review|intake(?:/[^/]+/add)?|import(?:/check|/[^/]+/sources)?"
+                         r"|goals(?:/[^/]+/recut)?|weekplan|history/item/[^/]+/relink)")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 TIME_RE = re.compile(r"^\d{2}:\d{2}$")
 PLATFORM_RE = re.compile(r"^[a-z][a-z-]{0,30}(:[a-z]{3,12})?$")
@@ -214,6 +219,11 @@ def _abs_path(v, name, must_exist=True, kind=None):
         if kind == "dir":
             need(os.path.isdir(v), f"{name} must be a folder")
     return os.path.normpath(v)
+
+
+def _media_paths(paths, name="inputs"):
+    need(isinstance(paths, list), f"{name}: expected a list of files / folders")
+    return [_abs_path(p, f"{name}[]") for p in paths]
 
 
 def validate_create(b):
@@ -626,17 +636,14 @@ class Api:
         return sorted(set(out))
 
     def _route_import(self, method, parts, query, b):
-        def paths(v, name, n=200):
-            need(isinstance(v, list) and len(v) <= n, f"{name}: up to {n} files / folders")
-            return [_abs_path(p, f"{name}[]") for p in v]
         if parts == ["import", "check"] and method == "POST":
-            ins = paths(b.get("inputs") or [], "inputs")
+            ins = _media_paths(b.get("inputs", []))
             need(ins, "inputs: the files / folders to look at")
             return self.imports.check(ins)
         if parts == ["import"] and method == "POST":
-            ins = paths(b.get("inputs") or [], "inputs")
+            ins = _media_paths(b.get("inputs", []))
             need(ins, "inputs: the finished videos (files / folders)")
-            src = paths(b.get("sources") or [], "sources")
+            src = _media_paths(b.get("sources", []), "sources")
             t = b.get("title")
             need(t is None or (isinstance(t, str) and len(t) <= 200), "title: up to 200 chars")
             return self.imports.start(ins, src, t.strip() if t else None)
@@ -651,7 +658,7 @@ class Api:
             return self.imports.match(parts[1], c)
         if parts[2:] == ["sources"] and method == "POST":
             need(isinstance(b.get("clip"), str) and 0 < len(b["clip"]) <= 200, "clip: a clip id")
-            src = paths(b.get("sources") or [], "sources")
+            src = _media_paths(b.get("sources", []), "sources")
             need(src, "sources: footage files / folders")
             return self.imports.link(parts[1], b["clip"], src)
         if parts[2:] == ["copy"] and method == "POST":
@@ -822,9 +829,7 @@ class Api:
             if parts == ["intake"] and method == "POST":
                 prompt = b.get("prompt") or ""
                 need(isinstance(prompt, str) and len(prompt) <= 2000, "prompt: max 2000 chars")
-                inputs = b.get("inputs") or []
-                need(isinstance(inputs, list) and len(inputs) <= 200, "inputs: up to 200 files / folders")
-                inputs = [_abs_path(p, "inputs[]") for p in inputs]
+                inputs = _media_paths(b.get("inputs", []))
                 need(prompt.strip() or inputs, "say what to make or add files")
                 need(b.get("goal") in (None, True, False), "goal must be a boolean")
                 # a goal-style request ("several videos from this card"), or 「Make several videos」 in the composer:
@@ -871,10 +876,9 @@ class Api:
             if parts[2:] == ["discard"] and method == "POST":
                 return self.intake.discard(parts[1])
             if parts[2:] == ["add"] and method == "POST":
-                inputs = b.get("inputs") or []
-                need(isinstance(inputs, list) and len(inputs) <= 200, "inputs: up to 200 files / folders")
+                inputs = _media_paths(b.get("inputs", []))
                 need(b.get("text") is None or isinstance(b.get("text"), str), "text: links / words")
-                return self.intake.add(parts[1], [_abs_path(p, "inputs[]") for p in inputs], b.get("text"))
+                return self.intake.add(parts[1], inputs, b.get("text"))
             if parts[2:] == ["go-on"] and method == "POST":
                 return self.intake.go_on(parts[1])
             if parts[2:] == ["ai"] and method == "POST":
@@ -957,8 +961,7 @@ class Api:
             if parts == ["weekplan"] and method == "GET":
                 return w.active()
             if parts == ["weekplan"] and method == "POST":
-                need(isinstance(b.get("inputs"), list) and len(b["inputs"]) <= 200, "inputs: up to 200 files / folders")
-                return w.start(dict(b, inputs=[_abs_path(p, "inputs[]") for p in b["inputs"]]))
+                return w.start(dict(b, inputs=_media_paths(b.get("inputs"))))
             need(len(parts) >= 2 and ID_RE.match(parts[1]), "bad week plan id")
             if len(parts) == 2 and method == "GET":
                 return w.get(parts[1])
@@ -1019,10 +1022,9 @@ class Api:
                 return G.list()
             if method == "POST":
                 prompt = b.get("prompt") or ""
-                inputs = b.get("inputs") or []
-                need(isinstance(inputs, list) and len(inputs) <= 200, "inputs: up to 200 files / folders")
+                inputs = _media_paths(b.get("inputs", []))
                 need(b.get("mode") in (None, "autopilot", "ask"), "mode: autopilot | ask")
-                return G.start(prompt, [_abs_path(p, "inputs[]") for p in inputs], b.get("platforms"), b.get("lang"),
+                return G.start(prompt, inputs, b.get("platforms"), b.get("lang"),
                                b.get("mode") or "autopilot")
         need(len(parts) >= 1 and PID_RE.match(parts[0]), "bad goal id")
         gid = parts[0]
@@ -1475,7 +1477,7 @@ def make_handler(api):
             body = None
             if method == "POST":
                 n = int(self.headers.get("Content-Length") or 0)
-                if n > MAX_BODY:
+                if n < 0 or n > (MEDIA_BODY if MEDIA_ROUTE.fullmatch(u.path) else MAX_BODY):
                     return self._send(413, dict(error="body too large"))
                 if n:
                     ctype = self.headers.get("Content-Type") or ""

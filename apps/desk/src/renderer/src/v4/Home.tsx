@@ -1,3 +1,4 @@
+import { AttachedFiles } from './AttachedFiles';
 import { ReferenceButton } from './ReferenceStudy';
 import { FirstCut } from './FirstCut';
 // Home (ux/home-redesign A1-A6, ux/autopilot A1): say what to make, then what needs doing next, in that order.
@@ -16,7 +17,7 @@ import { FirstCut } from './FirstCut';
 // Every project / clip / post on the page is the same link as everywhere else (lib/nav).
 import { ArtBand } from '../components/ArtBand';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, CalendarDays, Check, ChevronDown, Scissors, Clapperboard, File as FileIcon, FileText, Film, Folder, FolderOpen, Image as ImageIcon, Music, Paperclip, Play, Plus, Sparkles, Video, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, ChevronDown, Scissors, Clapperboard, Film, FolderOpen, Paperclip, Play, Plus, Sparkles } from 'lucide-react';
 import type { HistoryItem } from '../../../shared/v02';
 import type { CalendarPost } from '../../../shared/v04';
 import { fmtAgo, fmtClock, fmtTime, getLang, t, tk, type MessageKey } from '../i18n';
@@ -65,18 +66,7 @@ const FIXED_STARTS: MessageKey[] = ['home.idea2Prompt', 'sample.prompt'];
 
 export { platformName };
 
-function kindIcon(p: string) {
-  const e = p.toLowerCase().split('.').pop() ?? '';
-  if (['mp4', 'mov', 'm4v', 'mkv', 'webm'].includes(e)) return <Video className="ico" />;
-  if (['jpg', 'jpeg', 'png', 'webp', 'heic'].includes(e)) return <ImageIcon className="ico" />;
-  if (['wav', 'mp3', 'm4a', 'aac', 'flac'].includes(e)) return <Music className="ico" />;
-  if (['pdf', 'docx', 'pptx', 'md', 'txt', 'srt', 'vtt'].includes(e)) return <FileText className="ico" />;
-  if (!p.includes('.') || p.endsWith('/')) return <Folder className="ico" />;
-  return <FileIcon className="ico" />;
-}
-
 const base = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
-const isImage = (p: string) => /\.(jpe?g|png|webp)$/i.test(p);
 const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -113,7 +103,6 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
   const [reviewing, setReviewing] = useState(false);
   const reviewAttached = async () => {
     if (!client || reviewing || !reviewFiles.length) return;
-    if (reviewFiles.length > 200) return ui.toast(t('sr.limit'), { error: true });
     const from = location.hash;
     setReviewing(true);
     try {
@@ -324,21 +313,7 @@ export function Home({ startFrom }: { startFrom?: boolean } = {}) {
             rows={2}
             data-testid="composer-input"
           />
-          {files.length > 0 && (
-            <div className="files" data-testid="composer-files">
-              {files.map((f) => (
-                <span key={f} className="file" title={f}>
-                  <span className="ic">{isImage(f) ? <img src={window.desk.mediaUrl(f)} alt="" /> : kindIcon(f)}</span>
-                  <span className="clamp1">{base(f)}</span>
-                  {!planning && (
-                    <button className="x" onClick={() => setFiles(files.filter((x) => x !== f))} aria-label={t('c.remove')}>
-                      <X className="ico" />
-                    </button>
-                  )}
-                </span>
-              ))}
-            </div>
-          )}
+          {files.length > 0 && <AttachedFiles files={files} onChange={setFiles} />}
           {reviewFiles.length > 0 && (
             <button type="button" className="btn sm" data-testid="review-attached" disabled={!client || busy || reviewing || !!waitDl} onClick={() => void reviewAttached()}>
               <Scissors className="ico" />
