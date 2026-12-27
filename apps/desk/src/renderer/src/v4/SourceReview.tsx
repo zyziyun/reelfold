@@ -7,6 +7,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  CircleMinus,
   Film,
   AudioLines,
   LoaderCircle,
@@ -1094,30 +1095,64 @@ function ReviewDesk({
   return (
     <>
       <section className="sr-main">
-        <div className="sr-line">
+        <div className="sr-line sr-clip-header">
           <b title={row.versions[0].path}>{displayName ?? name(row.versions[0].path)}</b>
-          {!!w && (
-            <small data-testid="sr-orientation">
-              {t(w === h ? 'sr.square' : portrait ? 'sr.portrait' : 'sr.landscape')}
-            </small>
-          )}
-          {!still && !!w && !!h && <small className="muted" data-testid="sr-resolution">{w} × {h}</small>}
-          {available(row) &&
-            (['ccw', 'cw'] as const).map((d) => (
+          <div className="sr-clip-info">
+            {!!w && (
+              <small data-testid="sr-orientation">
+                {t(w === h ? 'sr.square' : portrait ? 'sr.portrait' : 'sr.landscape')}
+              </small>
+            )}
+            {!still && !!w && !!h && <small className="muted" data-testid="sr-resolution">{w} × {h}</small>}
+            {available(row) &&
+              (['ccw', 'cw'] as const).map((d) => (
+                <button
+                  className="btn ghost sm"
+                  key={d}
+                  title={t(`sr.${d}`)}
+                  aria-label={t(`sr.${d}`)}
+                  disabled={locked}
+                  data-testid={'sr-' + d}
+                  onClick={() => void act({ action: 'configure', turns: (turns + (d === 'cw' ? 1 : 3)) % 4 })}
+                >
+                  {d === 'cw' ? <RotateCw className="ico" /> : <RotateCcw className="ico" />}
+                </button>
+              ))}
+          </div>
+          <div className="sr-clip-actions">
+            <button className="btn ghost sm" onClick={() => void window.desk.showItem(version.path)}>
+              {t('sr.show')}
+            </button>
+            {row.state === 'rejected' ? (
               <button
-                className="btn ghost sm"
-                key={d}
-                title={t(`sr.${d}`)}
-                aria-label={t(`sr.${d}`)}
+                className="btn sm"
                 disabled={locked}
-                data-testid={'sr-' + d}
-                onClick={() => void act({ action: 'configure', turns: (turns + (d === 'cw' ? 1 : 3)) % 4 })}
+                data-testid="sr-undo-reject"
+                onClick={() => void act({ action: 'undoReject' })}
               >
-                {d === 'cw' ? <RotateCw className="ico" /> : <RotateCcw className="ico" />}
+                {t('sr.undoReject')}
               </button>
-            ))}
-          <span className="sp" />
-          {row.versions.length > 1 && (
+            ) : (
+              (available(row) || row.state === 'done') && (
+                <button
+                  className="btn sm sr-reject"
+                  data-testid="sr-reject"
+                  disabled={locked}
+                  title={t('sr.excludeInfo')}
+                  onClick={() => {
+                    pause();
+                    void act({ action: 'reject' });
+                  }}
+                >
+                  <CircleMinus className="ico" />
+                  {t('sr.reject')}
+                </button>
+              )
+            )}
+          </div>
+        </div>
+        {row.versions.length > 1 && (
+          <div className="sr-line sr-version-actions">
             <select
               aria-label={t('sr.compare')}
               value={against}
@@ -1133,20 +1168,17 @@ function ReviewDesk({
                 ),
               )}
             </select>
-          )}
-          {against >= 0 && !prev?.poster && row.state === 'done' && (
-            <button
-              className="btn sm"
-              data-testid="sr-restore"
-              onClick={() => void act({ action: 'restore', version: against })}
-            >
-              {t('sr.restore')}
-            </button>
-          )}
-          <button className="btn ghost sm" onClick={() => void window.desk.showItem(version.path)}>
-            {t('sr.show')}
-          </button>
-        </div>
+            {against >= 0 && !prev?.poster && row.state === 'done' && (
+              <button
+                className="btn sm"
+                data-testid="sr-restore"
+                onClick={() => void act({ action: 'restore', version: against })}
+              >
+                {t('sr.restore')}
+              </button>
+            )}
+          </div>
+        )}
         {still ? (
           <PhotoPlayer
             level={op === 'level' && !locked ? roll : undefined}
@@ -2144,32 +2176,6 @@ function ReviewDesk({
           enabled={available(row)}
           onAdd={addFromShelf}
         />
-        {row.state === 'rejected' ? (
-          <button
-            className="btn"
-            disabled={locked}
-            data-testid="sr-undo-reject"
-            onClick={() => void act({ action: 'undoReject' })}
-          >
-            {t('sr.undoReject')}
-          </button>
-        ) : (
-          (available(row) || row.state === 'done') && (
-            <button
-              className="btn ghost sm sr-reject"
-              data-testid="sr-reject"
-              disabled={locked || pending}
-              title={t('sr.excludeInfo')}
-              onClick={() => {
-                pause();
-                void act({ action: 'reject' });
-              }}
-            >
-              <Trash2 className="ico" />
-              {t('sr.reject')}
-            </button>
-          )
-        )}
         {available(row) ? (
           <>
             {!validLength && <small role="alert">0.1 – 60 s</small>}

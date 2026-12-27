@@ -889,6 +889,43 @@ test('pause to type, switch clips and return to the anchored draft without rende
   }
 });
 
+test('exclude from the current clip header and restore its unfinished edit', async () => {
+  const { root, files, app } = await reviewApp(2);
+  try {
+    const { page, get, seek } = await openReview(app, files);
+    await seek(1.51);
+    await get('op-cut').click();
+    await get('one-frame').click();
+    const header = page.locator('.sr-clip-header');
+    await expect(header).toContainText('Vlog-1.mp4');
+    for (const width of [1512, 1120]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(header.getByRole('button', { name: 'Exclude clip' })).toBeInViewport();
+      await expect(get('reject')).toBeEnabled();
+      await expect.poll(() => header.evaluate(h => {
+        const name = h.querySelector('b')!.getBoundingClientRect();
+        const button = h.querySelector('.sr-reject')!.getBoundingClientRect();
+        return name.right <= button.left && name.top < button.bottom && name.bottom > button.top &&
+          button.right <= h.getBoundingClientRect().right + 1;
+      })).toBe(true);
+    }
+    await get('reject').click();
+    await expect(get('row-1')).toHaveAttribute('aria-current', 'true');
+    await expect(get('row-0')).toHaveClass(/rejected/);
+    await expect(get('asset')).toHaveCount(1);
+    await get('row-0').click();
+    await header.getByRole('button', { name: 'Restore to batch' }).click();
+    await expect(get('asset')).toHaveCount(2);
+    await expect(get('input-start')).toHaveValue('1.5');
+    await expect(get('input-end')).toHaveValue('1.533333');
+    await expect(get('note')).toHaveCount(0);
+    expect(fs.existsSync(files[0])).toBe(true);
+  } finally {
+    await closeApp(app);
+    removeReviewFixture(root);
+  }
+});
+
 test('select exactly one frame without immediately scheduling a cut', async () => {
   const { root, files, app } = await reviewApp(1);
   try {
