@@ -8,6 +8,15 @@ App releases are tagged `v*`; engine-only releases are tagged `engine-v*`.
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-27
+
+### Changed
+
+- Open the workspace while optional voice models are still being detected.
+- Load projects in batches and release video decoders once thumbnail frames are ready.
+- Reuse the running engine for edits and undo, handle simple trim and speed requests locally, and refresh previews as soon as a render finishes.
+- Avoid redundant frame analysis in footage review and preserve the video stream when only the audio needs denoising on compatible clips.
+
 ## [0.3.4] - 2026-12-27
 
 ### Changed
@@ -667,7 +676,8 @@ in the commit log (formerly `video-studio` and `Daycut`).
 - API keys in the OS keychain; every IPC call validated; the local engine needs a per-session token.
 - No silent mock engine or demo mode in the product: a packaged app always runs the real engine.
 
-[Unreleased]: https://github.com/zyziyun/reelfold/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/zyziyun/reelfold/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/zyziyun/reelfold/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/zyziyun/reelfold/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/zyziyun/reelfold/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/zyziyun/reelfold/compare/v0.3.1...v0.3.2
