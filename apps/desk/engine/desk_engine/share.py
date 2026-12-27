@@ -171,12 +171,11 @@ class Share:
         reason = "Cannot verify the latest edit. Check the project and try again."
         try:
             with self.outputs._list_lock(os.path.realpath(e["dir"])):
-                tracked = self.outputs.real() and e["kind"] != "batch"
+                tracked = e["kind"] != "batch"
                 rows = self.outputs._read("list", e["dir"])["outputs"] if tracked and clips else []
                 by_file = {os.path.realpath(r["file"]): r for r in rows}
                 edited = {r["id"] for r in rows if r["steps"]}
                 for c in clips:
-                    c["original_files"] = c["files"]
                     files = [f["path"] for f in c["files"]]
                     records = [by_file[os.path.realpath(path)] for path in files] if tracked else []
                     edits = [os.path.join(r["edit_dir"], "edit.json") for r in records]
@@ -195,6 +194,8 @@ class Share:
                 return clips
         except SH.ShareError as ex:
             raise _engine_msg(ex) from ex
+        except EngineMessage:
+            raise
         except (OSError, KeyError, TypeError, ValueError, AttributeError) as ex:
             raise EngineMessage(dict(code="unverified-edit", message=reason, params={},
                                      message_zh="无法核实最新剪辑，请检查工程后重试。")) from ex
@@ -275,7 +276,7 @@ class Share:
                 r["privacy"] = scan
                 st.update(state="done", result=r, done=st["total"])
             except Exception as ex:  # noqa: BLE001
-                info = getattr(ex, "info", None)
+                info = getattr(ex, "info", None) or getattr(ex, "doc", None)
                 st.update(state="failed", error=dict(info) if info else dict(code="share-error", message=str(ex),
                                                                             message_zh=str(ex), params={}))
             self._emit(st)

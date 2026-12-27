@@ -101,7 +101,7 @@ class ShareTest(unittest.TestCase):
         row = next(r for r in EO.list_outputs(self.d)["outputs"] if r["id"].endswith("A_one.mp4"))
         os.makedirs(row["edit_dir"], exist_ok=True)
         with open(os.path.join(row["edit_dir"], "edit.json"), "w") as f:
-            json.dump(dict(state=dict(effects=[dict(effect="privacy-sticker", start=0)])), f)
+            json.dump(dict(version=EO.DOC_VERSION, steps=[], state=dict(effects=[dict(effect="privacy-sticker", start=0)])), f)
         opt = self.s.options(self.item)
         self.assertTrue(opt["privacy"]["needs_ack"])
         self.assertEqual(opt["privacy"]["warnings"][0]["code"], "masked-people")

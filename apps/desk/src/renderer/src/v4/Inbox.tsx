@@ -363,10 +363,10 @@ function GenericItemPane({ x, onDone, onSkip }: { x: InboxItem; onDone: (answer?
       <div className="ux-ipv-title">
         <h2>{inboxTitle(x)}</h2>
         <p className="muted">{leadOf(x)}</p>
-      </div>
-      <div className="ux-ipv-body">
         {where?.review_stale && <p role="status" data-testid="inbox-old-cut">{t('inbox.oldCut')}</p>}
         {where?.version_label && !where.file && <p role="status">{t('inbox.lostVersion')} · {where.version_label} · {where.at == null ? t('inbox.wholeCut') : reviewTime(where.at)}</p>}
+      </div>
+      <div className="ux-ipv-body">
         {opts.some((o) => o.file) && (
           <div className="ux-pvcol">
             <CutPreview opts={opts} cur={cur} onPick={setAct} play={play} />

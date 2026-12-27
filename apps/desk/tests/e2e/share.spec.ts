@@ -158,6 +158,7 @@ test('Inbox › Import feedback → two items; Mark ready; the change opens in t
   await expect(page.getByTestId('inbox-confirm')).toContainText('Mark ready');
   await expect(page.getByTestId('cut-preview-video')).toBeVisible();
   await expect(page.getByText(/Whole cut/)).toBeVisible();
+  await expect.poll(() => page.getByTestId('cut-preview-video').evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(1);
   await shot(page, '6-inbox-feedback');
   await page.getByTestId('inbox-confirm').click();
   await expect(rows).toHaveCount(1, { timeout: 30000 });
@@ -216,4 +217,23 @@ test('Studio delivery opens the correct clip and the saved review without seekin
   expect(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).has('t')).toBe(false);
   await page.getByTestId('pinned-reply').click();
   await expect(shared).toBeVisible();
+});
+
+test('a replaced source leaves the reviewed version playable but cannot approve the new cut', async () => {
+  const original = path.join(work, 'final', 'A_hook.mp4');
+  fs.utimesSync(original, new Date(), new Date(2000, 0, 1));
+  const review = JSON.parse(fs.readFileSync(path.join(folder, 'review.json'), 'utf8'));
+  const approval = { k: 'rf', v: 1, s: review.share, n: 'Ada', t: new Date().toISOString(), c: [['clip-001','a','']] };
+  await page.getByTestId('feedback-import').click();
+  await page.getByTestId('feedback-text').fill('RFB1.' + Buffer.from(JSON.stringify(approval)).toString('base64url'));
+  await page.getByTestId('feedback-go').click();
+  await page.locator('[data-testid="inbox-item"][data-kind="feedback-approve"]').click();
+  await expect(page.getByTestId('inbox-old-cut')).toBeVisible();
+  await expect(page.getByTestId('inbox-confirm')).toContainText('Archive approval');
+  await expect.poll(() => page.getByTestId('cut-preview-video').evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(1);
+  await shot(page, '10-prior-approval');
+  await page.getByTestId('inbox-confirm').click();
+  await expect(page.getByTestId('inbox-item')).toHaveCount(1);
+  const clips = await api<{ clips: { id: string; state: string }[] }>('/api/outputs/' + await projectId());
+  expect(clips.clips.find(c => c.id === 'A_hook')?.state).toBe('done');
 });

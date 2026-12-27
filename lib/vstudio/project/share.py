@@ -436,7 +436,7 @@ def revision(files, edits):
     media = {}
     for path in files:
         stat = os.stat(path)
-        media[path] = [stat.st_size, stat.st_mtime_ns]
+        media[path] = [stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns]
     return dict(media=media, edits={path: edit_revision(path) for path in edits})
 
 
@@ -453,7 +453,7 @@ def _public_title(c, i):
     if not c.get("title_custom"):
         names = [c["id"], *(os.path.splitext(os.path.basename(v["file"]))[0] for v in c["versions"])]
         for name in names:
-            if title in (name, name.replace("_", " "), re.sub(r"^[A-Z]_", "", name).replace("_", " ")):
+            if title in (name, name.replace("_", " "), re.sub(r"^[A-Z0-9]{1,3}[_-]", "", name).replace("_", " ")):
                 title = ""
                 break
     return title[:160] or f"Clip {i}"
