@@ -8,6 +8,13 @@ App releases are tagged `v*`; engine-only releases are tagged `engine-v*`.
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-27
+
+### Changed
+
+- Group the sidebar and settings by task. Adjust typography and switch to a compact directory when the window is narrow or zoomed in.
+- Improve keyboard navigation, focus handling and screen reader labels in Settings.
+
 ## [0.3.3] - 2026-12-26
 
 ### Added
@@ -660,7 +667,8 @@ in the commit log (formerly `video-studio` and `Daycut`).
 - API keys in the OS keychain; every IPC call validated; the local engine needs a per-session token.
 - No silent mock engine or demo mode in the product: a packaged app always runs the real engine.
 
-[Unreleased]: https://github.com/zyziyun/reelfold/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/zyziyun/reelfold/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/zyziyun/reelfold/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/zyziyun/reelfold/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/zyziyun/reelfold/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/zyziyun/reelfold/compare/v0.3.0...v0.3.1

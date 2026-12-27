@@ -53,10 +53,10 @@ export function GeneralSection({ settings: s, save }: SettingsCtx) {
       <LiteCard />
       <Group title={t('s2.appearance')} testId="settings-appearance">
         <Row label={t('s2.language')} hint={t('s2.languageHint')}>
-          <Segmented value={s.lang} onChange={(l) => void save({ lang: l })} options={LANGS.map((l) => ({ v: l, label: LOCALES[l].label, testId: `lang-${l}`, lang: LOCALES[l].intl }))} testId="settings-lang" />
+          <Segmented label={t('s2.language')} value={s.lang} onChange={(l) => void save({ lang: l })} options={LANGS.map((l) => ({ v: l, label: LOCALES[l].label, testId: `lang-${l}`, lang: LOCALES[l].intl }))} testId="settings-lang" />
         </Row>
         <Row label={t('s2.theme')}>
-          <Segmented
+          <Segmented label={t('s2.theme')}
             value={s.theme}
             onChange={(th) => void save({ theme: th })}
             options={[
@@ -67,7 +67,7 @@ export function GeneralSection({ settings: s, save }: SettingsCtx) {
           />
         </Row>
         <Row label={t('s2.accent')}>
-          <Swatches
+          <Swatches label={t('s2.accent')}
             value={s.accent ?? 'teal'}
             onChange={(a) => void save({ accent: a })}
             options={[
@@ -89,7 +89,7 @@ export function GeneralSection({ settings: s, save }: SettingsCtx) {
       </Group>
       <Group title={t('s2.work')} testId="settings-work">
         <Row label={t('ap.setting')} hint={s.autopilot === false ? t('ap.settingAskHint') : t('ap.settingAutoHint')}>
-          <Segmented
+          <Segmented label={t('ap.setting')}
             value={s.autopilot === false ? 'ask' : 'auto'}
             onChange={(v) => void save({ autopilot: v === 'auto' })}
             options={[
@@ -202,13 +202,13 @@ function BackgroundPicker({ value, onChange }: { value: string; onChange: (v: st
   const mode = value === 'off' || value === 'rotate' ? value : 'pick';
   return (
     <div className="s2-bg" data-testid="settings-bg">
-      <Segmented
+      <Segmented label={t('s2.bg')}
         value={mode}
         onChange={(m) => onChange(m === 'pick' ? ARTS[0].id : m)}
         options={[
           { v: 'off' as const, label: t('s2.bg.off'), testId: 'bg-off' },
           { v: 'rotate' as const, label: t('s2.bg.rotate'), testId: 'bg-rotate' },
-          { v: 'pick' as const, label: t('s2.bg.pick', { n: '' }).trim(), testId: 'bg-pick' },
+          { v: 'pick' as const, label: t('s2.bg.fixed'), testId: 'bg-pick' },
         ]}
       />
       {mode === 'pick' && (

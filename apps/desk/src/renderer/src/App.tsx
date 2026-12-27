@@ -39,9 +39,10 @@ import { Studio } from './v4/Studio';
 
 function NavLink({ to, on, icon, label, count, testId }: { to: Route; on: boolean; icon: React.ReactNode; label: string; count?: React.ReactNode; testId: string }) {
   return (
-    <a href={href(to)} className={`nav ${on ? 'on' : ''}`} data-testid={testId} aria-current={on ? 'page' : undefined} title={label}>
+    <a href={href(to)} className={`nav ${on ? 'on' : ''}`} data-testid={testId} aria-current={on ? 'page' : undefined} title={label}
+      aria-labelledby={count ? `${testId}-label ${testId}-count` : `${testId}-label`}>
       {icon}
-      <span className="label">{label}</span>
+      <span id={`${testId}-label`} className="label">{label}</span>
       {count}
     </a>
   );
@@ -85,11 +86,25 @@ function useRunNotifications() {
 function Shell({ onSettings, tour }: { tour: boolean; onSettings: (s: SettingsMsg) => void }) {
   const r = useRoute();
   const [folded, setCollapsed] = useState(() => localStorage.getItem('sidebar') === 'hidden');
+  const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 1120px)').matches);
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 1120px)');
+    const sync = () => setCompact(query.matches);
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
   const collapsed = folded && !tour;
+  const toggleButton = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  useEffect(() => {
+    if (restoreFocus.current) toggleButton.current?.focus();
+    restoreFocus.current = false;
+  }, [collapsed]);
   const menuLabel = t(collapsed ? 'sr.expand' : 'sr.collapse');
   const toggle = (
-    <button className="sidebar-toggle" data-testid="sr-menu" title={menuLabel} aria-label={menuLabel}
+    <button ref={toggleButton} className="sidebar-toggle" data-testid="sr-menu" title={menuLabel} aria-label={menuLabel}
       aria-expanded={!collapsed} aria-controls="app-navigation" onClick={() => {
+        restoreFocus.current = true;
         localStorage.setItem('sidebar', collapsed ? 'visible' : 'hidden');
         setCollapsed(!collapsed);
       }}>
@@ -113,7 +128,7 @@ function Shell({ onSettings, tour }: { tour: boolean; onSettings: (s: SettingsMs
   // Settings opens inside the same shell: the app sidebar stays, its sections are a second column
   const inSettings = r.name === 'settings' || r.name === 'aiAccounts';
   return (
-    <div inert={tour} data-sidebar={collapsed ? 'hidden' : 'visible'} className={`v4 app ${r.name === 'clip' || r.name === 'studio' ? 'rail' : ''}`}>
+    <div inert={tour} data-sidebar={collapsed ? 'hidden' : 'visible'} className={`v4 app ${r.name === 'clip' || r.name === 'studio' || (inSettings && compact && !tour) ? 'rail' : ''}`}>
       <nav id="app-navigation" className="side" aria-label={t('nav.main')}>
         {!collapsed && toggle}
         {/* solo creator first: the app itself, no workspace / account switcher */}
@@ -127,6 +142,7 @@ function Shell({ onSettings, tour }: { tour: boolean; onSettings: (s: SettingsMs
             pages (#/create/...) live under it. One list for every video: it opens on Needs you while something
             waits for her (the badge says how many), else on everything (the Inbox is that list's filter; without the
             Studio the item opens All projects and #/inbox stays the Inbox page) */}
+        <div className="side-heading">{t('nav.workspace')}</div>
         {nav({ name: 'home' }, 'nav.home', r.name === 'home' || r.name === 'create', <HomeIcon className="ico" />, 'nav-home')}
         {nav({ name: 'source-review' }, 'sr.title', r.name === 'source-review', <Scissors className="ico" />, 'nav-review')}
         {nav(
@@ -135,14 +151,15 @@ function Shell({ onSettings, tour }: { tour: boolean; onSettings: (s: SettingsMs
           r.name === 'projects' || r.name === 'inbox' || inProject || r.name === 'studio',
           <LayoutGrid className="ico" />,
           'nav-projects',
-          nIn > 0 ? <span className="count you" data-testid="inbox-badge">{nIn}</span> : running > 0 ? <span className="count run" data-testid="running-badge">{running}</span> : null,
+          nIn > 0 ? <span id="nav-projects-count" className="count you" data-testid="inbox-badge">{nIn}</span> : running > 0 ? <span id="nav-projects-count" className="count run" data-testid="running-badge">{running}</span> : null,
         )}
+        <div className="side-heading">{t('nav.distribution')}</div>
         {nav({ name: 'calendar' }, 'nav.publishTop', r.name === 'calendar' || r.name === 'publish' || r.name === 'channels' || r.name === 'postNow', <Calendar className="ico" />, 'nav-publish')}
         {nav({ name: 'numbers' }, 'nav.numbers', r.name === 'numbers', <BarChart3 className="ico" />, 'nav-numbers')}
         <div className="grow" />
         <UpdatePill />
         {nav({ name: 'settings' }, 'nav.settings', inSettings, <SettingsIcon className="ico" />, 'nav-settings')}
-        <div className="eng" data-testid="engine-status" data-mode={error ? 'down' : (info?.mode ?? 'starting')}>
+        <div className="eng" role="status" data-testid="engine-status" data-mode={error ? 'down' : (info?.mode ?? 'starting')}>
           {error ? (
             <>
               <i className="dot error" /> {t('engine.down')}
