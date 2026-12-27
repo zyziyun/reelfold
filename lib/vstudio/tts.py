@@ -210,8 +210,11 @@ def kokoro_ready():
 
 
 def qwen_model(model=None):
-    """Qwen3-TTS model: ``model`` > env VSTUDIO_QWEN_TTS_MODEL > persona ``tts.qwen_model`` > DEFAULT_MODEL (HF repo)."""
-    m = str(model or os.environ.get(QWEN_MODEL_ENV) or _tts_cfg().get("qwen_model") or DEFAULT_MODEL["qwen"])
+    """Qwen3-TTS model: ``model`` > env VSTUDIO_QWEN_TTS_MODEL > verified desk folder > persona ``tts.qwen_model`` > DEFAULT_MODEL (HF repo)."""
+    folder = prefs().get("qwen_model")
+    if not isinstance(folder, str) or not os.path.isabs(folder) or not os.path.isdir(folder):
+        folder = None
+    m = str(model or os.environ.get(QWEN_MODEL_ENV) or folder or _tts_cfg().get("qwen_model") or DEFAULT_MODEL["qwen"])
     return os.path.expanduser(m) if m.startswith("~") else m
 
 

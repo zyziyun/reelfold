@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { groupsFor, safeRel, type AssetGroup, type AssetManifest, type AssetsStatusMsg } from '../shared/assets';
+import { ZH_VOICE_GROUP } from '../shared/voices';
 
 const MARKER = '.installed.json';
 const RECORD = 'installed.json';
@@ -58,6 +59,7 @@ export class AssetManager {
   private lastEmit = 0;
   private envAtStart: string;
   private record: Record<string, InstallRecord> = {};
+  private essentialScan: Promise<void> | null = null;
   private scanning: Promise<void> | null = null;
   constructor(private o: AssetManagerOpts) {
     this.groups = groupsFor(o.manifest, o.target ?? `${process.platform}-${process.arch}`);
@@ -149,10 +151,22 @@ export class AssetManager {
    * Look for groups that are already on disk (the shared engine cache filled by the CLI's install.sh, the Hugging
    * Face cache) and record them as installed - nothing is copied or downloaded. Runs once in the background at start.
    */
+  scanForLaunch(): Promise<void> {
+    this.essentialScan ??= this.discover(false);
+    return this.essentialScan;
+  }
+
+  // Qwen can require hashing 3 GB even for a user opening a single clip.
+  // It is optional and its verified path is read on each take via voice prefs.
   scan(): Promise<void> {
-    this.scanning ??= (async () => {
-      for (const g of this.groups) {
-        if (g.extract || this.installed(g)) continue;
+    this.scanning ??= this.scanForLaunch().then(() => this.discover(true));
+    return this.scanning;
+  }
+
+  private async discover(voice: boolean) {
+    for (const g of this.groups) {
+      if ((g.id === ZH_VOICE_GROUP && !g.required) !== voice || g.extract || this.installed(g)) continue;
+      try {
         for (const dir of this.candidates(g)) {
           if (!g.files.every((f) => fs.existsSync(path.join(dir, safeRel(f.dest))))) continue;
           let ok = true;
@@ -164,16 +178,23 @@ export class AssetManager {
             break;
           }
         }
+      } catch (e) {
+        this.o.log?.(`[assets] scan failed: ${(e as Error)?.message ?? e}`);
       }
-    })().catch((e) => this.o.log?.(`[assets] scan failed: ${(e as Error)?.message ?? e}`));
-    return this.scanning;
+    }
+  }
+
+  /** Only record verified folders. Never let an unverified candidate reach an engine. */
+  voiceRoot(): string | undefined {
+    const group = this.groups.find((g) => g.id === ZH_VOICE_GROUP);
+    return group && this.installed(group) ? this.root(group) : undefined;
   }
 
   /** Engine env for installed groups (absolute paths). */
   env(): Record<string, string> {
     const env: Record<string, string> = {};
     for (const g of this.groups) {
-      if (!g.env || !this.installed(g)) continue;
+      if (g.id === ZH_VOICE_GROUP || !g.env || !this.installed(g)) continue;
       const root = this.root(g);
       for (const [k, v] of Object.entries(g.env)) env[k] = v ? path.join(root, safeRel(v)) : root;
     }
@@ -465,7 +486,7 @@ export class AssetManager {
 export function sha256(file: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const h = crypto.createHash('sha256');
-    fs.createReadStream(file)
+    fs.createReadStream(file, { highWaterMark: 512 * 1024 })
       .on('data', (d) => h.update(d))
       .on('error', reject)
       .on('end', () => resolve(h.digest('hex')));

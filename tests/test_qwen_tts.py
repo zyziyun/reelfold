@@ -385,3 +385,15 @@ def test_failed_later_piece_does_not_write_partial_take(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match='piece 2'):
         QS.main(['--model', 'local-test', '--out', str(out), '--text', 'two pieces'])
     assert not out.exists()
+
+
+def test_verified_desk_voice_becomes_available_without_restart(tmp_path, monkeypatch):
+    cfg = tmp_path / "voice.json"
+    monkeypatch.setenv(tts.PREFS_ENV, str(cfg))
+    before = tts.qwen_model()
+    cfg.write_text(json.dumps({"qwen_model": "relative"}))
+    assert tts.qwen_model() == before
+    cfg.write_text(json.dumps({"qwen_model": str(tmp_path)}))
+    assert tts.qwen_model() == str(tmp_path)
+    monkeypatch.setenv(tts.QWEN_MODEL_ENV, "explicit")
+    assert tts.qwen_model() == "explicit"
