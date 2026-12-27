@@ -83,6 +83,9 @@ export function useCandidates(video: RefObject<HTMLVideoElement | null>, key: st
     const token = sequence.current;
     let timer: number;
     let done = false;
+    let last = v.currentTime;
+    let updated = performance.now();
+    let retries = 0;
     const check = () => {
       clearTimeout(timer);
       if (done || token !== sequence.current || v.seeking) return;
@@ -90,7 +93,25 @@ export function useCandidates(video: RefObject<HTMLVideoElement | null>, key: st
         done = true;
         go.current(index + 1);
       } else if (!v.paused) {
-        timer = window.setTimeout(check, Math.min(60, Math.max(1, (active.end - v.currentTime) * 1000 / v.playbackRate - 4)));
+        // Chromium can remain in HAVE_CURRENT_DATA after rapid seeks and a
+        // rate change. Re-prime the decoder at the stalled position only.
+        const now = performance.now();
+        if (v.currentTime !== last || v.readyState >= 3) {
+          last = v.currentTime;
+          updated = now;
+        } else if (now - updated > 650) {
+          if (++retries > 2) {
+            v.pause();
+            run(false);
+            return;
+          }
+          updated = now;
+          v.currentTime = last;
+        }
+        const remaining = (active.end - v.currentTime) * 1000 / v.playbackRate;
+        timer = window.setTimeout(check, v.readyState < 3 ? 60 : Math.min(60, Math.max(1, remaining - 4)));
+      } else {
+        updated = performance.now();
       }
     };
     const scrub = () => {
@@ -100,7 +121,7 @@ export function useCandidates(video: RefObject<HTMLVideoElement | null>, key: st
         run(false);
       }
     };
-    const events = ['playing', 'ratechange', 'seeked', 'ended', 'timeupdate'];
+    const events = ['playing', 'pause', 'ratechange', 'seeked', 'ended', 'timeupdate'];
     for (const event of events) v.addEventListener(event, check);
     v.addEventListener('seeking', scrub);
     check();

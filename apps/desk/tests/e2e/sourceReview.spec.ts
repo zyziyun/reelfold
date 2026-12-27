@@ -825,7 +825,14 @@ test('shortlist ranges without cutting footage, replay and keep each clip separa
     await movie.evaluate((v: HTMLVideoElement) => { v.dataset.seeks = ''; });
     await get('play-kept').click();
     await expect(get('shortlist')).toContainText('Finished');
-    await expect(movie).toHaveAttribute('data-seeks', /^0.200,1.700,2.009,$/);
+    // A stalled decoder may seek to its current frame, but never into
+    // the skipped interval. The three boundary seeks must be exact.
+    const seeks = await movie.evaluate((v: HTMLVideoElement) => v.dataset.seeks!.split(',').filter(Boolean).map(Number));
+    expect(seeks[0]).toBe(.2);
+    expect(seeks).toContain(1.7);
+    expect(seeks.at(-1)).toBe(2.009);
+    expect(seeks.every((t,i) => (!i || t >= seeks[i-1]) && (t <= .65 || t >= 1.7))).toBe(true);
+    expect(await movie.evaluate((v: HTMLVideoElement) => v.paused && v.playbackRate === 1.5)).toBe(true);
     await expect(get('note')).toHaveCount(0);
     expect(await movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(4, 1);
     if (process.env.SHARE_SHOTS) await page.screenshot({path: path.join(process.env.SHARE_SHOTS,'ranges.png')});
