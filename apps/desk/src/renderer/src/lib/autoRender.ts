@@ -68,6 +68,8 @@ export class RenderQueue {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private job: string | null = null;
   private starting = false;
+  // A fast export can finish over SSE before the HTTP response supplies its job id.
+  private earlyEnd = new Map<string, RenderEvent>();
   private again = false;
   private held = 0;
   private disposed = false;
@@ -137,7 +139,7 @@ export class RenderQueue {
     this.timer = set(() => {
       this.timer = null;
       void this.run();
-    }, this.o.delay ?? 2500);
+    }, this.o.delay ?? 1000);
   }
 
   private async run() {
@@ -152,10 +154,13 @@ export class RenderQueue {
       if (!r) return this.set({ phase: 'idle', progress: 0 });
       this.job = r.job;
       this.n = Math.max(1, r.targets);
+      const end = this.earlyEnd.get(r.job);
+      if (end) this.event(end);
     } catch (e) {
       this.set({ phase: 'failed', progress: 0, error: (e as Error).message });
     } finally {
       this.starting = false;
+      this.earlyEnd.clear();
       if (this.again && !this.held && !this.job && !this.disposed) {
         this.again = false;
         this.request();
@@ -164,6 +169,10 @@ export class RenderQueue {
   }
 
   event(e: RenderEvent) {
+    if (this.starting && !this.job && e.job && (e.event === 'render-done' || e.event === 'failed' || e.event === 'stopped')) {
+      this.earlyEnd.set(e.job, e);
+      return;
+    }
     if (!this.job || e.job !== this.job) return;
     if (e.event === 'target-start') this.cur = 0.03;
     else if (e.event === 'stage-progress' && typeof e.stage_progress === 'number') this.cur = Math.max(this.cur, 0.75 + Math.min(1, Math.max(0, e.stage_progress)) * 0.24);

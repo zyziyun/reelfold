@@ -96,6 +96,22 @@ class RealChatTest(unittest.TestCase):
     def test_the_runner_makes_it_real(self):
         self.assertTrue(self.o.real())
 
+    def test_local_edit_loop_uses_loaded_engine(self):
+        clip = self.o.clips(self.item)["clips"][0]["id"]
+        args = (self.item, clip)
+        with mock.patch.object(self.o, "_cli", side_effect=AssertionError("unexpected child")):
+            cut = [dict(op="cut", start=1.0, end=1.5)]
+            self.assertAlmostEqual(self.o.preview_edl(*args, cut)["duration"], 2.5, places=1)
+            step = self.o.edit(*args, cut)["step"]["id"]
+            self.o.undo(*args)
+            self.o.undo(*args, redo=True)
+            self.assertEqual(self.o.revert(*args, step)["reverted"], step)
+            turn = self.o.chat_add(*args, dict(role="user", text="note"))["turn"]
+            updated = self.o.chat_update(*args, turn["id"], dict(status="discarded"))
+            self.assertEqual(updated["turn"]["status"], "discarded")
+            with self.assertRaises(OU.EngineMessage):
+                self.o.revert(*args, "missing")
+
     def test_ask_then_show_returns_the_new_turn(self):
         clip = self.o.clips(self.item)["clips"][0]["id"]
         before = self.o.show(self.item, clip)

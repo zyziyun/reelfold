@@ -3075,24 +3075,32 @@ def ai(d, output, instruction, apply=False, provider=None, model=None, use_asr=T
     if kit and KIT.wants_kit(instruction, focus):        # the film's look / motion / features: the launch kit's job
         return _kit_answer(d, output, doc, st, kit, instruction, focus, apply, record)
     _ai_stage("read", "reading the clip: transcript, edits so far, effects")
-    ctx = _ai_context(rec, doc, st, use_asr=use_asr and not kit)
-    if kit:
-        ctx["source"] = KIT.context(kit)
-    if focus:
-        ctx["focus"] = _focus(rec, st, focus)
     route = llm.route("output_edit", provider, model)
     t0 = time.time()
     warns, raw_ops, summary, cost, used = [], [], None, 0.0, dict(provider=route.provider, model=route.model)
-    if route.provider == "none":
+    # A literal, standalone request needs neither a transcript nor a model round trip.
+    # Preserve explicit provider overrides, selections, kits and compound instructions.
+    literal = (route.provider == "ollama" and not provider and not model and not focus and not kit and
+               re.fullmatch(r"(?:\d+(?:\.\d+)?\s*(?:倍速|[x×](?:\s+speed)?)|"
+                            r"(?:去掉|剪掉|删掉)\s*(?:开头|结尾|前|最后)\s*\d+(?:\.\d+)?\s*秒|"
+                            r"cut the (?:first|last) \d+(?:\.\d+)?\s*(?:s|seconds?))"
+                            r"[.。!！]?", instruction.strip(), re.I))
+    if route.provider == "none" or literal:
         raw_ops = _rule_ops(instruction, rec["info"]["duration"], focus)
         if wants_tighter(instruction) and not any(o.get("op") in ("cut", "speed") for o in raw_ops):
             raw_ops += _tighten_ops(doc, st)
         used = dict(provider="rules", model=None)
-        warns.append(msg("no-model", "no model is configured for task output_edit: only literal phrases were "
-                         "understood (persona llm.tasks.output_edit or llm.default)",
-                         "没有配置 output_edit 模型，只理解了字面指令"))
+        if not literal:
+            warns.append(msg("no-model", "no model is configured for task output_edit: only literal phrases were "
+                             "understood (persona llm.tasks.output_edit or llm.default)",
+                             "没有配置 output_edit 模型，只理解了字面指令"))
     else:
         import json as _json
+        ctx = _ai_context(rec, doc, st, use_asr=use_asr and not kit)
+        if kit:
+            ctx["source"] = KIT.context(kit)
+        if focus:
+            ctx["focus"] = _focus(rec, st, focus)
         point = ""
         if focus:
             point = ("\n\nThe creator is pointing at `focus` in the context (a selected range of the timeline, caption "

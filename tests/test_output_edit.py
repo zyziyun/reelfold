@@ -1141,3 +1141,38 @@ def test_fixed_shot_is_framed_once_on_vertical_export(tmp_path, synth, monkeypat
     assert plans[O.target_key("9:16")]["canvas"]["focus_windows"] == [[.5, 1.5, .8, .35, 1.2]]
     assert not plans[O.target_key("9:16")]["final"]["visual"]["layers"]
     assert plans["primary"]["final"]["visual"]["layers"][0]["effect"] == "punch-in"
+
+
+@media
+def test_literal_local_edits_skip_transcription_and_model(tmp_path, synth, monkeypatch):
+    w, oid = _work(tmp_path, synth)
+    monkeypatch.setenv("VSTUDIO_LLM_OUTPUT_EDIT_PROVIDER", "ollama")
+    def unexpected(*args, **kwargs):
+        pytest.fail("unexpected transcription or model")
+    monkeypatch.setattr(llm, "complete", unexpected)
+    monkeypatch.setattr(O, "_ai_context", unexpected)
+    for prompt, key, value in [("1.2倍速", "value", 1.2), ("剪掉开头 1 秒", "start", 1),
+                               ("cut the first 0.5 seconds", "start", .5)]:
+        r = O.ai(w, oid, prompt)
+        assert r["provider"] == "rules" and r["turn"] and not r["applied"]
+        assert r["proposed"][0]["op"][key] == value
+        assert not any(w["code"] == "no-model" for w in r["warnings"])
+    assert O.ai(w, oid, "8倍速")["dropped"]
+    assert O.ai(w, oid, "1.1x speed", provider="none")["provider"] == "rules"
+
+
+@media
+def test_local_compound_and_selection_still_use_model(tmp_path, synth, monkeypatch):
+    w, oid = _work(tmp_path, synth)
+    monkeypatch.setenv("VSTUDIO_LLM_OUTPUT_EDIT_PROVIDER", "ollama")
+    calls = []
+
+    def answer(task, system, prompt, **kwargs):
+        calls.append(prompt)
+        return dict(json=dict(ops=[]), provider="ollama", model="local", cost_usd=0.0)
+
+    monkeypatch.setattr(llm, "complete", answer)
+    O.ai(w, oid, "不要剪掉开头1秒，放大画面")
+    O.ai(w, oid, "1.2倍速", context=dict(range=[1, 2]))
+    O.ai(w, oid, "1.2倍速", provider="ollama")
+    assert len(calls) == 3 and '"focus"' in calls[1]
