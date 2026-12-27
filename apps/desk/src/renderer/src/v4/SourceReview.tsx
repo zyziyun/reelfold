@@ -712,7 +712,8 @@ function ReviewDesk({
   const op = draft.op ?? 'ai';
 
   const locked = capture || busy;
-  const candidates = useCandidates(video, viewKey + '-ranges-' + version.stamp, duration, locked);
+  const candidates = useCandidates(video, 'sr-ranges-' + row.id + '-' + selectedIndex(row) + '-' + version.stamp,
+    duration, locked, viewKey + '-ranges-' + version.stamp);
   const now = () => Math.min(duration, Math.round((video.current?.currentTime ?? 0) * 1000) / 1000);
   const pending = !!(draft.text || draft.op || draft.id);
   const pause = () => {

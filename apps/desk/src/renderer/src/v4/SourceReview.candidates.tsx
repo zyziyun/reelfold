@@ -11,13 +11,17 @@ const label = (r: Range) => stamp(r.start) + '–' + stamp(r.end);
 const same = (a: Range, b: Range) => a.start === b.start && a.end === b.end;
 
 // A shortlist belongs to one source version. It never writes to the edit queue.
-export function useCandidates(video: RefObject<HTMLVideoElement | null>, key: string, duration: number, locked: boolean) {
-  const valid = (r: Range) => r && Number.isFinite(r.start) && r.start >= 0 && r.end <= duration && r.end > r.start;
+export function useCandidates(video: RefObject<HTMLVideoElement | null>, key: string, duration: number, locked: boolean, legacyKey: string) {
+  const valid = (r: Range) => r && Number.isFinite(r.start) && r.start >= 0 && Number.isFinite(r.end) && r.end <= duration && r.end > r.start;
   const [ranges, setRanges] = useState<Range[]>(() => {
     try {
-      return (JSON.parse(sessionStorage.getItem(key) ?? '[]') as Range[]).filter(valid);
+      const raw = localStorage.getItem(key) ?? sessionStorage.getItem(legacyKey);
+      return (JSON.parse(raw ?? '[]') as Range[]).filter(valid);
     } catch { return []; }
   });
+  const [notSaved, warn] = useState(false);
+  const [keptOnly, filter] = useState(false);
+  const kept = ranges.flatMap((r,i) => r.verdict === 'keep' ? [i] : []);
   const [cycle, restart] = useState(0);
   const [index, select] = useState(0);
   const [running, run] = useState(false);
@@ -29,19 +33,28 @@ export function useCandidates(video: RefObject<HTMLVideoElement | null>, key: st
     selected.current?.scrollIntoView({block: 'nearest', inline: 'nearest'});
   }, [index, ranges.length]);
   useEffect(() => {
-    if (ranges.length) sessionStorage.setItem(key, JSON.stringify(ranges));
-    else sessionStorage.removeItem(key);
-  }, [ranges, key]);
+    try {
+      if (ranges.length) localStorage.setItem(key, JSON.stringify(ranges));
+      else localStorage.removeItem(key);
+      sessionStorage.removeItem(legacyKey);
+      warn(false);
+    } catch { warn(true); }
+  }, [ranges, key, legacyKey]);
 
   function stop() {
     sequence.current++;
     if (running) video.current?.pause();
     run(false);
   }
-  function play(i: number) {
+  function previous() {
+    play(keptOnly ? kept[Math.max(0, kept.indexOf(index) - 1)] : Math.max(0, index - 1));
+  }
+  function play(start: number, only = keptOnly) {
     const v = video.current;
     if (!v || locked || !ranges.length) return;
     const token = ++sequence.current;
+    const i = only ? kept.find(k => k >= start) ?? ranges.length : start;
+    filter(only);
     if (i >= ranges.length) {
       v.pause();
       // The out point belongs to the next range.
@@ -105,7 +118,7 @@ export function useCandidates(video: RefObject<HTMLVideoElement | null>, key: st
       if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.repeat ||
         (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable=true], dialog'))) return;
       switch (e.key.toLowerCase()) {
-        case 'p': play(Math.max(0, index - 1)); break;
+        case 'p': previous(); break;
         case 'k': decide('keep'); break;
         case 's': decide('skip'); break;
         case 'escape': stop(); break;
@@ -132,15 +145,21 @@ export function useCandidates(video: RefObject<HTMLVideoElement | null>, key: st
       }}>{t(found >= 0 ? 'sr.queuedRange' : 'sr.addRange')}</button>;
   }
   const controls = active && <div className="sr-shortlist" data-testid="sr-shortlist">
+    {notSaved && <small role="alert">{t('sr.notSaved')}</small>}
     <div className="sr-line">
-      <button className="btn sm" disabled={locked} data-testid="sr-play-ranges" onClick={() => running ? stop() : play(0)}>
-        {t(running ? 'sr.exitRanges' : 'sr.playRanges')} · {running ? (index+1)+'/' : ''}{ranges.length}
+      <button className="btn sm" disabled={locked} data-testid="sr-play-ranges" onClick={() => running ? stop() : play(0, false)}>
+        {t(running ? 'sr.exitRanges' : 'sr.playRanges')} · {running && keptOnly
+          ? (kept.indexOf(index)+1)+'/'+kept.length
+          : (running ? (index+1)+'/' : '')+ranges.length}
       </button>
       {running ? <>
-        <button className="btn sm ghost" onClick={() => play(Math.max(0,index-1))}>{t('sr.prevRange')} <kbd>P</kbd></button>
+        <button className="btn sm ghost" onClick={previous}>{t('sr.prevRange')} <kbd>P</kbd></button>
         <button className="btn sm" onClick={() => decide('keep')}>{t('sr.keepRange')} <kbd>K</kbd></button>
         <button className="btn sm ghost" onClick={() => decide('skip')}>{t('sr.skipRange')} <kbd>S</kbd></button>
       </> : <>
+        <button className="btn sm" data-testid="sr-play-kept" disabled={locked || !kept.length} onClick={() => play(0, true)}>
+          {t('sr.playKept')} · {kept.length}
+        </button>
         <small className="muted">{t(finished ? 'sr.rangesDone' : 'sr.rangesHint')}</small>
         <button className="btn ghost sm" onClick={() => {setRanges(ranges.filter((_,i) => i !== index)); select(0); finish(false);}}>
           {t('sr.dropRange')}
@@ -149,7 +168,7 @@ export function useCandidates(video: RefObject<HTMLVideoElement | null>, key: st
     </div>
     <div className="sr-range-list">
       {ranges.map((r,i) => <button key={label(r)+i} ref={i === index ? selected : undefined} className="btn sm" aria-pressed={i===index}
-        disabled={locked} data-verdict={r.verdict} onClick={() => play(i)}>
+        disabled={locked} data-verdict={r.verdict} onClick={() => play(i, false)}>
         {r.verdict === 'keep' ? '✓ ' : r.verdict === 'skip' ? '– ' : ''}{label(r)}
       </button>)}
     </div>

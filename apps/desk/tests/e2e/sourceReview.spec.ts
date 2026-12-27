@@ -26,7 +26,11 @@ async function reviewApp(clips: number, fakeSpeech = false, seconds = 4) {
     files[0],
   ]);
   files.slice(1).forEach((f) => fs.copyFileSync(files[0], f));
-  const app = await electron.launch({
+  return { root, files, app: await launchReview(root, fakeSpeech) };
+}
+
+async function launchReview(root: string, fakeSpeech = false) {
+  return electron.launch({
     args: [path.resolve(import.meta.dirname, '../..')],
     env: {
       ...process.env,
@@ -46,7 +50,6 @@ async function reviewApp(clips: number, fakeSpeech = false, seconds = 4) {
       VSTUDIO_LLM_OUTPUT_EDIT_PROVIDER: 'none',
     },
   });
-  return { root, files, app };
 }
 
 async function openReview(app: Awaited<ReturnType<typeof reviewApp>>['app'], files: string[]) {
@@ -809,12 +812,36 @@ test('shortlist ranges without cutting footage, replay and keep each clip separa
     await expect(list.nth(1)).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Escape');
     await list.last().click();
+    await page.keyboard.press('k');
     await expect(get('shortlist')).toContainText('Finished');
+    await expect(get('play-kept')).toContainText('2');
+    await get('play-kept').click();
+    await page.keyboard.press('k');
+    await expect(list.last()).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('p');
+    await expect(list.first()).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await get('rate').selectOption('1.5');
+    await movie.evaluate((v: HTMLVideoElement) => { v.dataset.seeks = ''; });
+    await get('play-kept').click();
+    await expect(get('shortlist')).toContainText('Finished');
+    await expect(movie).toHaveAttribute('data-seeks', /^0.200,1.700,2.009,$/);
     await expect(get('note')).toHaveCount(0);
     expect(await movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(4, 1);
     if (process.env.SHARE_SHOTS) await page.screenshot({path: path.join(process.env.SHARE_SHOTS,'ranges.png')});
   } finally {
     await closeApp(app);
+  }
+  const reopened = await launchReview(root);
+  try {
+    const page = await reopened.firstWindow();
+    await page.waitForURL(/^app:\/\/desk\//);
+    await page.evaluate(() => (location.hash = '#/source-review'));
+    await expect(page.getByTestId('sr-play-kept')).toContainText('2', { timeout: 15000 });
+    await expect(page.getByTestId('sr-shortlist').locator('[data-verdict=skip]')).toHaveCount(1);
+    await expect(page.getByTestId('sr-note')).toHaveCount(0);
+  } finally {
+    await closeApp(reopened);
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
