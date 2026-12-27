@@ -212,6 +212,25 @@ describe('AssetManager', () => {
     expect((await again.install(['asr'])).groups[0].error).toBeUndefined();
   });
 
+  it('discovers the optional Chinese voice after launch, with no download or engine restart', async () => {
+    const dir = tmp();
+    const grp = { id: 'tts-qwen-zh', required: false, root: 'voice', env: { VSTUDIO_QWEN_TTS_MODEL: '' }, licence: 't', files: [{ url: 'https://example.test/voice', dest: 'w.bin', sha256: sha, size: body.length }] };
+    fs.mkdirSync(path.join(dir, 'voice'));
+    fs.writeFileSync(path.join(dir, 'voice', 'w.bin'), body);
+    const m = new AssetManager({ manifest: { groups: [grp] }, dir, target: 'x', hfHub: null });
+    await m.scanForLaunch();
+    m.markEngineStarted();
+    expect(m.voiceRoot()).toBeUndefined();
+    await m.scan();
+    expect(m.voiceRoot()).toBe(path.join(dir, 'voice'));
+    expect(m.status().restartNeeded).toBe(false);
+    const again = new AssetManager({ manifest: { groups: [grp] }, dir, target: 'x', hfHub: null });
+    expect(again.voiceRoot()).toBe(m.voiceRoot());
+    const bad = new AssetManager({ manifest: { groups: [{ ...grp, files: [{ ...grp.files[0], sha256: 'f'.repeat(64) }] }] }, dir, target: 'x', hfHub: null });
+    await bad.scan();
+    expect(bad.voiceRoot()).toBeUndefined();
+  });
+
   it('a shared root (engine cache) keeps its files, gets only the missing ones, and survives a restart', async () => {
     const shared = tmp();
     const other = crypto.randomBytes(1000);

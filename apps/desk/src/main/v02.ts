@@ -33,7 +33,7 @@ export function secretStore(userData: string): SecretStore {
 }
 
 /** Extra engine environment: decrypted API keys + the imported persona. Merged into the sidecar env only. */
-export function v02EngineEnv(userData: string, s: Settings): Record<string, string> {
+export function v02EngineEnv(userData: string, s: Settings, qwenModel?: string): Record<string, string> {
   const env: Record<string, string> = {};
   try {
     Object.assign(env, secretStore(userData).env());
@@ -45,7 +45,7 @@ export function v02EngineEnv(userData: string, s: Settings): Record<string, stri
   // without a restart. Absent file = the persona's routes.
   env.VSTUDIO_LLM_ROUTES_FILE = routesFilePath(userData);
   // her voice choices (Settings > Voice), read by the engine on every take
-  env.VSTUDIO_TTS_PREFS = writeTtsPrefs(userData, s);
+  env.VSTUDIO_TTS_PREFS = writeTtsPrefs(userData, s, qwenModel);
   return env;
 }
 
@@ -56,11 +56,11 @@ export function ttsPrefsPath(userData: string): string {
 
 /** Write the engine's voice prefs file from the settings (atomic); returns its path. A read-only profile keeps the
  * old file (the engine falls back to its defaults when there is none). */
-export function writeTtsPrefs(userData: string, s: Pick<Settings, 'zhVoice' | 'zhLocal' | 'zhEngine' | 'systemZhVoice' | 'enEngine' | 'systemEnVoice'>): string {
+export function writeTtsPrefs(userData: string, s: Pick<Settings, 'zhVoice' | 'zhLocal' | 'zhEngine' | 'systemZhVoice' | 'enEngine' | 'systemEnVoice'>, qwenModel?: string): string {
   const f = ttsPrefsPath(userData);
   try {
     const tmp = `${f}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(ttsPrefsOf(s)));
+    fs.writeFileSync(tmp, JSON.stringify({ ...ttsPrefsOf(s), qwen_model: qwenModel }));
     fs.renameSync(tmp, f);
   } catch {
     /* read-only profile */

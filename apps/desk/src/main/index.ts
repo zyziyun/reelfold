@@ -243,7 +243,7 @@ function engineEnv(bundled: boolean) {
 
 /** v0.2: API keys from the OS keychain + imported persona, for the sidecar only. */
 function withV02Env<T extends { env?: Record<string, string> }>(e: T): T {
-  return { ...e, env: { ...e.env, ...v02EngineEnv(app.getPath('userData'), settings.get()) } };
+  return { ...e, env: { ...e.env, ...v02EngineEnv(app.getPath('userData'), settings.get(), assets.voiceRoot()) } };
 }
 
 /** Create page flag: the saved setting; DESK_CREATE=1/0 overrides it in dev / test builds only. */
@@ -292,7 +292,7 @@ function startEngine(): Promise<EngineInfo> {
   splash?.step('scan');
   // assets already on disk (CLI cache, Hugging Face cache) are found BEFORE the engine's env is computed, so the
   // first engine already has them - no restart at start-up
-  const p = Promise.all([old ? old.stop() : Promise.resolve(), assets.scan()]).then(() => {
+  const p = Promise.all([old ? old.stop() : Promise.resolve(), assets.scanForLaunch()]).then(() => {
     if (gen !== engineGen) throw new SupersededError();
     // no engine runs now: the folders of replaced asset versions (the old Chromium.app) can go
     assets.prune();
@@ -318,7 +318,9 @@ function startEngine(): Promise<EngineInfo> {
     engine = next;
     splash?.step('engine');
     assets.markEngineStarted();
-    return next.start();
+    const ready = next.start();
+    void ready.then(() => assets.scan()).catch(() => undefined);
+    return ready;
   });
   enginePromise = p.then((info) => {
     if (gen !== engineGen) throw new SupersededError();
@@ -593,13 +595,11 @@ function createWindow(route?: string, show = true) {
       disableHtmlFullscreenWindowResize: testSwitch('DESK_HIDE_WINDOW'),
     },
   });
-  // DESK_HIDE_WINDOW=1: automated tests drive the app without putting windows on the user's screen
-  if (!testSwitch('DESK_HIDE_WINDOW') && show) win.once('ready-to-show', () => (plan.maximized ? win?.maximize() : win?.show()));
-  trackWindowState(win, plan.zoom, hidden);
-  win.once('ready-to-show', () => {
-    splash?.done();
-    splash = null;
-  });
+  // Compile the renderer while the sidecar starts. Keep the splash until BOTH are ready,
+  // so a faster first paint never exposes controls without a working engine.
+  const window = win;
+  const painted = new Promise<void>((resolve) => window.once('ready-to-show', () => resolve()));
+  trackWindowState(window, plan.zoom, hidden);
   const wc = win.webContents;
   wc.setWindowOpenHandler(({ url }) => {
     if (isSafeExternal(url)) void shell.openExternal(url);
@@ -629,19 +629,27 @@ function createWindow(route?: string, show = true) {
     if (!htmlFull && Date.now() - htmlAskedAt < 3000) win?.setFullScreen(false);
   });
   browser = new PublishBrowser(win, (s) => win?.webContents.send('publish:state', s), noteLogin);
-  // Load once the engine is up (or failed / is slow): the page's actions need its client, so it does not show a UI
-  // whose buttons cannot work yet. The engine URL itself (app://desk/api) never changes.
   const url = (IS_DEV ? DEV_URL! : 'app://desk/index.html') + (route && /^#\/[A-Za-z0-9/_.%?=&-]{0,200}$/.test(route) ? route : '');
   const engineSettled = currentEngine().then(() => settledStep(), (e: unknown) => settledStep(e ?? new Error('engine failed')));
-  void Promise.race([engineSettled, new Promise<BootStep>((r) => setTimeout(() => r('ui'), 15000))])
-    .then((step) => {
-      splash?.step(step);
-      return win?.loadURL(url);
-    })
-    .catch((e: unknown) => {
-      if (/ERR_ABORTED/.test(String((e as Error)?.message ?? e))) return; // replaced by another navigation
-      mainLog(`[main] first page load failed: ${String((e as Error)?.message ?? e)}`);
-    });
+  let timeout: ReturnType<typeof setTimeout>;
+  const fallback = new Promise<BootStep>((resolve) => { timeout = setTimeout(() => resolve('ui'), 15000); });
+  void Promise.race([engineSettled, fallback]).then(async (step) => {
+    clearTimeout(timeout);
+    if (win !== window || window.isDestroyed()) return;
+    splash?.step(step);
+    await painted;
+    if (win !== window || window.isDestroyed()) return;
+    if (!hidden && show) {
+      if (plan.maximized) window.maximize();
+      else window.show();
+    }
+    splash?.done();
+    splash = null;
+  });
+  void window.loadURL(url).catch((e: unknown) => {
+    if (/ERR_ABORTED/.test(String((e as Error)?.message ?? e))) return;
+    mainLog(`[main] first page load failed: ${String((e as Error)?.message ?? e)}`);
+  });
   win.on('closed', () => {
     splash?.close();
     splash = null;
@@ -1069,7 +1077,7 @@ function registerIpc() {
     if (p.python && !fs.existsSync(p.python)) throw new Error('python not found');
     const before = settings.get();
     const next = settings.set(p);
-    if (p.zhVoice !== undefined || p.zhLocal !== undefined || p.zhEngine !== undefined || p.systemZhVoice !== undefined || p.enEngine !== undefined || p.systemEnVoice !== undefined) writeTtsPrefs(app.getPath('userData'), next); // the next take uses it, no restart
+    if (p.zhVoice !== undefined || p.zhLocal !== undefined || p.zhEngine !== undefined || p.systemZhVoice !== undefined || p.enEngine !== undefined || p.systemEnVoice !== undefined) writeTtsPrefs(app.getPath('userData'), next, assets.voiceRoot()); // the next take uses it, no restart
     if (next.lang !== before.lang) menu();
     if (p.usagePings !== undefined && p.usagePings !== before.usagePings) usage?.consentChanged(p.usagePings === 'on');
     if (p.openAtLogin !== undefined && p.openAtLogin !== before.openAtLogin) {
@@ -1517,10 +1525,18 @@ if (!app.requestSingleInstanceLock()) {
     if (!app.isPackaged && process.platform === 'darwin' && brandIcon(ICON_DOCK)) app.dock?.setIcon(ICON_DOCK);
     syncRoutesFile(app.getPath('userData'), settings.get().aiRoutes);
     runtime = findBundledRuntime(RES, app.isPackaged);
+    let voiceRoot: string | undefined;
     assets = new AssetManager({
       manifest: loadAssetManifest(),
       dir: assetsDir(),
-      onChange: (s) => win?.webContents.send('assets:progress', { ...s, restartWhenIdle }),
+      onChange: (s) => {
+        const root = assets.voiceRoot();
+        if (root !== voiceRoot) {
+          voiceRoot = root;
+          writeTtsPrefs(app.getPath('userData'), settings.get(), root);
+        }
+        win?.webContents.send('assets:progress', { ...s, restartWhenIdle });
+      },
       onIdle: () => void restartForAssets(),
       log: mainLog,
       roots: { core: engineCacheDir() },

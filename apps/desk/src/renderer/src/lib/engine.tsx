@@ -26,20 +26,23 @@ export function EngineProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true;
+    let waiting = true;
     window.desk
       .engineInfo()
       .then((i) => {
         if (!alive) return;
+        waiting = false;
         setInfo(i);
         setClient(withLedger(new EngineClient(i.baseUrl, i.token)));
         setError(null);
       })
-      .catch((e: Error) => alive && setError(e.message));
+      .catch((e: Error) => { waiting = false; if (alive) setError(e.message); });
     const off = window.desk.on('engine:status', (d) => {
       const s = d as { ok: boolean; error?: string; restarting?: boolean };
       // a crash the main process is already restarting from: say so instead of the raw exit log
       if (!s.ok) setError(s.restarting ? t('engine.restarting') : (s.error ?? t('engine.stopped')));
-      else setNonce((n) => n + 1);
+      // engineInfo already follows the current start, even across a superseded launch.
+      else if (!waiting) setNonce((n) => n + 1);
     });
     return () => {
       alive = false;
