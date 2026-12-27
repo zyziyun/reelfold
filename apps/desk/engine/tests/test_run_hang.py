@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
 import time
 import unittest
 from unittest import mock
@@ -280,6 +281,38 @@ class StopTest(_Runs):
         self.assertNotEqual(new["pid"], old["pid"])
         self.assertTrue(alive(new["pid"]))
         self.assertEqual(read_json(os.path.join(self.d, PI.REC), {})["pid"], new["pid"])
+
+    def test_retry_after_exit_record_waits_for_queue_release(self):
+        # The child has exited and the record is final, but its waiter still owns the slot.
+        entered, release = threading.Event(), threading.Event()
+        real_done = PI.QUEUE.done
+
+        def slow_done(rd):
+            entered.set()
+            release.wait(5)
+            real_done(rd)
+
+        with mock.patch.object(PI.QUEUE, "done", side_effect=slow_done):
+            old = PI.spawn(PY, dict(os.environ), self.d, args=[PY, "-c", "pass"])
+            self.assertTrue(entered.wait(5))
+            self.assertIsNotNone(read_json(os.path.join(self.d, PI.REC), {})["exit"])
+            waiter = PI._WAITERS[os.path.realpath(self.d)]
+            join = waiter.join
+
+            def finish(timeout):
+                release.set()
+                join(timeout)
+
+            try:
+                with mock.patch.object(waiter, "join", side_effect=finish):
+                    new = PI.spawn(PY, dict(os.environ), self.d, args=[PY, "-c", "import time; time.sleep(600)"])
+                self.procs.append(new["pid"])
+                self.assertIsNotNone(new["pid"])
+                self.assertNotEqual(old["pid"], new["pid"])
+                self.assertTrue(alive(new["pid"]))
+            finally:
+                release.set()
+                join(5)
 
     def test_old_cleanup_does_not_release_the_restarted_runs_slot(self):
         old = PI.spawn(PY, dict(os.environ), self.d, args=[PY, "-c", "import time; time.sleep(600)"])

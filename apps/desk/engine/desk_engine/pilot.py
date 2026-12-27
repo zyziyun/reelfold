@@ -488,12 +488,21 @@ def run_args(python, d, autopilot=False, lang=None, retry=False):
 def spawn(python, env, d, provider=None, bus=None, args=None):
     """Start the pilot of project ``d`` in the background (or ``args`` instead of the default run command), or put it
     in line when the desk's run slots are taken (``RunQueue``): its record says ``queued`` until it starts."""
+    rd = os.path.realpath(d)
+    waiter = _WAITERS.get(rd)
     old = read_json(os.path.join(d, REC), None)
     if isinstance(old, dict) and old.get("exit") is None and old.get("pid") and _alive(d, old):
-        if old.get("stopped") or stuck(d, old):
-            end_run(d)                                        # Try again on a stuck / stopped run: end it first
+        if old.get("stopped") or old.get("stalled") or stuck(d, old):
+            end_run(d, expected_pid=old["pid"])
         else:
             return old  # a child from before a desk restart is outside the in-memory queue
+    # The watchdog can reap the child before this retry sees it. Its waiter writes
+    # the exit record before releasing the slot, so an immediate submit can return
+    # a running placeholder with no PID. Only wait for the captured, exited child.
+    proc = _PROCS.get(rd)
+    if (waiter is not None and waiter is not threading.current_thread() and waiter.ident is not None
+            and isinstance(old, dict) and proc is not None and proc.pid == old.get("pid") and proc.poll() is not None):
+        waiter.join(10)
     holder = {}
 
     def start(done):
