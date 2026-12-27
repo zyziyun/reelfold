@@ -96,12 +96,21 @@ class RealChatTest(unittest.TestCase):
     def test_the_runner_makes_it_real(self):
         self.assertTrue(self.o.real())
 
+    @mock.patch.dict(os.environ, {"VSTUDIO_OUTPUT_TRANSCRIBER": "_fake_asr:words"})
     def test_local_edit_loop_uses_loaded_engine(self):
+        # The loaded engine reads the sidecar environment, not the CLI runner's.
         clip = self.o.clips(self.item)["clips"][0]["id"]
         args = (self.item, clip)
         with mock.patch.object(self.o, "_cli", side_effect=AssertionError("unexpected child")):
-            cut = [dict(op="cut", start=1.0, end=1.5)]
-            self.assertAlmostEqual(self.o.preview_edl(*args, cut)["duration"], 2.5, places=1)
+            # At 1 s the fixture is mid-word. Default snapping includes the whole word.
+            snapped = self.o.preview_edl(*args, [dict(op="cut", start=1.0, end=1.5)])
+            self.assertEqual(snapped["dropped"], [])
+            self.assertAlmostEqual(snapped["cuts"][0][0], 0.8, places=2)
+            cut = [dict(op="cut", start=1.0, end=1.5, no_snap=True)]
+            preview = self.o.preview_edl(*args, cut)
+            self.assertEqual(preview["dropped"], [])
+            self.assertEqual(preview["cuts"], [[1.0, 1.5]])
+            self.assertAlmostEqual(preview["duration"], 2.5, places=1)
             step = self.o.edit(*args, cut)["step"]["id"]
             self.o.undo(*args)
             self.o.undo(*args, redo=True)
