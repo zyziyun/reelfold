@@ -5,7 +5,7 @@
 export const settingsV2En = {
   's2.title': 'Settings',
   's2.back': 'Back to Reelfold',
-  'nav.workspace': 'Workspace',
+  'nav.workspace': 'Create & edit',
   'nav.distribution': 'Publishing & insights',
   's2.group.app': 'Application',
   's2.group.tools': 'Creative tools',

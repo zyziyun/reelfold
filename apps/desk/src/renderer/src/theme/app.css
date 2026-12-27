@@ -533,9 +533,6 @@ a.pb-cliplink:hover { text-decoration: underline; }
 .v4.app.rail .nav + .side-heading + .nav { margin-top: 16px; }
 .v4 .nav:focus-visible, .v4 .sidebar-toggle:focus-visible { outline: 2px solid var(--accent-line); outline-offset: -2px; }
 
-/* Preserve accessible names (including counts) in the icon rail. */
-.v4.app.rail > .side .nav .label { display: block; position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
-
 /* Use native UI fonts and explicit CJK fallbacks, including mixed Chinese / Latin labels. */
 .v4.app > .side, .s2-embed, .s2-sheet {
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
