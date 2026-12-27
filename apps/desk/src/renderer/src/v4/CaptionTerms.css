@@ -1,0 +1,32 @@
+.lp-bar { container-type: inline-size; }
+.term-open { flex-shrink: 0; }
+@container (max-width: 640px) {
+  .term-open span { display: none; }
+}
+.lp-bar:has(.lp-find.open) .term-open span { display: none; }
+dialog.caption-terms {
+  width: min(590px, 92vw);
+  max-height: 85vh;
+  overflow: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: 18px;
+  padding: 22px;
+  color: var(--text);
+  background: var(--surface);
+  white-space: normal;
+}
+.caption-terms::backdrop { background: rgb(0 0 0 / 34%); }
+.caption-terms header, .caption-terms form, .term-list label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.caption-terms header { justify-content: space-between; }
+.caption-terms h2 { margin: 0; font-size: var(--fs-18); }
+.caption-terms .inp { flex: 1; min-width: 0; }
+.caption-terms .term-list { margin: 14px 0; max-height: 42vh; overflow-y: auto; }
+.term-list label { padding: 10px; cursor: pointer; border-radius: 8px; overflow-wrap: anywhere; }
+.term-list label:hover, .term-list label:has(:checked) { background: var(--surface-3); }
+.term-list small { display: block; color: var(--text-muted); margin-bottom: 4px; }
+.term-list mark { background: var(--accent-soft); color: var(--accent-ink); padding: 0 2px; }
+.term-list input { flex-shrink: 0; }

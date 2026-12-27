@@ -1,0 +1,93 @@
+import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { closeApp } from './closeApp';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+let app: ElectronApplication;
+let page: Page;
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vsdesk-terms-'));
+const watch = path.join(tmp, 'demos');
+const work = path.join(watch, 'week12');
+const CLIPS = ['A_hook', 'B_story', 'C_control'];
+const SHOTS = process.env.SHARE_SHOTS ?? '';
+const shot = async (p: Page, name: string) => {
+  if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `${name}.png`) });
+};
+
+test.beforeAll(async () => {
+  const fin = path.join(work, 'final');
+  fs.mkdirSync(fin, { recursive: true });
+  let md = '# Post copy\n\n';
+  for (const [i, n] of CLIPS.entries()) {
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=size=360x480:rate=25:duration=2`, '-f', 'lavfi', '-i', `sine=frequency=${440 + i * 220}:duration=2`, '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', path.join(fin, `${n}.mp4`)]);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', path.join(fin, `${n}.mp4`), '-frames:v', '1', path.join(fin, `${n}_cover.jpg`)]);
+    md += `## ${n}.mp4  ·  cover ${n}_cover.jpg\n\nTitle of ${n}\n\nThe caption body.\n\n#review\n\n`;
+  }
+  fs.writeFileSync(path.join(fin, 'post.md'), md);
+  const cues = path.join(tmp, 'terms.json');
+  fs.writeFileSync(cues, JSON.stringify({ cues: [{ start: .1, end: 1.8, text: 'rak is not rak' }] }));
+  const masters = Object.fromEntries(CLIPS.map(n => {
+    const master = path.join(tmp, n + '.mp4');
+    fs.copyFileSync(path.join(fin, n + '.mp4'), master);
+    return ['final/' + n + '.mp4', { master, cues }];
+  }));
+  fs.mkdirSync(path.join(work, '.vstudio'), { recursive: true });
+  fs.writeFileSync(path.join(work, '.vstudio', 'masters.json'), JSON.stringify(masters));
+  if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+  app = await electron.launch({
+    args: [path.resolve(import.meta.dirname, '../..')],
+    env: { ...process.env, DESK_USER_DATA: path.join(tmp, 'profile'), VSTUDIO_HOME: path.join(tmp, 'vhome'), DESK_HISTORY_WATCH: watch, DESK_STUDIO: '1', VSTUDIO_DEFAULT_PERSONA: '1', DESK_HIDE_WINDOW: '1', DESK_SHARED_CACHE: path.join(tmp, 'cache'), DESK_HF_HUB: '', DESK_SKIP_FIRST_RUN: '1', VITE_DEV_SERVER_URL: '' },
+  });
+  page = await app.firstWindow();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForURL(/^app:\/\/desk\//);
+  await page.evaluate(() => localStorage.setItem('i18n.strict', '1'));
+  await expect.poll(async () => (await api<{ mode: string }>('/api/health')).mode, { timeout: 30000 }).toBe('real');
+});
+
+test.afterAll(async () => {
+  await closeApp(app);
+});
+
+const api = <T,>(p: string) =>
+  page.evaluate(async (u) => {
+    const info = await window.desk.engineInfo();
+    return (await fetch(info.baseUrl + u, { headers: { Authorization: `Bearer ${info.token}` } })).json();
+  }, p) as Promise<T>;
+const projectId = async () => {
+  for (let i = 0; i < 60; i++) {
+    const h = await api<{ items: { id: string; dir: string }[] }>('/api/history');
+    const e = h.items.find((x) => x.dir === work);
+    if (e) return e.id;
+    await page.waitForTimeout(500);
+  }
+  throw new Error('project not found');
+};
+
+test('select individual occurrences across clips and undo the group', async () => {
+  const id = await projectId();
+  const text = async (clip: string) => (await api<{ captions: { text: string }[] }>(`/api/outputs/${id}/${clip}`)).captions[0].text;
+  await page.evaluate(h => (location.hash = h), `#/p/${id}/clip/A_hook`);
+  await expect(page.getByTestId('caption-terms')).toBeVisible({timeout: 15000});
+  await shot(page, 'terms-entry');
+  await page.getByTestId('caption-terms').click();
+  const dialog = page.locator('dialog.caption-terms');
+  await dialog.locator('input.inp').first().fill('rak');
+  await dialog.locator('input.inp').last().fill('RAG');
+  await dialog.getByText('Find matches').click();
+  const choices = dialog.getByRole('checkbox');
+  await expect(choices).toHaveCount(6);
+  await expect(dialog.getByTestId('apply-terms')).toBeDisabled();
+  await choices.nth(0).check();
+  await choices.nth(2).check();
+  await shot(page, 'caption-terms');
+  await dialog.getByTestId('apply-terms').click();
+  await expect(dialog.getByText('Undo these corrections')).toBeVisible();
+  expect(await Promise.all(CLIPS.map(text))).toEqual(['RAG is not rak', 'RAG is not rak', 'rak is not rak']);
+  await dialog.getByText('Undo these corrections').click();
+  await expect(dialog.getByText('Corrections undone')).toBeVisible();
+  expect(await Promise.all(CLIPS.map(text))).toEqual(CLIPS.map(() => 'rak is not rak'));
+  await expect(page.locator('body')).not.toContainText('⟦');
+});
