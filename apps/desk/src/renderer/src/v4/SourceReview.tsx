@@ -29,6 +29,9 @@ import {
   selectedIndex,
   selectedVersion as latest,
   reviewName,
+  reviewTimeAt,
+  reviewNoteTime,
+  reviewCueSheet,
 } from '../../../shared/sourceReview';
 import type {
   ReviewData,
@@ -719,13 +722,22 @@ function ReviewDesk({
   const elapsed = against >= 0 && !ancestors.has(against);
   function mapped(at: number) {
     if (elapsed) return Math.min(at, row.versions[against].duration);
-    for (let i = selectedIndex(row); i !== against; i = row.versions[i].parent ?? i - 1) {
-      if (i <= 0) return null;
-      const part = row.versions[i].mapping?.findLast((m) => m.offset <= at);
-      if (!part || part.inserted) return null;
-      at = part.start + (at - part.offset) * part.rate;
+    return reviewTimeAt(row, at, against);
+  }
+  const reviewUi = useUi();
+  async function copyNotes() {
+    try {
+      const sheet = reviewCueSheet(
+        row,
+        { version: label(version), original: t('sr.original'), whole: t('sr.whole'), unmapped: t('sr.unmapped') },
+        clock,
+        (note) => note.text.trim() || opText(note, note.scope === 'clip'),
+      );
+      await window.desk.copyText(sheet);
+      reviewUi.toast(t('sr.copiedNotes'));
+    } catch {
+      reviewUi.toast(t('sr.copyFailed'));
     }
-    return at;
   }
   useEffect(() => {
     const player = video.current;
@@ -1780,7 +1792,7 @@ function ReviewDesk({
             >
               <button
                 className="sr-jump"
-                onClick={() => seek(n.origin ? n.at : (n.proposal?.start ?? n.request?.start ?? n.start ?? n.at))}
+                onClick={() => seek(reviewNoteTime(n))}
                 title={n.clip ? name(n.clip.path) : t('sr.locate')}
               >
                 {i + 1} · {n.scope === 'clip' && t('sr.whole')}
@@ -1920,6 +1932,17 @@ function ReviewDesk({
               )}
             </article>
           ))}
+          {!still && row.notes.length > 0 && (
+            <button
+              type="button"
+              className="btn sm"
+              data-testid="sr-copy-notes"
+              disabled={processingSpeech}
+              onClick={() => void copyNotes()}
+            >
+              {t('sr.copyNotes')}
+            </button>
+          )}
           {/* Keep the drop targets still when background analysis finishes mid-drag. */}
           {checking && (
             <div className="sr-checking" role="status" data-testid="sr-checking">

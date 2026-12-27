@@ -1,4 +1,8 @@
 export const reviewEn = {
+  'sr.copyNotes': "Copy notes with timestamps",
+  'sr.copiedNotes': "Notes copied",
+  'sr.copyFailed': "Could not copy notes",
+  'sr.unmapped': "No source timestamp",
   'sr.reviewCut': "Review cut",
   'sr.reviewCutHint': "Mark edits as you watch a copy, then process them together. Your project stays intact.",
   'sr.preparing': "Preparing cut…",
@@ -305,6 +309,10 @@ export const reviewEn = {
 };
 
 export const reviewZh = {
+  'sr.copyNotes': "复制带时间点的备注",
+  'sr.copiedNotes': "已复制备注",
+  'sr.copyFailed': "复制备注失败",
+  'sr.unmapped': "无对应原片时间",
   'sr.reviewCut': "逐点精剪",
   'sr.reviewCutHint': "边看边记，最后一起处理。使用当前成片的独立副本，原项目保留。",
   'sr.preparing': "准备成片中…",
@@ -611,6 +619,10 @@ export const reviewZh = {
 };
 
 export const reviewFr = {
+  'sr.copyNotes': "Copier les notes horodatées",
+  'sr.copiedNotes': "Notes copiées",
+  'sr.copyFailed': "Impossible de copier les notes",
+  'sr.unmapped': "Aucun repère dans l’original",
   'sr.reviewCut': "Revoir le montage",
   'sr.reviewCutHint': "Notez les retouches sur une copie puis appliquez-les ensemble. Le projet reste intact.",
   'sr.preparing': "Préparation…",

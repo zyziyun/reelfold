@@ -6,6 +6,7 @@ import {
   asksForPhoto,
   photoOptions,
   reviewName,
+  reviewTimeAt, reviewNoteTime, reviewCueSheet,
   selectedVersion,
   type ReviewRow,
 } from '../../src/shared/sourceReview';
@@ -42,5 +43,41 @@ describe('reviewing footage', () => {
     const clip = row('C:\\Trip\\Day 1.MOV');
     expect(reviewName(clip)).toBe('Day 1 - v2');
     expect(reviewName({ ...clip, selected: 1 })).toBe('Day 1 - v1');
+  });
+});
+
+describe('review handoff', () => {
+  const row: ReviewRow = {
+    id: 'one', state: 'open',
+    versions: [
+      { path: 'C:\\private\\demo.mp4', duration: 100 },
+      { path: 'cut.mp4', duration: 88, mapping: [{ offset: 0, start: 12, rate: 1, inserted: false }] },
+      { path: 'other.mp4', duration: 50 },
+      { path: 'fast.mp4', duration: 44, parent: 1, mapping: [
+        { offset: 0, start: 0, rate: 2, inserted: false },
+        { offset: 35, start: 0, rate: 1, inserted: true },
+      ] },
+    ],
+    notes: [
+      { id: 'a', op: 'cut', text: 'keep\ncart', at: 29, start: 31 },
+      { id: 'b', op: 'ai', text: 'overlay', at: 35 },
+      { id: 'c', op: 'ai', text: 'volume', at: 0, scope: 'clip' },
+    ],
+  };
+  const labels = { version: 'V3', whole: 'All', original: 'Source', unmapped: 'No match' };
+  it('uses the seek point, follows the correct branch and omits local directories', () => {
+    expect(reviewCueSheet(row, labels, String, n => n.text)).toBe(
+      'demo.mp4 · V3\n31 · Source 74 — keep cart\n35 · No match — overlay\nAll — volume',
+    );
+    expect(reviewTimeAt(row, 31, 2)).toBeNull();
+  });
+  it('does not manufacture a source time for a missing mapping or cyclic parent', () => {
+    expect(reviewTimeAt({ ...row, selected: 2 }, 5, 0)).toBeNull();
+    expect(reviewTimeAt({ ...row, versions: [...row.versions, { ...row.versions[1], parent: 4 }] }, 5, 0)).toBeNull();
+  });
+  it('does not duplicate the original time or lose zero', () => {
+    expect(reviewNoteTime({ ...row.notes[0], proposal: { op: 'cut', start: 0 } })).toBe(0);
+    expect(reviewCueSheet({ ...row, selected: 0 }, { ...labels, version: 'Source' }, String, n => n.text))
+      .toContain('demo.mp4 · Source\n31 — keep cart');
   });
 });

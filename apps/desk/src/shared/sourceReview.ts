@@ -162,3 +162,44 @@ export function reviewName(row: ReviewRow) {
   const base = name.replace(/\.[^.]+$/, '').slice(0, 100);
   return selectedIndex(row) === 0 ? base : base + ' - v' + selectedIndex(row);
 }
+
+// Versions may branch. Only an ancestor on this path can supply a corresponding frame.
+export function reviewTimeAt(row: ReviewRow, at: number, target: number): number | null {
+  let index = selectedIndex(row);
+  while (index !== target) {
+    const version = row.versions[index];
+    if (!version || index <= 0) return null;
+    const parent = version.parent ?? index - 1;
+    const part = version.mapping?.findLast((m) => m.offset <= at);
+    if (!part || part.inserted || parent < 0 || parent >= index) return null;
+    at = part.start + (at - part.offset) * part.rate;
+    index = parent;
+  }
+  return Number.isFinite(at) && at >= 0 ? at : null;
+}
+
+export function reviewNoteTime(n: SourceNote) {
+  return n.origin ? n.at : (n.proposal?.start ?? n.request?.start ?? n.start ?? n.at);
+}
+
+export function reviewCueSheet(
+  row: ReviewRow,
+  labels: { version: string; original: string; whole: string; unmapped: string },
+  clock: (seconds: number) => string,
+  describe: (note: SourceNote) => string,
+) {
+  const file = row.versions[0].path.split(/[\\/]/).pop();
+  const lines = row.notes.map((note) => {
+    let point = labels.whole;
+    if (note.scope !== 'clip') {
+      const time = reviewNoteTime(note);
+      point = clock(time);
+      if (selectedIndex(row) > 0) {
+        const original = reviewTimeAt(row, time, 0);
+        point += ' · ' + (original === null ? labels.unmapped : labels.original + ' ' + clock(original));
+      }
+    }
+    return point + ' — ' + describe(note).trim().replace(/\s+/g, ' ');
+  });
+  return [file + ' · ' + labels.version, ...lines].join('\n');
+}

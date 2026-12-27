@@ -1056,3 +1056,24 @@ test('play only the chosen 15 seconds of a 48 second interview at 1.5x', async (
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('copy timed review notes without exposing local directories', async () => {
+  const { root, files, app } = await reviewApp(1);
+  try {
+    const { page, get, seek } = await openReview(app, files);
+    await seek(1);
+    await page.locator('.source-review textarea').fill('Keep the menu opening');
+    await get('save').click();
+    await expect(get('copy-notes')).toBeVisible();
+    // Keep the system clipboard untouched in the isolated test app.
+    await app.evaluate(({ clipboard }) => {
+      clipboard.writeText = async (text: string) => { process.env.TEST_REVIEW_COPY = text; };
+    });
+    await get('copy-notes').click();
+    await expect.poll(() => app.evaluate(() => process.env.TEST_REVIEW_COPY))
+      .toBe('Vlog-1.mp4 · Original\n0:01.0 — Keep the menu opening');
+  } finally {
+    await closeApp(app);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
