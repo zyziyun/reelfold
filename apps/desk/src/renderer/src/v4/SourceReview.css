@@ -670,3 +670,15 @@
 .sr-annotation { border-inline-start: 2px solid currentColor; padding-inline-start: 8px; }
 .sr-budget[data-large=true] { background: var(--warn-soft); }
 .sr-version-tools { margin: 8px 0 12px; }
+.sr-shortlist {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--surface-3);
+}
+.sr-range-list { display: flex; gap: 5px; overflow-x: auto; }
+.sr-range-list button { flex-shrink: 0; }
+.sr-range-list [data-verdict=keep] { color: var(--accent-ink); }
+.sr-range-list [data-verdict=skip] { text-decoration: line-through; }

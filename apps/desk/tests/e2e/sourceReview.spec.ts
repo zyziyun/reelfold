@@ -10,7 +10,7 @@ function removeReviewFixture(root: string) {
   fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
 
-async function reviewApp(clips: number, fakeSpeech = false) {
+async function reviewApp(clips: number, fakeSpeech = false, seconds = 4) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'reelfold-review-'));
   const files = Array.from({ length: clips }, (_, i) => path.join(root, 'Vlog-' + (i + 1) + '.mp4'));
   execFileSync('ffmpeg', [
@@ -19,11 +19,11 @@ async function reviewApp(clips: number, fakeSpeech = false) {
     '-f',
     'lavfi',
     '-i',
-    'testsrc2=s=480x270:r=30:d=4',
+    `testsrc2=s=480x270:r=30:d=${seconds}`,
     '-f',
     'lavfi',
     '-i',
-    'sine=frequency=600:duration=4',
+    `sine=frequency=600:duration=${seconds}`,
     '-c:v',
     'libx264',
     '-c:a',
@@ -31,7 +31,11 @@ async function reviewApp(clips: number, fakeSpeech = false) {
     files[0],
   ]);
   files.slice(1).forEach((f) => fs.copyFileSync(files[0], f));
-  const app = await electron.launch({
+  return { root, files, app: await launchReview(root, fakeSpeech) };
+}
+
+async function launchReview(root: string, fakeSpeech = false) {
+  return electron.launch({
     args: [path.resolve(import.meta.dirname, '../..')],
     env: {
       ...process.env,
@@ -51,7 +55,6 @@ async function reviewApp(clips: number, fakeSpeech = false) {
       VSTUDIO_LLM_OUTPUT_EDIT_PROVIDER: 'none',
     },
   });
-  return { root, files, app };
 }
 
 async function openReview(app: Awaited<ReturnType<typeof reviewApp>>['app'], files: string[]) {
@@ -941,5 +944,115 @@ test('protect the original, compare two branches and undo removal', async () => 
   } finally {
     await closeApp(app);
     removeReviewFixture(root);
+  }
+});
+
+test('shortlist ranges without cutting footage, replay and keep each clip separate', async () => {
+  const { root, files, app } = await reviewApp(2);
+  try {
+    const { page, get, movie, seek } = await openReview(app, files);
+    await get('rate').selectOption('1.5');
+    const range = async (start: number, end: number) => {
+      await seek(start);
+      await page.keyboard.press('i');
+      await seek(end);
+      await page.keyboard.press('o');
+      await get('candidate').click();
+    };
+    await range(.2, .65);
+    await range(1, 1.4);
+    await range(1.7, 2.01);
+    const list = get('shortlist').locator('.sr-range-list button');
+    await expect(list).toHaveCount(3);
+    await get('row-1').click();
+    await expect(get('shortlist')).toHaveCount(0);
+    await get('row-0').click();
+    await expect(list).toHaveCount(3);
+    await movie.evaluate((v: HTMLVideoElement) => {
+      v.dataset.seeks = '';
+      v.addEventListener('seeking', () => { v.dataset.seeks += v.currentTime.toFixed(3) + ','; });
+    });
+    await get('play-ranges').click();
+    await expect(get('shortlist')).toContainText('Finished');
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(2.009, 3);
+    expect(await movie.evaluate((v: HTMLVideoElement) => v.paused && v.playbackRate === 1.5)).toBe(true);
+    await expect(movie).toHaveAttribute('data-seeks', /0.200,1.000,1.700,2.009/);
+    await get('rate').selectOption('0.25');
+    await get('play-ranges').click();
+    await page.keyboard.press('k');
+    await expect(list.first()).toHaveAttribute('data-verdict', 'keep');
+    await page.keyboard.press('s');
+    await expect(list.nth(1)).toHaveAttribute('data-verdict', 'skip');
+    await page.keyboard.press('p');
+    await expect(list.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await list.last().click();
+    await page.keyboard.press('k');
+    await expect(get('shortlist')).toContainText('Finished');
+    await expect(get('play-kept')).toContainText('2');
+    await get('play-kept').click();
+    await page.keyboard.press('k');
+    await expect(list.last()).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('p');
+    await expect(list.first()).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await get('rate').selectOption('1.5');
+    await movie.evaluate((v: HTMLVideoElement) => { v.dataset.seeks = ''; });
+    await get('play-kept').click();
+    await expect(get('shortlist')).toContainText('Finished');
+    // A stalled decoder may seek to its current frame, but never into
+    // the skipped interval. The three boundary seeks must be exact.
+    const seeks = await movie.evaluate((v: HTMLVideoElement) => v.dataset.seeks!.split(',').filter(Boolean).map(Number));
+    expect(seeks[0]).toBe(.2);
+    expect(seeks).toContain(1.7);
+    expect(seeks.at(-1)).toBe(2.009);
+    expect(seeks.every((t,i) => (!i || t >= seeks[i-1]) && (t <= .65 || t >= 1.7))).toBe(true);
+    expect(await movie.evaluate((v: HTMLVideoElement) => v.paused && v.playbackRate === 1.5)).toBe(true);
+    await expect(get('note')).toHaveCount(0);
+    expect(await movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(4, 1);
+    if (process.env.SHARE_SHOTS) await page.screenshot({path: path.join(process.env.SHARE_SHOTS,'ranges.png')});
+  } finally {
+    await closeApp(app);
+  }
+  const reopened = await launchReview(root);
+  try {
+    const page = await reopened.firstWindow();
+    await page.waitForURL(/^app:\/\/desk\//);
+    await page.evaluate(() => (location.hash = '#/source-review'));
+    await expect(page.getByTestId('sr-play-kept')).toContainText('2', { timeout: 15000 });
+    await expect(page.getByTestId('sr-shortlist').locator('[data-verdict=skip]')).toHaveCount(1);
+    await expect(page.getByTestId('sr-note')).toHaveCount(0);
+  } finally {
+    await closeApp(reopened);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('play only the chosen 15 seconds of a 48 second interview at 1.5x', async () => {
+  const { root, files, app } = await reviewApp(1, false, 48);
+  try {
+    const { page, get, movie, seek } = await openReview(app, files);
+    await get('rate').selectOption('1.5');
+    for (const [start, end] of [[5, 9], [20, 24], [40, 47]]) {
+      await seek(start);
+      await page.keyboard.press('i');
+      await seek(end);
+      await page.keyboard.press('o');
+      await get('candidate').click();
+    }
+    await movie.evaluate((v: HTMLVideoElement) => {
+      v.dataset.seeks = '';
+      v.addEventListener('seeking', () => { v.dataset.seeks += v.currentTime.toFixed(3) + ','; });
+    });
+    const start = Date.now();
+    await get('play-ranges').click();
+    await expect(get('shortlist')).toContainText('Finished', {timeout: 20000});
+    console.log('Shortlist playback (ms)', Date.now() - start);
+    await expect(movie).toHaveAttribute('data-seeks', /5.000,20.000,40.000,46.999/);
+    expect(await movie.evaluate((v: HTMLVideoElement) => v.paused && v.playbackRate === 1.5 && v.duration >= 48)).toBe(true);
+    await expect(get('note')).toHaveCount(0);
+  } finally {
+    await closeApp(app);
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });

@@ -40,6 +40,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 import zipfile
 
@@ -130,7 +131,7 @@ def _home_index():
 def default_out(d, title, share_id):
     owner = owner_dirs(d)[0]
     name = re.sub(r"[^\w\u3400-\u9fff-]+", "-", title or "review", flags=re.UNICODE).strip("-")[:40] or "review"
-    return os.path.join(owner, "review-links", f"{name}-{share_id[:6]}")
+    return os.path.join(owner, "review-links", f"{name}-{share_id[:12]}")
 
 
 # --------------------------------------------------------------------------- collect the clips of a project
@@ -412,10 +413,50 @@ def _file_sig(path):
     return h.hexdigest()[:16]
 
 
-def _safe_name(cid, i=None):
-    s = re.sub(r"[^A-Za-z0-9_-]+", "-", cid).strip("-")[:40]
-    s = s or "clip"
-    return f"{i:02d}-{s}-{sha1_json(cid, 4)}" if i is not None else s
+def edit_revision(path):
+    """Chat and undo history are not edits. A broken document is not an unedited cut."""
+    from .outputs import DOC_VERSION
+    try:
+        with open(path, encoding="utf-8") as f:
+            doc = json.load(f)
+        steps = doc["steps"]
+        if doc.get("version") != DOC_VERSION or not isinstance(steps, list) or not all(isinstance(s, dict) for s in steps):
+            raise ValueError
+    except FileNotFoundError:
+        if os.path.lexists(path):
+            raise
+        steps = []
+    except (OSError, KeyError, TypeError, ValueError) as ex:
+        raise ShareError("bad-edit", "Cannot verify the latest edit. Check the project and try again.",
+                         "无法核实最新剪辑，请检查工程后重试。") from ex
+    return [len(steps), sha1_json(steps, 24)]
+
+
+def revision(files, edits):
+    media = {}
+    for path in files:
+        stat = os.stat(path)
+        media[path] = [stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns]
+    return dict(media=media, edits={path: edit_revision(path) for path in edits})
+
+
+def is_current(ref):
+    rev = (ref or {}).get("revision")
+    try:
+        return bool(rev and rev["media"] and rev == revision(rev["media"], rev["edits"]))
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def _public_title(c, i):
+    title = (c.get("title") or "").strip()
+    if not c.get("title_custom"):
+        names = [c["id"], *(os.path.splitext(os.path.basename(v["file"]))[0] for v in c["versions"])]
+        for name in names:
+            if title in (name, name.replace("_", " "), re.sub(r"^[A-Z0-9]{1,3}[_-]", "", name).replace("_", " ")):
+                title = ""
+                break
+    return title[:160] or f"Clip {i}"
 
 
 # --------------------------------------------------------------------------- the page
@@ -453,7 +494,7 @@ def share_id_of(clips, opts):
 
 
 def build_page(clips, out_dir, title="Review", footer=True, quality="standard", lang="auto", expiry_note=None,
-               reply_to=None, owner_name=None, make_zip=True, on_progress=None, share_id=None):
+               reply_to=None, owner_name=None, make_zip=True, on_progress=None, share_id=None, before_publish=None):
     """Write the review folder (+ zip). Clips in the given order. -> {ok, share, dir, index, zip, json, clips [..],
     bytes, quality}. Nothing in the folder names a local path."""
     quality = _norm_quality(quality)
@@ -469,18 +510,19 @@ def build_page(clips, out_dir, title="Review", footer=True, quality="standard", 
         if not os.path.exists(os.path.join(out_dir, "review.json")) and os.listdir(out_dir):
             raise ShareError("out-not-empty", f"{out_dir} exists and is not a review folder", "输出文件夹不是空的",
                              dir=out_dir)
-        shutil.rmtree(out_dir)
-    tmp = out_dir + ".part"
-    shutil.rmtree(tmp, ignore_errors=True)
-    for sub in ("media", "posters", "captions"):
-        os.makedirs(os.path.join(tmp, sub), exist_ok=True)
+    parent = os.path.dirname(out_dir)
+    os.makedirs(parent, exist_ok=True)
+    zpath = out_dir + ".zip" if make_zip else None
     q = QUALITY[quality]
     total = sum(len(c["versions"]) for c in clips) + len(clips)
     done = 0
     page_clips = []
-    try:
+    with tempfile.TemporaryDirectory(dir=parent, prefix=".review-") as stage:
+        tmp = os.path.join(stage, os.path.basename(out_dir))
+        for sub in ("media", "posters", "captions"):
+            os.makedirs(os.path.join(tmp, sub))
         for i, c in enumerate(clips, 1):
-            base = _safe_name(c["id"], i)
+            base = f"clip-{i:03d}"
             vers = []
             for k, v in enumerate(c["versions"], 1):
                 rel = f"media/{base}-{k}.mp4"
@@ -503,7 +545,7 @@ def build_page(clips, out_dir, title="Review", footer=True, quality="standard", 
                 crel = f"captions/{base}.txt"
                 with open(os.path.join(tmp, crel), "w", encoding="utf-8", newline="\n") as f:
                     f.write(caption + "\n")
-            page_clips.append(dict(id=c["id"], title=(c.get("title") or c["id"])[:160], caption=caption,
+            page_clips.append(dict(id=base, title=_public_title(c, i), caption=caption,
                                    caption_file=crel, poster=prel, versions=vers))
         data = dict(kind="reelfold-review", version=PAGE_VERSION, share=sid, title=title, owner=opts["owner"],
                     lang=lang, quality=dict(name=quality, label=q["label"]), footer=opts["footer"],
@@ -516,14 +558,17 @@ def build_page(clips, out_dir, title="Review", footer=True, quality="standard", 
             f.write(render_html(data))
         with open(os.path.join(tmp, "README.txt"), "w", encoding="utf-8", newline="\n") as f:
             f.write(readme_text(data))
+        if zpath:
+            zip_folder(tmp, tmp + ".zip")
+        if before_publish:
+            before_publish()
+        if os.path.isdir(out_dir):
+            if not os.path.exists(os.path.join(out_dir, "review.json")) and os.listdir(out_dir):
+                raise ShareError("out-not-empty", "Review destination changed", "审片目标目录已改变")
+            shutil.rmtree(out_dir)
         oscompat.replace(tmp, out_dir)
-    except BaseException:
-        shutil.rmtree(tmp, ignore_errors=True)
-        raise
-    zpath = None
-    if make_zip:
-        zpath = out_dir + ".zip"
-        zip_folder(out_dir, zpath)
+        if zpath:
+            oscompat.replace(tmp + ".zip", zpath)
     size = sum(os.path.getsize(os.path.join(dp, f)) for dp, _, fs in os.walk(out_dir) for f in fs)
     return dict(ok=True, share=sid, dir=out_dir, index=os.path.join(out_dir, "index.html"),
                 json=os.path.join(out_dir, "review.json"), zip=zpath, bytes=size,
@@ -588,6 +633,16 @@ def remember(d, result, clips, host="folder", hosted=None):
                title=read_json(result["json"], {}).get("title"), host=host, hosted=hosted,
                created=time.strftime("%Y-%m-%dT%H:%M:%S"),
                clips=[dict(id=c["id"], title=c.get("title"), ref=c.get("ref") or {}) for c in clips])
+    # Private receipt only. Never copy a path or source timing into the review folder.
+    page = read_json(result["json"], {})
+    for saved, public in zip(rec["clips"], page.get("clips", [])):
+        saved["public_id"] = public["id"]
+        saved["ref"] = dict(saved["ref"], previews=[])
+        for v in public["versions"]:
+            path = os.path.join(result["dir"], v["file"])
+            stat = os.stat(path)
+            saved["ref"]["previews"].append(dict(path=path, stamp=f"{stat.st_size}/{stat.st_mtime_ns}",
+                                                  duration=v["duration"], label=v["label"]))
     write_json(os.path.join(store, "shares", f"{result['share']}.json"), rec)
     idx = _home_index()
     rows = [r for r in (read_json(idx, []) or []) if isinstance(r, dict) and r.get("share") != result["share"]]
@@ -606,17 +661,41 @@ def share(d, out=None, outputs=None, items=None, quality="standard", footer=True
     -> build_page result + {privacy, host}."""
     h = get_host(host)
     owner, kind, _ = owner_dirs(d)
+    from . import outputs as O, outrender
     clips = clips if clips is not None else collect_clips(owner, outputs=outputs, items=items)
+    clips = [dict(c, ref=dict(c.get("ref") or {})) for c in clips]
+    for c in clips:
+        files = [v["file"] for v in c["versions"]]
+        edits = [os.path.join(O.edits_root(owner, kind), O.slug_id(oid), "edit.json")
+                 for oid in c["ref"].get("outputs", []) if kind != "batch"]
+        rev = revision(files, edits)
+        for i, path in enumerate(edits):
+            if not rev["edits"][path][0]:
+                continue
+            final = outrender.fresh_finals(owner, c["ref"]["outputs"][i]).get("primary")
+            if not final:
+                raise ShareError("stale-cut", "Render the edited clip before sharing", "请先渲染最新剪辑")
+            c["versions"] = [dict(v, file=final["file"]) if j == i else v for j, v in enumerate(c["versions"])]
+            c["cover"] = final.get("cover")
+            rev["media"].update(revision([final["file"]], [])["media"])
+        c["ref"]["revision"] = rev
+
+    def verify():
+        if not all(is_current(c["ref"]) for c in clips):
+            raise ShareError("stale-cut", "The cut changed during sharing", "分享时剪辑已改变，请重试")
+
+
     if title is None:
         title = _owner_title(owner, kind)
     quality = _norm_quality(quality)
     _check_clips(clips)
     opts = dict(title=title, footer=bool(footer), quality=quality, lang=lang, expiry=expiry_note or None,
                 reply_to=reply_to or None, owner=owner_name or None)
-    sid = share_id_of(clips, opts)
+    sid = share_id_of(clips, dict(opts, revisions=[c["ref"]["revision"] for c in clips]))
     out = out or default_out(owner, title, sid)
     r = build_page(clips, out, title=title, footer=footer, quality=quality, lang=lang, expiry_note=expiry_note,
-                   reply_to=reply_to, owner_name=owner_name, make_zip=make_zip, on_progress=on_progress, share_id=sid)
+                   reply_to=reply_to, owner_name=owner_name, make_zip=make_zip, on_progress=on_progress, share_id=sid,
+                   before_publish=verify)
     hosted = h.publish(r["dir"], dict(share=sid)) if h.hosted else None
     remember(owner, r, clips, host=h.name, hosted=hosted)
     r.update(privacy=privacy_scan(owner, clips), host=h.name, url=(hosted or {}).get("url"))
@@ -691,7 +770,8 @@ def parse_feedback(text):
         if short is not None:
             doc = dict(kind=FEEDBACK_KIND, version=short.get("v"), share=short.get("s"), reviewer=short.get("n"),
                        at=short.get("t"), clips=[dict(id=x[0], decision={"a": "approve", "c": "change"}.get(x[1]),
-                                                      comment=x[2] if len(x) > 2 else "")
+                                                      comment=x[2] if len(x) > 2 else "",
+                                                      point=x[3] if len(x) > 3 else None)
                                                  for x in short.get("c") or [] if isinstance(x, list) and len(x) >= 2])
         else:
             s, e = text.find("{"), text.rfind("}")
@@ -724,7 +804,14 @@ def validate_feedback(doc):
             continue
         seen.add(cid)
         com = c.get("comment") if isinstance(c.get("comment"), str) else ""
-        rows.append(dict(id=cid, decision=dec, comment=com.strip()[:MAX_COMMENT]))
+        row = dict(id=cid, decision=dec, comment=com.strip()[:MAX_COMMENT])
+        point = c.get("point")
+        if dec == "change" and point is not None:
+            if not (isinstance(point, dict) and type(point.get("ms")) is int and 0 <= point["ms"] <= 2**53-1
+                    and type(point.get("version")) is int and 0 <= point["version"] < 10000):
+                raise ShareError("bad-feedback", "Invalid review timestamp", "审片时间点无效")
+            row["point"] = dict(ms=point["ms"], version=point["version"])
+        rows.append(row)
     if not rows:
         raise ShareError("empty-feedback", "the feedback has no answers", "反馈里没有任何回复")
     who = doc.get("reviewer") if isinstance(doc.get("reviewer"), str) else ""
@@ -752,6 +839,7 @@ def import_feedback(text, owner=None, pin=True):
                          share=doc["share"])
     owner = rec["owner"]
     by_id = {c["id"]: c for c in rec.get("clips") or []}
+    by_id.update({c["public_id"]: c for c in rec["clips"] if "public_id" in c})
     path = _store_path(owner)
     store = read_json(path, {}) or {}
     items = store.setdefault("items", [])
@@ -761,14 +849,18 @@ def import_feedback(text, owner=None, pin=True):
         if c["id"] not in by_id:
             unknown.append(c["id"])
             continue
-        fid = feedback_id(doc["share"], doc["reviewer"], c["id"], c["decision"], c["comment"])
+        clip = by_id[c["id"]]
+        fid = feedback_id(doc["share"], doc["reviewer"], clip["id"], c["decision"], c["comment"])
+        if "point" in c:
+            fid = sha1_json([fid, c["point"]], 16)
         if fid in have:
             dup.append(fid)
             continue
-        clip = by_id[c["id"]]
-        it = dict(id=fid, share=doc["share"], clip=c["id"], title=clip.get("title"), decision=c["decision"],
+        it = dict(id=fid, share=doc["share"], clip=clip["id"], title=clip.get("title"), decision=c["decision"],
                   comment=c["comment"], reviewer=doc["reviewer"], at=doc["at"], status="open",
                   imported=time.strftime("%Y-%m-%dT%H:%M:%S"), ref=clip.get("ref") or {}, pinned=None)
+        if "point" in c:
+            it["point"] = c["point"]
         if pin and c["decision"] == "change":
             it["pinned"] = pin_comment(owner, it)
         items.append(it)
@@ -804,8 +896,9 @@ def resolve(owner, fid, by="user"):
     store = read_json(path, {}) or {}
     for it in store.get("items") or []:
         if it.get("id") == fid:
-            res = mark_ready(owner, it["clip"], ref=it.get("ref"), by=it.get("reviewer") or by) \
-                if it["decision"] == "approve" else dict(ok=True, how="noted")
+            res = dict(ok=True, how="noted")
+            if it["decision"] == "approve":
+                res = mark_ready(owner, it["clip"], ref=it.get("ref"), by=it.get("reviewer") or by, fid=fid)
             it.update(status="done", resolved=time.strftime("%Y-%m-%dT%H:%M:%S"), result=res)
             write_json(path, store)
             return dict(ok=True, item=it)
@@ -819,7 +912,7 @@ def reopen(owner, fid):
     for it in store.get("items") or []:
         if it.get("id") == fid:
             if it.get("status") == "done" and it["decision"] == "approve":
-                mark_ready(owner, it["clip"], undo=True)
+                mark_ready(owner, it["clip"], undo=True, fid=fid)
             it.update(status="open", resolved=None, result=None)
             write_json(path, store)
             return dict(ok=True, item=it)
@@ -827,13 +920,16 @@ def reopen(owner, fid):
 
 
 def ready_marks(owner):
-    return (read_json(os.path.join(owner_dirs(owner)[2], "ready.json"), {}) or {}).get("clips") or {}
+    marks = (read_json(os.path.join(owner_dirs(owner)[2], "ready.json"), {}) or {}).get("clips") or {}
+    return {cid: mark for cid, mark in marks.items() if is_current(mark)}
 
 
-def mark_ready(owner, clip, ref=None, by=None, undo=False):
+def mark_ready(owner, clip, ref=None, by=None, undo=False, fid=None):
     """A reviewer approved the clip: a recipe project / batch item is approved in its store (its publish
     checkpoint answered when one is waiting); a work folder clip gets a ready mark (``ready_marks``)."""
     owner, kind, store_dir = owner_dirs(owner)
+    if not undo and not is_current(ref):
+        return dict(ok=True, clip=clip, how="superseded")
     item = (ref or {}).get("item") or clip
     how = "marked"
     if kind in ("project", "batch") and not undo:
@@ -842,9 +938,12 @@ def mark_ready(owner, clip, ref=None, by=None, undo=False):
     doc = read_json(path, {}) or {}
     marks = doc.setdefault("clips", {})
     if undo:
+        if fid is not None and marks.get(clip, {}).get("fid") != fid:
+            return dict(ok=True, clip=clip, how="unchanged")
         marks.pop(clip, None)
     else:
-        marks[clip] = dict(at=time.strftime("%Y-%m-%dT%H:%M:%S"), by=by, how=how)
+        marks[clip] = dict(at=time.strftime("%Y-%m-%dT%H:%M:%S"), by=by, how=how,
+                           revision=ref["revision"], fid=fid)
     write_json(path, doc)
     return dict(ok=True, clip=clip, how="unmarked" if undo else how)
 

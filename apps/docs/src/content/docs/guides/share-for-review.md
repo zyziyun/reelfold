@@ -25,14 +25,16 @@ plus `Week-12-review-6a4d40.zip` next to it. The page works offline and makes no
 
 ## In the Mac app
 
-1. Open the project and press **Share for review**. It's also on a clip's right-click menu, in the clip editor's top bar (the share icon), and on the delivery package screen.
-2. Pick what to include: every finished clip is ticked; untick the ones you don't want reviewed.
+1. In the clip editor, choose **Delivery → Share for review**. The current clip is selected. You can also start from the project in the classic layout.
+2. Check which clips to include. Wait for any pending edits to finish rendering before you share.
 3. Pick the **video quality**: Small (540p, quickest to send), Standard (720p, the default, fine on any phone) or High (1080p).
 4. Optionally change the page title, add your name ("From …") and a note such as "Please reply by Friday".
 5. **Made with Reelfold** at the bottom is on by default. It's a plain link to reelfold.com and you can switch it off. The page has no tracking either way.
 6. Press **Make review page**. When it's done you see the folder and the zip, with **Reveal in Finder**.
 
 ### Privacy check
+
+Reelfold checks the cut before and after encoding. If it changes or cannot be verified, finish rendering the latest edit and try again. Clip IDs and filenames for videos, posters and captions use neutral numbers. The mapping stays on your computer. Check the visible page title, clip titles, captions and footage before sending.
 
 If the clips show other people, the dialog says so before anything is made: masked guests (call and podcast clips, privacy stickers you added in the editor), masks that don't cover every frame, guests who need to agree, hidden screen regions. When a warning applies you have to tick "everyone shown agreed to this review" before you can share. Masked previews are cut from the finished clips, so they keep the same masks.
 
@@ -44,12 +46,18 @@ On the page, the reviewer watches each clip, presses **Approve** or **Request a 
 - **Email**, which opens their mail app with a summary and the code;
 - **Download file**, which saves a `.reelfold.json` they can attach.
 
-In Reelfold, open the **Inbox** and press **Import feedback**. Paste the code, or the whole email (the code is found inside it, even if the mail app wrapped it across lines), or drop the `.reelfold.json` file on the dialog. Each answer becomes an Inbox item:
+In the editor, choose **Delivery → Review feedback → Import feedback**. In the classic layout, start in **Inbox**. Paste the code, or the whole email (the code is found inside it, even if the mail app wrapped it across lines), or drop the `.reelfold.json` file on the dialog. Each answer becomes an Inbox item:
 
-- **Approved** → one item with **Mark ready**. The clip shows as approved and is ready to schedule.
+- **Approved** → one item with **Mark ready**. This applies only to the reviewed cut. If the clip changed or its version cannot be verified, **Archive approval** keeps the feedback without approving the current edit. Editing the cut again invalidates its ready mark.
 - **Change requested** → one item that opens the clip editor with the comment pinned on top. The comment also stays in the clip's chat, so you can ask the AI to make the change right there.
 
 Importing the same feedback twice adds nothing. Undo on the Inbox toast takes a Mark ready back.
+
+## Return to the frame under discussion
+
+**Request a change** pauses playback and records the time and version. Seek and click **Use current time** to move the marker, or choose **Whole clip** for general feedback. The reviewer can leave one change request per clip in each response.
+
+Keep the review folder. After importing feedback, open the request in **Review feedback** to see the shared cut at that time, even if you have edited again. Choose **Source** to see the corresponding moment when it can be traced reliably. An insert or transition may have no single source frame. If the preview is missing or has changed, the comment and time remain. The editor opens the current cut separately.
 
 ## Sharing the folder (your choice of host)
 

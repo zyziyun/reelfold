@@ -72,9 +72,16 @@ test('the drafted keep spans read as her transcript in plain words: no YAML, no 
   await expect(row('AIGC drafted')).toContainText('Check what’s kept');
   await expect(row('AIGC drafted')).toContainText('Keeps all 0:07');
   // a frame of her recording, not the first letter of the project's name
-  const poster = row('AIGC drafted').locator('.ux-ith');
-  await expect(poster.locator('canvas')).toBeVisible();
-  await expect(poster.locator('video')).toHaveCount(0);
+  // Idle thumbnails release their decoder once the frame is painted.
+  const poster = row('AIGC drafted').locator('.ux-ith canvas:visible, .ux-ith img:visible');
+  await expect(poster).toBeVisible();
+  // The canvas only becomes visible after drawImage completed; the
+  // cross-origin video deliberately does not grant pixel readback.
+  await expect.poll(() => poster.evaluate(el => el instanceof HTMLImageElement
+    ? el.complete && el.naturalWidth > 0
+    : el instanceof HTMLCanvasElement && el.width > 0 && el.height > 0)).toBe(true);
+  if (process.env.SHARE_SHOTS) await poster.screenshot({path: path.join(process.env.SHARE_SHOTS, 'draft-poster.png')});
+  await expect(row('AIGC drafted').locator('.ux-ith video')).toHaveCount(0);
   await row('AIGC drafted').click();
   const pane = page.getByTestId('inbox-preview');
   await expect(pane.getByRole('heading')).toHaveText('Check what’s kept');

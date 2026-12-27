@@ -607,7 +607,7 @@ class Api:
         if hasattr(self.inbox, "post"):            # the group decides what of its projects needs her (goals.py)
             self.inbox.post.append(self.goals.filter_inbox)
         from .share import Share                   # share for review: static page + feedback -> Inbox
-        self.share = Share(engine.data_dir, self.history, self.outputs, self.inbox, bus)
+        self.share = Share(engine.data_dir, self.history, self.outputs, self.inbox, bus, self.reviews)
         from .watermark import Watermark           # Settings › Watermark (vstudio.watermark settings + previews)
         self.watermark = Watermark()
         from .music import Music                   # Settings › Music (vstudio.music library, favourites / bans)
@@ -750,6 +750,14 @@ class Api:
             return self._route_delete(method, parts[1:], b)
         if parts[:1] == ["import"]:
             return self._route_import(method, parts, query, b)
+        if len(parts) == 2 and parts[0] == "caption-terms" and method == "POST":
+            from .caption_terms import caption_terms
+            from vstudio.project.outputs import OutputError
+            need(ID_RE.fullmatch(parts[1]), "bad item id")
+            try:
+                return caption_terms(self.outputs, parts[1], b)
+            except OutputError as exc:
+                raise BadRequest(str(exc)) from exc
         if parts[:1] == ["project-ask"] and len(parts) >= 2:
             if len(parts) == 2 and method == "GET":
                 return self.project_ask.get(parts[1])

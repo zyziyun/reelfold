@@ -14,6 +14,7 @@ import { StyleStudio } from './StyleStudio';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, CalendarClock, ChevronDown, ChevronRight, Contrast, GanttChart, Music, PanelRight, Redo2, Scissors, SkipForward, SlidersHorizontal, Sparkle, Sparkles, Square, Trash2, Type, Undo2, Upload, X, ZoomIn } from 'lucide-react';
 import type { ChatDoc } from '../../../shared/chatEdit';
+import { CaptionTerms } from './CaptionTerms';
 import { EngineError } from '../../../shared/engineClient';
 import type { ClipFile, EditOp, EffectDef, InboxItem, OutputDoc } from '../../../shared/v04';
 import { fmtClock, fmtLen, getLang, t, type MessageKey } from '../i18n';
@@ -530,6 +531,8 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
+  const shareSelection = useMemo(() => [clip], [clip]);
+  const [lastFix, setLastFix] = useState<{item: string; clip: string; from: string; to: string}>();
   const fixWord = useCallback(
     async (i: number, text: string) => {
       if (!odoc) return false;
@@ -542,10 +545,13 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
         return false;
       }
       const ok = await edit([{ op: 'caption_text', cue: cue.id, text: next, force: true } as unknown as EditOp], true);
-      if (ok) setFixed((f) => ({ ...f, [i]: text }));
+      if (ok) {
+        setLastFix({item: id, clip, from: fixed[i] ?? w.w, to: text});
+        setFixed((f) => ({ ...f, [i]: text }));
+      }
       return ok;
     },
-    [odoc, fixed, edit, ui],
+    [odoc, fixed, edit, ui, clip, id],
   );
 
   // ---------------------------------------------------------------- find (⌘F)
@@ -1064,6 +1070,11 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
       onTab={pickTab}
       preset={split.layout.preset}
       onPreset={split.setPreset}
+      correction={client && odoc.engine === 'real' && (canFix || odoc.captions.some(c => c.added)) &&
+        <CaptionTerms key={id + '/' + clip} client={client} item={id} disabled={!!busy || pending}
+          from={find.q || (lastFix?.item === id && lastFix.clip === clip ? lastFix.from : '')}
+          to={!find.q && lastFix?.item === id && lastFix.clip === clip ? lastFix.to : ''}
+          pause={() => pl.current?.pause()} reload={reload} />}
       chips={words.length ? <MarksChips doc={odoc} drafts={cuts.drafts} setDrafts={setTextDrafts} onJump={jumpWord} /> : null}
       search={
         words.length
@@ -1389,6 +1400,10 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
             {!ai.open && drawerEl}
             <div className="flow-out" hidden={!finishOpen}>
             <div className="ci cs-media">
+              <div className="flow-review">
+                <ShareButton item={id} clips={shareSelection} testId="editor-share" />
+                <a className="btn ghost" data-testid="editor-replies" href="#/inbox/review?feedback=1">{t('inbox.replies')}</a>
+              </div>
               <div className="ci-sec">
                 <span className="ci-lbl">{t('ci.versions')}</span>
                 <VersionSwitcher doc={odoc} files={files} playing={playingFile?.aspect} platforms={postPfs} onPlay={playMine} onExport={openExport} edit={edit} lang={langs.mine} others={langs.others} other={other} onPlayOther={setOther} />
@@ -1532,7 +1547,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
           </span>
           <RenderPill s={auto.state} onRetry={auto.now} />
           <span className="sp" />
-          <ShareButton item={id} clips={[clip]} label={false} className="btn ghost icon sm" testId="editor-share" />
+          <ShareButton item={id} clips={shareSelection} label={false} className="btn ghost icon sm" testId="editor-share" />
           <div className="grp">
             <button className="btn ghost icon sm" disabled={!doc.undo && !(pending && cuts.canUndo)} onClick={() => (resetAudition(), pending && cuts.canUndo ? cuts.undo() : void undo())} aria-label={t('c.undo')} data-tip={`${t('c.undo')} · ${keyHint('⌘Z')}`} data-testid="editor-undo">
               <Undo2 className="ico" />

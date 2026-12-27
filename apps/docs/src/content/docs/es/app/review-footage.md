@@ -30,6 +30,12 @@ Para acelerar el vídeo final, elige **2×** o **4×** en el control de velocida
 
 Añade la separación de audio a la lista antes de procesar el vídeo. Al guardar, obtendrás un MP4 sin sonido y un M4A con el mismo nombre. Los cortes y los cambios de velocidad se aplican a ambos. Puedes escuchar el audio en el historial de versiones. El original se conserva.
 
+## Compara varias tomas
+
+Marca el inicio y el final de cada pasaje con **I** y **O** y pulsa **Add to shortlist**. **Play shortlist** reproduce los pasajes del mismo vídeo en orden cronológico a la velocidad de previsualización y se detiene al final del último.
+
+Durante la reproducción pulsa **K** para conservar un pasaje, **S** para saltarlo, **P** para volver al anterior o **Esc** para detener la reproducción. Pulsa **Play kept** para comparar solo los pasajes marcados con **K**. La selección y las marcas de cada versión se guardan en el dispositivo y se recuperan al volver a abrir la aplicación. No cambian el montaje ni la exportación.
+
 ## Elige las versiones que quieres conservar
 
 **Auto check** puede detectar ruidos graves o parpadeos. Pulsa una sugerencia para ir a ese punto y usa las flechas para ver los fotogramas cercanos. Puedes añadirla a la lista, modificarla o descartarla. Solo se aplican los cambios aceptados.

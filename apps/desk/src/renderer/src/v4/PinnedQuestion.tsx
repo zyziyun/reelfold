@@ -110,6 +110,11 @@ export function PinnedQuestion({
         {item.at ? <span className="muted">{t('pin.asked', { ago: fmtAgo(item.at) })}</span> : null}
       </div>
       <div className="ux-pin-t">{lead}</div>
+      {item.source === 'feedback' && (
+        <a className="lnk" href={`#/inbox/review?feedback=1&item=${encodeURIComponent(item.key)}`} data-testid="pinned-reply">
+          {t('inbox.replies')}
+        </a>
+      )}
       {item.kind === 'publish' && <p className="muted small" data-testid="pin-publish-help">{t('pin.publishHelp')}</p>}
       <div className="ux-pin-opts">
         {opts.map((o, i) => (
@@ -132,7 +137,8 @@ export function PinnedQuestion({
             onChoice={(c) => setChoices((m) => ({ ...m, [o.id]: c }))}
             onPlay={() => {
               setAct(o.id);
-              if (o.clip_id && o.clip_id !== clip && item.project.id) location.hash = clipHref(item.project.id, o.clip_id, { t: o.at, item: item.key, triage: !!triage });
+              if (o.version_label) location.hash = `#/inbox/review?feedback=1&item=${encodeURIComponent(item.key)}`;
+              else if (o.clip_id && o.clip_id !== clip && item.project.id) location.hash = clipHref(item.project.id, o.clip_id, { t: o.at, item: item.key, triage: !!triage });
               else if (o.at != null) seek(o.at);
             }}
           />

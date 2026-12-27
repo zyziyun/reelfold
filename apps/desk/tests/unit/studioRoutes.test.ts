@@ -18,6 +18,7 @@ describe('the Studio routes', () => {
     setStudioPrefs({ studio: true });
     expect(parseRoute('#/')).toEqual({ name: 'home' });
     expect(parseRoute('#/inbox')).toEqual({ name: 'studio' });
+    expect(parseRoute('#/inbox/review?item=abc')).toEqual({ name: 'inbox' });
     expect(parseRoute('#/projects?sel=x')).toEqual({ name: 'studio' });
     expect(parseRoute(`#/p/${P}`)).toEqual({ name: 'studio', id: P });
     expect(parseRoute(`#/p/${P}/history`)).toEqual({ name: 'project', id: P, tab: 'history' }); // a project's details stay

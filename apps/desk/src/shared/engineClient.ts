@@ -103,7 +103,28 @@ export function clipId(id: string): string {
   return encodeURIComponent(id);
 }
 
+export interface TermHit {
+  audio?: { file: string; start: number; end: number } | null;
+  clip: string;
+  cue: string;
+  position: number;
+  revision: string;
+  title: string;
+  at: number;
+  left: string;
+  right: string;
+}
+export interface CorrectionStep { clip: string; step: string; revision: string }
+
 export class EngineClient {
+  captionTerms(item: string, request:
+    | { action: 'find'; term: string; partial?: boolean }
+    | { action: 'apply'; term: string; partial?: boolean; replacement: string; rows: Pick<TermHit, 'clip' | 'cue' | 'revision' | 'position'>[] }
+    | { action: 'undo'; rows: CorrectionStep[] }
+  ) {
+    return this.req<{ matches: TermHit[]; steps: CorrectionStep[]; skipped: number }>('POST', '/api/caption-terms/' + bid(item), request);
+  }
+
   systemVoices() { return this.req<{voices: import('./voices').SystemVoice[]}>('GET', '/api/system-voices'); }
   systemVoicePreview(voice: string) { return this.req<{path: string}>('POST', '/api/system-voices/preview', {voice}); }
 

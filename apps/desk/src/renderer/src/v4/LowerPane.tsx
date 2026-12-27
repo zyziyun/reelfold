@@ -12,6 +12,7 @@ export function LowerPane({
   preset,
   onPreset,
   chips,
+  correction,
   search,
   children,
   footer,
@@ -21,6 +22,7 @@ export function LowerPane({
   preset: Preset | null;
   onPreset: (p: Preset) => void;
   chips?: ReactNode;
+  correction?: ReactNode;
   search?: { open: boolean; q: string; n: number; setOpen: (v: boolean) => void; setQ: (q: string) => void; next: () => void; cutAll: () => void } | null;
   children: ReactNode;
   footer?: ReactNode;
@@ -49,6 +51,7 @@ export function LowerPane({
         </div>
         {tab === 'transcript' && chips}
         <span className="sp" />
+        {correction}
         {tab === 'transcript' && search && (
           <div className={`lp-find ${search.open ? 'open' : ''}`}>
             {search.open ? (

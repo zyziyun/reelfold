@@ -525,6 +525,8 @@ test('fix a word in the captions (E): caption only, a teal underline, not a cut'
     return (h.items as { id: string; name: string }[]).find((x) => x.name === 'rag')!.id;
   });
   await hash(`#/p/${rag}/clip/ep01`);
+  // This clip opens on Timeline when run independently of the preceding tab switch.
+  await page.getByTestId('tab-transcript').click();
   const body = page.getByTestId('transcript-body');
   await expect(body).toBeVisible({ timeout: 30000 });
   await body.locator('.w[data-i="2"]').click();

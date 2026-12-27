@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+import zipfile
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -21,7 +22,7 @@ import _isolate  # noqa: E402,F401
 
 from desk_engine import outputs as OU  # noqa: E402
 from desk_mock.outputs_desk import DeskOutputs  # noqa: E402
-from desk_engine.common import EventBus, Registry  # noqa: E402
+from desk_engine.common import BadRequest, EventBus, Registry  # noqa: E402
 from desk_engine.history import History  # noqa: E402
 from desk_engine.inbox import Inbox  # noqa: E402
 from desk_engine.share import Share  # noqa: E402
@@ -30,9 +31,9 @@ HAVE = bool(shutil.which("ffmpeg")) and os.path.isdir(os.path.join(LIB, "vstudio
 POST = "# 发布文案\n\n## A_one.mp4\n\nOne title\n\nBody one.\n\n#tag\n\n## B_two.mp4\n\nTwo title\n\nBody two.\n"
 
 
-def _clip(path):
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=180x240:rate=25:duration=1",
-                    "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-shortest", "-c:v", "libx264",
+def _clip(path, duration=1):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=size=180x240:rate=25:duration={duration}",
+                    "-f", "lavfi", "-i", f"sine=frequency=440:duration={duration}", "-shortest", "-c:v", "libx264",
                     "-pix_fmt", "yuv420p", "-c:a", "aac", path], check=True)
 
 
@@ -87,7 +88,7 @@ class ShareTest(unittest.TestCase):
         self.assertTrue(r["dir"].startswith(os.path.join(self.d, "review-links")))
         with open(r["json"], encoding="utf-8") as f:
             data = json.load(f)
-        self.assertEqual([c["id"] for c in data["clips"]], ["B_two"])
+        self.assertEqual([c["id"] for c in data["clips"]], ["clip-001"])
         self.assertIn("Two title", data["clips"][0]["caption"])
         self.assertFalse(data["footer"])
         self.assertEqual(data["expiry_note"], "Reply by Friday")
@@ -100,7 +101,7 @@ class ShareTest(unittest.TestCase):
         row = next(r for r in EO.list_outputs(self.d)["outputs"] if r["id"].endswith("A_one.mp4"))
         os.makedirs(row["edit_dir"], exist_ok=True)
         with open(os.path.join(row["edit_dir"], "edit.json"), "w") as f:
-            json.dump(dict(state=dict(effects=[dict(effect="privacy-sticker", start=0)])), f)
+            json.dump(dict(version=EO.DOC_VERSION, steps=[], state=dict(effects=[dict(effect="privacy-sticker", start=0)])), f)
         opt = self.s.options(self.item)
         self.assertTrue(opt["privacy"]["needs_ack"])
         self.assertEqual(opt["privacy"]["warnings"][0]["code"], "masked-people")
@@ -140,6 +141,171 @@ class ShareTest(unittest.TestCase):
         with self.assertRaises(OU.EngineMessage) as cm:
             self.s.import_feedback(dict(text=code_of("c" * 20, [["A_one", "a", ""]])))
         self.assertEqual(cm.exception.doc["code"], "unknown-share")
+
+    def test_review_point_stays_on_shared_version(self):
+        from desk_engine.share import _layer, _locate
+        from vstudio.project import share
+        r = self._build()["result"]
+        point = dict(ms=350, version=0)
+        code = code_of(r["share"], [["B_two", "c", "here", point]])
+        self.assertEqual(self.s.import_feedback(dict(text=code))["items"], 1)
+        full = share.parse_feedback(code)
+        self.assertEqual(self.s.import_feedback(dict(text=json.dumps(full)))["duplicates"], 1)
+        def option():
+            return next(i for i in self.s.inbox_items() if i["kind"] == "feedback-change")["options"][0]
+        preview = option()["file"]
+        self.assertTrue(preview.startswith(r["dir"]))
+        self.assertEqual(option()["at"], .35)
+        repeated = self._build()["result"]
+        self.assertNotEqual(repeated["dir"], r["dir"])
+        self.assertEqual(option()["file"], preview)
+        self._build(title="New cut")
+        self.assertEqual(option()["file"], preview)
+        stat = os.stat(preview)
+        trace = dict(path=preview, stamp=f"{stat.st_size}/{stat.st_mtime_ns}", layers=[])
+        for speed, time in [(1, 62), (2, 31)]:
+            trace["layers"] = [_layer(dict(speed=speed, joins=[], segments=[[12, 80]]))]
+            self.assertEqual(_locate(trace, time)["at"], 74)
+        trace["layers"] = [_layer(dict(speed=1, joins=[dict(index=0, duration=1)], segments=[[0, 3], [8, 11]]))]
+        self.assertIsNone(_locate(trace, 2.5))
+        self.assertEqual(_locate(trace, 3)["at"], 9)
+        for part in [dict(rate=0), dict(rate=1, inserted=True)]:
+            trace["layers"] = [[dict(start=1, offset=0, **part)]]
+            self.assertIsNone(_locate(trace, .5))
+        os.rename(preview, preview + ".old")
+        self.assertNotIn("file", option())
+        self.assertEqual(option()["text"], "here")
+        self.assertEqual(self.s.import_feedback(dict(text=code_of(r["share"], [
+            ["B_two", "c", "here", dict(point, ms=600)]])))["items"], 1)
+        with self.assertRaises(share.ShareError):
+            share.parse_feedback(code_of(r["share"], [["B_two", "c", "bad", dict(point, ms=-1)]]))
+
+    def _real_cut(self):
+        from vstudio.project import works
+        works.adopt(self.d)
+        self.s.outputs = OU.Outputs(os.path.join(self.root, "desk"), self.h, runner=object())
+        oid = "final/B_two.mp4"
+        _clip(os.path.join(self.d, oid), 4)
+        return oid
+
+    def test_cold_and_cached_reads_never_fall_back_to_source(self):
+        from vstudio.project import outputs, outrender
+        oid = self._real_cut()
+        self.s.outputs.clips(self.item)
+        self.s.options(self.item)
+        outputs.edit(self.d, oid, [dict(op="trim", start=2, snap=False)])
+        with self.assertRaisesRegex(BadRequest, "Render"):
+            self._build(clips=["B_two"])
+        outrender.render(self.d, oid, quality="final")
+        with mock.patch.object(self.s.outputs, "_read", side_effect=OSError("index unavailable")):
+            with self.assertRaises(OU.EngineMessage):
+                self._build(clips=["B_two"])
+        self.assertFalse(os.path.exists(os.path.join(self.d, "review-links")))
+        self.s.outputs.set_title(self.item, "B_two", "Public Cut")
+        r = self._build(clips=["B_two"])["result"]
+        with zipfile.ZipFile(r["zip"]) as z:
+            self.assertFalse(any("B_two" in path for path in z.namelist()))
+            for path in z.namelist():
+                if path.endswith((".html", ".json", ".txt")):
+                    self.assertNotIn(b"B_two", z.read(path))
+        with open(r["json"], encoding="utf-8") as f:
+            clip = json.load(f)["clips"][0]
+        self.assertEqual((clip["id"], clip["title"]), ("clip-001", "Public Cut"))
+        self.assertAlmostEqual(clip["versions"][0]["duration"], 2, delta=.06)
+        _, doc = outputs._load(self.d, oid)
+        with open(doc.path, "w", encoding="utf-8") as f:
+            f.write("{")
+        with self.assertRaises(OU.EngineMessage):
+            self._build(clips=["B_two"])
+
+    def test_edit_during_zip_leaves_no_review(self):
+        from vstudio.project import outputs, share
+        oid = self._real_cut()
+        make_zip = share.zip_folder
+
+        def change(*args):
+            make_zip(*args)
+            outputs.edit(self.d, oid, [dict(op="trim", start=.4, snap=False)])
+
+        with mock.patch.object(share, "zip_folder", side_effect=change):
+            job = self._build(clips=["B_two"])
+        self.assertEqual(job["state"], "failed")
+        self.assertIn("changed", job["error"]["message"])
+        self.assertEqual(os.listdir(os.path.join(self.d, "review-links")), [])
+
+    def test_approval_is_only_for_the_reviewed_cut(self):
+        from vstudio.project import outputs, outrender, share
+        oid = self._real_cut()
+
+        def feedback():
+            r = self._build(clips=["B_two"])["result"]
+            self.s.import_feedback(dict(text=code_of(r["share"], [["clip-001", "a", ""]])))
+            item = self.s.inbox_items()[0]
+            option = item["options"][0]
+            self.assertTrue(option["file"].startswith(r["dir"]))
+            self.assertFalse(option["review_stale"])
+            self.assertNotIn("at", option)
+            return item["key"]
+
+        old = feedback()
+        outputs.edit(self.d, oid, [dict(op="trim", start=.6, snap=False), dict(op="speed", value=2)])
+        outrender.render(self.d, oid, quality="final")
+        self.assertTrue(self.s.inbox_items()[0]["options"][0]["review_stale"])
+        self.inbox.answer([old])
+        self.assertFalse(share.ready_marks(self.d))
+        new = feedback()
+        self.inbox.answer([new])
+        share.reopen(self.d, old)
+        self.assertIn("B_two", share.ready_marks(self.d))
+        outputs.edit(self.d, oid, [dict(op="speed", value=1)])
+        self.assertFalse(share.ready_marks(self.d))
+        self.assertEqual(next(c for c in self.s.outputs.clips(self.item)["clips"] if c["id"] == "B_two")["state"], "done")
+
+    def test_rendered_cut_and_original_survive_another_edit(self):
+        from vstudio.project import outputs, outrender, works
+        works.adopt(self.d)
+        self.s.outputs = OU.Outputs(os.path.join(self.root, "desk"), self.h, runner=object())
+        oid = "final/B_two.mp4"
+        _clip(os.path.join(self.d, oid), 4)
+        outputs.edit(self.d, oid, [dict(op="trim", start=.2, snap=False), dict(op="speed", value=2)])
+        outrender.render(self.d, oid, quality="final")
+        r = self._build(clips=["B_two"])["result"]
+        outputs.edit(self.d, oid, [dict(op="speed", value=1)])
+        outrender.render(self.d, oid, quality="final")
+        self.s.import_feedback(dict(text=code_of(r["share"], [["B_two", "c", "here", dict(ms=100, version=0)]])))
+        opt = self.s.inbox_items()[0]["options"][0]
+        self.assertAlmostEqual(opt["at"], .1)
+        self.assertAlmostEqual(opt["before"]["at"], .4)
+        self.assertTrue(opt["before"]["file"].endswith("B_two.mp4"))
+        self.assertTrue(opt["file"].startswith(r["dir"]))
+        with open(r["json"], encoding="utf-8") as f:
+            self.assertNotIn(self.root, f.read())
+
+    def test_review_passes_follow_selected_parent_and_skip_inserts(self):
+        import threading
+        from types import SimpleNamespace
+        from desk_engine.share import _stamp
+        source = os.path.join(self.root, "private-take.mov")
+        _clip(source, 5)
+        file = os.path.join(self.d, "final", "A_one.mp4")
+        versions = [dict(path=source, stamp=_stamp(source)),
+                    dict(parent=0, mapping=[dict(offset=0, start=1, rate=2)]),
+                    dict(parent=0, mapping=[]),
+                    dict(parent=1, editor=dict(clip="A_one", file=file, item=self.item),
+                         mapping=[dict(offset=0, start=.2, rate=1), dict(offset=.5, inserted=True, rate=1, start=0)])]
+        self.s.reviews = SimpleNamespace(lock=threading.Lock(), data=dict(batches=[dict(rows=[dict(versions=versions)])]))
+        result = self._build(clips=["A_one"])["result"]
+        with open(result["json"], encoding="utf-8") as f:
+            self.assertNotIn("private-take", f.read())
+        versions[-1]["mapping"] = []
+        for ms in (200, 600):
+            code = code_of(result["share"], [["A_one", "c", str(ms), dict(ms=ms, version=0)]])
+            self.s.import_feedback(dict(text=code))
+        opts = {x["text"]: x["options"][0] for x in self.s.inbox_items()}
+        self.assertEqual(opts["200"]["before"], dict(file=source, at=1.8))
+        self.assertIsNone(opts["600"]["before"])
+        os.rename(source, source + ".moved")
+        self.assertFalse(any(x["options"][0].get("before") for x in self.s.inbox_items()))
 
     def test_routes(self):
         from desk_engine.app import Api

@@ -55,8 +55,13 @@ export function useResolve() {
   );
 }
 
+function reviewTime(at = 0) {
+  const ms = Math.round(at * 1000);
+  return fmtClock(Math.floor(ms / 1000)) + '.' + String(ms % 1000).padStart(3, '0');
+}
+
 export function InboxScreen() {
-  const { items, loading, doneToday, reload } = useInbox();
+  const { items: all, loading, doneToday, reload } = useInbox();
   // while she looks at the Inbox: a missed event (a stream reconnect, an answer that raced a run) never leaves a
   // stale list for long
   useEffect(() => {
@@ -65,6 +70,8 @@ export function InboxScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const q = useRouteQuery();
+  const feedback = q.feedback === '1';
+  const items = useMemo(() => feedback ? all.filter(x => x.source === 'feedback') : all, [feedback, all]);
   // the "review all in a row" queue only while the route says so (?triage=1, like the editor): a queue left through
   // the sidebar stays in sessionStorage and would otherwise put a stale "2 of 2" bar over the plain Inbox
   const queue = useTriageState();
@@ -149,7 +156,7 @@ export function InboxScreen() {
       {triage && cur && <TriageBar item={cur} items={items} onSkip={() => skip(cur)} />}
       <div className="ux-ih">
         <div>
-          <h1>{t('inbox.title')}</h1>
+          <h1>{t(feedback ? 'inbox.replies' : 'inbox.title')}</h1>
           <p className="muted" data-testid="inbox-summary">
             {shown.length ? t('inbox.summaryLine', { n: shown.length, m: minutes }) : t('inbox.empty')}
           </p>
@@ -193,7 +200,7 @@ export function InboxScreen() {
         </div>
       ) : !shown.length ? (
         <div style={{ maxWidth: 720 }}>
-          <Empty title={t('inbox.empty')} hint={t('inbox.emptyHint')} action={<FeedbackLink />} />
+          <Empty title={t('inbox.empty')} hint={t(feedback ? 'feedback.lead' : 'inbox.emptyHint')} action={feedback ? undefined : <FeedbackLink />} />
         </div>
       ) : (
         <div className="ux-isplit">
@@ -204,7 +211,7 @@ export function InboxScreen() {
                 <InboxRow key={x.key} x={x} on={x.key === sel} skipped={skipped.includes(x.key)} onClick={() => setSel(x.key)} />
               ))}
             </div>
-            {(doneToday ?? 0) > 0 && (
+            {!feedback && (doneToday ?? 0) > 0 && (
               <div className="ux-idone muted" data-testid="inbox-done-today">
                 <Check className="ico" />
                 <span>{t('inbox.doneToday', { n: doneToday ?? 0 })}</span>
@@ -337,7 +344,7 @@ function GenericItemPane({ x, onDone, onSkip }: { x: InboxItem; onDone: (answer?
           {where?.clip_id && x.project.id && (
             <>
               <ChevronRight className="ico sep" />
-              <a className="crumb" href={clipHref(x.project.id, where.clip_id, { t: where.at })} data-testid="crumb-clip">
+              <a className="crumb" href={clipHref(x.project.id, where.clip_id, { t: where.version_label ? undefined : where.at })} data-testid="crumb-clip">
                 {where.cover && <img src={media(where.cover)} alt="" />}
                 <span className="clamp1">{clipName(where) || inboxClip(x)}</span>
               </a>
@@ -348,7 +355,7 @@ function GenericItemPane({ x, onDone, onSkip }: { x: InboxItem; onDone: (answer?
         {where?.clip_id && (
           <a className="btn" href={itemTarget(x)} data-testid="inbox-open-editor">
             <ArrowRight className="ico" />
-            {t('inbox.openEditor')}
+            {where.version_label ? t('inbox.currentEditor') : t('inbox.openEditor')}
             <span className="kbd">E</span>
           </a>
         )}
@@ -356,12 +363,14 @@ function GenericItemPane({ x, onDone, onSkip }: { x: InboxItem; onDone: (answer?
       <div className="ux-ipv-title">
         <h2>{inboxTitle(x)}</h2>
         <p className="muted">{leadOf(x)}</p>
+        {where?.review_stale && <p role="status" data-testid="inbox-old-cut">{t('inbox.oldCut')}</p>}
+        {where?.version_label && !where.file && <p role="status">{t('inbox.lostVersion')} · {where.version_label} · {where.at == null ? t('inbox.wholeCut') : reviewTime(where.at)}</p>}
       </div>
       <div className="ux-ipv-body">
         {opts.some((o) => o.file) && (
           <div className="ux-pvcol">
             <CutPreview opts={opts} cur={cur} onPick={setAct} play={play} />
-            <div className="muted ux-pvhint">{t('inbox.previewHint')}</div>
+            <div className="muted ux-pvhint">{where?.version_label ? [where.version_label, where.at == null ? t('inbox.wholeCut') : reviewTime(where.at), where.at != null && !where.before && t('inbox.noMap')].filter(Boolean).join(' · ') : t('inbox.previewHint')}</div>
           </div>
         )}
         <div className="ux-opts" data-testid="inbox-options">
@@ -447,7 +456,7 @@ function GenericItemPane({ x, onDone, onSkip }: { x: InboxItem; onDone: (answer?
                 : x.kind === 'review'
                 ? t('inbox.startReview', { m: t('inbox.minutes', { n: x.minutes ?? 1 }) })
                 : x.kind === 'feedback-approve'
-                  ? t('inbox.markReady')
+                  ? t(where?.review_stale ? 'inbox.archiveApproval' : 'inbox.markReady')
                   : x.kind === 'feedback-change'
                     ? t('inbox.feedbackDone')
                 : x.code === 'inbox.spend'
@@ -666,10 +675,11 @@ export function CutPreview({ opts, cur, onPick, play = 0 }: { opts: InboxOption[
   const showSide = side === 'before' && canBefore ? 'before' : 'after';
   const src = showSide === 'before' ? o?.before?.file : o?.file;
   const at = (showSide === 'before' ? o?.before?.at : o?.at) ?? 0;
-  const a = Math.max(0, at - 3);
+  const timed = !!o?.version_label;
+  const a = timed ? at : Math.max(0, at - 3);
   const b = o?.at == null && o?.before?.at == null ? Number.POSITIVE_INFINITY : at + 3; // a whole video (e.g. before publishing) plays through
   const idx = o ? opts.indexOf(o) + 1 : 0;
-  const sameClip = opts.filter((x) => x.file && x.file === o?.file && x.at != null);
+  const sameClip = opts.filter((x) => showSide === 'after' && x.file && x.file === o?.file && x.at != null);
   useEffect(() => {
     if (play) autoplay.current = true;
   }, [play]);
@@ -712,7 +722,7 @@ export function CutPreview({ opts, cur, onPick, play = 0 }: { opts: InboxOption[
             onTimeUpdate={(e) => {
               const el = e.target as HTMLVideoElement;
               setTime(el.currentTime);
-              if (!free && (el.currentTime >= b || (dur && el.currentTime >= dur - 0.05))) el.currentTime = a; // loop the 6 s window
+              if (!timed && !free && (el.currentTime >= b || (dur && el.currentTime >= dur - 0.05))) el.currentTime = a; // loop the 6 s window
             }}
             onClick={togglePlay}
             onDoubleClick={fs.toggle}
@@ -723,18 +733,18 @@ export function CutPreview({ opts, cur, onPick, play = 0 }: { opts: InboxOption[
         )}
         <div className="ux-ba" role="tablist">
           <button role="tab" aria-selected={showSide === 'before'} className={showSide === 'before' ? 'on' : ''} disabled={!canBefore} title={canBefore ? undefined : t('inbox.noBefore')} onClick={() => setSide('before')} data-testid="cut-before">
-            {t('inbox.before')}
+            {timed ? t('inbox.sourceFrame') : t('inbox.before')}
           </button>
           <button role="tab" aria-selected={showSide === 'after'} className={showSide === 'after' ? 'on' : ''} onClick={() => setSide('after')} data-testid="cut-after">
-            {t('inbox.after')}
+            {timed ? t('inbox.reviewFrame') : t('inbox.after')}
           </button>
         </div>
-        {idx > 0 && <span className="ux-editn">{t('inbox.editN', { n: idx })}</span>}
+        {!timed && idx > 0 && <span className="ux-editn">{t('inbox.editN', { n: idx })}</span>}
         <div className="ux-pvctl">
           <button className="ux-pvplay" onClick={() => (v.current?.paused ? void v.current.play().catch(() => undefined) : v.current?.pause())} aria-label={playing ? t('player.pause') : t('player.play')}>
             {playing ? <Pause className="ico" /> : <Play className="ico" />}
           </button>
-          <span className="num">{fmtClock(time)}</span>
+          <span className="num">{timed ? reviewTime(time) : fmtClock(time)}</span>
           <div
             className="ux-pvbar"
             ref={bar}
@@ -765,7 +775,7 @@ export function CutPreview({ opts, cur, onPick, play = 0 }: { opts: InboxOption[
               }
             }}
           >
-            {dur > 0 && <i className="win" style={{ left: `${(a / dur) * 100}%`, width: `${((Math.min(b, dur) - a) / dur) * 100}%` }} />}
+            {!timed && dur > 0 && <i className="win" style={{ left: `${(a / dur) * 100}%`, width: `${((Math.min(b, dur) - a) / dur) * 100}%` }} />}
             {dur > 0 && <i className="head" style={{ left: `${(time / dur) * 100}%` }} />}
             {showSide === 'after' &&
               dur > 0 &&

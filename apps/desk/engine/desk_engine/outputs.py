@@ -320,21 +320,31 @@ def list_clips(entry):
     if kind == "work":
         from .imports import import_clips
         imp = import_clips(d, probe=probe)               # finished videos imported: one clip per imported clip
-        out = _ready(d, imp if imp is not None else WK.clips(d, probe=probe))
+        out = imp if imp is not None else WK.clips(d, probe=probe)
     elif kind == "project":
         out = _batch_clips(os.path.join(d, "state"), project_dir=d)
     else:
         out = _batch_clips(d)
+    _ready(d, out)
     gone = hidden_clips(d)
     return [c for c in out if c["id"] not in gone] if gone else out
 
 
 def _ready(d, clips):
     """A reviewer approved the clip on a shared review page (share.py): it shows as approved (ready)."""
-    marks = (read_json(os.path.join(d, ".vstudio", "review", "ready.json"), None) or {}).get("clips") or {}
+    from vstudio.project import share
+    marks = (read_json(os.path.join(share.owner_dirs(d)[2], "ready.json"), None) or {}).get("clips") or {}
     for c in clips:
-        if c["id"] in marks and c.get("state") == "done":
-            c.update(state="approved", review="approved")
+        mark = marks.get(c["id"])
+        if not mark:
+            continue
+        if share.is_current(mark):
+            if c.get("state") == "done":
+                c.update(state="approved", review="approved")
+        elif c.get("review") == "approved" or c.get("state") == "approved":
+            c["review"] = None
+            if c["state"] == "approved":
+                c["state"] = "done"
     return clips
 
 
@@ -488,7 +498,7 @@ class Outputs:
         self._lists[k] = (time.time(), m)
         return m
 
-    def _as_published(self, e, cl):
+    def _as_published(self, e, cl, *, index=None):
         """A clip edited in the editor goes out as edited: its fresh final renders (``outrender.fresh_finals``)
         stand in for the original files and cover in the listing that publishing, the calendar and the queue read
         (the editor itself keeps editing the original). Edited since the last render: the listing says so
@@ -499,12 +509,15 @@ class Outputs:
             return cl
         # No document tree means there are no edited renders to substitute.
         # Avoid reading all project jobs again just to find that out.
-        if e.get("kind") == "project":
+        if index is None and e.get("kind") == "project":
             from vstudio.project.outputs import edits_root
             if not os.path.exists(edits_root(e["dir"], "project")):
                 return cl
-        m = self._engine_list(e)
-        edited = self.__dict__.get("_edited", {}).get(os.path.realpath(e["dir"])) or set()
+        if index is not None:
+            m, edited = index
+        else:
+            m = self._engine_list(e)
+            edited = self.__dict__.get("_edited", {}).get(os.path.realpath(e["dir"])) or set()
         if not m or not edited:
             return cl
         from vstudio.project import outrender as R
@@ -546,7 +559,7 @@ class Outputs:
             if p.get("duration"):                   # the edited length (cuts, speed), not the original file's
                 c["duration"] = p["duration"]
             cov = (p if p.get("cover") else next((r for r in fin.values() if r.get("cover")), None)) or {}
-            c["cover"] = cov.get("cover") or c.get("cover")
+            c["cover"] = cov.get("cover") or (c.get("cover") if index is None else None)
             if cov.get("cover"):                    # replaced in place by every render too: its URL keys on the render
                 c["cover_v"] = cov.get("key")
             c["edited"] = True
