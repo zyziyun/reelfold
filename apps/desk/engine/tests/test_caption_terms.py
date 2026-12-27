@@ -100,6 +100,19 @@ class CaptionTermsTest(unittest.TestCase):
             self.request("undo", steps)
         self.assertEqual(self.text(self.a), "RAG is not RAG")
 
+    def test_partial_words_require_opt_in_at_search_and_apply(self):
+        self.assertFalse(self.request(term="ak")["matches"])
+        self.assertFalse(self.request(term="ra")["matches"])
+        request = dict(action="find", term="ak", partial=True)
+        hits = caption_terms(self.o, self.item, request)["matches"]
+        self.assertEqual(len(hits), 6)
+        self.assertIsNone(hits[0]["audio"])
+        with self.assertRaises(BadRequest):
+            self.request("apply", hits[:1], "ak", "ag")
+        caption_terms(self.o, self.item, dict(request, action="apply", rows=hits[:1], replacement="ag"))
+        self.assertEqual(self.text(self.a), "rag is not rak")
+        self.assertEqual(len(self.request(term="新桥")["matches"]), 6)
+
     def test_complete_phrase_in_context(self):
         hits = self.request(term="新桥镇")["matches"]
         self.assertEqual(len(hits), 3)

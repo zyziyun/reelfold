@@ -1,12 +1,18 @@
 """Literal, opt-in replacements across editable captions in one project."""
 import copy
 import os
+import unicodedata
 
 from .common import need
 from .outputs import list_clips
 
 
-def _matches(doc, term):
+def _word(char):
+    # Keep CJK phrases searchable inside sentences without spaces.
+    return char.isdigit() or char == "_" or unicodedata.name(char, "").startswith("LATIN ")
+
+
+def _matches(doc, term, partial):
     from vstudio.project import outputs as out
 
     st = doc.state()
@@ -20,8 +26,12 @@ def _matches(doc, term):
         text = row["text"]
         start = text.find(term)
         while start >= 0:
-            yield row, start, span[0]
-            start = text.find(term, start + len(term))
+            end = start + len(term)
+            inside = ((start > 0 and _word(term[0]) and _word(text[start-1]))
+                      or (end < len(text) and _word(term[-1]) and _word(text[end])))
+            if partial or not inside:
+                yield row, start, span[0]
+            start = text.find(term, end if partial or not inside else start + 1)
 
 
 def _revision(doc):
@@ -29,9 +39,9 @@ def _revision(doc):
     return sha1_json([doc.d["source_sig"], [s["id"] for s in doc.d["steps"]], doc.rec.get("cues")], 24)
 
 
-def _plans(doc, term, replacement, selected):
+def _plans(doc, term, replacement, selected, partial):
     by_cue = {}
-    for cue, pos, _ in _matches(doc, term):
+    for cue, pos, _ in _matches(doc, term, partial):
         if (cue["id"], pos) in selected:
             by_cue.setdefault(cue["id"], (cue["text"], []))[1].append(pos)
     need(sum(len(offsets) for _, offsets in by_cue.values()) == len(selected), "Search the captions again")
@@ -49,6 +59,8 @@ def caption_terms(outputs, item, body):
     action = body.get("action")
     need(action in ("find", "apply", "undo"), "Choose a caption action")
     term, replacement = body.get("term"), body.get("replacement")
+    partial = body.get("partial", False)
+    need(isinstance(partial, bool), "Check the matching mode")
     if action != "undo":
         need(isinstance(term, str) and 0 < len(term.strip()) <= 200 and term == term.strip(), "Check the term")
     if action == "apply":
@@ -87,10 +99,12 @@ def caption_terms(outputs, item, body):
                 continue
             revision = _revision(doc)
             if action == "find":
-                for cue, pos, at in _matches(doc, term):
+                for cue, pos, at in _matches(doc, term, partial):
                     matches.append(dict(clip=cid, title=clip["title"], cue=cue["id"], at=at,
                                         left=cue["text"][:pos], right=cue["text"][pos+len(term):],
-                                        position=pos, revision=revision))
+                                        position=pos, revision=revision,
+                                        audio=dict(file=doc.rec["file"], start=cue["start"], end=cue["end"])
+                                        if doc.rec["info"]["has_audio"] else None))
                 continue
 
             choices = selected[cid]
@@ -106,7 +120,7 @@ def caption_terms(outputs, item, body):
                 need(all(isinstance(r.get("cue"), str) and type(r.get("position")) is int
                          for r in choices), "Check the matching lines")
                 picks = {(r["cue"], r["position"]) for r in choices}
-                ops = list(_plans(doc, term, replacement, picks))
+                ops = list(_plans(doc, term, replacement, picks, partial))
                 step, _, _ = out.apply_ops(doc, ops, note="caption correction", dry=True)
                 history.append(step)
                 doc.d["redo"] = []
@@ -124,6 +138,8 @@ def caption_terms(outputs, item, body):
             raise
         if saved:
             outputs._invalidate_list(e)
+    if matches:
+        outputs.history.allow_media(list({m["audio"]["file"] for m in matches if m["audio"]}))
     for cid in selected:
         outputs._publish(item, cid)
     return dict(ok=True, matches=matches, steps=steps, skipped=skipped)
