@@ -166,8 +166,19 @@ def hand_edge(points):
 
 
 def hand_detector():
-    # The desktop runtime already ships the lite TFLite models. No downloads.
+    # Importing MediaPipe initializes its native runtime and drawing stack even
+    # on distributions that no longer ship Hands. Check the offline assets first.
+    from importlib.util import find_spec
+    from pathlib import Path
     try:
+        spec = find_spec("mediapipe")
+        if not spec or not spec.origin:
+            return None
+        root = Path(spec.origin).parent
+        required = ("python/solutions/hands.py", "modules/hand_landmark/hand_landmark_tracking_cpu.binarypb",
+                    "modules/hand_landmark/hand_landmark_lite.tflite", "modules/palm_detection/palm_detection_lite.tflite")
+        if not all((root / name).is_file() for name in required):
+            return None
         from mediapipe.python.solutions.hands import Hands
         return Hands(static_image_mode=True, max_num_hands=2, model_complexity=0, min_detection_confidence=.75)
     except (ImportError, AttributeError, OSError, RuntimeError, ValueError):

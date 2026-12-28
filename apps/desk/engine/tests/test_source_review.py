@@ -177,6 +177,18 @@ class ReviewTests(unittest.TestCase):
             original.release()
             edited.release()
 
+    def test_missing_hand_assets_skip_optional_runtime_before_import(self):
+        from desk_engine import source_advice
+        import builtins
+        original_import = builtins.__import__
+        def checked_import(name, *args, **kwargs):
+            if name.startswith("mediapipe"):
+                self.fail("Incomplete installations must not initialize the native SDK")
+            return original_import(name, *args, **kwargs)
+        with patch("importlib.util.find_spec", return_value=Mock(origin=os.path.join(self.root, "__init__.py"))), \
+                patch("builtins.__import__", side_effect=checked_import):
+            self.assertIsNone(source_advice.hand_detector())
+
     def test_hand_crop_is_local_and_never_guesses_an_edge_for_a_frame(self):
         from types import SimpleNamespace
         from desk_engine import source_advice, source_intent
