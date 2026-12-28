@@ -285,7 +285,7 @@ def write_tracks(cues, stem, src, tgt=None, wrap=None):
     out[src] = dict(srt=f"{stem}.{src}.srt", vtt=f"{stem}.{src}.vtt")
     S.srt_write(cs, out[src]["srt"], which="text", wrap=wrap, trailing_newline=True)
     S.vtt_write(cs, out[src]["vtt"], which="text", wrap=wrap)
-    if tgt and any(c.alt.strip() for c in cs):
+    if tgt and any(S.strip_markup(c.alt).strip() for c in cs):
         out[tgt] = dict(srt=f"{stem}.{tgt}.srt", vtt=f"{stem}.{tgt}.vtt")
         S.srt_write(cs, out[tgt]["srt"], which="alt", trailing_newline=True)
         S.vtt_write(cs, out[tgt]["vtt"], which="alt")
@@ -304,6 +304,21 @@ def detect_lang(texts):
 
 
 # --------------------------------------------------------------------------- CLI
+def _cli_tracks(cues, stem, src, tgt):
+    """Keep stdout machine-readable. Only paths in the current manifest are deliverables."""
+    tracks = write_tracks(cues, stem, src, tgt)
+    if tgt:
+        source = [c for c in cues if S.strip_markup(c.text).strip()]
+        missing = sum(not S.strip_markup(c.alt).strip() for c in source)
+        if missing:
+            print(f"Warning: {missing}/{len(source)} source cues lack a {tgt} translation.", file=sys.stderr)
+        if tgt not in tracks and any(os.path.isfile(f"{stem}.{suffix}")
+                                     for suffix in (f"{tgt}.srt", f"{tgt}.vtt", "bi.srt")):
+            print("Files from a previous export remain. Deliver only the tracks listed in this run.",
+                  file=sys.stderr)
+    return tracks
+
+
 def _cli(argv=None):
     from .export import load_cues
     ap = argparse.ArgumentParser(prog="python -m vstudio.bilingual", description=__doc__.split("\n\n")[0])
@@ -327,7 +342,7 @@ def _cli(argv=None):
     a = ap.parse_args(argv)
     cues = load_cues(a.cues)
     if a.cmd == "tracks":
-        print(json.dumps(write_tracks(cues, a.stem, a.src, a.tgt), ensure_ascii=False, indent=1))
+        print(json.dumps(_cli_tracks(cues, a.stem, a.src, a.tgt), ensure_ascii=False, indent=1))
         return 0
     src = a.src or detect_lang([c.text for c in cues])
     tgt = a.tgt or other_lang(src)
@@ -341,7 +356,7 @@ def _cli(argv=None):
                   indent=1)
     res = dict(out=out, src=src, tgt=tgt, **{k2: v for k2, v in info.items() if k2 != "calls"})
     if a.stem:
-        res["tracks"] = write_tracks(cs, a.stem, src, tgt)
+        res["tracks"] = _cli_tracks(cs, a.stem, src, tgt)
     print(json.dumps(res, ensure_ascii=False, indent=1))
     return 0 if not info.get("error") else 3
 

@@ -696,6 +696,18 @@ def _clean_times(cues, no_overlap=True, min_ms=40):
 
 
 # ------------------------------------------------------------------ writers
+def _track_lines(cue, which, wrap):
+    """Blank lines end SRT/WebVTT blocks. Keep explicit breaks only between visible lines."""
+    lines = []
+    if which in ("text", "both"):
+        for line in strip_markup(cue.text).strip().splitlines():
+            if line.strip():
+                lines.extend(wrap_cjk(line, wrap) if wrap else [line])
+    if which in ("alt", "both"):
+        lines.extend(strip_markup(cue.alt).strip().splitlines())
+    return [line for line in lines if line.strip()]
+
+
 def srt_write(cues, path, which="text", wrap=None, no_overlap=True, trailing_newline=False):
     """Write an .srt. which: "text" | "alt" | "both" (text line(s) then alt). wrap: max chars per
     line (CJK-aware) or None. Markup stripped; empty cues skipped; times clamped >= 0, end > start,
@@ -703,12 +715,7 @@ def srt_write(cues, path, which="text", wrap=None, no_overlap=True, trailing_new
     Returns the number of cues written. From call-clips ``export_srt.write``."""
     n, lines = 0, []
     for a, b, c in _clean_times(cues, no_overlap):
-        parts = []
-        if which in ("text", "both") and c.text.strip():
-            t = strip_markup(c.text).strip()
-            parts += wrap_cjk(t, wrap) if wrap else [t]
-        if which in ("alt", "both") and c.alt.strip():
-            parts += [strip_markup(c.alt).strip()]
+        parts = _track_lines(c, which, wrap)
         if not parts:
             continue
         n += 1
@@ -728,13 +735,8 @@ def vtt_write(cues, path, which="text", wrap=None, no_overlap=True):
     Returns the number of cues written."""
     n, blocks = 0, []
     for a, b, c in _clean_times(cues, no_overlap):
-        parts = []
-        if which in ("text", "both") and c.text.strip():
-            t = strip_markup(c.text).strip()
-            parts += wrap_cjk(t, wrap) if wrap else [t]
-        if which in ("alt", "both") and c.alt.strip():
-            parts += [strip_markup(c.alt).strip()]
-        parts = [p.replace("-->", "->") for p in parts if p.strip()]
+        parts = _track_lines(c, which, wrap)
+        parts = [p.replace("-->", "->") for p in parts]
         if not parts:
             continue
         n += 1
