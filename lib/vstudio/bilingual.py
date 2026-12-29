@@ -30,6 +30,8 @@ import json
 import os
 import re
 import sys
+import tempfile
+from pathlib import Path
 
 from . import subs as S
 
@@ -276,9 +278,10 @@ def highlight(cues, phrases, field="text"):
 
 
 # --------------------------------------------------------------------------- files
-def write_tracks(cues, stem, src, tgt=None, wrap=None):
+def write_tracks(cues, stem, src, tgt=None, wrap=None, *, missing=0):
     """Per-language sidecar tracks: ``<stem>.<src>.srt/.vtt`` (the source line), ``<stem>.<tgt>.srt/.vtt`` (the
-    translation) and ``<stem>.bi.srt`` (both lines) when there is a translation. Returns {lang: {srt, vtt}}."""
+    translation) and ``<stem>.bi.srt`` (both lines) when there is a translation. Returns {lang: {srt, vtt}}.
+    The CLI marks incomplete translations. Internal player tracks keep their conventional names."""
     os.makedirs(os.path.dirname(os.path.abspath(stem)) or ".", exist_ok=True)
     cs = [c if isinstance(c, S.Cue) else S.Cue.from_dict(c) for c in cues]
     out = {}
@@ -286,10 +289,11 @@ def write_tracks(cues, stem, src, tgt=None, wrap=None):
     S.srt_write(cs, out[src]["srt"], which="text", wrap=wrap, trailing_newline=True)
     S.vtt_write(cs, out[src]["vtt"], which="text", wrap=wrap)
     if tgt and any(S.strip_markup(c.alt).strip() for c in cs):
-        out[tgt] = dict(srt=f"{stem}.{tgt}.srt", vtt=f"{stem}.{tgt}.vtt")
+        mark = f".PARTIAL_{missing}_missing" if missing else ""
+        out[tgt] = dict(srt=f"{stem}.{tgt}{mark}.srt", vtt=f"{stem}.{tgt}{mark}.vtt")
         S.srt_write(cs, out[tgt]["srt"], which="alt", trailing_newline=True)
         S.vtt_write(cs, out[tgt]["vtt"], which="alt")
-        out["bi"] = dict(srt=f"{stem}.bi.srt")
+        out["bi"] = dict(srt=f"{stem}.bi{mark}.srt")
         S.srt_write(cs, out["bi"]["srt"], which="both", wrap=wrap, trailing_newline=True)
     return out
 
@@ -304,19 +308,36 @@ def detect_lang(texts):
 
 
 # --------------------------------------------------------------------------- CLI
-def _cli_tracks(cues, stem, src, tgt):
+def _deliver_tracks(cues, stem, src, tgt, missing):
+    """Expose the directory only after every file is closed. Never reuse an earlier revision."""
+    base = Path(stem)
+    base.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=base.parent, prefix=f".{base.name}.delivery-") as tmp:
+        stage = Path(tmp)
+        tracks = write_tracks(cues, stage / base.name, src, tgt, missing=missing)
+        dest = base.with_name(stage.name[1:])
+        stage.rename(dest)
+    return {lang: {fmt: str(dest / Path(filename).name) for fmt, filename in paths.items()}
+            for lang, paths in tracks.items()}
+
+
+def _cli_tracks(cues, stem, src, tgt, delivery=False):
     """Keep stdout machine-readable. Only paths in the current manifest are deliverables."""
-    tracks = write_tracks(cues, stem, src, tgt)
+    missing = 0
     if tgt:
         source = [c for c in cues if S.strip_markup(c.text).strip()]
         missing = sum(not S.strip_markup(c.alt).strip() for c in source)
         if missing:
             print(f"Warning: {missing}/{len(source)} source cues lack a {tgt} translation.", file=sys.stderr)
-        if tgt not in tracks and any(os.path.isfile(f"{stem}.{suffix}")
-                                     for suffix in (f"{tgt}.srt", f"{tgt}.vtt", "bi.srt")):
-            print("Files from a previous export remain. Deliver only the tracks listed in this run.",
-                  file=sys.stderr)
-    return tracks
+        if missing or not source:
+            delivery = True
+            old = (f"{tgt}.srt", f"{tgt}.vtt", "bi.srt")
+            if any(os.path.isfile(f"{stem}.{suffix}") for suffix in old):
+                print("Files from a previous export remain. Deliver only the tracks listed in this run.",
+                      file=sys.stderr)
+    if delivery:
+        return _deliver_tracks(cues, stem, src, tgt, missing)
+    return write_tracks(cues, stem, src, tgt)
 
 
 def _cli(argv=None):
@@ -339,13 +360,27 @@ def _cli(argv=None):
     k.add_argument("--from", dest="src", required=True)
     k.add_argument("--to", dest="tgt", default=None)
     k.add_argument("--stem", required=True)
+    for command in (k, t):
+        command.add_argument("--delivery", action="store_true",
+                             help="write tracks to a fresh folder beside --stem (automatic for incomplete translations)")
     a = ap.parse_args(argv)
+    if a.delivery and not a.stem:
+        ap.error("--delivery requires --stem")
     cues = load_cues(a.cues)
+    src, tgt = a.src, a.tgt
+    if a.cmd == "translate":
+        src = src or detect_lang([c.text for c in cues])
+        tgt = tgt or other_lang(src)
+    if a.stem is not None:
+        if os.path.basename(a.stem) in ("", ".", ".."):
+            ap.error("--stem must include a file name")
+        if any(lang is not None and not re.fullmatch(r"[a-zA-Z0-9_-]+", lang) for lang in (src, tgt)):
+            ap.error("use language codes such as en or zh-Hant for tracks")
+        if tgt and len({src.lower(), tgt.lower(), "bi"}) < 3:
+            ap.error("source, target and the bilingual track (bi) must have distinct names")
     if a.cmd == "tracks":
-        print(json.dumps(_cli_tracks(cues, a.stem, a.src, a.tgt), ensure_ascii=False, indent=1))
+        print(json.dumps(_cli_tracks(cues, a.stem, src, tgt, a.delivery), ensure_ascii=False, indent=1))
         return 0
-    src = a.src or detect_lang([c.text for c in cues])
-    tgt = a.tgt or other_lang(src)
     gl = dict(x.split("=", 1) for x in a.term if "=" in x)
     cache = a.cache or (os.path.splitext(a.out or a.cues)[0] + ".translate-cache.json")
     cs, info = translate_cues(cues, src, tgt, gl, provider=a.provider, cache=cache)
@@ -356,7 +391,7 @@ def _cli(argv=None):
                   indent=1)
     res = dict(out=out, src=src, tgt=tgt, **{k2: v for k2, v in info.items() if k2 != "calls"})
     if a.stem:
-        res["tracks"] = _cli_tracks(cs, a.stem, src, tgt)
+        res["tracks"] = _cli_tracks(cs, a.stem, src, tgt, a.delivery)
     print(json.dumps(res, ensure_ascii=False, indent=1))
     return 0 if not info.get("error") else 3
 
