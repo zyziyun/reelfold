@@ -18,6 +18,7 @@ Each stage file is ``<edit dir>/cache/<stage>-<key>.*`` (a hit = no work); the r
 writes ``.vstudio/status.json`` heartbeats (vstudio.batch.livestatus) into the edit folder and the owning
 project / work folder (the owner's previous record is restored afterwards).
 """
+import json
 import os
 import shutil
 import subprocess
@@ -28,6 +29,7 @@ import time
 
 import numpy as np
 
+from vstudio import oscompat
 from vstudio.batch.util import read_json, sha1_json, sha256_file, write_json
 
 from . import outfx as FX
@@ -1355,11 +1357,26 @@ def manifest_path(doc):
     return os.path.join(doc.dir, "renders", "manifest.json")
 
 
+def _render_manifest(doc):
+    path = manifest_path(doc)
+    man = read_json(path, {}) or {}
+    # Do not hand a player a transient recovery path while a writer is switching files.
+    if any(os.path.basename(os.path.dirname(r.get("file") or "")).startswith(".publish-")
+           for r in (man.get("renders") or {}).values()):
+        try:
+            with open(os.path.join(os.path.dirname(path), ".publish.lock"), "rb") as lock:
+                oscompat.lock(lock)
+                return read_json(path, {}) or {}
+        except FileNotFoundError:  # a project copy may omit the lock
+            pass
+    return man
+
+
 def render_status(rec, doc, st):
     """Existing renders of the output and whether each is fresh (its key matches the current edit state). ``key``
     names the content: every render replaces ``renders/<target>.<quality>.mp4`` in place, so a player keys its media
     URL on it (a browser keeps a URL's bytes for minutes and would mix the old file into the new one)."""
-    man = read_json(manifest_path(doc), {}) or {}
+    man = _render_manifest(doc)
     out = []
     for tg in targets_of(rec, st):
         for q in QUALITIES:
@@ -1418,7 +1435,7 @@ def fresh_finals(d, output):
         return {}
     st = doc.state()
     OUT._effective(rec, doc, st)
-    man = (read_json(manifest_path(doc), {}) or {}).get("renders") or {}
+    man = _render_manifest(doc).get("renders") or {}
     out = {}
     for tg in targets_of(rec, st):
         r = man.get(f"{tg['target']}.final")
@@ -1600,20 +1617,18 @@ def render(d, output, quality="preview", targets=None, on_event=None, with_ops=N
             os.makedirs(rdir, exist_ok=True)
             name = tg["target"].replace(":", "-")
             dst = os.path.join(rdir, f"{name}.{'compare' if compare else quality}.mp4")
-            _link(fpath, dst)
             cdst = None
             if cpath:
                 # A trial must never replace the cover used for a saved post.
-                suffix = ".compare.cover.jpg" if compare else ".cover.jpg"
+                suffix = ".compare.cover.jpg" if compare else (".preview.cover.jpg" if quality == "preview" else ".cover.jpg")
                 cdst = os.path.join(rdir, name + suffix)
-                _link(cpath, cdst)
-            info = _media().probe(dst)
+            info = _media().probe(fpath)
             if rec["mode"] == "flattened" and tg["target"] != "primary" and tg["layout"] == "auto":
                 warns.append(OUT.msg("relayout-crops-burned", "re-layout of a flattened file: check that no burned "
                                      "text is cropped (layout band keeps the whole frame)",
                                      "成片重新构图：检查烧录文字是否被裁掉", target=tg["target"]))
             if quality == "final" and not compare:
-                warns.extend(flicker_notes(dst, tg["target"]))
+                warns.extend(flicker_notes(fpath, tg["target"]))
             if tg.get("profile") is not None:
                 from vstudio import platform as P
                 for w in P.check_length(tg["profile"], info["duration"]):
@@ -1625,17 +1640,17 @@ def render(d, output, quality="preview", targets=None, on_event=None, with_ops=N
                        cached=all(s["cached"] for s in stages), stages=[{k: v for k, v in s.items() if k != "file"}
                                                                         for s in stages], warnings=warns)
             results.append(res)
+            files = [(fpath, dst)]
+            if cpath:
+                files.append((cpath, cdst))
+            record = None
             if compare:
                 res["compare"] = True
-                emit(dict(event="target-done", **{k: v for k, v in res.items() if k != "stages"}))
-                continue
-            man = read_json(manifest_path(doc), {}) or {}
-            man.setdefault("renders", {})[f"{tg['target']}.{quality}"] = dict(file=dst, cover=cdst, key=res["key"],
-                                                                             at=OUT._stamp(), sidecars=sidecars, video_sig=OUT.file_sig(dst),
-                                                                             duration=res["duration"],
-                                                                             steps=len(doc.d["steps"]), watermark_override=watermark)
-            man["output"] = rec["id"]
-            write_json(manifest_path(doc), man)
+            else:
+                record = dict(file=dst, cover=cdst, key=res["key"], at=OUT._stamp(), sidecars=sidecars,
+                              video_sig=OUT.file_sig(fpath), duration=res["duration"], steps=len(doc.d["steps"]),
+                              watermark_override=watermark)
+            _publish_render(doc, rec["id"], f"{tg['target']}.{quality}", files, record)
             emit(dict(event="target-done", **{k: v for k, v in res.items() if k != "stages"}))
         ok = True
     except OUT.OutputError:
@@ -1665,9 +1680,77 @@ def flicker_notes(path, target):
 
 
 def _link(src, dst):
-    if os.path.exists(dst):
-        os.remove(dst)
+    """Populate a new, private path. Never remove or stream into the live render."""
     try:
         os.link(src, dst)
     except OSError:
         shutil.copy2(src, dst)
+
+
+def _publish_render(doc, output, key, files, record):
+    """Prepare a whole target before switching its stable desktop paths.
+
+    While replacing an existing render, point the manifest at the saved pair.
+    Even a killed export child then leaves the last committed edit playable.
+    """
+    manifest = manifest_path(doc)
+    directory = os.path.dirname(manifest)
+    stage = tempfile.mkdtemp(dir=directory, prefix=".publish-")
+    cleanup = True
+    try:
+        staged = {}
+        for src, dst in files:
+            staged[dst] = os.path.join(stage, os.path.basename(dst))
+            _link(src, staged[dst])
+        # Separate windows and the CLI may finish different targets at the same time.
+        with open(os.path.join(directory, ".publish.lock"), "a+b") as lock:
+            oscompat.lock(lock)
+            backups = {}
+            for dst in staged:
+                if os.path.exists(dst):
+                    backups[dst] = os.path.join(stage, "old-" + os.path.basename(dst))
+                    _link(dst, backups[dst])
+            fallback = {}
+            if record:
+                # A read error must not be mistaken for an empty project.
+                try:
+                    with open(manifest, encoding="utf-8") as f:
+                        man = json.load(f)
+                except FileNotFoundError:
+                    man = {}
+                renders = man.setdefault("renders", {})
+                old = renders.get(key, {})
+                fallback = {k: backups[v] for k, v in old.items()
+                            if k in ("file", "cover") and v in backups}
+                ready = os.path.join(stage, "new.json")
+                write_json(ready, dict(man, output=output, renders={**renders, key: record}))
+                if fallback:
+                    _link(manifest, os.path.join(stage, "old.json"))
+                    pending = os.path.join(stage, "pending.json")
+                    write_json(pending, dict(man, renders={**renders, key: {**old, **fallback}}))
+            changed = []
+            try:
+                if fallback:
+                    oscompat.replace(pending, manifest)
+                for dst, src in staged.items():
+                    oscompat.replace(src, dst)
+                    changed.append(dst)
+                if record:
+                    oscompat.replace(ready, manifest)
+            except BaseException:
+                # A second failure during rollback must not delete the recovery copy.
+                cleanup = False
+                for dst in reversed(changed):
+                    if dst in backups:
+                        restore = os.path.join(stage, "restore-" + os.path.basename(dst))
+                        _link(backups[dst], restore)
+                        oscompat.replace(restore, dst)
+                    else:
+                        os.remove(dst)
+                if fallback and not os.path.exists(pending):
+                    oscompat.replace(os.path.join(stage, "old.json"), manifest)
+                cleanup = True
+                raise
+    finally:
+        if cleanup:
+            shutil.rmtree(stage, ignore_errors=True)

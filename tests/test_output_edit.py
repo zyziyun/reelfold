@@ -1176,3 +1176,116 @@ def test_local_compound_and_selection_still_use_model(tmp_path, synth, monkeypat
     O.ai(w, oid, "1.2倍速", context=dict(range=[1, 2]))
     O.ai(w, oid, "1.2倍速", provider="ollama")
     assert len(calls) == 3 and '"focus"' in calls[1]
+
+
+@media
+def test_failed_reexport_keeps_the_last_video_cover_and_manifest(tmp_path, synth, monkeypatch):
+    from pathlib import Path
+
+    w, oid = _work(tmp_path, synth)
+    O.edit(w, oid, dict(op="cover", t=0, text="Before"))
+    previous = R.render(w, oid, quality="final")["targets"][0]
+    video, cover = Path(previous["file"]), Path(previous["cover"])
+    manifest = video.parent / "manifest.json"
+    saved = {p: p.read_bytes() for p in (video, cover, manifest, Path(w) / oid)}
+    O.edit(w, oid, dict(op="cover", t=0, text="After"))
+    link, copy, replace = os.link, shutil.copy2, os.replace
+
+    def no_link(src, dst, **kw):
+        if str(src).endswith(".jpg"):
+            raise OSError("no hard links")
+        return link(src, dst, **kw)
+
+    def interrupted(src, dst, **kw):
+        if str(src).endswith(".jpg"):
+            Path(dst).write_bytes(b"partial")
+            raise OSError("disk full")
+        return copy(src, dst, **kw)
+
+    def busy(src, dst):
+        if Path(dst) == manifest and Path(src).name == "new.json":
+            raise OSError("cannot install manifest")
+        return replace(src, dst)
+
+    for failure in ("copy", "manifest"):
+        with monkeypatch.context() as patch:
+            if failure == "copy":
+                patch.setattr(os, "link", no_link)
+                patch.setattr(shutil, "copy2", interrupted)
+            else:
+                patch.setattr(os, "replace", busy)
+            with pytest.raises(O.OutputError, match="disk full|cannot install manifest"):
+                R.render(w, oid, quality="final")
+        assert all(p.read_bytes() == data for p, data in saved.items())
+        status = O.show(w, oid)["renders"][0]
+        assert status["exists"] and not status["fresh"]
+        assert not R.fresh_finals(w, oid)
+        assert not list(video.parent.glob(".publish-*"))
+
+    preview = R.render(w, oid, quality="preview")["targets"][0]
+    assert preview["cover"] != str(cover) and cover.read_bytes() == saved[cover]
+    monkeypatch.setattr(os, "link", no_link)
+    current = R.render(w, oid, quality="final")["targets"][0]
+    assert current["file"] == previous["file"] and current["cover"] == previous["cover"]
+    assert video.read_bytes() != saved[video] and cover.read_bytes() != saved[cover]
+    assert R.fresh_finals(w, oid)["primary"]["key"] == current["key"]
+
+
+def test_killed_export_child_leaves_previous_pair_readable(tmp_path):
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    doc = SimpleNamespace(dir=str(tmp_path))
+    directory = tmp_path / "renders"
+    directory.mkdir()
+    video, cover = directory / "primary.final.mp4", directory / "primary.cover.jpg"
+    video.write_bytes(b"old video")
+    cover.write_bytes(b"old cover")
+    key = "primary.final"
+    R.write_json(R.manifest_path(doc), {"renders": {key: dict(file=str(video), cover=str(cover))}})
+    script = """
+import os, sys
+from pathlib import Path
+from types import SimpleNamespace
+from vstudio.project import outrender as R
+video, cover = sys.argv[1:]
+def stop_after_video(src, dst):
+    os.replace(src, dst)
+    if dst == video:
+        os._exit(77)
+R.oscompat.replace = stop_after_video
+doc = SimpleNamespace(dir=str(Path(video).parents[1]))
+R._publish_render(doc, 'clip', 'primary.final', [(video+'.new', video), (cover+'.new', cover)],
+                  dict(file=video, cover=cover))
+"""
+    files = [(str(p) + ".new", str(p)) for p in (video, cover)]
+    for src, dst in files:
+        Path(src).write_bytes(Path(dst).read_bytes().replace(b"old", b"new"))
+    child = subprocess.run([sys.executable, "-c", script, str(video), str(cover)],
+                           env=dict(os.environ, PYTHONPATH=os.path.join(ROOT, "lib")), timeout=30)
+    assert child.returncode == 77
+    last = R._render_manifest(doc)["renders"][key]
+    assert Path(last["file"]).read_bytes() == b"old video"
+    assert Path(last["cover"]).read_bytes() == b"old cover"
+    R._publish_render(doc, "clip", key, files, dict(file=str(video), cover=str(cover)))
+    assert R._render_manifest(doc)["renders"][key]["file"] == str(video)
+    assert video.read_bytes() == b"new video" and cover.read_bytes() == b"new cover"
+
+
+def test_unreadable_manifest_does_not_discard_any_render(tmp_path):
+    from types import SimpleNamespace
+
+    directory = tmp_path / "renders"
+    directory.mkdir()
+    manifest = directory / "manifest.json"
+    manifest.write_bytes(b'{"renders":')
+    video = directory / "primary.final.mp4"
+    video.write_bytes(b"old")
+    new = tmp_path / "new.mp4"
+    new.write_bytes(b"new")
+    with pytest.raises(ValueError):
+        R._publish_render(SimpleNamespace(dir=str(tmp_path)), "clip", "primary.final",
+                          [(str(new), str(video))], dict(file=str(video)))
+    assert manifest.read_bytes() == b'{"renders":'
+    assert video.read_bytes() == b"old"
+    assert not list(directory.glob(".publish-*"))
