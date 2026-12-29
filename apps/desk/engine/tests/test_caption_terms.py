@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 import unittest
 from unittest import mock
 
@@ -14,6 +15,7 @@ if LIB not in sys.path:
 
 import _isolate  # noqa: E402,F401
 
+from desk_engine.caption_delivery import caption_delivery  # noqa: E402
 from desk_engine.caption_terms import caption_terms  # noqa: E402
 from desk_engine import outputs as OU  # noqa: E402
 from desk_engine.common import BadRequest, Registry  # noqa: E402
@@ -40,8 +42,8 @@ class CaptionTermsTest(unittest.TestCase):
                         "-c:v", "libx264", "-pix_fmt", "yuv420p", master], check=True)
         cues = os.path.join(root.name, "cues.json")
         with open(cues, "w", encoding="utf-8") as f:
-            json.dump(dict(cues=[dict(start=.2, end=1.8, text="rak is not rak"),
-                                 dict(start=1.9, end=2.8, text="从新桥镇走过一座新桥")]), f)
+            json.dump(dict(cues=[dict(start=.2, end=1.8, text="rak is not rak", alt="Hello"),
+                                 dict(start=1.9, end=2.8, text="从新桥镇走过一座新桥", alt="Bridge")]), f)
         self.a, self.b, self.c = ["final/" + n + ".mp4" for n in ("A_one", "B_two", "C_three")]
         for oid in (self.a, self.b, self.c):
             shutil.copyfile(master, os.path.join(self.d, oid))
@@ -119,3 +121,45 @@ class CaptionTermsTest(unittest.TestCase):
         self.request("apply", hits[:1], "新桥镇", "辛桥镇")
         self.assertEqual(self.text(self.a, 1), "从辛桥镇走过一座新桥")
         self.assertEqual(self.text(self.b, 1), "从新桥镇走过一座新桥")
+
+    def test_delivery_matches_the_edit_and_never_reuses_a_stale_translation(self):
+        def request(**body):
+            return caption_delivery(self.o, self.item, "A_one", body)
+
+        folder = Path(self.d).parent / "delivery"
+        folder.mkdir()
+        preview = request()
+        self.assertEqual(preview["total"], 2)
+        self.assertEqual(preview["gaps"], [])
+        full = request(directory=str(folder), revision=preview["revision"])
+        original = {Path(p): Path(p).read_bytes() for p in full["files"]}
+        self.assertEqual(len(original), 5)
+        self.out.edit(self.d, self.a, [dict(op="caption_text", cue="0", text="New text", force=True),
+                                      dict(op="speed", value=2)])
+        stale = request(directory=str(folder), revision=preview["revision"])
+        self.assertTrue(stale["changed"])
+        self.assertEqual(len(list(folder.iterdir())), 1)
+        self.assertEqual(stale["gaps"], ["00:00:00.100"])
+        new = request(directory=str(folder), revision=stale["revision"])
+        files = {Path(p).name: Path(p).read_text(encoding="utf-8") for p in new["files"]}
+        self.assertEqual(len(files), 5)
+        self.assertNotIn("Hello", "".join(files.values()))
+        self.assertIn("New text", files["A_one.source.srt"])
+        self.assertIn("00:00:00,950", files["A_one.translation.PARTIAL_1_missing.srt"])
+        self.assertIn("Bridge", files["A_one.bi.PARTIAL_1_missing.srt"])
+        self.out.edit(self.d, self.a, dict(op="caption_remove", cue="1"))
+        missing = request()
+        self.assertEqual(missing["total"], 1)
+        saved = request(directory=str(folder), revision=missing["revision"])
+        self.assertEqual({Path(p).suffix for p in saved["files"]}, {".srt", ".vtt"})
+        self.assertEqual(len(saved["files"]), 2)
+        self.assertTrue(all(p.read_bytes() == data for p, data in original.items()))
+
+    def test_delivery_omits_trimmed_captions_and_checks_the_destination(self):
+        self.out.edit(self.d, self.a, dict(op="trim", start=1.85, snap=False))
+        preview = caption_delivery(self.o, self.item, "A_one", {})
+        self.assertEqual(preview["total"], 1)
+        self.assertEqual(preview["gaps"], [])
+        for directory in ("", "relative", os.path.join(self.d, "absent")):
+            with self.assertRaises(BadRequest):
+                caption_delivery(self.o, self.item, "A_one", dict(directory=directory, revision=preview["revision"]))

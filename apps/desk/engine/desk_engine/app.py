@@ -795,6 +795,9 @@ class Api:
                 if verb == "edit":
                     return self.outputs.edit(parts[1], clip, b.get("ops"), by=b.get("by") or "user", turn=b.get("turn"),
                                              note=b.get("note"))
+                if verb == "caption-delivery":
+                    from .caption_delivery import caption_delivery
+                    return caption_delivery(self.outputs, parts[1], clip, b)
                 if verb == "style-plan":
                     return self.outputs.style_plan(parts[1], clip, b.get("files"), b.get("cues"), b.get("ai") is True)
                 if verb == "preview-edl":

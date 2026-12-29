@@ -308,7 +308,7 @@ def detect_lang(texts):
 
 
 # --------------------------------------------------------------------------- CLI
-def _deliver_tracks(cues, stem, src, tgt, missing):
+def deliver_tracks(cues, stem, src, tgt, missing):
     """Expose the directory only after every file is closed. Never reuse an earlier revision."""
     base = Path(stem)
     base.parent.mkdir(parents=True, exist_ok=True)
@@ -336,7 +336,7 @@ def _cli_tracks(cues, stem, src, tgt, delivery=False):
                 print("Files from a previous export remain. Deliver only the tracks listed in this run.",
                       file=sys.stderr)
     if delivery:
-        return _deliver_tracks(cues, stem, src, tgt, missing)
+        return deliver_tracks(cues, stem, src, tgt, missing)
     return write_tracks(cues, stem, src, tgt)
 
 

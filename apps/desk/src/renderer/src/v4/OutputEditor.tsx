@@ -14,6 +14,7 @@ import { StyleStudio } from './StyleStudio';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, CalendarClock, ChevronDown, ChevronRight, Contrast, GanttChart, Music, PanelRight, Redo2, Scissors, SkipForward, SlidersHorizontal, Sparkle, Sparkles, Square, Trash2, Type, Undo2, Upload, X, ZoomIn } from 'lucide-react';
 import type { ChatDoc } from '../../../shared/chatEdit';
+import { CaptionDelivery } from './CaptionDelivery';
 import { CaptionTerms } from './CaptionTerms';
 import { EngineError } from '../../../shared/engineClient';
 import type { ClipFile, EditOp, EffectDef, InboxItem, OutputDoc } from '../../../shared/v04';
@@ -1401,6 +1402,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
             <div className="flow-out" hidden={!finishOpen}>
             <div className="ci cs-media">
               <div className="flow-review">
+                {!other && onPrimary && <CaptionDelivery key={dk} doc={odoc} disabled={!!busy || pending || !!preview.ops?.length} />}
                 <ShareButton item={id} clips={shareSelection} testId="editor-share" />
                 <a className="btn ghost" data-testid="editor-replies" href="#/inbox/review?feedback=1">{t('inbox.replies')}</a>
               </div>

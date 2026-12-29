@@ -16,6 +16,7 @@ import { textLang, wordsText } from '../../lib/transcript';
 import { media } from '../kit';
 import { effectLabel, humanizeParam } from '../msg';
 import { FrameAt } from './Frame';
+import { CaptionDelivery } from '../CaptionDelivery';
 import { NleDialog } from '../NleDialog';
 
 export interface CardEnv {
@@ -716,6 +717,7 @@ export function ExportCard({ env, prefer, run, onStart, onStop, onCancel }: { en
           {dir && <button className="link" style={{ fontSize: 14 }} onClick={projectDir} data-testid="export-dir-reset">{t('xe.projectFolder')}</button>}
         </div>
       )}
+      {!run && <CaptionDelivery key={doc.item + '/' + doc.id} doc={doc} />}
       {!run && doc.engine === 'real' && (
         <button className="link" style={{ alignSelf: 'flex-start', fontSize: 14 }} onClick={() => setNle(true)} data-testid="export-nle">
           {t('nle.open')}

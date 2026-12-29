@@ -58,6 +58,8 @@ e2e_real_smoke:
 
 # Specs for code the trace cannot follow (main process, engine). Added to what the trace finds.
 e2e:
+  apps/desk/engine/desk_engine/caption_delivery.py: [captionTerms.spec.ts]
+  apps/desk/src/renderer/src/v4/CaptionDelivery.tsx: [captionTerms.spec.ts]
   apps/desk/engine/desk_engine/caption_terms.py: [captionTerms.spec.ts]
   apps/desk/src/renderer/src/v4/CaptionTerms.*: [captionTerms.spec.ts]
   apps/desk/engine/desk_engine/share.py: [share.spec.ts]

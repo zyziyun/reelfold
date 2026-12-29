@@ -27,7 +27,7 @@ test.beforeAll(async () => {
   }
   fs.writeFileSync(path.join(fin, 'post.md'), md);
   const cues = path.join(tmp, 'terms.json');
-  fs.writeFileSync(cues, JSON.stringify({ cues: [{ start: .1, end: 1.8, text: 'rak is not rak' }] }));
+  fs.writeFileSync(cues, JSON.stringify({ cues: [{ start: .1, end: 1.1, text: 'rak is not rak', alt: 'Bonjour' }, { start: 1.2, end: 1.8, text: 'Ending' }] }));
   const masters = Object.fromEntries(CLIPS.map(n => {
     const master = path.join(tmp, n + '.mp4');
     fs.copyFileSync(path.join(fin, n + '.mp4'), master);
@@ -107,5 +107,43 @@ test('select individual occurrences across clips and undo the group', async () =
   await dialog.getByText('Undo these corrections').click();
   await expect(dialog.getByText('Corrections undone')).toBeVisible();
   expect(await Promise.all(CLIPS.map(text))).toEqual(CLIPS.map(() => 'rak is not rak'));
+  await expect(page.locator('body')).not.toContainText('⟦');
+});
+
+test('save only the current subtitles, with incomplete files clearly marked', async () => {
+  const id = await projectId();
+  await page.evaluate(h => (location.hash = h), `#/p/${id}/clip/B_story`);
+  const delivery = page.getByTestId('flow-delivery');
+  await expect(delivery).toBeVisible({ timeout: 15000 });
+  if (await delivery.getAttribute('aria-pressed') !== 'true') await delivery.click();
+  await page.locator('.flow-out').getByTestId('caption-delivery').click();
+  const panel = page.getByTestId('caption-delivery-dialog');
+  await expect(panel.getByTestId('caption-gaps')).toContainText('00:00:01.200');
+  await shot(page, 'delivery-check');
+  const folder = fs.mkdtempSync(path.join(tmp, 'subs-'));
+  const pick = (dir: string) => app.evaluate(({dialog}, target) => {
+    dialog.showOpenDialog = (async () => ({ canceled: !target, filePaths: target ? [target] : [] })) as typeof dialog.showOpenDialog;
+  }, dir);
+  await pick('');
+  await panel.getByTestId('caption-save-all').click();
+  await expect(panel.getByTestId('caption-save-all')).toBeEnabled();
+  expect(fs.readdirSync(folder)).toHaveLength(0);
+  await pick(folder);
+  await panel.getByTestId('caption-save-all').click();
+  await expect(panel).toContainText('PARTIAL_1_missing.srt');
+  await shot(page, 'delivery-saved');
+  const first = fs.readdirSync(folder)[0];
+  const files = fs.readdirSync(path.join(folder, first));
+  expect(files).toHaveLength(5);
+  expect(files.filter(n => n.includes('PARTIAL_1_missing'))).toHaveLength(3);
+  await panel.getByText('Close', {exact:true}).click();
+  await delivery.click();
+  await page.getByTestId('editor-export').click();
+  await page.getByTestId('caption-delivery').filter({visible:true}).click();
+  await panel.getByTestId('caption-save-source').click();
+  await expect(panel).toContainText('2 files');
+  const second = fs.readdirSync(folder).find(n => n !== first)!;
+  expect(fs.readdirSync(path.join(folder, second)).sort()).toEqual(['B_story.source.srt', 'B_story.source.vtt']);
+  expect(fs.readdirSync(path.join(folder, first))).toEqual(files);
   await expect(page.locator('body')).not.toContainText('⟦');
 });
