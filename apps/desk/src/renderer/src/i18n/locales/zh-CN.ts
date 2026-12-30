@@ -372,6 +372,7 @@ const v04Zh: Record<keyof typeof v04En, string> = {
   'editor.startHere': '从这里开始',
   'editor.endHere': '到这里结束',
   'editor.cutSel': '剪掉选中的',
+  'editor.cutTimeHint': '在缩略图上拖选要剪掉的片段，或按 I 标记起点、O 标记终点。',
   'editor.cutHint': '在逐字稿上拖动选中文字，剪切会自动对齐到字的边界。',
   'editor.resetTrim': '全部保留',
   'editor.cuts': '{n, plural, =0 {没有中间剪切} other {中间剪了 # 处}}',

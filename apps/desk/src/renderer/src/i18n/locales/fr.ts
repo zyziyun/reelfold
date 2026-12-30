@@ -1060,6 +1060,7 @@ const v04Fr: Record<keyof typeof v04En, string> = {
   'editor.startHere': 'Commencer ici',
   'editor.endHere': 'Finir ici',
   'editor.cutSel': 'Couper la sélection',
+  'editor.cutTimeHint': 'Faites glisser sur les vignettes pour sélectionner un passage, ou appuyez sur I puis O pour marquer le début et la fin.',
   'editor.cutHint': 'Faites glisser sur la transcription pour sélectionner des mots. Les coupes s’alignent sur les mots.',
   'editor.resetTrim': 'Tout garder',
   'editor.cuts': '{n, plural, =0 {Aucune coupe interne} one {# coupe interne} other {# coupes internes}}',

@@ -60,6 +60,8 @@ export interface TimelineProps {
   onMarker?: (turn: string) => void;
   strip?: StripInfo | null;
   stripFailed?: boolean;
+  /** In Trim, clips without words use the thumbnails for range selection. The ruler still scrubs. */
+  selectFilm?: boolean;
   transcribe?: { state: TranscribeState; start: () => void } | null;
   defs?: EffectDef[];
   /** left side of the bar above the lanes (legend / hint) */
@@ -185,10 +187,18 @@ export function Timeline(p: TimelineProps) {
   >(null);
   useEffect(() => {
     if (!drag) return;
+    let draggedFilm = false;
     const move = (e: PointerEvent) => {
       const tt = tAtClient(e.clientX);
       if (drag.kind === 'head') onSeek(tt);
       else if (drag.kind === 'sel') {
+        if (p.selectFilm) {
+          if (Math.abs(tt - drag.a) * pps < 3) {
+            if (draggedFilm) onSelect(null);
+            return;
+          }
+          draggedFilm = true;
+        }
         const r = snapRange(doc.words, drag.a, tt);
         onSelect(r ? { a: r.a, b: r.b } : { a: Math.min(drag.a, tt), b: Math.max(drag.a, tt) });
       } else if (drag.kind === 'fx') {
@@ -269,6 +279,13 @@ export function Timeline(p: TimelineProps) {
     if (e.button !== 0) return;
     onSeek(tAtClient(e.clientX));
     setDrag({ kind: 'head' });
+  };
+  const filmDown = (e: React.PointerEvent) => {
+    if (!p.selectFilm) return seekDown(e);
+    if (e.button !== 0) return;
+    const a = tAtClient(e.clientX);
+    onSeek(a); // A click can position the other I/O edge without clearing the first.
+    setDrag({ kind: 'sel', a });
   };
   const ticks = useMemo(() => rulerTicks(pps, t0, t1), [pps, t0, t1]);
   const visWords = useMemo(() => {
@@ -392,7 +409,7 @@ export function Timeline(p: TimelineProps) {
               </div>
             )}
             {/* filmstrip */}
-            <div className="ln film" style={{ top: lanesTop, height: L.film }} onPointerDown={seekDown} data-testid="tl-film" data-ready={strip?.sprite ? '1' : '0'}>
+            <div className="ln film" style={{ top: lanesTop, height: L.film, cursor: p.selectFilm ? 'crosshair' : undefined }} onPointerDown={filmDown} data-testid="tl-film" data-ready={strip?.sprite ? '1' : '0'}>
               <Film strip={strip ?? null} failed={!!p.stripFailed} pps={pps} W={W} from={scroll - OVERSCAN} to={scroll + width + OVERSCAN} h={L.film} />
               {shotEdges.map((c) => (
                 <span key={c} className="cutl" style={{ left: x(c) }} data-testid="tl-shot-edge" />
@@ -533,7 +550,8 @@ export function Timeline(p: TimelineProps) {
             {hover != null && !drag && <i className="hov" style={{ left: x(hover), height: lanesTop + lanesH }} />}
             <div
               className={`phead ${drag?.kind === 'head' ? 'drag' : ''}`}
-              style={{ left: x(Math.min(time, D)), height: lanesTop + lanesH }}
+              // A range can start on the current frame. The knob above the film still scrubs.
+              style={{ left: x(Math.min(time, D)), height: lanesTop + lanesH, pointerEvents: p.selectFilm ? 'none' : undefined }}
               onPointerDown={(e) => {
                 if (e.button !== 0) return;
                 e.stopPropagation();
@@ -546,7 +564,7 @@ export function Timeline(p: TimelineProps) {
               aria-valuenow={Math.round(time)}
               data-testid="tl-playhead"
             >
-              <i className="knob" />
+              <i className="knob" style={p.selectFilm ? { pointerEvents: 'auto' } : undefined} />
             </div>
           </div>
         </div>

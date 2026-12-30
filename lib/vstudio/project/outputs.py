@@ -1575,7 +1575,8 @@ def normalize(doc, st, op):
             if e <= s:
                 raise _err("bad-time", "cut: end must be after start", "剪切：结束要晚于开始", start=s, end=e)
             if W is None:
-                W = words(doc, required=not no_snap)
+                # Only time selections can bypass speech alignment on a video without an audio track.
+                W = words(doc, required=not no_snap and rec["info"]["has_audio"])
             if W and not no_snap:
                 r = C.snap_cut(W, _energy(doc, W), s, e)
                 if by_words and (not r or r[0] > _mid(W[i0]) or r[1] < _mid(W[i1])):

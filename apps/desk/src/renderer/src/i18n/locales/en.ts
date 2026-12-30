@@ -371,6 +371,7 @@ export const v04En = {
   'editor.startHere': 'Start here',
   'editor.endHere': 'End here',
   'editor.cutSel': 'Cut selection',
+  'editor.cutTimeHint': 'Drag across the thumbnails to select a section, or press I and O to mark its start and end.',
   'editor.cutHint': 'Drag across the transcript to select words. Cuts snap to word edges.',
   'editor.resetTrim': 'Keep everything',
   'editor.cuts': '{n, plural, =0 {No inner cuts} one {# inner cut} other {# inner cuts}}',

@@ -388,3 +388,34 @@ def test_vfr_cut_boundaries_preserve_picture_and_audio_duration(tmp_path):
     x = A.decode_audio(final, SR, 2)
     assert len(x) / SR == pytest.approx(expected, abs=.1)
     assert np.sqrt(np.mean(x[-SR // 5:] ** 2)) > .03
+
+
+@media
+def test_time_cut_without_audio_is_exact_and_undoable(tmp_path, synth):
+    import subprocess
+    from vstudio import media as probe_media
+
+    video = tmp_path / "silent.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-i", synth["video"], "-an", "-c:v", "copy", str(video)], check=True)
+    w, oid = _adopt(tmp_path, video, [])
+    for params in (dict(words=[0, 1]), dict(gap=0), dict(start=1, end=3, sig="old")):
+        with pytest.raises(O.OutputError) as err:
+            O.edit(w, oid, dict(op="cut", **params))
+        assert err.value.info["code"] == "no-audio"
+    O.edit(w, oid, dict(op="cut", start=1.2, end=3.2))
+    assert O.show(w, oid)["state"]["cuts"] == [[1.2, 3.2, ""]]
+    result = R.render(w, oid, quality="final", targets=["primary"])["targets"][0]
+    info = probe_media.probe(result["file"])
+    assert info["has_video"] and not info["has_audio"]
+    assert info["duration"] == pytest.approx(probe_media.probe(str(video))["duration"] - 2, abs=.08)
+    O.undo(w, oid)
+    assert not O.show(w, oid)["state"]["cuts"]
+
+
+@media
+def test_time_cut_still_reports_transcription_failure_with_audio(tmp_path, synth, monkeypatch):
+    w, oid = _work(tmp_path, synth)
+    monkeypatch.delitem(_TRUTH, os.path.join(w, "final", "clip.mp4"))
+    with pytest.raises(O.OutputError) as err:
+        O.edit(w, oid, dict(op="cut", start=1, end=3))
+    assert err.value.info["code"] == "transcribe-failed"

@@ -223,7 +223,9 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   const [tabPicked, setTabPicked] = useState(false);
   useEffect(() => setTabPicked(false), [clip]);
   const noWords = !!odoc && !odoc.words.length;
-  const lowerTab: LowerTab = noWords && !tabPicked ? 'timeline' : (split.layout.tab ?? (odoc ? (studio && odoc.words.length ? 'transcript' : defaultTab(odoc)) : 'transcript'));
+  const trimFilm = drawer && tab === 'trim' && (!studio || !ai.open) && noWords && odoc.caps.cut !== false;
+  const dockTimeline = studio && trimFilm;
+  const lowerTab: LowerTab = trimFilm || (noWords && !tabPicked) ? 'timeline' : (split.layout.tab ?? (odoc ? (studio && odoc.words.length ? 'transcript' : defaultTab(odoc)) : 'transcript'));
   const pickTab = useCallback((x: LowerTab) => (setDelivery(false), setDrawer(false), setTabPicked(true), split.setTab(x)), [split]);
   const words = useMemo(() => odoc?.words ?? [], [odoc]);
   const pending = hasDrafts(cuts.drafts);
@@ -811,6 +813,22 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   const pinItem = (q.item ? inbox.all.find((x) => x.key === q.item) : null) ?? (studio ? ask : null)
     ?? asksFor(inbox.all, id, clip)[0] ?? asksFor(inbox.all, id, null)[0];
   const triageItem = triage ? inbox.items.find((x) => x.key === triage.keys[triage.i]) ?? null : null;
+  const fresh = doc?.renders.filter((r) => r.fresh) ?? [];
+  // Film selections and I/O refer to the original frames, even after a shorter render completes.
+  const retimed = !!doc && transcriptNeedsSource(doc);
+  const sourceTrim = trimFilm && retimed;
+  const renderedAfter = renderedCmp && !sourceTrim && fresh.length > 0;
+  // Transcript-only edits need source timestamps after retiming. A narration or sound edit keeps the original
+  // timing, so its fresh render must remain audible even after comparison closes or the clip is reopened.
+  const sourceTimes = sourceTrim || (lowerTab === 'transcript' && retimed) || pending || pinCuts.length > 0 || (!!before && !sameTimeline);
+  const useFresh = !holdC && fresh.length > 0 && (!sourceTimes || renderedAfter);
+  // A range marked on a shortened render cannot be used as source times (or vice versa).
+  const editedClock = noWords && retimed && useFresh;
+  useLayoutEffect(() => {
+    setSel(null);
+    pl.current?.setSelection(null);
+  }, [editedClock]);
+
   if (err && !doc && studio)
     return (
       <div className="cs cs-state" data-testid="editor-error">
@@ -880,12 +898,6 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
       </div>
     );
 
-  const fresh = doc.renders.filter((r) => r.fresh);
-  const renderedAfter = renderedCmp && fresh.length > 0;
-  // Transcript-only edits need source timestamps after retiming. A narration or sound edit keeps the original
-  // timing, so its fresh render must remain audible even after comparison closes or the clip is reopened.
-  const sourceTimes = (lowerTab === 'transcript' && transcriptNeedsSource(doc)) || pending || pinCuts.length > 0 || (!!before && !sameTimeline);
-  const useFresh = !holdC && fresh.length > 0 && (!sourceTimes || renderedAfter);
   const files: ClipFile[] = useFresh ? editedFiles(doc.renders, doc.files) : doc.files;
   // paused at its start the player shows the cover: the one she just picked (its frame and title), the render's own
   // once the clip is rendered with it, else the clip's cover - never a black first frame
@@ -1030,7 +1042,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
         ticks={[...marks.map((m) => ({ t: m.a, b: m.b, tone: m.tone })), ...spans.map(([a, b]) => ({ t: a, b, tone: 'draft' as const }))]}
         onSelection={setSel}
         compare={compare}
-        badge={holdC ? t('ce.original') : renderedCmp ? (renderedAfter ? t('ce.after') : t('fs.ai.rendering')) : before && !sameTimeline ? t('ce.before') : null}
+        badge={holdC || (sourceTrim && renderedCmp) ? t('ce.original') : renderedCmp ? (renderedAfter ? t('ce.after') : t('fs.ai.rendering')) : before && !sameTimeline ? t('ce.before') : null}
         poster={poster ? <CoverPoster look={poster} /> : null}
         testId="editor-player"
       />
@@ -1068,7 +1080,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   const lowerEl = (
     <LowerPane
       tab={lowerTab}
-      onTab={pickTab}
+      onTab={x => { if (!trimFilm || x !== 'timeline') pickTab(x); }}
       preset={split.layout.preset}
       onPreset={split.setPreset}
       correction={client && odoc.engine === 'real' && (canFix || odoc.captions.some(c => c.added)) &&
@@ -1147,7 +1159,8 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
               selectedFx={fxSel}
               strip={strip}
               stripFailed={stripFailed}
-              transcribe={transcribe}
+              selectFilm={trimFilm}
+              transcribe={strip?.has_audio === false || doc.caps.audio === false ? null : transcribe}
               defs={effects}
               pending={spans}
               fill
@@ -1268,6 +1281,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
         </nav>
         <div className="body">
           {tab === 'trim' && <TrimPanel doc={view} time={time} sel={sel} edit={edit} onClearSel={() => (setSel(null), pl.current?.setSelection(null))} />}
+          {dockTimeline && <div className="cs-lower">{lowerEl}</div>}
           {tab === 'effects' && <EffectsPanel key={dk} doc={odoc} enabled={!busy && !pending && !other}
             shots={clipShots.shots} previewHost={studio ? trialHost.current : null}
             onFocusPoint={studio ? pick => {
@@ -1386,7 +1400,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
             <div className="flow-cut" hidden={drawer || delivery}>
             {pinEl && <div className="cs-ask-card" data-testid="studio-question">{pinEl}</div>}
             <div className="cs-made">{madeEl}</div>
-            <div className="cs-lower">{lowerEl}</div>
+            {!dockTimeline && <div className="cs-lower">{lowerEl}</div>}
               <details className="flow-style" data-testid="flow-style">
                 <summary>{t('flow.style')}</summary>
                 <div className="ci">
@@ -1671,7 +1685,7 @@ function TrimPanel({ doc, time, sel, edit, onClearSel }: { doc: OutputDoc; time:
       {doc.caps.cut !== false && (
         <div className="field4">
           <span className="lbl">{t('editor.cuts', { n: doc.cuts.length })}</span>
-          <span className="muted">{t('editor.cutHint')}</span>
+          <span className="muted">{t(doc.words.length ? 'editor.cutHint' : 'editor.cutTimeHint')}</span>
           <div className="row">
             <span className="muted num sp">{sel ? t('editor.selection', { a: fmtClock(sel.a, true), b: fmtClock(sel.b, true) }) : t('editor.noSelection')}</span>
             <button
