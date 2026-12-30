@@ -4,6 +4,7 @@ hand-off into a normal work folder, Veo request shapes. Fake services only - not
 import json
 import os
 import time
+from pathlib import Path
 
 import pytest
 
@@ -513,6 +514,82 @@ def test_takes_pick_and_making_view(home):
     assert store.load_episode(eid)["ladder"]["finals"] == "done"
     with pytest.raises(CreateError):
         jobs.pick(eid, "02", "/etc/passwd")
+
+
+@pytest.mark.parametrize("bad", ["", "  \t", "\u200b\ufeff", None, 42, "a\x00b"])
+@pytest.mark.usefixtures("home")
+def test_handoff_missing_translation_keeps_neighbours_and_times(tmp_path, monkeypatch, bad):
+    sid, eid = sample_episode()
+    bible = store.load_bible(sid)
+    store.save_bible(sid, dict(bible, languages=["en", "fr"]))
+    ep = store.load_episode(eid)
+    master = tmp_path / "master.mp4"
+    master.write_bytes(b"fixture")
+    lines = ["Show the total.", "ReelFold", "12:30", "Thank you."]
+    ep.update(master=str(master), shots=[dict(dur=1, lines=[dict(text=t)]) for t in lines])
+    store.save_episode(ep)
+    answer = ["Le total.", "ReelFold", "12:30", "Merci."]
+    monkeypatch.setattr(HO.ai, "ask", lambda *a, **kw: {"lines": answer})
+
+    def deliver():
+        return HO.handoff(eid, ["en", "fr"], schedule=False, register=False)
+
+    good = deliver()
+    assert all(r["state"] == "ready" and "review" not in r for r in good["languages"])
+    path = Path(good["dir"]) / "final" / (good["clip"] + ".fr.srt")
+    before = path.read_bytes()
+    answer[0] = bad
+    h = deliver()
+    original, row = store.load_episode(eid)["handoff"]["languages"]
+    assert original["state"] == "ready" and h["posts"] == []
+    assert row["state"] == "check" and row["n_check"] == 1
+    assert row["review"] == h["languages"][1]["review"]
+    assert [r["text"] for r in row["review"]] == [*lines[:3], "Merci."]
+    assert [i for i, r in enumerate(row["review"]) if r["check"]] == [0]
+    assert row["review"][0]["time"] == "00:00:00,000 --> 00:00:01,000"
+    assert path.read_text(encoding="utf-8") == before.decode().replace("Le total.", lines[0])
+    assert any(p.read_bytes() == before for p in (path.parent.parent / "previous-subtitles").glob("*.srt"))
+    answer[0] = "Le total."
+    assert deliver()["languages"][1]["state"] == "ready"
+    assert path.read_bytes() == before
+
+
+def test_handoff_unaligned_or_echoed_batch_requires_review(monkeypatch):
+    lines = ["Show the total.", "ReelFold", "12:30"]
+    for result in (None, {}, {"lines": ["Total"]}, {"lines": lines}):
+        monkeypatch.setattr(HO.ai, "ask", lambda *a, **kw: result)
+        assert HO.translate(lines, "fr", "en") == (lines, {0, 1, 2})
+    assert HO.translate(lines, "en", "en") == (lines, set())
+    assert HO.translate([], "fr", "en") == ([], set())
+    monkeypatch.setattr(HO.ai, "ask", lambda *a, **kw: {"lines": ["Total", "", "12:30"]})
+    assert HO.translate(lines, "en", "fr") == (["Total", "ReelFold", "12:30"], {1})
+
+
+def test_handoff_cue_breaks_and_whitespace_echo(monkeypatch):
+    ep = {"shots": [{"dur": 1, "lines": [{"text": "\u200b"}]},
+                    {"dur": 2, "lines": [{"text": "Start\n\nhere"}]}]}
+    assert HO.script_cues(ep) == [(1, 3, "Start\nhere")]
+    reply = {"lines": [" Start here\u200b"]}
+    monkeypatch.setattr(HO.ai, "ask", lambda *a, **kw: reply)
+    assert HO.translate(["Start\nhere"], "fr", "en")[1] == {0}
+    reply["lines"] = ["Commencez\r\n\u200b\r\nici"]
+    assert HO.translate(["Start\nhere"], "fr", "en") == (["Commencez\nici"], set())
+
+
+def test_handoff_failed_replacement_preserves_old_bytes(tmp_path, monkeypatch):
+    path = tmp_path / "final" / "test.fr.srt"
+    path.parent.mkdir()
+    original = "Déjà relu".encode("utf-16")
+    path.write_bytes(original)
+
+    def fail(src, dst):
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(store.oscompat, "replace", fail)
+    with pytest.raises(PermissionError):
+        HO._save_subtitles(str(path), [dict(time="00:00:00,000 --> 00:00:01,000", text="Hello")])
+    assert path.read_bytes() == original
+    assert next((tmp_path / "previous-subtitles").glob("*.srt")).read_bytes() == original
 
 
 @needs_ffmpeg

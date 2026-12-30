@@ -1,8 +1,8 @@
 // Ready (C10): assemble an episode on this Mac, open it in the normal editor, its language versions, and when each
 // version goes out. "Send to Publish" only puts posts on the calendar - the creator still presses Publish.
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Film, Mic, Pencil, Plus, Send } from 'lucide-react';
-import type { EpisodeRow, Handoff, SeriesView } from '../../../../shared/create';
+import { reviewedSrt, type EpisodeRow, type Handoff, type ReviewCue, type SeriesView } from '../../../../shared/create';
 import { sortPlatforms } from '../../../../shared/platforms';
 import { money } from '../../lib/money';
 import { fmtDate, fmtTime, t } from '../../i18n';
@@ -114,18 +114,23 @@ function ReadyEpisode({ s, ep, reload }: { s: SeriesView; ep: EpisodeRow; reload
             {h.languages.map((l) => {
               const name = t(`create.lang.${l.lang}` as 'create.lang.zh');
               return (
-                <div key={l.lang} className="row">
-                  <span className="lg">{t(`create.langCode.${l.lang}` as 'create.langCode.zh')}</span>
-                  <span style={{ minWidth: 0 }}>
-                    <div className="t1">{l.kind === 'original' ? t('create.ready.original', { lang: name }) : name}</div>
-                    <div className="t2">
-                      {l.kind === 'original' ? t('create.ready.originalSub') : l.kind === 'bilingual' ? t('create.ready.bilingualSub') : l.n_check ? t('create.ready.translatedSub', { n: l.n_check }) : t('create.ready.translatedOk')}
-                    </div>
-                  </span>
-                  <span className="right">
-                    {l.state === 'ready' ? <span className="cr-pill ok">{t('create.ready.ok')}</span> : <span className="cr-pill you">{t('create.ready.check', { n: l.n_check })}</span>}
-                  </span>
-                </div>
+                <Fragment key={l.lang}>
+                  <div className="row">
+                    <span className="lg">{t(`create.langCode.${l.lang}` as 'create.langCode.zh')}</span>
+                    <span style={{ minWidth: 0 }}>
+                      <div className="t1">{l.kind === 'original' ? t('create.ready.original', { lang: name }) : name}</div>
+                      <div className="t2">
+                        {l.review ? t('create.ready.kept') : l.kind === 'original' ? t('create.ready.originalSub') : l.kind === 'bilingual' ? t('create.ready.bilingualSub') : l.n_check ? t('create.ready.translatedSub', { n: l.n_check }) : t('create.ready.translatedOk')}
+                      </div>
+                    </span>
+                    <span className="right">
+                      {l.state === 'ready' ? <span className="cr-pill ok">{t('create.ready.ok')}</span> : <span className="cr-pill you">{t('create.ready.check', { n: l.n_check })}</span>}
+                    </span>
+                  </div>
+                  {l.review && (
+                    <SubtitleReview key={h.at} track={l.review} filename={`episode-${ep.no}-${l.lang}-reviewed.srt`} />
+                  )}
+                </Fragment>
               );
             })}
             <div className="row">
@@ -190,5 +195,54 @@ function ReadyEpisode({ s, ep, reload }: { s: SeriesView; ep: EpisodeRow; reload
         {send.error && <div className="cr-err">{send.error}</div>}
       </div>
     </div>
+  );
+}
+
+function SubtitleReview({ track, filename }: { track: ReviewCue[]; filename: string }) {
+  const [edits, setEdits] = useState<Record<number, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const srt = reviewedSrt(track, edits);
+
+  function edit(i: number, text: string) {
+    setEdits((prev) => ({ ...prev, [i]: text }));
+    setSaved(null);
+    setFailed(false);
+  }
+
+  async function save() {
+    if (!srt || busy) return;
+    setBusy(true);
+    setSaved(null);
+    setFailed(false);
+    try {
+      setSaved(await window.desk.saveText(filename, srt));
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details className="cr-review">
+      <summary>{t('create.ready.review')}</summary>
+      <p className="muted">{t('create.ready.copyHint')}</p>
+      {track.map((cue, i) => cue.check && (
+        <div className="cr-review-cue" key={i}>
+          <label>
+            <small>#{i + 1} · {cue.time}</small>
+            <span>{cue.text}</span>
+            <textarea rows={2} disabled={busy} value={edits[i] ?? ''} placeholder={t('create.ready.enter')}
+              onChange={(e) => edit(i, e.target.value)} />
+          </label>
+          <button className="btn sm" disabled={busy} onClick={() => edit(i, cue.text)}>{t('create.ready.keep')}</button>
+        </div>
+      ))}
+      <button className="btn primary" disabled={!srt || busy} onClick={() => void save()}>{t('create.ready.saveCopy')}</button>
+      {saved && <p role="status">{t('create.ready.saved', { path: saved })}</p>}
+      {failed && <p role="alert" className="cr-err">{t('create.ready.saveFailed')}</p>}
+    </details>
   );
 }

@@ -221,13 +221,31 @@ export interface Estimate {
   warnings?: Msg[];
 }
 
+export interface ReviewCue {
+  time: string;
+  text: string;
+  check: boolean;
+}
+
+// Build a separate SRT from the handoff snapshot. Never silently accept an unanswered cue.
+export function reviewedSrt(track: ReviewCue[], edits: Record<number, string>): string | null {
+  const blocks: string[] = [];
+  for (const [i, cue] of track.entries()) {
+    const raw = cue.check ? edits[i] ?? '' : cue.text;
+    const lines = raw.split(/\r\n?|\n/).filter((line) => line.replace(/[\u200b-\u200d\u2060\ufeff]/g, '').trim());
+    if (!lines.length || raw.includes('\0')) return null;
+    blocks.push(`${i + 1}\n${cue.time}\n${lines.join('\n')}`);
+  }
+  return blocks.length ? blocks.join('\n\n') + '\n' : null;
+}
+
 export interface Handoff {
   dir: string;
   file: string;
   clip: string;
   /** the desk's history item id of the delivered work folder (open in the editor: #/p/<id>/clip/<clip>) */
   item_id: string;
-  languages: { lang: string; kind: 'original' | 'bilingual' | 'translated'; state: 'ready' | 'check'; n_check: number; platforms: string[] }[];
+  languages: { lang: string; kind: 'original' | 'bilingual' | 'translated'; state: 'ready' | 'check'; n_check: number; review?: ReviewCue[]; platforms: string[] }[];
   posts: { lang: string; platforms: string[]; at: string; clip: string }[];
   spent: number;
   approved: number;

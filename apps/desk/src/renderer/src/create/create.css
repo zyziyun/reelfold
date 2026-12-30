@@ -257,6 +257,12 @@
 .cr-langs .t1 { font-size: var(--fs-16); font-weight: 500; }
 .cr-langs .t2 { color: var(--text-muted); font-size: var(--fs-16); margin-top: 2px; }
 .cr-langs .right { margin-left: auto; }
+.cr-review { margin-bottom: 14px; overflow-wrap: anywhere; }
+.cr-review summary { cursor: pointer; font-weight: 500; }
+.cr-review-cue { margin-bottom: 14px; padding: 12px; border-radius: 9px; background: var(--surface-2); }
+.cr-review-cue label { display: grid; gap: 6px; white-space: pre-wrap; }
+.cr-review-cue small { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.cr-review-cue textarea { width: 100%; min-width: 0; resize: vertical; margin-bottom: 8px; padding: 8px; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: 6px; font: inherit; }
 .cr-when .row { display: grid; grid-template-columns: 110px 1fr auto; gap: 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--border); font-size: var(--fs-16); }
 .cr-send { display: flex; align-items: center; gap: 18px; justify-content: flex-end; margin-top: 18px; color: var(--text-muted); font-size: var(--fs-16); }
 

@@ -92,6 +92,7 @@ test.describe('Create plugins', () => {
     await page.getByTestId('home-start-script').click();
     await expect(page.getByTestId('create-new')).toBeVisible();
     await expect(page.getByTestId('create-platforms')).toContainText(/YouTube[^,]*, TikTok \+2/);
+    await expect(page.getByTestId('engine-status')).toContainText('Ready on this computer', { timeout: 30000 });
     await pickNext(app, FIX);
     await page.getByTestId('create-import-board').click();
     await expect(page.getByTestId('create-episode')).toBeVisible({ timeout: 60000 });
@@ -119,7 +120,7 @@ test.describe('Create plugins', () => {
     await hash(epHash);
     await expect(page.getByTestId('create-episode')).toBeVisible({ timeout: 30000 });
     const csv = path.join(tmp, 'shots.csv');
-    fs.writeFileSync(csv, 'shot,duration,action,source\n1,2,Cup,agent:fake-agent\n2,2,Pour,agent:fake-agent\n3,2,Sip,agent:fake-agent\n');
+    fs.writeFileSync(csv, 'shot,duration,action,source,voiceover\n1,2,Cup,agent:fake-agent,\n2,2,Pour,agent:fake-agent,Pour slowly.\n3,2,Sip,agent:fake-agent,\n');
     await pickNext(app, csv);
     await page.getByTestId('create-storyboard-import').click();
     await expect(page.getByTestId('create-episode').locator('.cr-sw.sw-agent')).toHaveCount(3, { timeout: 60000 });
@@ -129,6 +130,41 @@ test.describe('Create plugins', () => {
     await expect(page.getByTestId('create-make-status')).toHaveAttribute('data-state', 'done', { timeout: 90000 });
     await expect(page.getByTestId('create-make-status')).toContainText('3');
     await shot(page, 'P03-made-by-agents');
+  });
+
+  test('review a missing translation from an imported voiceover and save a timed copy', async () => {
+    test.skip(!hasFfmpeg, 'ffmpeg not installed');
+    const eid = epHash.split('/')[3];
+    // This offline translator returns no lines. Ask for French without adding calendar entries.
+    const job = await page.evaluate(async (id) => {
+      const i = await window.desk.engineInfo();
+      const r = await fetch(i.baseUrl + '/api/create/episodes/' + id + '/handoff', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + i.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ languages: ['fr'], schedule: false }),
+      });
+      return (await r.json()).job as string;
+    }, eid);
+    expect(job).toBeTruthy();
+    await expect.poll(() => page.evaluate(async (id) => {
+      const i = await window.desk.engineInfo();
+      const r = await fetch(i.baseUrl + '/api/create/jobs/' + id, { headers: { Authorization: 'Bearer ' + i.token } });
+      return (await r.json()).state as string;
+    }, job), { timeout: 45000 }).toBe('done');
+    await hash('#/create/s/' + eid.replace(/-e\d+$/, '') + '/ready');
+    const review = page.getByTestId('create-languages').locator('details');
+    await review.locator('summary').click({ timeout: 10000 });
+    await expect(review).toContainText('Pour slowly.');
+    const save = review.locator('button.primary');
+    await expect(save).toBeDisabled();
+    await review.locator('textarea').fill('Versez lentement.');
+    const target = path.join(tmp, 'reviewed.srt');
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog;
+    }, target);
+    await save.click();
+    await expect(review.getByRole('status')).toContainText(target);
+    expect(fs.readFileSync(target, 'utf8')).toBe('1\n00:00:02,000 --> 00:00:04,000\nVersez lentement.\n');
   });
 
   test('plan: no AI answered -> a clear reason, Retry, Set up AI, Start from the template', async () => {

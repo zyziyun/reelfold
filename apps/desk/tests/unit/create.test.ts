@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CNY_CAPS, CNY_PER_USD, CreateClient, NO_CAP, snapCap, swatch, USD_CAPS_CNY, usdOf, yuan } from '../../src/shared/create';
+import { CNY_CAPS, CNY_PER_USD, CreateClient, NO_CAP, reviewedSrt, snapCap, swatch, USD_CAPS_CNY, usdOf, yuan } from '../../src/shared/create';
 import { EngineClient } from '../../src/shared/engineClient';
 import { validateIpc } from '../../src/shared/ipc';
 import { allowMedia, createFlagFrom, MAX_CHUNK } from '../../src/shared/recIpc';
@@ -204,5 +204,29 @@ describe('no hard-coded copy in create/', () => {
     };
     walk(root);
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('series subtitle review', () => {
+  const track = [
+    { time: '00:00:00,000 --> 00:00:01,010', text: 'Start here', check: true },
+    { time: '00:00:01,010 --> 00:00:02,020', text: 'Merci.', check: false },
+    { time: '00:00:02,020 --> 00:00:03,000', text: 'ReelFold', check: true },
+  ];
+  it('requires an explicit answer for every flagged cue', () => {
+    expect(reviewedSrt([], {})).toBeNull();
+    for (const value of ['', ' \n\t', '\u200b\ufeff', 'a\0b']) {
+      expect(reviewedSrt(track, { 0: value, 2: 'ReelFold' })).toBeNull();
+    }
+    expect(reviewedSrt(track, { 0: 'Début' })).toBeNull();
+  });
+  it('keeps positions, multiline text, names and unaffected translations without mutating the snapshot', () => {
+    const srt = reviewedSrt(track, { 0: 'Commencez\r\n \r\nici', 1: 'ignored', 2: track[2].text });
+    expect(srt).toBe([
+      '1', track[0].time, 'Commencez', 'ici', '',
+      '2', track[1].time, 'Merci.', '',
+      '3', track[2].time, 'ReelFold', '',
+    ].join('\n'));
+    expect(track[0].text).toBe('Start here');
   });
 });

@@ -9,6 +9,7 @@ import datetime as DT
 import hashlib
 import os
 import shutil
+import tempfile
 
 from . import ai, formats as F, jobs, store, stills
 from .i18n import CreateError
@@ -72,11 +73,35 @@ def assemble(eid, on_event=None):
     return res["master"]
 
 
-def _srt(cues):
-    def ts(s):
-        ms = int(round(s * 1000))
-        return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
-    return "\n".join(f"{i + 1}\n{ts(a)} --> {ts(b)}\n{t}\n" for i, (a, b, t) in enumerate(cues))
+def _timestamp(s):
+    ms = int(round(s * 1000))
+    return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
+
+
+def _save_subtitles(path, rows):
+    text = "\n".join(f"{i}\n{r['time']}\n{r['text']}\n" for i, r in enumerate(rows, 1))
+    # A retry can replace a reviewed translation. Keep the prior file outside final.
+    if os.path.isfile(path):
+        with open(path, "rb") as f:
+            before = f.read()
+        if before == text.replace("\n", os.linesep).encode("utf-8"):
+            return
+        backup = os.path.join(os.path.dirname(os.path.dirname(path)), "previous-subtitles")
+        os.makedirs(backup, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=backup, prefix=os.path.basename(path)[:-4] + "-",
+                                         suffix=".srt", delete=False) as copy:
+            copy.write(before)
+    store._atomic(path, text)
+
+
+_INVISIBLE = str.maketrans("", "", "\u200b\u200c\u200d\u2060\ufeff")
+
+
+def _cue_text(value):
+    # A blank line inside a cue would start a new SRT block.
+    if not isinstance(value, str) or "\x00" in value:
+        return ""
+    return "\n".join(part for part in value.splitlines() if part.translate(_INVISIBLE).strip())
 
 
 def script_cues(ep):
@@ -84,23 +109,34 @@ def script_cues(ep):
     for sh in ep.get("shots") or []:
         dur = float(sh.get("dur") or 2)
         for ln in sh.get("lines") or []:
-            if ln.get("text"):
-                out.append((t, t + dur, ln["text"]))
+            text = _cue_text(ln.get("text"))
+            if text:
+                out.append((t, t + dur, text))
         t += dur
     return out
 
 
 def translate(lines, lang, src_lang):
+    """Return one text per source cue and the zero-based indices needing review."""
     if lang == src_lang or not lines:
-        return lines, 0
+        return lines, set()
     got = ai.ask("You translate short-video dialogue for subtitles: natural, short, same meaning, no notes.",
                  f"Translate each line into {ai.lang_name(lang)}. Lines: {lines}",
                  {"type": "object", "properties": {"lines": {"type": "array", "items": {"type": "string"}}},
                   "required": ["lines"]})
     tr = (got or {}).get("lines")
-    if isinstance(tr, list) and len(tr) == len(lines):
-        return tr, 0
-    return lines, len(lines)                     # untranslated: the creator checks these lines in the editor
+    if not isinstance(tr, list) or len(tr) != len(lines):
+        return lines, set(range(len(lines)))  # Never guess alignment after a dropped line.
+    texts, check = [], set()
+    for i, (src, value) in enumerate(zip(lines, tr)):
+        text = _cue_text(value)
+        if not text:
+            check.add(i)
+        texts.append(text or src)
+    # Names and timestamps may legitimately match. Only flag verbatim batches.
+    if not check and all(a.translate(_INVISIBLE).split() == b.translate(_INVISIBLE).split() for a, b in zip(texts, lines)):
+        check.update(range(len(lines)))
+    return texts, check
 
 
 def next_slots(n, now=None):
@@ -140,13 +176,17 @@ def handoff(eid, languages=None, schedule=True, register=True, on_event=None):
     cues = script_cues(ep)
     rows, post = [], [f"# {s.get('name')} · {ep.get('title')}\n"]
     for lang in langs:
-        texts, n_check = translate([c[2] for c in cues], lang, src_lang)
-        if cues:
-            with open(os.path.join(fin, f"{clip}.{lang}.srt"), "w", encoding="utf-8") as f:
-                f.write(_srt([(a, b, tx) for (a, b, _), tx in zip(cues, texts)]))
+        texts, check = translate([c[2] for c in cues], lang, src_lang)
+        track = [dict(time=f"{_timestamp(a)} --> {_timestamp(b)}", text=tx, check=i in check)
+                 for i, ((a, b, _), tx) in enumerate(zip(cues, texts))]
+        if track:
+            _save_subtitles(os.path.join(fin, f"{clip}.{lang}.srt"), track)
         kind = "original" if lang == src_lang else ("bilingual" if lang == "en" else "translated")
-        rows.append(dict(lang=lang, kind=kind, state="check" if n_check else "ready", n_check=n_check,
-                         platforms=LANG_PLATFORMS.get(lang, ["tiktok"])))
+        row = dict(lang=lang, kind=kind, state="check" if check else "ready", n_check=len(check),
+                   platforms=LANG_PLATFORMS.get(lang, ["tiktok"]))
+        if check:
+            row["review"] = track  # snapshot for Save As, including the lines that need no edits
+        rows.append(row)
         label = AI_LABEL[lang] if bible.get("ai_generated", fmt["recipe"] == "ai-video") else ""
         post.append(f"## {clip}.mp4 · {lang}\n\n{ep.get('title')}\n\n{ep.get('logline') or ''}\n\n{label}\n")
     with open(os.path.join(d, "post.md"), "w", encoding="utf-8") as f:
