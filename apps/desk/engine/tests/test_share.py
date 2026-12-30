@@ -180,6 +180,46 @@ class ShareTest(unittest.TestCase):
         with self.assertRaises(share.ShareError):
             share.parse_feedback(code_of(r["share"], [["B_two", "c", "bad", dict(point, ms=-1)]]))
 
+    def test_multiple_times_are_one_request_on_their_own_versions(self):
+        from vstudio.project import share
+        from desk_engine.share import _stamp
+        files = [os.path.join(self.d, "final", name + ".mp4") for name in ("A_one", "B_two")]
+        sources = [dict(path=f, stamp=_stamp(f), layers=[]) for f in files]
+        clip = dict(id="A_one", title="Story", versions=[dict(file=f, label="Video") for f in files],
+                    ref=dict(desk_item=self.item, sources=sources))
+        r = share.share(self.d, clips=[clip], quality="small")
+        a, b = [dict(ms=350, version=i) for i in range(2)]
+        def code(points):
+            return code_of(r["share"], [["clip-001", "c", "one note", points]])
+
+        for bad in [None, False, dict(a, ms=True), dict(a, version=-1), dict(a, ms=1.5)]:
+            with self.assertRaises(OU.EngineMessage):
+                self.s.import_feedback(dict(text=code([a, bad])))
+        self.assertEqual(self.s.inbox_items(), [])
+        points = [a, b, dict(a, ms=2000), dict(a, version=9)]
+        self.assertEqual(self.s.import_feedback(dict(text=code([a, dict(a, ms=399), *points[1:]])))["items"], 1)
+        full = share.parse_feedback(code(points))
+        self.assertEqual(self.s.import_feedback(dict(text=json.dumps(full)))["duplicates"], 1)
+        item, = self.s.inbox_items()
+        opts = item["options"]
+        self.assertEqual(len({o["id"] for o in opts}), 4)
+        self.assertEqual([o["before"]["file"] for o in opts[:2]], files)
+        self.assertNotEqual(opts[0]["file"], opts[1]["file"])
+        self.assertNotEqual(opts[0]["version_label"], opts[1]["version_label"])
+        self.assertTrue(all("file" not in o and not o.get("before") for o in opts[2:]))
+        os.rename(opts[0]["file"], opts[0]["file"] + ".old")
+        updated = self.s.inbox_items()[0]["options"]
+        self.assertNotIn("file", updated[0])
+        self.assertEqual(updated[1]["file"], opts[1]["file"])
+        self.s._answered(item, {})
+        self.assertEqual(self.s.inbox_items(), [])
+        self.s._undone([item["key"]])
+        self.assertEqual(self.s.inbox_items()[0]["options"], updated)
+        self.assertEqual(self.s.import_feedback(dict(text=code(a)))["items"], 1)
+        self.assertEqual(self.s.import_feedback(dict(text=code([a])))["duplicates"], 1)
+        self.assertEqual(self.s.import_feedback(dict(text=code([])))["items"], 1)
+        self.assertEqual(self.s.import_feedback(dict(text=code(None)))["duplicates"], 1)
+
     def _real_cut(self):
         from vstudio.project import works
         works.adopt(self.d)

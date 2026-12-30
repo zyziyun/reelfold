@@ -9,7 +9,7 @@ import type { InboxItem } from '../../../shared/v04';
 import { fmtAgo, t } from '../i18n';
 import { locateCut } from '../lib/decided';
 import { clipHref, triageStep, useTriageState } from '../lib/nav';
-import { answerOf, inboxTitle, OptionCard, useResolve } from './Inbox';
+import { answerOf, FeedbackTimes, inboxTitle, OptionCard, useResolve } from './Inbox';
 import { FailureActions, failureReason } from './Failure';
 import { isTyping } from './ui';
 
@@ -73,6 +73,7 @@ export function PinnedQuestion({
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
   }, [primary]);
+  const replies = '#/inbox/review?feedback=1&item=' + encodeURIComponent(item.key);
   const cuts = item.kind === 'confirm' || item.kind === 'filler-confirm';
   // a run / remake that stopped is not a question: its own words (which step, why) and Try again, never Confirm
   if (item.failure) {
@@ -111,13 +112,15 @@ export function PinnedQuestion({
       </div>
       <div className="ux-pin-t">{lead}</div>
       {item.source === 'feedback' && (
-        <a className="lnk" href={`#/inbox/review?feedback=1&item=${encodeURIComponent(item.key)}`} data-testid="pinned-reply">
+        <a className="lnk" href={replies} data-testid="pinned-reply">
           {t('inbox.replies')}
         </a>
       )}
       {item.kind === 'publish' && <p className="muted small" data-testid="pin-publish-help">{t('pin.publishHelp')}</p>}
       <div className="ux-pin-opts">
-        {opts.map((o, i) => (
+        {item.source === 'feedback' && opts[0]?.at != null ? (
+          <FeedbackTimes opts={opts} onPick={id => { location.hash = replies + '&point=' + encodeURIComponent(id); }} />
+        ) : opts.map((o, i) => (
           <OptionCard
             key={o.id}
             o={o}
@@ -137,7 +140,7 @@ export function PinnedQuestion({
             onChoice={(c) => setChoices((m) => ({ ...m, [o.id]: c }))}
             onPlay={() => {
               setAct(o.id);
-              if (o.version_label) location.hash = `#/inbox/review?feedback=1&item=${encodeURIComponent(item.key)}`;
+              if (o.version_label) location.hash = replies;
               else if (o.clip_id && o.clip_id !== clip && item.project.id) location.hash = clipHref(item.project.id, o.clip_id, { t: o.at, item: item.key, triage: !!triage });
               else if (o.at != null) seek(o.at);
             }}

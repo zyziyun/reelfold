@@ -31,7 +31,7 @@ test.beforeAll(async () => {
   fs.mkdirSync(fin, { recursive: true });
   let md = '# Post copy\n\n';
   for (const [i, n] of CLIPS.entries()) {
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=size=360x480:rate=25:duration=2`, '-f', 'lavfi', '-i', `sine=frequency=${440 + i * 220}:duration=2`, '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', path.join(fin, `${n}.mp4`)]);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=size=360x480:rate=25:duration=5`, '-f', 'lavfi', '-i', `sine=frequency=${440 + i * 220}:duration=5`, '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', path.join(fin, `${n}.mp4`)]);
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', path.join(fin, `${n}.mp4`), '-frames:v', '1', path.join(fin, `${n}_cover.jpg`)]);
     md += `## ${n}.mp4  ·  cover ${n}_cover.jpg\n\nTitle of ${n}\n\nThe caption body.\n\n#review\n\n`;
   }
@@ -119,19 +119,58 @@ test('the page opens offline from file:// and gives a feedback code', async () =
     expect(ready).toBeGreaterThan(1.5);
     const [a, b] = [p.locator('[data-clip="clip-001"]'), p.locator('[data-clip="clip-002"]')];
     await a.getByTestId('approve').click();
-    await b.locator('video').evaluate((v: HTMLVideoElement) => { v.currentTime = 1; });
+    const seek = (t: number) => b.locator('video').evaluate((v: HTMLVideoElement, at) => {
+      v.playbackRate = 1.5;
+      v.currentTime = at;
+    }, t);
+    const add = b.getByText('Add current time', { exact: true });
+    const times = b.getByTestId('marker').locator('.jump');
+    const reviewCode = async () => {
+      await p.locator('#send').click();
+      const raw = await p.locator('#code').inputValue();
+      await p.locator('#close').click();
+      return JSON.parse(Buffer.from(raw.slice(5), 'base64url').toString()).c[1];
+    };
+    await seek(1);
     await b.getByTestId('change').click();
-    await b.getByText('Whole clip', { exact: true }).click();
-    await expect(b.getByTestId('marker')).toBeEmpty();
-    await b.getByText('Use current time', { exact: true }).click();
-    await expect(b.getByTestId('marker')).toContainText('0:01');
+    expect(await reviewCode()).toEqual(['clip-002', 'c', '', { version: 0, ms: 1000 }]);
+    await b.getByRole('button', { name: /^Remove/ }).click();
+    await expect(times).toHaveCount(0);
+    await expect(b.getByText('Whole clip')).toBeVisible();
+    expect(await reviewCode()).toEqual(['clip-002', 'c', '']);
+    await add.click();
     await b.locator('textarea').fill('0:01 the caption covers my face');
+    for (const at of [2.25, 3.25, 2.99]) {
+      await seek(at);
+      await add.click();
+    }
+    await expect(times).toHaveText([/0:01.000/, /0:02.250/, /0:03.250/]);
+    const move = b.getByRole('button', { name: /^Move here/ });
+    await move.nth(2).click(); // collision with the second point must preserve both
+    await expect(times.nth(2)).toContainText('0:03.250');
+    await seek(4.1);
+    await move.nth(2).click();
+    await b.getByRole('button', { name: /^Remove/ }).nth(1).click();
+    await expect(times).toHaveText([/0:01.000/, /0:04.100/]);
+    await seek(2.25);
+    await add.click();
+    await p.reload();
+    await expect(times).toHaveText([/0:01.000/, /0:04.100/, /0:02.250/]);
+    await expect(b.locator('textarea')).toHaveValue('0:01 the caption covers my face');
+    await times.nth(1).click();
+    await expect.poll(() => b.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(4.1);
     await p.locator('#reviewer').fill('Mia');
     await shot(p, '3-review-page');
     await p.locator('#send').click();
     await expect(p.locator('#dlg')).toBeVisible();
     code = await p.locator('#code').inputValue();
     expect(code.startsWith('RFB1.')).toBe(true);
+    const points = [1000, 4100, 2250].map(ms => ({ version: 0, ms }));
+    expect(JSON.parse(Buffer.from(code.slice(5), 'base64url').toString()).c[1][3]).toEqual(points);
+    for (const time of ['0:01.000', '0:04.100', '0:02.250']) {
+      await expect(p.locator('#sum')).toContainText(time);
+      expect(decodeURIComponent(await p.locator('#mail').getAttribute('href') ?? '')).toContain(time);
+    }
     await shot(p, '4-review-send');
     // answers survive a reload (kept in the page)
     await p.reload();
@@ -169,8 +208,16 @@ test('Inbox › Import feedback → two items; Mark ready; the change opens in t
   await page.locator('[data-testid="inbox-item"][data-kind="feedback-change"]').click();
   const shared = page.getByTestId('cut-preview-video');
   await expect(shared).toBeVisible();
+  await expect(shared).toHaveCSS('object-fit', 'contain');
   await expect.poll(() => shared.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(1);
   await expect(page.getByTestId('cut-after')).toHaveText('Shared cut');
+  const times = page.getByTestId('feedback-time');
+  await expect(times).toHaveCount(3);
+  for (const i of [2, 0, 1]) {
+    await times.nth(i).click();
+    await expect.poll(() => shared.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo([1, 4.1, 2.25][i]);
+  }
+  await shot(page, '6b-times');
   await page.getByTestId('inbox-open-editor').click();
   await expect(page.getByTestId('editor')).toBeVisible({ timeout: 30000 });
   await expect(page.locator('body')).toContainText('0:01 the caption covers my face');
@@ -184,6 +231,8 @@ test('Inbox › Import feedback → two items; Mark ready; the change opens in t
     return (await fetch(`${info.baseUrl}/api/feedback/import`, { method: 'POST', headers: { Authorization: `Bearer ${info.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: c }) })).json();
   }, code);
   expect(again.items).toBe(0);
+  await page.getByTestId('pinned-question').getByTestId('feedback-time').nth(2).click();
+  await expect.poll(() => shared.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(2.25);
 });
 
 test('Studio delivery opens the correct clip and the saved review without seeking the current cut', async () => {
@@ -215,6 +264,15 @@ test('Studio delivery opens the correct clip and the saved review without seekin
   await page.getByTestId('inbox-open-editor').click();
   await expect(page.getByTestId('editor')).toHaveAttribute('data-layout', 'studio');
   expect(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).has('t')).toBe(false);
+  await shot(page, '9b-studio-times');
+  await page.getByTestId('pinned-question').getByTestId('feedback-time').nth(1).click();
+  await expect.poll(() => shared.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(4.1);
+  await page.getByTestId('cut-before').click();
+  await expect(shared).not.toHaveAttribute('src', reviewUrl!);
+  await page.getByTestId('feedback-time').nth(1).click();
+  await expect(shared).toHaveAttribute('src', reviewUrl!);
+  await expect.poll(() => shared.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(4.1);
+  await page.getByTestId('inbox-open-editor').click();
   await page.getByTestId('pinned-reply').click();
   await expect(shared).toBeVisible();
 });

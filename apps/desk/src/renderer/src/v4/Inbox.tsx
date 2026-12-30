@@ -13,7 +13,7 @@ import { DraftPane, useDraftIt, type KeepEdits } from './DraftReview';
 import { useEngine } from '../lib/engine';
 import { useInbox } from '../lib/inbox';
 import { clipHref, itemTarget, projectHref, startTriage, triageStep, useTriageState } from '../lib/nav';
-import { go, useRouteQuery } from '../lib/router';
+import { go, routeQuery, useRouteQuery } from '../lib/router';
 import { Empty, media, Sk, Thumb } from './kit';
 import { FeedbackLink } from '../support/Support';
 import { FailureActions, FailureDetails, failureReason, keyFocus } from './Failure';
@@ -58,6 +58,28 @@ export function useResolve() {
 function reviewTime(at = 0) {
   const ms = Math.round(at * 1000);
   return fmtClock(Math.floor(ms / 1000)) + '.' + String(ms % 1000).padStart(3, '0');
+}
+
+/** One change request, with links to the exact cuts the reviewer saw. */
+export function FeedbackTimes({ opts, active, onPick }: {
+  opts: InboxOption[];
+  active?: string | null;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <div className="ux-optt" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{opts[0].text}</div>
+      <div className="row" style={{ flexWrap: 'wrap', gap: 6, maxHeight: 160, overflowY: 'auto' }}>
+        {opts.map(o => (
+          <button key={o.id} className={active === o.id ? 'btn primary sm' : 'btn sm'} data-testid="feedback-time"
+            style={{ whiteSpace: 'normal', height: 'auto', minHeight: 28, maxWidth: '100%', overflowWrap: 'anywhere' }}
+            aria-pressed={active == null ? undefined : active === o.id} disabled={!o.file} onClick={() => onPick(o.id)}>
+            {o.version_label} · {reviewTime(o.at ?? 0)}{!o.file && ' · ' + t('inbox.lostVersion')}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export function InboxScreen() {
@@ -283,7 +305,17 @@ function GenericItemPane({ x, onDone, onSkip }: { x: InboxItem; onDone: (answer?
   const opts = x.options ?? [];
   const [picked, setPicked] = useState<Set<string>>(() => new Set(opts.filter((o) => o.checked !== false).map((o) => o.id)));
   const [choices, setChoices] = useState<Record<string, string>>({});
-  const [act, setAct] = useState<string | null>(opts.find((o) => o.file)?.id ?? null);
+  const timed = x.source === 'feedback' && opts[0]?.at != null;
+  const [act, setAct] = useState<string | null>(() => {
+    const q = routeQuery();
+    if (timed && q.item === x.key && opts.some(o => o.id === q.point)) return q.point;
+    return opts.find(o => o.file)?.id ?? null;
+  });
+  const [jump, setJump] = useState(0);
+  const pick = (id: string) => {
+    setAct(id);
+    if (timed) setJump(n => n + 1);
+  };
   const [play, setPlay] = useState(0);
   const cur = opts.find((o) => o.id === act) ?? null;
   const confirmable = x.kind === 'confirm' || opts.length > 0 || x.code === 'inbox.spend';
@@ -369,7 +401,7 @@ function GenericItemPane({ x, onDone, onSkip }: { x: InboxItem; onDone: (answer?
       <div className="ux-ipv-body">
         {opts.some((o) => o.file) && (
           <div className="ux-pvcol">
-            <CutPreview opts={opts} cur={cur} onPick={setAct} play={play} />
+            <CutPreview opts={opts} cur={cur} onPick={pick} play={play} jump={jump} />
             <div className="muted ux-pvhint">{where?.version_label ? [where.version_label, where.at == null ? t('inbox.wholeCut') : reviewTime(where.at), where.at != null && !where.before && t('inbox.noMap')].filter(Boolean).join(' · ') : t('inbox.previewHint')}</div>
           </div>
         )}
@@ -397,6 +429,8 @@ function GenericItemPane({ x, onDone, onSkip }: { x: InboxItem; onDone: (answer?
                 </div>
               ))}
             </div>
+          ) : timed ? (
+            <FeedbackTimes opts={opts} active={act} onPick={pick} />
           ) : (
             opts.map((o, i) => (
               <OptionCard
@@ -629,10 +663,11 @@ export function OptionCard({
 }
 
 // ---------------------------------------------------------------- before / after, 3 s each side of the cut
-export function CutPreview({ opts, cur, onPick, play = 0 }: { opts: InboxOption[]; cur: InboxOption | null; onPick: (id: string) => void; play?: number }) {
+export function CutPreview({ opts, cur, onPick, play = 0, jump = 0 }: { opts: InboxOption[]; cur: InboxOption | null; onPick: (id: string) => void; play?: number; jump?: number }) {
   const v = useRef<HTMLVideoElement | null>(null);
   const autoplay = useRef(false);
-  const [side, setSide] = useState<'before' | 'after'>('after');
+  // A fresh time selection always returns to the shared cut, even after inspecting its source.
+  const [sourceJump, setSourceJump] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [dur, setDur] = useState(0);
@@ -672,7 +707,7 @@ export function CutPreview({ opts, cur, onPick, play = 0 }: { opts: InboxOption[
   }, [vol, muted]); // the element keeps them across a src change
   const o = cur ?? opts.find((x) => x.file) ?? null;
   const canBefore = !!o?.before?.file;
-  const showSide = side === 'before' && canBefore ? 'before' : 'after';
+  const showSide = sourceJump === jump && canBefore ? 'before' : 'after';
   const src = showSide === 'before' ? o?.before?.file : o?.file;
   const at = (showSide === 'before' ? o?.before?.at : o?.at) ?? 0;
   const timed = !!o?.version_label;
@@ -698,6 +733,7 @@ export function CutPreview({ opts, cur, onPick, play = 0 }: { opts: InboxOption[
     if (!el) return;
     // the window around the cut is ready; it plays when she asks (▶ here or on an option), never by itself
     const go = () => {
+      if (timed) el.pause();
       el.currentTime = a;
       if (autoplay.current) void el.play().catch(() => undefined);
       autoplay.current = false;
@@ -705,7 +741,7 @@ export function CutPreview({ opts, cur, onPick, play = 0 }: { opts: InboxOption[
     if (el.readyState >= 1) go();
     else el.addEventListener('loadedmetadata', go, { once: true });
     return () => el.removeEventListener('loadedmetadata', go);
-  }, [src, a, play]);
+  }, [src, a, play, timed, jump]);
   return (
     <div className="ux-cutpv" data-testid="cut-preview" data-side={showSide}>
       <div className={`ux-cutpv-stage ${fs.on ? 'full' : ''}`} ref={stage} tabIndex={-1} data-full={fs.on ? '1' : '0'} data-native-full={fs.native ? '1' : '0'} data-testid="cut-preview-stage">
@@ -713,6 +749,7 @@ export function CutPreview({ opts, cur, onPick, play = 0 }: { opts: InboxOption[
           <video
             ref={v}
             src={media(src)}
+            style={timed ? { objectFit: 'contain' } : undefined}
             muted={false}
             playsInline
             preload="auto"
@@ -732,10 +769,10 @@ export function CutPreview({ opts, cur, onPick, play = 0 }: { opts: InboxOption[
           <div className="ph-thumb" style={{ width: '100%', height: '100%' }} />
         )}
         <div className="ux-ba" role="tablist">
-          <button role="tab" aria-selected={showSide === 'before'} className={showSide === 'before' ? 'on' : ''} disabled={!canBefore} title={canBefore ? undefined : t('inbox.noBefore')} onClick={() => setSide('before')} data-testid="cut-before">
+          <button role="tab" aria-selected={showSide === 'before'} className={showSide === 'before' ? 'on' : ''} disabled={!canBefore} title={canBefore ? undefined : t('inbox.noBefore')} onClick={() => setSourceJump(jump)} data-testid="cut-before">
             {timed ? t('inbox.sourceFrame') : t('inbox.before')}
           </button>
-          <button role="tab" aria-selected={showSide === 'after'} className={showSide === 'after' ? 'on' : ''} onClick={() => setSide('after')} data-testid="cut-after">
+          <button role="tab" aria-selected={showSide === 'after'} className={showSide === 'after' ? 'on' : ''} onClick={() => setSourceJump(null)} data-testid="cut-after">
             {timed ? t('inbox.reviewFrame') : t('inbox.after')}
           </button>
         </div>

@@ -96,12 +96,10 @@ def _layer(timeline):
     return layer
 
 
-def _point_option(item):
-    point = item.get("point")
-    ref = item["ref"]
+def _point_option(ref, point):
     previews, sources = ref.get("previews", []), ref.get("sources", [])
     k, at = (point["version"], point["ms"]/1000) if point else (0, None)
-    option = dict(review_stale=not _sh().is_current(ref), version_label=str(k+1))
+    option = dict(version_label=str(k+1))
     if point:
         option["at"] = at
     if k < len(previews):
@@ -363,13 +361,19 @@ class Share:
                 ref = it.get("ref") or {}
                 cid = ref.get("desk_clip") or it["clip"]
                 appr = it["decision"] == "approve"
+                point = it.get("point")
+                points = point if isinstance(point, list) else [point]
+                stale = not SH.is_current(ref)
+                options = [dict(id=it["clip"] if i == 0 else f"{it['clip']}:{i}",
+                                clip_id=cid if e.get("id") else None, clip_title=it.get("title"),
+                                text=it.get("comment") or it.get("title") or cid, quote=None, cover=covers.get(cid),
+                                kind="feedback", checked=True, review_stale=stale, **_point_option(ref, p))
+                           for i, p in enumerate(points)]
                 out.append(dict(
                     key=it["id"], kind="feedback-approve" if appr else "feedback-change", group="review" if appr else "choose",
                     project=proj, code="inbox.feedbackApproved" if appr else "inbox.feedbackChange",
                     params=dict(who=it.get("reviewer") or "", clip=it.get("title") or cid), text=it.get("comment") or None,
-                    options=[dict(id=it["clip"], clip_id=cid if e.get("id") else None, clip_title=it.get("title"),
-                                  text=it.get("comment") or it.get("title") or cid, quote=None, cover=covers.get(cid),
-                                  kind="feedback", checked=True, **_point_option(it))],
+                    options=options,
                     minutes=1 if appr else 3, source="feedback", feedback=dict(owner=owner, id=it["id"]),
                     at=_ts(it.get("imported"))))
         self.history.allow_media([p for i in out for o in i["options"]

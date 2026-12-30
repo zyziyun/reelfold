@@ -36,6 +36,10 @@ h1 { font: 500 clamp(28px, 4.6vw, 44px)/1.12 var(--serif); letter-spacing: -.01e
 .stage video { width: 100%; height: 100%; object-fit: contain; display: block; background: #14120F; }
 .body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
 .row { display: flex; align-items: center; gap: 8px; }
+.markers { position: relative; max-height: 180px; overflow: auto; }
+.markers .row { gap: 4px; border-bottom: 1px solid var(--rule); padding: 4px 0; }
+.markers .btn { font-size: 13px; padding: 4px 6px; min-height: 36px; height: auto; border: 0; }
+.markers .jump { flex: 1; justify-content: flex-start; text-align: left; color: var(--teal); white-space: normal; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .num { font-variant-numeric: tabular-nums; color: var(--ink3); font-size: 13px; }
 h2 { font: 600 18px/1.3 var(--sans); margin: 0; }
 .versions { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -123,11 +127,12 @@ footer.made a { color: var(--ink2); text-decoration: none; border-bottom: 1px so
       approved: 'Approved', changeAsked: 'Change requested', commentPh: 'What should change? For example, “the caption covers my face”.',
       notePh: 'Anything to add? (optional)', caption: 'Post caption', copyCaption: 'Copy caption', versions: 'Versions',
       progress: '{done} of {n} answered', send: 'Send my feedback', sendNone: 'Answer at least one clip first',
-      kept: 'Saved on this device', dlgH: 'Send your feedback', dlgLead: 'Send this back to {who} any way you like: paste it into a chat or an email, or attach the file. Nothing is uploaded from this page.',
+      kept: 'Saved on this device', unsaved: 'Not saved. Copy your feedback before closing.', dlgH: 'Send your feedback', dlgLead: 'Send this back to {who} any way you like: paste it into a chat or an email, or attach the file. Nothing is uploaded from this page.',
       code: 'Your feedback code', copy: 'Copy', copied: 'Copied', mail: 'Email', dl: 'Download file', close: 'Close',
       mailSubject: 'Feedback: {title}', mailIntro: 'Here is my feedback on "{title}".', mailCode: 'Feedback code (paste it into Reelfold: Inbox > Import feedback):',
       made: 'Made with Reelfold', privacy: 'This page has no tracking and makes no network requests.', anonymous: 'a reviewer',
-      pin: 'Use current time', clear: 'Whole clip', needComment: 'Add a short note so they know what to change.'
+      pin: 'Add current time', move: 'Move here', remove: 'Remove', duplicate: 'Already marked in this second.',
+      whole: 'Whole clip', needComment: 'Add a short note so they know what to change.'
     },
     zh: {
       eyebrow: '请你审片', lead: '看完每条片子后，点「通过」或「需要修改」。你的选择会先保存在这个页面里，直到你发回去。',
@@ -136,11 +141,12 @@ footer.made a { color: var(--ink2); text-decoration: none; border-bottom: 1px so
       approved: '已通过', changeAsked: '需要修改', commentPh: '哪里要改？例如「字幕挡住了脸」。',
       notePh: '还有补充吗？（可不填）', caption: '发布文案', copyCaption: '复制文案', versions: '版本',
       progress: '已回复 {done} / {n}', send: '发送我的意见', sendNone: '请先回复至少一条',
-      kept: '已保存在本设备', dlgH: '发回你的意见', dlgLead: '用任何方式发给 {who}：粘贴到聊天或邮件里，或者把文件发过去。这个页面不会上传任何东西。',
+      kept: '已保存在本设备', unsaved: '未保存，关闭前请复制反馈码。', dlgH: '发回你的意见', dlgLead: '用任何方式发给 {who}：粘贴到聊天或邮件里，或者把文件发过去。这个页面不会上传任何东西。',
       code: '你的反馈码', copy: '复制', copied: '已复制', mail: '发邮件', dl: '下载文件', close: '关闭',
       mailSubject: '审片意见：{title}', mailIntro: '这是我对「{title}」的意见。', mailCode: '反馈码（在 Reelfold 收件箱 > 导入反馈 里粘贴）：',
       made: '由 Reelfold 制作', privacy: '这个页面没有任何追踪，也不会发出网络请求。', anonymous: '审片人',
-      pin: '定位到当前时间', clear: '整条视频', needComment: '写一句要改什么，对方才知道怎么改。'
+      pin: '添加当前时间', move: '移到此处', remove: '删除', duplicate: '这一秒已有定位。',
+      whole: '整条视频', needComment: '写一句要改什么，对方才知道怎么改。'
     }
   };
   var lang = D.lang === 'zh' || D.lang === 'en' ? D.lang : (/^zh/i.test(navigator.language || '') ? 'zh' : 'en');
@@ -160,7 +166,12 @@ footer.made a { color: var(--ink2); text-decoration: none; border-bottom: 1px so
   var KEY = 'reelfold.review.' + D.share;
   var S = { reviewer: '', clips: {} };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved && saved.clips) S = saved; } catch (e) { /* private mode */ }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode: kept in memory */ } }
+  var savedHere = true;
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); savedHere = true; }
+    catch (e) { savedHere = false; }
+    bar();
+  }
   var owner = D.owner || T.anonymous;
 
   document.title = D.title;
@@ -178,14 +189,17 @@ footer.made a { color: var(--ink2); text-decoration: none; border-bottom: 1px so
   who.addEventListener('input', function () { S.reviewer = who.value.slice(0, 80); save(); });
   document.getElementById('bar-r').setAttribute('aria-label', T.send);
 
-    function pointText(point, versions) {
-      return point && versions[point.version] ? versions[point.version].label + ' · ' +
-        Math.floor(point.ms / 60000) + ':' + ((point.ms % 60000) / 1000).toFixed(3).padStart(6, '0') : '';
-    }
+  function pointText(point, versions) {
+    return point && versions[point.version] ? versions[point.version].label + ' · ' +
+      Math.floor(point.ms / 60000) + ':' + ((point.ms % 60000) / 1000).toFixed(3).padStart(6, '0') : '';
+  }
   var grid = document.getElementById('grid');
   D.clips.forEach(function (c, i) {
     var st = S.clips[c.id] || (S.clips[c.id] = { d: null, c: '' });
     var vids = c.versions || [];
+    // Drafts from older pages had just one point.
+    if (!Array.isArray(st.points)) st.points = st.point ? [st.point] : [];
+    delete st.point;
     var video = el('video', { controls: '', playsinline: '', preload: 'metadata', poster: c.poster || '' });
     var version = 0;
     function setVersion(k) {
@@ -198,7 +212,7 @@ footer.made a { color: var(--ink2); text-decoration: none; border-bottom: 1px so
       try { if (t) video.currentTime = t; } catch (e) { /* not loaded yet */ }
       vbtns.forEach(function (b, j) { b.setAttribute('aria-pressed', String(j === k)); });
     }
-    var vbtns = vids.map(function (v, k) { return el('button', { type: 'button', text: v.label, 'aria-pressed': 'false', onclick: function () { setVersion(k); } }); });
+    var vbtns = vids.map(function (v, k) { return el('button', { type: 'button', text: v.label, 'aria-pressed': 'false', onclick: function () { setVersion(k); paintPoints(); } }); });
     var stage = el('div', { class: 'stage' }, [video]);
     var note = el('textarea', { 'aria-label': T.commentPh, maxlength: '2000' });
     note.value = st.c || '';
@@ -206,20 +220,42 @@ footer.made a { color: var(--ink2); text-decoration: none; border-bottom: 1px so
     var card;
     var ok = el('button', { class: 'btn ok', type: 'button', 'aria-pressed': 'false', 'data-testid': 'approve', onclick: function () { decide('approve'); } }, [document.createTextNode(T.approve)]);
     var chg = el('button', { class: 'btn chg', type: 'button', 'aria-pressed': 'false', 'data-testid': 'change', onclick: function () { decide('change'); } }, [document.createTextNode(T.change)]);
-    function pin() {
+    function pin(index) {
       video.pause();
-      st.point = { version: version, ms: Math.min(Math.round(video.currentTime * 1000), Math.max(0, Math.ceil(vids[version].duration * 1000) - 1)) };
+      var ms = Math.min(Math.round(video.currentTime * 1000), Math.max(0, Math.ceil(vids[version].duration * 1000) - 1));
+      if (st.points.some(function (p, i) {
+        return i !== index && p.version === version && Math.floor(p.ms / 1000) === Math.floor(ms / 1000);
+      })) return toast(T.duplicate);
+      st.points[index] = { version: version, ms: ms };
+      save(); paintPoints();
+      var row = marker.children[index];
+      if (row.offsetTop + row.offsetHeight > marker.scrollTop + marker.clientHeight) marker.scrollTop = row.offsetTop + row.offsetHeight - marker.clientHeight;
     }
-    var marker = el('span', { 'aria-live': 'polite', 'data-testid': 'marker' });
+    var marker = el('div', { class: 'markers', 'aria-live': 'polite', 'data-testid': 'marker' });
+    var whole = el('span', { class: 'hint', text: T.whole });
     var pointRow = el('div', {}, [el('div', { class: 'row' }, [
-      marker,
-      el('button', { type: 'button', class: 'btn', text: T.pin, onclick: function () { pin(); save(); paint(); } }),
-      el('button', { type: 'button', class: 'btn', text: T.clear, onclick: function () { delete st.point; save(); paint(); } })
-    ])]);
+      el('button', { type: 'button', class: 'btn', text: T.pin, onclick: function () { pin(st.points.length); } }), whole
+    ]), marker]);
+    function paintPoints() {
+      marker.textContent = '';
+      whole.hidden = !!st.points.length;
+      st.points.forEach(function (p, i) {
+        var label = pointText(p, vids);
+        marker.appendChild(el('div', { class: 'row' }, [
+          el('button', { type: 'button', class: 'btn jump', text: label, onclick: function () {
+            video.pause();
+            if (version !== p.version) { setVersion(p.version); paintPoints(); }
+            video.currentTime = p.ms / 1000;
+          } }),
+          p.version === version ? el('button', { type: 'button', class: 'btn', text: T.move, 'aria-label': T.move + ' · ' + label,
+            onclick: function () { pin(i); } }) : null,
+          el('button', { type: 'button', class: 'btn', text: T.remove, 'aria-label': T.remove + ' · ' + label,
+            onclick: function () { st.points.splice(i, 1); save(); paintPoints(); } })
+        ]));
+      });
+    }
     function paint() {
       pointRow.hidden = st.d !== 'change';
-      var p = st.point;
-      marker.textContent = pointText(p, vids);
       card.setAttribute('data-decision', st.d || '');
       ok.setAttribute('aria-pressed', String(st.d === 'approve'));
       chg.setAttribute('aria-pressed', String(st.d === 'change'));
@@ -232,12 +268,12 @@ footer.made a { color: var(--ink2); text-decoration: none; border-bottom: 1px so
     }
     function decide(d) {
       st.d = st.d === d ? null : d;
-      if (st.d === 'change') pin();
-      else delete st.point;
-      save(); paint(); bar();
+      paint();
+      if (st.d === 'change' && !st.points.length) pin(0);
+      else save();
       if (st.d === 'change') note.focus();
     }
-    note.addEventListener('input', function () { st.c = note.value.slice(0, 2000); save(); paint(); bar(); });
+    note.addEventListener('input', function () { st.c = note.value.slice(0, 2000); save(); paint(); });
     var cap = null;
     if (c.caption) {
       cap = el('div', {}, [
@@ -257,8 +293,10 @@ footer.made a { color: var(--ink2); text-decoration: none; border-bottom: 1px so
       ])
     ]);
     grid.appendChild(card);
-    setVersion(st.point ? st.point.version : 0);
-    if (st.point) video.currentTime = st.point.ms / 1000;
+    var first = st.d === 'change' && st.points[0];
+    setVersion(first ? first.version : 0);
+    if (first) video.currentTime = first.ms / 1000;
+    paintPoints();
     paint();
   });
 
@@ -275,14 +313,18 @@ footer.made a { color: var(--ink2); text-decoration: none; border-bottom: 1px so
   function answers() {
     return D.clips.filter(function (c) { return S.clips[c.id] && S.clips[c.id].d; }).map(function (c) {
       var s = S.clips[c.id];
-      return { id: c.id, title: c.title, when: pointText(s.point, c.versions), decision: s.d, point: s.d === 'change' ? s.point : undefined, comment: (s.c || '').trim() };
+      var points = s.d === 'change' ? s.points : [];
+      var when = points.map(function (p) { return pointText(p, c.versions); }).join(', ');
+      // Preserve the single-point wire format. Older importers reject lists instead of silently dropping times.
+      return { id: c.id, title: c.title, when: when, decision: s.d,
+        point: points.length > 1 ? points : points[0], comment: (s.c || '').trim() };
     });
   }
   var sendBtn = document.getElementById('send');
   function bar() {
     var a = answers();
     document.getElementById('progress').textContent = fmt(T.progress, { done: a.length, n: D.clips.length });
-    document.getElementById('kept').textContent = a.length ? T.kept : '';
+    document.getElementById('kept').textContent = a.length ? (savedHere ? T.kept : T.unsaved) : '';
     sendBtn.textContent = T.send;
     sendBtn.disabled = !a.length;
     sendBtn.title = a.length ? '' : T.sendNone;

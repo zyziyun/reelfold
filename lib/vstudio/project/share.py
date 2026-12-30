@@ -534,6 +534,9 @@ def build_page(clips, out_dir, title="Review", footer=True, quality="standard", 
                 done += 1
                 if on_progress:
                     on_progress(dict(done=done, total=total, clip=c["id"], what="video"))
+            if len({v["label"] for v in vers}) < len(vers):
+                for k, v in enumerate(vers, 1):
+                    v["label"] = f"{k} · {v['label']}"
             prel = f"posters/{base}.jpg"
             make_poster(c["versions"][0]["file"], c.get("cover"), os.path.join(tmp, prel), q["short"])
             done += 1
@@ -807,10 +810,16 @@ def validate_feedback(doc):
         row = dict(id=cid, decision=dec, comment=com.strip()[:MAX_COMMENT])
         point = c.get("point")
         if dec == "change" and point is not None:
-            if not (isinstance(point, dict) and type(point.get("ms")) is int and 0 <= point["ms"] <= 2**53-1
-                    and type(point.get("version")) is int and 0 <= point["version"] < 10000):
-                raise ShareError("bad-feedback", "Invalid review timestamp", "审片时间点无效")
-            row["point"] = dict(ms=point["ms"], version=point["version"])
+            # The fourth code field and JSON "point" are either one legacy object or an ordered list.
+            points = {}
+            for p in point if isinstance(point, list) else [point]:
+                if not (isinstance(p, dict) and type(p.get("ms")) is int and 0 <= p["ms"] <= 2**53-1
+                        and type(p.get("version")) is int and 0 <= p["version"] < 10000):
+                    raise ShareError("bad-feedback", "Invalid review timestamp", "审片时间点无效")
+                points.setdefault((p["version"], p["ms"] // 1000), dict(ms=p["ms"], version=p["version"]))
+            if points:
+                # Keep the original shape (and thus feedback ID) for one timestamp.
+                row["point"] = list(points.values()) if len(points) > 1 else next(iter(points.values()))
         rows.append(row)
     if not rows:
         raise ShareError("empty-feedback", "the feedback has no answers", "反馈里没有任何回复")
