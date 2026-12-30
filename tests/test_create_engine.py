@@ -547,7 +547,7 @@ def test_handoff_missing_translation_keeps_neighbours_and_times(tmp_path, monkey
     assert [r["text"] for r in row["review"]] == [*lines[:3], "Merci."]
     assert [i for i, r in enumerate(row["review"]) if r["check"]] == [0]
     assert row["review"][0]["time"] == "00:00:00,000 --> 00:00:01,000"
-    assert path.read_text(encoding="utf-8") == before.decode().replace("Le total.", lines[0])
+    assert path.read_bytes() == before.replace(b"Le total.", lines[0].encode("utf-8"))
     assert any(p.read_bytes() == before for p in (path.parent.parent / "previous-subtitles").glob("*.srt"))
     answer[0] = "Le total."
     assert deliver()["languages"][1]["state"] == "ready"
