@@ -117,6 +117,7 @@ export interface TermHit {
 export interface CorrectionStep { clip: string; step: string; revision: string }
 
 export interface CaptionDeliveryInfo {
+  samples: { at: string; text: string; alt: string }[];
   revision: string;
   total: number;
   bilingual: boolean;
@@ -128,6 +129,10 @@ export interface CaptionDeliveryInfo {
 export class EngineClient {
   captionDelivery(item: string, clip: string, save?: { directory: string; revision: string; sourceOnly: boolean }) {
     return this.req<CaptionDeliveryInfo>('POST', `/api/outputs/${bid(item)}/${clipId(clip)}/caption-delivery`, save ?? {});
+  }
+
+  captionSample(item: string, clip: string, revision: string, sample: number) {
+    return this.req<{ rate: number; pcm: string }>('POST', `/api/outputs/${bid(item)}/${clipId(clip)}/caption-delivery`, { revision, sample });
   }
 
   captionTerms(item: string, request:

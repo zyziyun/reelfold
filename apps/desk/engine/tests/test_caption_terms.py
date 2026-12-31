@@ -38,7 +38,9 @@ class CaptionTermsTest(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         master = os.path.join(root.name, "master.mp4")
-        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=360x480:rate=25:duration=3",
+        audio = (["-f", "lavfi", "-i", "sine=frequency=660:duration=3", "-c:a", "aac"]
+                 if self._testMethodName.startswith("test_audition") else [])
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=360x480:rate=25:duration=3", *audio,
                         "-c:v", "libx264", "-pix_fmt", "yuv420p", master], check=True)
         cues = os.path.join(root.name, "cues.json")
         with open(cues, "w", encoding="utf-8") as f:
@@ -163,3 +165,43 @@ class CaptionTermsTest(unittest.TestCase):
         for directory in ("", "relative", os.path.join(self.d, "absent")):
             with self.assertRaises(BadRequest):
                 caption_delivery(self.o, self.item, "A_one", dict(directory=directory, revision=preview["revision"]))
+
+    def test_preview_is_bound_to_project_and_silent_media_cannot_be_auditioned(self):
+        other = next(r["id"] for r in self.o.history.list()["items"] if r["dir"] == self.other)
+        a = caption_delivery(self.o, self.item, "A_one", {})
+        b = caption_delivery(self.o, other, "A_one", {})
+        self.assertNotEqual(a["revision"], b["revision"])
+        self.assertEqual(a["samples"], [])
+        with self.assertRaises(BadRequest):
+            caption_delivery(self.o, self.item, "A_one", dict(sample=0, revision=a["revision"]))
+
+    def test_audition_uses_only_retained_source_audio_and_rejects_stale_requests(self):
+        import base64
+        import numpy as np
+        root = Path(self.d).parents[1]
+        cues = root / "cues.json"
+        doc = json.loads(cues.read_text(encoding="utf-8"))
+        doc["cues"].insert(1, dict(start=1.8, end=1.88, text="Here", alt="ici"))
+        cues.write_text(json.dumps(doc), encoding="utf-8")
+        self.out.edit(self.d, self.a, dict(op="trim", start=.8, snap=False))
+
+        def request(**body):
+            return caption_delivery(self.o, self.item, "A_one", body)
+
+        a = request()
+        self.assertAlmostEqual(a["samples"][0]["start"], .8)
+        self.assertEqual(len(a["samples"]), 3, a)
+        self.assertEqual(a["samples"][2]["at"], "00:00:01.100")
+        self.assertEqual([x["alt"] for x in a["samples"]], ["Hello", "ici", "Bridge"])
+        for i, duration in enumerate((1, .08, .9)):
+            result = request(sample=i, revision=a["revision"])
+            pcm = np.frombuffer(base64.b64decode(result["pcm"]), dtype="<f4")
+            self.assertEqual(len(pcm), round(result["rate"] * duration))
+            self.assertGreater(np.max(np.abs(pcm)), .03)
+        for invalid in (-1, 3, True, "0"):
+            with self.assertRaises(BadRequest):
+                request(sample=invalid, revision=a["revision"])
+        doc["cues"][1]["alt"] = "là"
+        cues.write_text(json.dumps(doc), encoding="utf-8")
+        with self.assertRaises(BadRequest):
+            request(sample=1, revision=a["revision"])

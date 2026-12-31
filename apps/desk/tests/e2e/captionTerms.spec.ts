@@ -119,6 +119,33 @@ test('save only the current subtitles, with incomplete files clearly marked', as
   await page.locator('.flow-out').getByTestId('caption-delivery').click();
   const panel = page.getByTestId('caption-delivery-dialog');
   await expect(panel.getByTestId('caption-gaps')).toContainText('00:00:01.200');
+  const check = panel.getByTestId('caption-check');
+  await check.locator('summary').click();
+  await expect(check).toContainText('Bonjour');
+  await expect(check).toContainText('Missing translation');
+  const play = panel.getByTestId('caption-audition');
+  // Observe the actual buffers handed to Chromium, including contexts detached from the UI.
+  const played = await page.evaluateHandle(() => {
+    const nodes: AudioBufferSourceNode[] = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      nodes.push(this);
+      start.apply(this, args);
+    };
+    return nodes;
+  });
+  await play.last().click();
+  await expect.poll(() => played.evaluate(nodes => nodes[0]?.buffer?.duration)).toBeCloseTo(.6, 2);
+  expect(await played.evaluate(nodes => nodes[0].buffer!.getChannelData(0).some(x => Math.abs(x) > .01))).toBe(true);
+  await play.first().click();
+  await expect.poll(() => played.evaluate(nodes => nodes[1]?.buffer?.duration)).toBeCloseTo(1, 2);
+  await expect.poll(() => played.evaluate(nodes => nodes[0].context.state)).toBe('closed');
+  await check.locator('summary').click();
+  await expect.poll(() => played.evaluate(nodes => nodes[1].context.state)).toBe('closed');
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await page.locator('.flow-out').getByTestId('caption-delivery').click();
+  await expect(panel).toBeVisible();
   await shot(page, 'delivery-check');
   const folder = fs.mkdtempSync(path.join(tmp, 'subs-'));
   const pick = (dir: string) => app.evaluate(({dialog}, target) => {
@@ -128,10 +155,35 @@ test('save only the current subtitles, with incomplete files clearly marked', as
   await panel.getByTestId('caption-save-all').click();
   await expect(panel.getByTestId('caption-save-all')).toBeEnabled();
   expect(fs.readdirSync(folder)).toHaveLength(0);
-  await pick(folder);
+  // Neither disabling the save button nor replacing it should send keys to the editor.
+  const background = await page.evaluateHandle(() => {
+    const keys: string[] = [];
+    window.addEventListener('keydown', e => keys.push(e.key));
+    return keys;
+  });
+  const picker = await app.evaluateHandle(({dialog}, dir) => {
+    let finish: (() => void) | undefined;
+    dialog.showOpenDialog = (async () => {
+      await new Promise<void>(resolve => { finish = resolve; });
+      return { canceled: false, filePaths: [dir] };
+    }) as typeof dialog.showOpenDialog;
+    return { ready: () => !!finish, choose: () => finish?.() };
+  }, folder);
   await panel.getByTestId('caption-save-all').click();
+  await expect.poll(() => picker.evaluate(p => p.ready())).toBe(true);
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('e');
+  await picker.evaluate(p => p.choose());
   await expect(panel).toContainText('PARTIAL_1_missing.srt');
+  await pick(folder);
   await shot(page, 'delivery-saved');
+  await page.keyboard.press('Space');
+  await panel.getByRole('status').click();
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('e');
+  expect(await background.evaluate(keys => keys.slice())).toEqual([]);
+  await expect(panel).toBeVisible();
   const first = fs.readdirSync(folder)[0];
   const files = fs.readdirSync(path.join(folder, first));
   expect(files).toHaveLength(5);
@@ -140,6 +192,13 @@ test('save only the current subtitles, with incomplete files clearly marked', as
   await delivery.click();
   await page.getByTestId('editor-export').click();
   await page.getByTestId('caption-delivery').filter({visible:true}).click();
+  await check.locator('summary').click();
+  await expect(play.first()).toBeVisible();
+  expect(await play.first().evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(rect.right - 4, rect.top + rect.height / 2));
+  })).toBe(true);
+  await shot(page, 'delivery-audition');
   await panel.getByTestId('caption-save-source').click();
   await expect(panel).toContainText('2 files');
   const second = fs.readdirSync(folder).find(n => n !== first)!;

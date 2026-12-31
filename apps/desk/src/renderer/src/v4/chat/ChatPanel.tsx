@@ -60,6 +60,7 @@ interface Props {
   onClearFx: () => void;
   seek: (t: number) => void;
   playRange: (a: number, b: number) => void;
+  pause: () => void;
   reload: () => void;
   /** amber markers + the player's "after": the draft ops; compare = the split wipe is on */
   onDrafts: (d: { turn: string; ops: EditOp[] }[]) => void;
@@ -535,7 +536,7 @@ export const ChatPanel = forwardRef<ChatApi, Props>(function ChatPanel(p, ref) {
   }
 
   // ------------------------------------------------------------ rendering helpers
-  const env = (x: ChatTurn | null): CardEnv => ({ doc, defs: p.defs, time: p.time, sel: p.sel, seek: p.seek, playRange: p.playRange, primary: !!x && x.id === primaryTurn });
+  const env = (x: ChatTurn | null): CardEnv => ({ doc, defs: p.defs, time: p.time, sel: p.sel, seek: p.seek, playRange: p.playRange, pause: p.pause, primary: !!x && x.id === primaryTurn });
   const lenTxt = (ops: EditOp[]) => {
     const l = lengthChange(doc, ops);
     return Math.abs(l.before - l.after) > 0.05 ? `${r1(l.before)} → ${r1(l.after)}` : '';

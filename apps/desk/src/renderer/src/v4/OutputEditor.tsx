@@ -1240,6 +1240,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
       onClearFx={() => setFxSel(null)}
       seek={(x) => pl.current?.seek(x)}
       playRange={playRange}
+      pause={() => pl.current?.pause()}
       reload={reload}
       onDrafts={setDrafts}
       onPreview={onPreview}
@@ -1416,7 +1417,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
             <div className="flow-out" hidden={!finishOpen}>
             <div className="ci cs-media">
               <div className="flow-review">
-                {!other && onPrimary && <CaptionDelivery key={dk} doc={odoc} disabled={!!busy || pending || !!preview.ops?.length} />}
+                {!other && onPrimary && <CaptionDelivery pause={() => pl.current?.pause()} key={dk} doc={odoc} disabled={!!busy || pending || !!preview.ops?.length} />}
                 <ShareButton item={id} clips={shareSelection} testId="editor-share" />
                 <a className="btn ghost" data-testid="editor-replies" href="#/inbox/review?feedback=1">{t('inbox.replies')}</a>
               </div>

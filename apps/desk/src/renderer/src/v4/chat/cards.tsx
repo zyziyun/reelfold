@@ -26,6 +26,7 @@ export interface CardEnv {
   sel: { a: number; b: number } | null;
   seek: (t: number) => void;
   playRange: (a: number, b: number) => void;
+  pause: () => void;
   /** is this card's main button THE filled one on screen */
   primary: boolean;
 }
@@ -717,7 +718,7 @@ export function ExportCard({ env, prefer, run, onStart, onStop, onCancel }: { en
           {dir && <button className="link" style={{ fontSize: 14 }} onClick={projectDir} data-testid="export-dir-reset">{t('xe.projectFolder')}</button>}
         </div>
       )}
-      {!run && <CaptionDelivery key={doc.item + '/' + doc.id} doc={doc} />}
+      {!run && <CaptionDelivery pause={env.pause} key={doc.item + '/' + doc.id} doc={doc} />}
       {!run && doc.engine === 'real' && (
         <button className="link" style={{ alignSelf: 'flex-start', fontSize: 14 }} onClick={() => setNle(true)} data-testid="export-nle">
           {t('nle.open')}
