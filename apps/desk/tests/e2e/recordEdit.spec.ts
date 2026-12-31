@@ -1170,3 +1170,68 @@ for (const missing of ['cam', 'mic'] as const) {
     }
   });
 }
+
+test('five-second mic check plays locally without starting a take or releasing the input', async () => {
+  const { app, page } = await launch('mic-check', { DESK_STUDIO: '1' });
+  try {
+    await page.evaluate(() => (location.hash = '#/create/record'));
+    await page.getByTestId('create-rec-allow').click();
+    const mic = page.getByTestId('rec-mic');
+    await mic.click();
+    const check = page.getByTestId('mic-check');
+    const start = check.getByTestId('mic-check-start');
+    await start.press('Space');
+    await expect(check).toContainText('Stay quiet');
+    await check.getByText('Cancel test').click();
+    await expect(start).toBeVisible();
+    await start.click();
+    await expect(check).toContainText('Say a short phrase');
+    await shot(page, 'mic-check');
+    const audio = check.locator('audio');
+    await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => !el.paused && el.currentTime > .05),
+      { timeout: 10000 }).toBe(true);
+    const blob = await audio.evaluate((el: HTMLAudioElement) => el.src);
+    expect(blob).toMatch(/^blob:/);
+    await expect(check.getByText('Replay')).toBeVisible({timeout: 10000});
+    const seconds = await audio.evaluate((el: HTMLAudioElement) => el.currentTime);
+    expect(seconds).toBeGreaterThan(4);
+    expect(seconds).toBeLessThan(6.5);
+    await check.getByText('Replay').click();
+    await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => !el.paused && el.currentTime < 3)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(check).toHaveCount(0);
+    expect(await page.evaluate(url => new Promise(resolve => {
+      const probe = new Audio();
+      probe.onloadedmetadata = () => resolve('loaded');
+      probe.onerror = () => resolve('revoked');
+      probe.src = url;
+    }), blob)).toBe('revoked');
+    await mic.click();
+    await start.click();
+    await page.getByTestId('rec-mic-opt').first().click();
+    await expect(check).toHaveCount(0);
+    await expect(page.getByTestId('create-record')).toHaveAttribute('data-phase', 'ready');
+    await expect(page.getByTestId('create-rec-take')).toHaveCount(0);
+    await mic.click();
+    await expect(check.getByText('Replay')).toHaveCount(0);
+    await start.click();
+    await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => !el.paused), { timeout: 12000 }).toBe(true);
+    const old = await audio.elementHandle();
+    await page.getByTestId('create-rec-start').click();
+    await expect(check).toHaveCount(0);
+    expect(await old!.evaluate(el => (el as HTMLAudioElement).paused && !el.hasAttribute('src'))).toBe(true);
+    await expect(page.getByTestId('create-record')).toHaveAttribute('data-phase', 'recording');
+    await page.waitForTimeout(2100);
+    await page.keyboard.press('Space');
+    const root = path.join(tmp, 'vhome-mic-check', 'recordings');
+    await expect.poll(() => fs.existsSync(root) && fs.readdirSync(root).some(name => {
+      const file = path.join(root, name, 'session.json');
+      return fs.existsSync(file) && Boolean(JSON.parse(fs.readFileSync(file, 'utf8')).ended);
+    }), { timeout: 20000 }).toBe(true);
+    expect(fs.readdirSync(root)).toHaveLength(1);
+    const file = path.join(root, fs.readdirSync(root)[0], 'mic.webm');
+    const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-ac', '1', '-ar', '8000', '-f', 's16le', '-']);
+    expect(pcm.length).toBeGreaterThan(16000);
+    expect(new Int16Array(pcm.buffer, pcm.byteOffset, pcm.length / 2).some(x => Math.abs(x) > 100)).toBe(true);
+  } finally { await closeApp(app); }
+});

@@ -22,6 +22,7 @@ import { homePlatforms } from '../../../../shared/platforms';
 import { useUi } from '../../v4/ui';
 import { errText, useAction, useCreateLoad, waitJob } from '../api';
 import { Crumbs, l10n } from '../bits';
+import { MicCheck } from './MicCheck';
 import { Pop } from './Pop';
 import { ScreenPicker } from './ScreenPicker';
 import { blockReason, chosenTake, keyAction, loadPrefs, mainAction, savePrefs, scriptLines, scriptSeconds, scrollStep, SIZE_PX, slugOf, WPM, type Phase, type RecPrefs, type Take } from './recModel';
@@ -171,6 +172,7 @@ export function RecordStudio({ sid, eid, shot }: { sid?: string; eid?: string; s
   const screenVideo = useRef<HTMLVideoElement | null>(null);
 
   const live = rec.state === 'recording' || rec.state === 'paused' || rec.state === 'stopping' || rec.state === 'save-error';
+  const checkTrack = rec.stream?.getAudioTracks()[0];
   const off = !rec.stream || rec.state === 'idle' || rec.state === 'asking' || rec.state === 'denied' || rec.state === 'error';
   const phase: Phase = off && !live ? 'off' : count !== null ? 'countdown' : rec.state === 'recording' ? 'recording' : rec.state === 'paused' ? 'paused' : rec.state === 'stopping' ? 'stopping' : rec.state === 'save-error' ? 'save-error' : 'ready';
   const blocked = blockReason({ phase, useScript, lines: lines.length, busy: !!stage || finishing.busy || rec.starting });
@@ -344,6 +346,7 @@ export function RecordStudio({ sid, eid, shot }: { sid?: string; eid?: string; s
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keyRef.current = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement | null;
+    if (pop === 'mic' && phase === 'ready' && !rec.starting && checkTrack && e.key === ' ') return;
     const a = keyAction({ key: e.key, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, tag: el?.tagName, editable: !!el?.isContentEditable });
     if (!a) return;
     if (e.repeat && (a === 'main' || a === 'pause' || a === 'retake')) {
@@ -632,7 +635,9 @@ export function RecordStudio({ sid, eid, shot }: { sid?: string; eid?: string; s
                       <div className="rs-meter" data-testid="rec-mic-level">
                         <i style={{ width: `${Math.round(lvl * 100)}%` }} />
                       </div>
-                      <div className="rs-note">{t('rec.micLevel')}</div>
+                      {phase === 'ready' && !rec.starting && checkTrack
+                        ? <MicCheck key={checkTrack.id} track={checkTrack} />
+                        : <div className="rs-note">{t('rec.micLevel')}</div>}
                       {rec.mics.map((d) => (
                         <button type="button" key={d.id} className={`rs-opt ${d.id === rec.micId ? 'on' : ''}`} onClick={() => void rec.switchDevice('mic', d.id).then(() => setPop(null))} data-testid="rec-mic-opt">
                           {d.label}
