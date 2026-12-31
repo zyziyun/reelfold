@@ -8,6 +8,21 @@ App releases are tagged `v*`; engine-only releases are tagged `engine-v*`.
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-31
+
+### Added
+
+- Test your microphone before recording. Listen back to a five-second sample and replay it without saving a take.
+- Spot-check up to three lines against the original audio before saving subtitles. Each excerpt plays up to eight seconds of retained audio at normal speed.
+- Save SRT and VTT files from the desktop editor. Review missing or outdated translations by timecode and save originals separately. Incomplete translations are marked in filenames.
+- Add several timestamps to one request on a new review page. Move or remove individual points and jump to each one in the desktop editor. Update the desktop app before importing feedback with multiple points.
+
+### Fixed
+
+- Select and cut silent footage on the source timeline, including after a render.
+- Keep the previous render playable if a new render is interrupted.
+- Preserve multiline captions and flag missing subtitles in a series so you can repair them before delivery.
+
 ## [0.3.5] - 2026-12-27
 
 ### Changed
@@ -678,7 +693,8 @@ in the commit log (formerly `video-studio` and `Daycut`).
 - API keys in the OS keychain; every IPC call validated; the local engine needs a per-session token.
 - No silent mock engine or demo mode in the product: a packaged app always runs the real engine.
 
-[Unreleased]: https://github.com/zyziyun/reelfold/compare/v0.3.5...HEAD
+[Unreleased]: https://github.com/zyziyun/reelfold/compare/v0.3.6...HEAD
+[0.3.6]: https://github.com/zyziyun/reelfold/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/zyziyun/reelfold/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/zyziyun/reelfold/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/zyziyun/reelfold/compare/v0.3.2...v0.3.3
