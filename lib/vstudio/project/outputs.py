@@ -328,7 +328,7 @@ def _match(rows, output):
     return hits[0] if len(hits) == 1 else None
 
 
-def _cues_of_job(rows, params):
+def _cues_of_job(rows, params, *, warnings=None):
     """The cues the pipeline burned: proofread's (else compose's), with the review caption edits applied."""
     pr = (rows.get("proofread") or {}).get("out") or {}
     cm = (rows.get("compose") or {}).get("out") or {}
@@ -336,11 +336,16 @@ def _cues_of_job(rows, params):
     d = (read_json(path, {}) or {}) if path else {}
     cues = d.get("cues") if isinstance(d, dict) else d
     cues = list(cues or [])
+    missed = []
     if params.get("caption_overrides"):
         from vstudio.batch.edits import apply_caption_overrides
         a = (read_json(cm["cues"], {}) or {}) if cm.get("cues") else {}
-        cues, _, _ = apply_caption_overrides(cues, params["caption_overrides"],
-                                             asr_cues=a.get("cues") if isinstance(a, dict) else a)
+        cues, _, missed = apply_caption_overrides(
+            cues, params["caption_overrides"], asr_cues=a.get("cues") if isinstance(a, dict) else a)
+    if warnings is not None:
+        warnings.extend(msg("caption-edit-missed", "Previous caption edit not applied", "未沿用上版字幕修改",
+                            original=m.get("from"), correction=m.get("to"), time=m.get("t"))
+                        for m in missed)
     return _edit_cues(cues)
 
 
@@ -380,7 +385,8 @@ def resolve(d, output):
         cm = ((o.get("_rows") or {}).get("compose") or {}).get("out") or {}
         if cm.get("master") and os.path.isfile(cm["master"]):
             master = cm["master"]
-            cues = _cues_of_job(o["_rows"], o["_params"])
+            rec["caption_warnings"] = []
+            cues = _cues_of_job(o["_rows"], o["_params"], warnings=rec["caption_warnings"])
             rec["captions_on"] = bool(o["_params"].get("captions", True))
             finish = (((o.get("_rows") or {}).get("finish") or {}).get("out") or {})
             per_target = finish.get("effects_by_target")
@@ -2580,7 +2586,7 @@ def show_doc(rec, doc):
                                         retimed=s.get("retimed"))
                                    for s in doc.d["steps"]], undo=len(doc.d["steps"]), redo=len(doc.d["redo"])),
                chat=_chat_load(doc)["turns"],
-               renders=renders, warnings=list(doc.d.get("warnings") or []),
+               renders=renders, warnings=list(doc.d.get("warnings") or []) + rec.get("caption_warnings", []),
                paths=dict(doc=doc.path, dir=doc.dir, renders=os.path.join(doc.dir, "renders"),
                           transcript=transcript_path(doc)))
     out["pickups"] = list(st.get("pickups") or [])

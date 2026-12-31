@@ -127,6 +127,33 @@ def _cue_mid(c):
     return (float(c["start"]) + float(c["end"])) / 2
 
 
+# Keep the spelling: punctuation may distinguish two values (1.5 vs 15, 1:30 vs 130).
+# A bare dialogue dash before words isn't part of a number.
+_NUMBER = re.compile(
+    r"(?:(?:[+＋−－–-]|零下|负|負|\bminus\b)\s*)?(?:[$€£¥￥]\s*)?"
+    r"[.,．，]?\d+(?:(?:[.,:．，：٫/／⁄–-]|[ \u00a0\u202f]+)\d+)*(?:\s*[%％万萬亿億])?", re.I)
+_SIGNS = str.maketrans("−－＋", "--+")
+
+
+def _numbers(text):
+    # A space between digits separates groups: don't collapse "1 5" to "15".
+    return tuple(" ".join(m.group().translate(_SIGNS).lower().split())
+                 for m in _NUMBER.finditer(text or ""))
+
+
+def _anchor(text):
+    return _norm_text(text), _numbers(text)
+
+
+def _whole_span(text, old):
+    """Replace only the first occurrence, as before, but never split a numeric token in a merged cue."""
+    start = text.find(old)
+    if start < 0:
+        return False
+    end = start + len(old)
+    return not any(m.start() < start < m.end() or m.start() < end < m.end() for m in _NUMBER.finditer(text))
+
+
 def apply_caption_overrides(cues, overrides, asr_cues=None, to_out=None):
     """The creator's caption edits [{i, from, to[, asr, t, src]}] onto cue dicts (``text``) -> (cues, applied,
     missed). A re-proofread / re-cut may renumber or reword the cues, so an edit is found, in order, by:
@@ -151,6 +178,12 @@ def apply_caption_overrides(cues, overrides, asr_cues=None, to_out=None):
         def near(js):
             return min(js, key=lambda j: (abs(_cue_mid(cues[j]) - at) if at is not None and "start" in cues[j] else 0,
                                           abs(j - i)))
+        # Compare the source anchors, never the requested correction (it can change a number).
+        numbers = _numbers(a)
+
+        def compatible(c):
+            return a is None or _numbers(c.get("text")) == numbers
+
         k, how, sub = None, None, False
         if 0 <= i < len(cues) and (a is None or cues[i].get("text") == a):
             k, how = i, "index"
@@ -159,18 +192,23 @@ def apply_caption_overrides(cues, overrides, asr_cues=None, to_out=None):
             if hits:
                 k, how = near(hits), "text"
         if k is None and o.get("asr") and asr_cues:
-            want = _norm_text(o["asr"])
-            hits = [j for j, c in enumerate(cues) if "start" in c and
-                    _norm_text(_overlap_text(asr_cues, c["start"], c["end"])) == want]
+            want = _anchor(o["asr"])
+            hits = []
+            for j, c in enumerate(cues):
+                if "start" not in c or not compatible(c):
+                    continue
+                heard = _overlap_text(asr_cues, c["start"], c["end"])
+                if _anchor(heard) == want:
+                    hits.append(j)
             if hits:
                 k, how = near(hits), "asr"
         if k is None and a and len(_norm_text(a)) >= 2:
-            hits = [j for j, c in enumerate(cues) if a in (c.get("text") or "")]
+            hits = [j for j, c in enumerate(cues) if _whole_span(c.get("text") or "", a)]
             if hits:
                 k, how, sub = near(hits), "contains", True
         if k is None and at is not None and a:
             hits = [j for j, c in enumerate(cues) if "start" in c and c["start"] - 0.3 <= at <= c["end"] + 0.3
-                    and _sim(c.get("text"), a) >= 0.75]
+                    and compatible(c) and _sim(c.get("text"), a) >= 0.75]
             if hits:
                 k, how = near(hits), "time"
         if k is None:
@@ -188,8 +226,8 @@ def locked_cues(cues, overrides):
     alone (the edit is final)."""
     out = set()
     for o in overrides or []:
-        keys = {_norm_text(x) for x in (o.get("asr"), o.get("from")) if x}
-        hits = [j for j, c in enumerate(cues or []) if _norm_text(c.get("text")) in keys]
+        keys = {_anchor(x) for x in (o.get("asr"), o.get("from")) if x}
+        hits = [j for j, c in enumerate(cues or []) if _anchor(c.get("text")) in keys]
         if not hits:
             continue
         t, i = o.get("t"), int(o.get("i", -1))
@@ -241,12 +279,15 @@ def _overlap_text(cues, a, b):
     return join_words([dict(w=c.get("text", "")) for c in cues if a - 0.05 <= (c["start"] + c["end"]) / 2 <= b + 0.05])
 
 
-def _heard_text(rows, a, b):
+def _heard_text(rows, a, b, params):
     """Re-ASR (verify heard.json, final time) of the cue window."""
     vf = _rows_out(rows, "verify")
-    rep = read_json(vf.get("report"), {}) if vf.get("report") else {}
     hp = vf.get("heard") or (os.path.join(os.path.dirname(vf["report"]), "heard.json") if vf.get("report") else None)
-    tr = read_json(hp) if hp and os.path.exists(hp) else None
+    if isinstance(hp, dict):
+        from .stages import verify_words
+        tr = verify_words(dict(verify=vf, compose=_rows_out(rows, "compose")), params)
+    else:
+        tr = read_json(hp) if hp and os.path.exists(hp) else None
     if not tr:
         return None
     from vstudio import cleanup as C
@@ -255,7 +296,6 @@ def _heard_text(rows, a, b):
     except Exception:  # noqa: BLE001
         return None
     ws = [w for w in W if a - 0.1 <= (w["t"] + w["te"]) / 2 <= b + 0.1]
-    del rep
     return C.join_words(ws) if ws else None
 
 
@@ -663,7 +703,7 @@ def _op_caption(ctx, a):
                        before=before)
     from vstudio import proofread as PR
     asr_text = _overlap_text(comp, cue["start"], cue["end"])
-    refs = [("caption", before), ("asr", asr_text), ("heard", _heard_text(rows, cue["start"], cue["end"]))]
+    refs = [("caption", before), ("asr", asr_text), ("heard", _heard_text(rows, cue["start"], cue["end"], p))]
     labels = dict(caption="the current caption", asr="the ASR text under the cue", heard="the verify re-hearing")
     force = bool(a.get("reasr"))
     reasons, matched, heard, score, err = [], None, None, None, None

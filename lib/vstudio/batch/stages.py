@@ -448,6 +448,7 @@ def _finish_params(job, spec):
     route = llm.route("edit")
     return dict(_keyp("finishing", "title", "caption_overrides", "subtitles", "subtitle_lang",
                           "platforms", "layout", "captions", "preserve_source_aspect")(job, spec),
+                **({"caption_replay_version": 2} if _p(job).get("caption_overrides") else {}),
                 provider=route.provider, model=route.model,
                 materials=_material_signatures(job, spec))
 
@@ -693,17 +694,20 @@ def run_glossary(ctx):
 
 
 def _heard_words(ctx):
+    return verify_words(ctx.inputs, ctx.params)
+
+
+def verify_words(inputs, p):
     """The verify re-ASR words in OUTPUT (cue) time: the longform-split verify hears the final cut itself; the
     speech recipes hear hook / body separately (cut time) -> / speed, body after the hook."""
     from vstudio import proofread as PR
-    v = ctx.inputs.get("verify") or {}
+    v = inputs.get("verify") or {}
     heard = v.get("heard") or {}
     if isinstance(heard, str):
         return PR.words_of(read_json(heard))
-    p = ctx.params
     s = float(p.get("speed") or 1.0)
     hs = float(p.get("hook_speed") or s)
-    off = float((ctx.inputs.get("compose") or {}).get("hook_dur") or 0.0)
+    off = float((inputs.get("compose") or {}).get("hook_dur") or 0.0)
     out = []
     for part, sp, t0 in (("hook", hs, 0.0), ("body", s, off)):
         if heard.get(part):
@@ -961,6 +965,7 @@ def _export_params(job, spec):
         d["watermark"] = wm
     if _p(job).get("caption_overrides"):              # only when set: older batches keep their keys
         d["caption_overrides"] = _p(job)["caption_overrides"]
+        d["caption_replay_version"] = 2
     return d
 
 

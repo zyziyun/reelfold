@@ -998,6 +998,8 @@ def _export_params(job, spec):
     for k in ("caption_overrides", "cover"):           # review edits; only when set (older batches keep their keys)
         if _p(job).get(k):
             d[k] = _p(job)[k]
+    if d.get("caption_overrides"):
+        d["caption_replay_version"] = 2
     return dict(d, vertical=spec.get("vertical"), screen=spec.get("screen"), style=spec.get("style"),
                 notes_cfg=spec.get("notes"), cards=spec.get("cards"), render=spec.get("render"),
                 max_len=_p(job).get("max_len") or (spec.get("defaults") or {}).get("max_len") or spec.get("max_len"),

@@ -12,7 +12,7 @@ import { StyleStudio } from './StyleStudio';
 // Pickups (ux/record/pickups): select words in the transcript -> Re-record (R) / Add after (⇧R) -> the player turns
 // into the camera (PickupStage) -> the pickup is spliced in as one undo step and marked in the transcript.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, CalendarClock, ChevronDown, ChevronRight, Contrast, GanttChart, Music, PanelRight, Redo2, Scissors, SkipForward, SlidersHorizontal, Sparkle, Sparkles, Square, Trash2, Type, Undo2, Upload, X, ZoomIn } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CalendarClock, ChevronDown, ChevronRight, Contrast, GanttChart, Music, PanelRight, Redo2, Scissors, SkipForward, SlidersHorizontal, Sparkle, Sparkles, Square, Trash2, Type, Undo2, Upload, X, ZoomIn } from 'lucide-react';
 import type { ChatDoc } from '../../../shared/chatEdit';
 import { CaptionDelivery } from './CaptionDelivery';
 import { CaptionTerms } from './CaptionTerms';
@@ -90,6 +90,32 @@ const RIGHT_MIN = 340;
 
 function fixedKey(id: string, clip: string) {
   return `ce.fixed.${id}/${clip}`;
+}
+
+function MissedCaptions({ doc, pause }: { doc: OutputDoc; pause: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const missed = doc.warnings?.filter(w => w.code === 'caption-edit-missed');
+  if (!missed?.length) return null;
+  const title = t('te.missedCaptions', { n: missed.length });
+  return <>
+    <button className="btn sm" title={title} aria-label={title} data-testid="caption-missed"
+      onClick={() => { pause(); dialog.current?.showModal(); }}>
+      <AlertTriangle className="ico" /><span>{title}</span>
+    </button>
+    <dialog className="caption-terms" aria-label={title} ref={dialog}>
+      <header>
+        <h2>{title}</h2>
+        <button className="btn ghost icon" aria-label={t('c.close')} onClick={() => dialog.current?.close()}><X className="ico" /></button>
+      </header>
+      <p className="muted">{t('te.missedHint')}</p>
+      <ol className="term-list">
+        {missed.map(({ params: p }, i) => <li key={i} style={{ overflowWrap: 'anywhere' }}>
+          {typeof p?.time === 'number' && <small>{t('te.oldTime', { time: fmtClock(p.time, true) })}</small>}
+          <bdi>{p?.original}</bdi> → <bdi>{p?.correction}</bdi>
+        </li>)}
+      </ol>
+    </dialog>
+  </>;
 }
 
 /** `layout`: classic (the editor page) or studio (the Studio's one page per video, layout A of the 2026-10 review:
@@ -1077,17 +1103,21 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
       )}
     </section>
   );
+  const missedButton = <MissedCaptions key={`missed:${dk}`} doc={odoc} pause={() => pl.current?.pause()} />;
   const lowerEl = (
     <LowerPane
       tab={lowerTab}
       onTab={x => { if (!trimFilm || x !== 'timeline') pickTab(x); }}
       preset={split.layout.preset}
       onPreset={split.setPreset}
-      correction={client && odoc.engine === 'real' && (canFix || odoc.captions.some(c => c.added)) &&
+      correction={<>
+        {!studio && missedButton}
+        {client && odoc.engine === 'real' && (canFix || odoc.captions.some(c => c.added)) &&
         <CaptionTerms key={id + '/' + clip} client={client} item={id} disabled={!!busy || pending}
           from={find.q || (lastFix?.item === id && lastFix.clip === clip ? lastFix.from : '')}
           to={!find.q && lastFix?.item === id && lastFix.clip === clip ? lastFix.to : ''}
           pause={() => pl.current?.pause()} reload={reload} />}
+      </>}
       chips={words.length ? <MarksChips doc={odoc} drafts={cuts.drafts} setDrafts={setTextDrafts} onJump={jumpWord} /> : null}
       search={
         words.length
@@ -1374,6 +1404,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
           <section className="cs-left" ref={leftCol} aria-label={t('st.playerCol')}>
             <div className="flow-meta">
               {reviewButton}
+              {!other && missedButton}
               <span data-testid="flow-current">{t('flow.viewing')} · {other?.file.aspect ?? playingFile?.aspect}</span>
               {audition?.key === dk && !other && (pending || save.kind === 'saved') &&
                 <button className="btn sm" data-testid="flow-replay" onClick={() => playRange(audition.a, audition.b)}>{t('flow.audition')}</button>}

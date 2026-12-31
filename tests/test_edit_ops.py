@@ -371,3 +371,86 @@ def test_seed_cache_from_a_proofread_made_before_the_cache(tmp_path):
     os.makedirs(tmp_path / "b")
     out2 = ST.run_proofread(Ctx(job, spec, str(tmp_path / "b"), dict(compose=dict(cues=str(comp))), str(tmp_path)))
     assert EH.CALLS == [] and json.load(open(out2["cues"]))["cues"][0]["text"] == "我们用LLM来生成"
+
+
+@pytest.mark.parametrize("old,new", [
+    ("Temperature is -18 degrees", "Temperature is 18 degrees"),
+    ("温度是−18度", "温度是18度"),
+    ("Reading is 1.5 volts", "Reading is 15 volts"),
+    ("Reading is 1,5 volts", "Reading is 15 volts"),
+    ("Read 15", "Read 150"),
+    ("18 degrees", "-18 degrees"),
+    ("5 volts", "1.5 volts"),
+    ("Read 18", "Read 18.5"),
+    ("原来是18元", "原来是19元"),
+    ("Rate 1:30", "Rate 130"),
+    ("5 volts", "15 volts, 6 volts"),
+    ("Price is -$18", "Price is $18"),
+    ("Read 18", "Read 18/25"),
+    ("Read 18", "Read 18 000"),
+    ("Read 18", "Read 18–25"),
+    ("温度是–18度", "温度是18度"),
+    ("温度是零下18度", "温度是18度"),
+    ("Read minus 18", "Read 18"),
+    ("原来是18万元", "原来是18亿元"),
+    ("Read 18", "Read 18%"),
+])
+@pytest.mark.parametrize("with_asr", [False, True])
+def test_changed_numbers_do_not_replay_caption_edits(old, new, with_asr):
+    cues = [dict(start=5, end=7, text=new)]
+    ov = [dict(i=0, t=6, asr=old, **{"from": old, "to": old + "."})]
+    result, applied, missed = ED.apply_caption_overrides(cues, ov, asr_cues=cues if with_asr else None)
+    assert result == [dict(start=5, end=7, text=new)]
+    assert not applied and missed == ov
+    assert ED.locked_cues(cues, ov) == []
+
+
+@pytest.mark.parametrize("old,new,fix,expected", [
+    ("Read 15", "Read 15", "Read 1.5", "Read 1.5"),
+    ("Read 15", "read 15!", "Read 1.5", "Read 1.5"),
+    ("Read 15", "Read 15 and 20", "Read 15.", "Read 15. and 20"),
+    ("温度是−18度", "温度是-18度", "温度是−18度。", "温度是−18度。"),
+    ("Read 18", "— Read 18", "Read 18.", "— Read 18."),
+])
+def test_number_guard_preserves_deliberate_edits(old, new, fix, expected):
+    cues = [dict(start=5, end=7, text=new)]
+    ov = [dict(i=0, t=6, asr=old, **{"from": old, "to": fix})]
+    result, applied, missed = ED.apply_caption_overrides(cues, ov, asr_cues=cues)
+    assert result[0]["text"] == expected and applied and not missed
+
+
+def test_caption_verification_tracks_separate_hook_and_body(tmp_path):
+    hook, body = tmp_path / "hook.json", tmp_path / "body.json"
+    hook.write_text(json.dumps([dict(word="first", start=0, end=1)]))
+    body.write_text(json.dumps([dict(word="second", start=2, end=3)]))
+    rows = dict(verify=dict(out=dict(heard=dict(hook=str(hook), body=str(body)))),
+                compose=dict(out=dict(hook_dur=1)))
+    assert ED._heard_text(rows, 2, 2.5, dict(speed=2, hook_speed=1)) == "second"
+    body.unlink()
+    assert ED._heard_text(rows, 2, 2.5, dict(speed=2)) is None
+
+
+def test_changed_decimal_reaches_review_and_handoff(tmp_path):
+    from vstudio.batch import stages as ST
+    from vstudio.batch.recipes import Ctx
+    from vstudio.project import nle, outputs
+
+    old, new = "Reading 1.5 volts", "Reading 15 volts"
+    ov = [dict(i=0, t=6, asr=old, **{"from": old, "to": old + "."})]
+    params = dict(caption_overrides=ov)
+    path = tmp_path / "cues.json"
+    path.write_text(json.dumps(dict(cues=[dict(start=5, end=7, text=new)])))
+    source = path.read_bytes()
+    compose = dict(cues=str(path))
+    ctx = Ctx(dict(id="test", params=params, recipe="test-v02"), {}, str(tmp_path),
+              dict(compose=compose), str(tmp_path))
+    result = ST.caption_cues(ctx)
+    assert ctx.caption_edits["applied"] == 0 and ctx.caption_edits["missed"][0]["from"] == old
+    with open(result, encoding="utf-8") as f:
+        assert json.load(f)["cues"][0]["text"] == new
+    warnings = []
+    cues = outputs._cues_of_job(dict(compose=dict(out=compose)), params, warnings=warnings)
+    assert nle.srt(cues) == "1\n00:00:05,000 --> 00:00:07,000\nReading 15 volts\n\n"
+    assert warnings[0]["code"] == "caption-edit-missed"
+    assert warnings[0]["params"] == dict(original=old, correction=old + ".", time=6)
+    assert path.read_bytes() == source
