@@ -82,6 +82,34 @@ class ReviewTests(unittest.TestCase):
                                          "-i", path, "-t", "0.5", "-f", "s16le", "-"])
         self.assertGreater(max(memoryview(audio).cast("h")), 100)
 
+    def test_export_range_retains_split_audio_and_never_replaces_files(self):
+        from pathlib import Path
+        self.act("note", at=0, op="separate", start=0, end=6)
+        self.act("submit")
+        row = self.wait()
+        span = dict(batch=self.batch["id"], row=row["id"], index=1, stamp=row["versions"][1]["stamp"],
+                    text="../Market: a/b", start=1.5, end=3)
+        def export(**changes):
+            return self.api.update(dict(action="exportRange", directory=self.root, span=dict(span, **changes)))["files"]
+        with self.assertRaises(BadRequest):
+            export(end=1)
+        with self.assertRaises(BadRequest):
+            export(stamp="changed")
+        full, _ = export(start=0, end=6)
+        self.assertAlmostEqual(media.probe(full)["duration"], 6, delta=.06)
+        first, sound = export()
+        self.assertAlmostEqual(media.probe(first)["duration"], 1.5, delta=.06)
+        self.assertTrue(media.probe(sound)["has_audio"])
+        self.assertFalse(media.probe(first)["has_audio"])
+        Path(first).unlink()
+        mixed = export()
+        self.assertNotEqual(sound, mixed[1])
+        self.assertFalse(Path(first).exists())
+        self.assertTrue(Path(sound).exists())
+        self.assertEqual(Path(mixed[0]).parent, Path(self.root))
+        self.assertEqual(self.api.background(), 0)
+        self.assertEqual(len(self.api.get()["batches"][0]["rows"][0]["versions"]), 2)
+
     def test_multi_cut_original_branches_and_soft_removal(self):
         from desk_engine.source_intent import cut_ranges
         text = "第十三秒到十五秒删，然后第二十七秒到二十三秒删，第四分半到第五分钟删"
@@ -1501,6 +1529,11 @@ class ReviewTests(unittest.TestCase):
                      dict(op="speed", start=.6, end=1, value=2)]
             _, result = source_edits.render(source_edits.inspect(path), edits, out)
             self.assertEqual((result["display_w"], result["display_h"]), (w, h))
+            from desk_engine.source_archive import export_range
+            selected, = export_range(source_edits.inspect(path), .2, .8, "excerpt", self.root)
+            info = media.probe(selected)
+            self.assertEqual((info["display_w"], info["display_h"]), (w,h))
+            self.assertAlmostEqual(info["duration"], .6, delta=.08)
             self.assertTrue(result["has_audio"])
             self.assertAlmostEqual(result["duration"], 1, delta=.06)
 

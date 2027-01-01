@@ -3,6 +3,7 @@ import { findReviewLines, resolveSpan, selectedVersion, validSpan, type ReviewBa
   type ReviewLine, type ReviewRow, type ReviewSpan, type ReviewVersion, type SourceNote } from '../../../shared/sourceReview';
 import { fmtClock, t } from '../i18n';
 import { useEngine } from '../lib/engine';
+import { sourceLabel, useSelects } from './SourceReview.selects';
 import { media } from './kit';
 
 export const spanType = 'application/x-reelfold-review-range';
@@ -58,6 +59,18 @@ export function FindClips(props: FindProps) {
   const [limit, show] = useState(30);
   const [hit, choose] = useState(session.hit);
   const [auto, autoplay] = useState(false);
+  const [sequence, run] = useState<number>();
+  function preview(h?: ReviewHit, index?: number) {
+    autoplay(true);
+    choose(h);
+    run(index);
+  }
+  const selects = useSelects(batch, batches, props.locked, preview);
+  function advance() {
+    if (sequence == null) return;
+    const next = selects.saved[sequence+1];
+    preview(next, next ? sequence+1 : undefined);
+  }
   useEffect(() => { Object.assign(session, { query, hit, scope }); }, [session, query, hit, scope]);
   const sources = useMemo(() => batches.filter(b => scope.includes(b.id)).flatMap(b =>
     b.rows.filter(r => r.state !== 'rejected' && !selectedVersion(r).discarded && selectedVersion(r).kind !== 'photo')
@@ -81,18 +94,22 @@ export function FindClips(props: FindProps) {
   const label = (b: ReviewBatch) => b.title || basename(b.rows[0].versions[0].path);
   const source = hit && resolveSpan(batches, hit);
   return <div className="sr-find" onKeyDown={e => e.stopPropagation()}>
+    {selects.warning && <small role="alert">{selects.warning}</small>}
     {hit ? <>
-      <button className="sr-hint" onClick={() => choose(undefined)}>‹ {t('sr.find')} · {query}</button>
-      {source ? <RangePreview {...props} item={source} hit={hit} auto={auto} change={choose} lines={lines.get(hit.transcript ?? '') ?? []} />
+      <button className="sr-hint" data-testid="sr-back-find" onClick={() => preview()}>‹ {sequence == null
+        ? t('sr.find') + ' · ' + query : t('sr.exitRanges') + ' · ' + (sequence+1) + '/' + selects.saved.length}</button>
+      {source ? <RangePreview {...props} key={sequence ?? 'single'} item={source} hit={hit} auto={auto}
+        keep={selects.keep} end={sequence == null ? undefined : advance} change={choose} lines={lines.get(hit.transcript ?? '') ?? []} />
         : <p role="alert">{t('sr.sourceGone')}</p>}
     </> : <>
       <input type="search" autoFocus aria-label={t('sr.findPrompt')} placeholder={t('sr.findPrompt')}
         value={query} onChange={e => { search(e.target.value); show(30); }} />
+      {selects.list}
       {batches.length > 1 && <details>
         <summary>{t('sr.batch')} · {scope.length}</summary>
         {batches.map((b, i) => <label key={b.id}><input type="checkbox" checked={scope.includes(b.id)}
           disabled={b.id === batch} onChange={e => include(e.target.checked ? [...scope,b.id] : scope.filter(id => id !== b.id))} />
-          {i+1} · {label(b)}</label>)}
+          {batches.length-i} · {label(b)}</label>)}
       </details>}
       <details>
         <summary>{t('sr.coverage', { n: (sources.length-gaps.length) + '/' + sources.length })}</summary>
@@ -102,12 +119,10 @@ export function FindClips(props: FindProps) {
       </details>
       {query.trim() && !hits.length && !gaps.some(g => g.reason === t('sr.checking')) && <small>{t('sr.emptyFind')}</small>}
       {hits.slice(0,limit).map((h,i) => {
-        const b = batches.find(b => b.id === h.batch)!;
-        const v = resolveSpan([b], h)!;
-        return <button className="sr-result" data-testid="sr-hit" key={i} onClick={() => { autoplay(true); choose(h); }}>
+        return <button className="sr-result" data-testid="sr-hit" key={i} onClick={() => preview(h)}>
           <small>{t(`sr.${h.kind}`)} · {clock(h)}</small>
           {h.text}
-          <small>{scope.length > 1 && (batches.indexOf(b)+1) + ' · ' + label(b) + ' / '}{basename(v.path)} · {h.index ? t('sr.round', { n: h.index }) : t('sr.original')}</small>
+          <small>{sourceLabel(batches,h)} · {h.index ? t('sr.round', { n: h.index }) : t('sr.original')}</small>
         </button>;
       })}
       {hits.length > limit && <button className="sr-hint" onClick={() => show(limit+30)}>{t('sr.moreHits')}</button>}
@@ -115,8 +130,8 @@ export function FindClips(props: FindProps) {
   </div>;
 }
 
-function RangePreview({ item, hit, auto, change, lines, onListen, enabled, locked, notes, onAdd }: FindProps & {
-  item: ReviewVersion; hit: ReviewHit; auto: boolean; change: (range: ReviewHit) => void; lines: ReviewLine[];
+function RangePreview({ batches, item, hit, auto, change, keep, end, lines, onListen, enabled, locked, notes, onAdd }: FindProps & {
+  keep: ReturnType<typeof useSelects>['keep']; item: ReviewVersion; hit: ReviewHit; auto: boolean; end?: () => void; change: (range: ReviewHit) => void; lines: ReviewLine[];
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
@@ -141,19 +156,19 @@ function RangePreview({ item, hit, auto, change, lines, onListen, enabled, locke
     if (!playing) return;
     const v = video.current!;
     const timer = window.setInterval(() => {
-      if (v.currentTime >= range.end) v.pause();
+      if (!v.paused && v.currentTime >= range.end) { v.pause(); end?.(); }
     }, 16);
     const stop = (e: Event) => { if (e.target !== v && e.target !== audio.current) v.pause(); };
     const desk = v.closest('.sr-layout');
     desk?.addEventListener('play', stop, true);
     return () => { window.clearInterval(timer); desk?.removeEventListener('play', stop, true); };
-  }, [playing, range.end, locked, error]);
+  }, [playing, range.end, locked, error, end]);
   function adjust(next: Partial<ReviewSpan>) {
     video.current?.pause();
     change({ ...range, ...next });
   }
   return <>
-    <video ref={video} data-testid="sr-audition" src={media(item.path,item.stamp)} onLoadedMetadata={e => {
+    <video ref={video} data-testid="sr-audition" onEnded={end} src={media(item.path,item.stamp)} onLoadedMetadata={e => {
         if (auto) listen();
         else if (valid) e.currentTarget.currentTime = range.start;
       }}
@@ -165,29 +180,32 @@ function RangePreview({ item, hit, auto, change, lines, onListen, enabled, locke
         }
       }} onWaiting={() => audio.current?.pause()} onPause={() => { audio.current?.pause(); play(false); }} />
     {item.track && <audio ref={audio} src={media(item.track.path,item.track.stamp)} onError={() => fail(true)} />}
-    <small>{basename(item.path)} · {clock(range)}</small>
+    <small>{sourceLabel(batches,hit)} · {clock(range)}</small>
     {error && <small role="alert">{t('sr.sourceGone')}</small>}
     <div className="sr-choices">
       <button disabled={!valid || locked} onClick={() => playing ? video.current?.pause() : listen()}>{t(playing ? 'sr.pauseHere' : 'sr.startPlay')}</button>
-      {!!lines.length && <>
+      {!end && !!lines.length && <>
         <button disabled={!before} onClick={() => adjust({ start: Math.max(0,before!.start) })}>{t('sr.expandLeft')}</button>
         <button disabled={!after} onClick={() => adjust({ end: Math.min(item.duration,after!.end) })}>{t('sr.expandRight')}</button>
       </>}
     </div>
+    <small>{hit.text}</small>
+    {!end && <>
     <div className="sr-bounds">{(['start','end'] as const).map(k =>
       <label key={k}>{t(`sr.${k}`)}<input type="number" step=".05" min="0" max={item.duration}
         data-testid={'sr-find-'+k} value={Number.isFinite(range[k]) ? range[k] : ''}
         onChange={e => adjust({ [k]: e.target.valueAsNumber })} /></label>)}</div>
-    {enabled && <>
-      <select aria-label={t('sr.attachSpan')} value={target} onChange={e => select(e.target.value)}>
+    {enabled && notes.length > 0 && <select aria-label={t('sr.attachSpan')} value={target} onChange={e => select(e.target.value)}>
         <option value="">{t('sr.addHere')}</option>
         {notes.filter(n => !n.voice && !n.proposal && (n.op === 'ai' || n.op === 'insert')).map(n =>
           <option value={n.id} key={n.id}>{fmtClock(n.at,true)} · {n.text || basename(n.clip?.path ?? '')}</option>)}
-      </select>
-      <button className="btn sm" data-testid="sr-attach-span" disabled={!allowed} draggable={!!allowed}
+      </select>}
+    <div className="sr-span-actions">
+      {valid && keep(hit)}
+      {enabled && <button className="btn sm" data-testid="sr-attach-span" disabled={!allowed} draggable={!!allowed}
         onDragStart={e => { e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData(spanType, JSON.stringify(range)); }}
-        onClick={() => { video.current?.pause(); onAdd({ ...item, span: range }, note); }}>{t('sr.attachSpan')}</button>
+        onClick={() => { video.current?.pause(); onAdd({ ...item, span: range }, note); }}>{t('sr.attachSpan')}</button>}
+    </div>
     </>}
-    <small>{hit.text}</small>
   </>;
 }

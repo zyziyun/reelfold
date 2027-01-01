@@ -900,6 +900,9 @@ export class EngineClient {
   reviewTranscript(key: string) {
     return this.req<import('./sourceReview').ReviewLine[]>('GET', '/api/source-review/transcript?key=' + encodeURIComponent(key));
   }
+  exportReviewRange(span: import('./sourceReview').ReviewSpan, directory: string) {
+    return this.req<{ files: string[] }>('POST', '/api/source-review', { action: 'exportRange', span, directory });
+  }
   sourceReading(id: string) {
     return this.req<{ done: number }>('GET', '/api/source-review/reading?id=' + encodeURIComponent(id));
   }

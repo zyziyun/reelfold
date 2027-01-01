@@ -83,6 +83,7 @@ class Reviews:
         self.lock = threading.RLock()
         self.data = read_json(self.path, {"batches": [], "revision": 0})
         self.active = False
+        self.exporting = False
         self.dictate = dictate
         self.transcribing = False
         self.screening = False
@@ -238,7 +239,7 @@ class Reviews:
 
     def background(self):
         with self.lock:
-            return int(self.active) + int(self.transcribing)
+            return int(self.active) + int(self.transcribing) + int(self.exporting)
 
     def save(self, notify=True):
         self.data["revision"] += 1
@@ -410,6 +411,20 @@ class Reviews:
             audio = voice_path(b.get("session_dir"))
         if action == "archive":
             return self.archive(b)
+        if action == "exportRange":
+            from .source_archive import export_range
+            span = b.get("span")
+            with self.lock:
+                need(not self.exporting, "Wait for the current export")
+                source = dict(self._range_source(span))
+                start = number(span.get("start"), 0, source["duration"])
+                end = number(span.get("end"), start + .1 - 1e-8, source["duration"])
+                self.exporting = True
+            try:
+                return dict(files=export_range(source, start, end, span.get("text"), b.get("directory")))
+            finally:
+                with self.lock:
+                    self.exporting = False
         if action in ("new", "add"):
             paths = b.get("paths")
             need(isinstance(paths, list) and paths

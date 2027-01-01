@@ -1337,3 +1337,63 @@ test('search opt-in batches by corrected dialogue, extend both sides and drag to
     removeReviewFixture(root);
   }
 });
+
+test('saved ranges survive reload, play in sequence and export as separate files', async () => {
+  const { root, files, app } = await reviewApp(2);
+  try {
+    const { page, get, seek } = await openReview(app, files);
+    for (const i of [0,1]) {
+      await get('row-'+i).click();
+      await seek(2);
+      await get('story').locator('summary').click();
+      await get('narration').fill('Market '+i);
+      await get('save-story').click();
+      await expect(get('story-cue')).toHaveCount(1);
+    }
+    await get('find').click();
+    await page.getByRole('searchbox').fill('market');
+    for (const i of [0,1]) {
+      await get('hit').nth(i).click();
+      await get('find-start').fill('1');
+      await get('find-end').fill(String(i+2));
+      await get('keep-select').click();
+      await expect(get('keep-select')).toBeDisabled();
+      await get('back-find').click();
+    }
+    await page.reload();
+    await get('find').click();
+    await expect(get('selects').locator('.sr-select')).toHaveCount(2);
+    await get('listen-selects').click();
+    await expect(get('back-find')).toContainText('2/2');
+    await expect(get('audition')).toHaveCount(0, { timeout: 8000 });
+    const output = path.join(root,'exports');
+    fs.mkdirSync(output);
+    await app.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog;
+    }, output);
+    fs.renameSync(files[1], files[1]+'.moved');
+    await get('export-selects').click();
+    await expect(get('export-selects')).toContainText('Retry', { timeout: 15000 });
+    fs.renameSync(files[1]+'.moved',files[1]);
+    const retry = path.join(root,'retry');
+    fs.mkdirSync(retry);
+    await app.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog;
+    }, retry);
+    await get('export-selects').click();
+    await expect(get('selects')).toContainText('Saved 2 files', { timeout: 15000 });
+    for (const [i,folder] of [output,retry].entries()) {
+      const results = fs.readdirSync(folder);
+      expect(results).toHaveLength(1);
+      const f = results[0];
+      expect(f).toContain('Market '+i);
+      const duration = execFileSync('ffprobe', ['-v','error','-show_entries','format=duration','-of','csv=p=0',path.join(folder,f)]);
+      expect(Number(duration)).toBeCloseTo(i+1, 1);
+    }
+    await expect(get('note')).toHaveCount(0);
+    await expect(page.locator('.sr-clip.done')).toHaveCount(0);
+  } finally {
+    await closeApp(app);
+    removeReviewFixture(root);
+  }
+});

@@ -6,7 +6,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from .common import need
+from .common import BadRequest, need
 
 
 def checked(version):
@@ -69,3 +69,42 @@ def pack(batches, directory):
                 asset.update(path=str(dest / asset["path"]), stamp=f"{stat.st_size}/{stat.st_mtime_ns}")
         folder.rename(dest)
         return str(dest), clips
+
+
+def export_range(source, start, end, text, directory):
+    """Render one independent select. Never replace a file in the chosen folder."""
+    import re
+    from .source_edits import render
+    need(isinstance(directory, str) and os.path.isabs(directory) and os.path.isdir(directory),
+         "Choose an existing folder")
+    need(isinstance(text, str), "Check the selected range")
+    cuts = [dict(op="cut", start=a, end=b) for a, b in ((0, start), (end, source["duration"])) if b > a]
+    # The source already contains its original cover. Do not overlay it on a new in-point.
+    source.pop("firstCover", None)
+    label = f'{Path(source["path"]).stem[:22]} - {start:.3f}-{end:.3f} - {text[:24]}'
+    label = re.sub(r'[^\w .-]+', ' ', label).strip(' .-')
+    with tempfile.TemporaryDirectory(dir=directory, prefix=".reelfold-") as staging:
+        video = Path(staging) / "select.mp4"
+        render(source, cuts, str(video))
+        files = [video, video.with_suffix(".m4a")] if source.get("track") else [video]
+        checked(source)
+        if source.get("track"):
+            checked(source["track"])
+        for n in range(1, 1000):
+            base = label if n == 1 else f"{label} ({n})"
+            if any((Path(directory) / (base + f.suffix)).exists() for f in files):
+                continue
+            saved = []
+            try:
+                for file in files:
+                    dest = Path(directory) / (base + file.suffix)
+                    with file.open("rb") as src, dest.open("xb") as dst:
+                        saved.append(dest)
+                        shutil.copyfileobj(src, dst, 1024 * 1024)
+                return [str(path) for path in saved]
+            except OSError as exc:
+                for path in saved:
+                    path.unlink(missing_ok=True)
+                if not isinstance(exc, FileExistsError):
+                    raise
+    raise BadRequest("Choose another output folder")

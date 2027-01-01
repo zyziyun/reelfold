@@ -718,3 +718,7 @@
 .sr-result:hover { background:var(--accent-soft); }
 .sr-bounds { display:flex; gap:6px; }
 .sr-bounds input { display:block; width:100%; }
+.sr-select { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px; margin-top:5px; }
+.sr-select button { overflow-wrap:anywhere; }
+.sr-span-actions { position:sticky; bottom:0; display:flex; flex-wrap:wrap; gap:4px; background:var(--surface); padding-block:4px; }
+.sr-span-actions .btn { flex:1; white-space:normal; padding-inline:4px; }
