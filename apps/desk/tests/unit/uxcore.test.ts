@@ -15,6 +15,7 @@ import {
   addGaps,
   addWords,
   appliedRuns,
+  findTranscript,
   defaultTab,
   draftCount,
   draftOps,
@@ -121,6 +122,26 @@ describe('pending transcript cuts', () => {
 });
 
 describe('the transcript', () => {
+  it('finds visible phrases and counts adjacent hits separately without crossing hidden cuts', () => {
+    const words = ['🎬', 'launch', 'date', 'launch', 'date', '3.', '5', '发布', '日期', '👩‍💻', 'Go', 'Go']
+      .map((w, i) => ({ w, t: i, te: i + .5 }));
+    const find = (q: string) => findTranscript(words, {}, [], q);
+    expect(find('Launch   date').starts).toEqual([1, 3]);
+    expect([...find('launch').hits]).toEqual([1, 3]);
+    expect([...find('3.5').hits]).toEqual([5, 6]);
+    expect([...find('发布日期').hits]).toEqual([7, 8]);
+    expect(find('Go').starts).toEqual([10, 11]);
+    expect(find('Go').canCut).toBe(true);
+    const attached = ['Um,', 'launch.', '“launch”', '发布，', '3.5', 'pre-launch', '🎬Go']
+      .map((w, i) => ({ w, t: i, te: i + .5 }));
+    for (const q of ['um', 'launch', '发布']) expect(findTranscript(attached.slice(0, 4), {}, [], q).canCut).toBe(true);
+    for (const q of ['lau', '3', '5', 'launch', 'go', ',']) expect(findTranscript(attached, {}, [], q).canCut).toBe(false);
+    expect(find('lau').canCut).toBe(false);
+    expect(find('发').canCut).toBe(false);
+    expect(findTranscript(words, {1: 'release'}, [], 'release date').starts).toEqual([1]);
+    expect(findTranscript(words, {}, [{ start: .9, end: 2.9, index: 0 }], 'launch date').starts).toEqual([3]);
+    expect(find('launchdate').starts).toEqual([]);
+  });
   it('paragraphs after a long pause, the word at a time, spacing, selection', () => {
     expect(paragraphs(W).map((p) => [p.i0, p.i1])).toEqual([
       [0, 6],

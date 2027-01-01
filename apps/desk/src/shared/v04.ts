@@ -145,6 +145,7 @@ export interface EngineMsg {
 }
 
 export interface CaptionCue {
+  review_text?: string;
   id: string;
   start: number;
   end: number;
@@ -168,7 +169,7 @@ export type EditOp =
   | { op: 'cut'; start: number; end: number; why?: string; words?: [number, number]; gap?: number; keep?: number; sig?: string }
   | { op: 'cut_remove'; index: number }
   | { op: 'speed'; value: number }
-  | { op: 'caption_text'; cue: string; text: string }
+  | { op: 'caption_text'; cue: string; text: string; force?: boolean }
   | { op: 'caption_style'; style: { size?: number; color?: string; highlight?: string; keywords?: string[]; position?: 'bottom' | 'middle' | 'top' } }
   | { op: 'caption_add'; start: number; end: number; text: string }
   /** every word of the transcript as captions (a recorded take's Finish) */

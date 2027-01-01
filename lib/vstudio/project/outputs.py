@@ -800,6 +800,10 @@ def fold(st, op):
                     a["text"] = op["text"]
         else:
             c["overrides"][op["cue"]] = op["text"]
+            if "review_text" in op:
+                c.setdefault("review", {})[op["cue"]] = op["review_text"]
+            elif "review" in c:
+                c["review"].pop(op["cue"], None)
     elif k == "caption_style":
         c["style"] = {kk: v for kk, v in dict(c["style"], **op["style"]).items() if v is not None}
     elif k == "caption_add":
@@ -1416,6 +1420,8 @@ def _cue_rows(rec, st):
         rows.append(dict(id=k, start=cue["start"], end=cue["end"], text=c["overrides"].get(k, cue["text"]),
                          original=cue["text"], edited=k in c["overrides"], removed=k in c["removed"], added=False,
                          kind=cue.get("kind")))
+        if k in c.get("review", {}):
+            rows[-1]["review_text"] = c["review"][k]
     for a in c["added"]:
         rows.append(dict(id=a["id"], start=a["start"], end=a["end"], text=a["text"], original=None, edited=False,
                          removed=False, added=True, kind=None))
@@ -2176,6 +2182,67 @@ def _bound_words(e, W):
     return [first] if first is not None and float(first["t"]) <= e["end"] else []
 
 
+def _shorten_correction(text, words, deleted):
+    """Remove only unambiguous spans of a corrected cue. Keep spelling, line breaks and punctuation
+    outside those spans. Never infer a new boundary inside a merged or translated word."""
+    from vstudio.cleanup import join_words
+
+    raw = join_words(words)
+    if not raw or len(words) != len(deleted):
+        return None
+    if text == raw:
+        return join_words([w for w, gone in zip(words, deleted) if not gone])
+    # An expanded phrase may leave extra words behind even at the edge of a cue.
+    if len(text.split()) > len(raw.split()):
+        return None
+    ranges = []
+    pos = 0
+    for word, gone in zip(words, deleted):
+        token = word["w"].strip()
+        if not token:
+            return None
+        start = raw.find(token, pos)
+        if start < 0:
+            return None
+        if gone:
+            if ranges and ranges[-1][1] == pos:
+                ranges[-1] = ranges[-1][0], start + len(token)
+            else:
+                ranges.append((start, start + len(token)))
+        pos = start + len(token)
+    spans = []
+    for a, b in ranges:
+        piece = raw[a:b]
+        # Exact boundary anchors cover e.g. "Um open real fold" -> "Um open ReelFold".
+        # If a repeated word changed, guessing which occurrence survived would be destructive.
+        if raw.find(piece) != raw.rfind(piece) or text.find(piece) != text.rfind(piece):
+            return None
+        start = text.find(piece)
+        end = start + len(piece)
+        if start < 0 or (spans and spans[-1][1] > start):
+            return None
+        # At a run-on boundary (e.g. Chinese), a new neighbouring character can be
+        # part of a rewritten token. Require the whole adjacent character, even at cue edges.
+        if (raw[a - 1:a] if a else "") != (text[start - 1:start] if start else ""):
+            return None
+        if raw[b:b + 1] != text[end:end + 1]:
+            return None
+        # A word expanded into a phrase may still contain the original spelling.
+        # Don't leave a dangling piece when the adjacent word also moved.
+        if a and b < len(raw) and raw[a - 1].isspace() and raw[b].isspace():
+            prefix = raw[:a].split()[-1]
+            suffix = raw[b:].split()[0]
+            if not (text[:start].rstrip().endswith(prefix) or text[end:].lstrip().startswith(suffix)):
+                return None
+        spans.append((start, end))
+    for start, end in reversed(spans):
+        left, right = text[:start], text[end:]
+        if left.endswith(" ") and right.startswith(" "):
+            right = right[1:]
+        text = left + right
+    return text.strip() or None
+
+
 def retime(doc, st0, st1, new_cuts):
     """Captions and effects after transcript cuts, as ops of the SAME step (one Apply = one undo step).
 
@@ -2197,6 +2264,7 @@ def retime(doc, st0, st1, new_cuts):
                 targets=["primary"] + [x["target"] for x in st1["exports"]])
     if rec["mode"] == "pipeline" and rec.get("cues"):
         rows = [r for r in _cue_rows(rec, st1) if not r["added"] and not r["removed"]]
+        previous = [(a, b) for a, b, *_ in st0["cuts"]]
         new_text, removed, carry, short = {}, [], {}, set()
         for r in rows:
             s0, s1 = tl0.span(r["start"], r["end"]), tl1.span(r["start"], r["end"])
@@ -2204,10 +2272,20 @@ def retime(doc, st0, st1, new_cuts):
             touched = any(_in_cuts(_mid(w), new_cuts) for w in ws) if ws else _touches(r["start"], r["end"], new_cuts)
             if touched:
                 keep = [w for w in ws if not _in_cuts(_mid(w), cuts)]
-                if s1 is None or not keep:
+                if s1 is None or (not keep and (ws or not r["edited"])):
                     removed.append(r["id"])
                     continue
-                if len(keep) < len(ws):
+                before = [w for w in ws if not _in_cuts(_mid(w), previous)]
+                if r["edited"] or (before and r["text"] != C.join_words(before)):
+                    deleted = [_in_cuts(_mid(w), cuts) for w in before]
+                    text = None if "review_text" in r else _shorten_correction(r["text"], before, deleted)
+                    if text is None:
+                        ops.append(dict(op="caption_text", cue=r["id"], text=r["text"], force=True,
+                                        review_text=C.join_words(keep)))
+                    elif text != r["text"]:
+                        new_text[r["id"]] = text
+                        short.add(r["id"])
+                elif len(keep) < len(ws):
                     text = C.join_words(keep)
                     if len(_re.sub(r"\s", "", text)) < 2:
                         removed.append(r["id"])
@@ -2219,9 +2297,14 @@ def retime(doc, st0, st1, new_cuts):
                 info["captions"]["retimed"] += 1
         order = [r["id"] for r in rows]
         cur = {r["id"]: r["text"] for r in rows}
+        edited = {r["id"] for r in rows if r["edited"]}
         for cid, text in carry.items():
             prev = next((x for x in reversed(order[:order.index(cid)]) if x not in removed), None)
-            if prev is not None:
+            if prev in edited or prev is None:
+                removed.remove(cid)
+                new_text[cid] = text
+                short.add(cid)
+            else:
                 new_text[prev] = C.join_words([dict(w=new_text.get(prev, cur[prev])), dict(w=text)])
         for cid in order:
             if cid in new_text and cid not in removed and new_text[cid] != cur[cid]:

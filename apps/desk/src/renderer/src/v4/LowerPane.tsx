@@ -23,7 +23,7 @@ export function LowerPane({
   onPreset: (p: Preset) => void;
   chips?: ReactNode;
   correction?: ReactNode;
-  search?: { open: boolean; q: string; n: number; setOpen: (v: boolean) => void; setQ: (q: string) => void; next: () => void; cutAll: () => void } | null;
+  search?: { open: boolean; q: string; n: number; setOpen: (v: boolean) => void; setQ: (q: string) => void; next: () => void; cutAll?: () => void } | null;
   children: ReactNode;
   footer?: ReactNode;
 }) {
@@ -73,7 +73,7 @@ export function LowerPane({
                 />
                 {search.q && <span className="muted num">{search.n}</span>}
                 {search.n > 0 && (
-                  <button className="btn ghost sm" onClick={search.cutAll} data-testid="find-cut-all">
+                  <button className="btn ghost sm" disabled={!search.cutAll} title={!search.cutAll ? t('te.wholeWords') : undefined} onClick={search.cutAll} data-testid="find-cut-all">
                     <Scissors className="ico" />
                     {t('te.findCutAll', { n: search.n })}
                   </button>

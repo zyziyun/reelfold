@@ -34,7 +34,26 @@ test.beforeAll(async () => {
     return ['final/' + n + '.mp4', { master, cues }];
   }));
   fs.mkdirSync(path.join(work, '.vstudio'), { recursive: true });
-  fs.writeFileSync(path.join(work, '.vstudio', 'masters.json'), JSON.stringify(masters));
+  const speech = path.join(fin, 'D_speech.mp4');
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x480:rate=25:duration=6', '-f', 'lavfi', '-i', 'sine=frequency=650:duration=6', '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', speech]);
+  fs.appendFileSync(path.join(fin, 'post.md'), '## D_speech.mp4  ·  cover D_speech_cover.jpg\n\nTitle\n\nThe caption body.\n\n#review\n');
+  const ownCues = path.join(tmp, 'speech.json');
+  fs.writeFileSync(ownCues, JSON.stringify({ cues: [{start: .1,end: 1.5,text: 'Um open real fold'}, {start: 1.5,end: 2.18,text: 'Next sentence'}] }));
+  const master = path.join(tmp, 'D_speech.mp4');
+  fs.copyFileSync(speech, master);
+  fs.writeFileSync(path.join(work, '.vstudio', 'masters.json'), JSON.stringify({...masters, 'final/D_speech.mp4': {master, cues: ownCues}}));
+  // Timed recognition fixture, all subsequent edits go through the desktop and real engine.
+  execFileSync(process.env.DESK_PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), ['-c', `
+import os, sys
+sys.path.insert(0, os.path.abspath('../../lib'))
+from vstudio.project import outputs as out, works
+work = sys.argv[1]
+works.adopt(work)
+_, doc = out._load(work, 'final/D_speech.mp4')
+words = [dict(w=w,t=round(.1+.35*i,3),te=round(.4+.35*i,3))
+         for i,w in enumerate("Um open real fold Next sentence 🎬 launch date launch date today 3. 5 发布 日期".split())]
+out.write_words(doc,words)
+`, work], {env: {...process.env, VSTUDIO_HOME: path.join(tmp, 'vhome')}});
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
   app = await electron.launch({
     args: [path.resolve(import.meta.dirname, '../..')],
@@ -205,4 +224,116 @@ test('save only the current subtitles, with incomplete files clearly marked', as
   expect(fs.readdirSync(path.join(folder, second)).sort()).toEqual(['B_story.source.srt', 'B_story.source.vtt']);
   expect(fs.readdirSync(path.join(folder, first))).toEqual(files);
   await expect(page.locator('body')).not.toContainText('⟦');
+});
+
+test('search displayed phrases without marking the next word', async () => {
+  const id = await projectId();
+  await page.evaluate(h => (location.hash = h), `#/p/${id}/clip/D_speech`);
+  await page.getByTestId('tab-transcript').click();
+  const body = page.getByTestId('transcript-body');
+  await expect(body.locator('.w')).toHaveCount(16);
+  if (await page.getByTestId('find-open').count()) await page.getByTestId('find-open').click();
+  const input = page.getByTestId('find-input');
+  const hits = () => body.locator('.w.hit').evaluateAll(ws => ws.map(w => Number(w.getAttribute('data-i'))));
+  await input.fill('launch date');
+  await expect(page.locator('.lp-find .num')).toHaveText('2');
+  expect(await hits()).toEqual([7, 8, 9, 10]);
+  for (const time of [2.55, 3.25, 2.55]) {
+    await input.press('Enter');
+    await expect.poll(() => page.getByTestId('player-video').first().evaluate((el: HTMLVideoElement) => el.currentTime)).toBeCloseTo(time, 1);
+  }
+  await input.fill('3.5');
+  await expect.poll(hits).toEqual([12, 13]);
+  await input.fill('发布日期');
+  await expect.poll(hits).toEqual([14, 15]);
+  await input.fill('lau');
+  await expect(page.getByTestId('find-cut-all')).toBeDisabled();
+  await input.fill('launch');
+  await expect.poll(hits).toEqual([7, 9]);
+  await shot(page, 'exact-search');
+  await page.getByTestId('find-cut-all').click();
+  await expect(page.getByTestId('cut-status')).toHaveAttribute('data-state', 'saved', {timeout: 20000});
+  await expect(body.locator('.w')).toHaveCount(14);
+  await expect(body.locator('.w[data-i="8"]')).toHaveText('date');
+  await expect(body.locator('.w[data-i="10"]')).toHaveText('date');
+  await expect(page.locator('.lp-find .num')).toHaveText('0');
+  await page.getByTestId('cut-status-undo').click();
+  await expect(body.locator('.w')).toHaveCount(16);
+  await input.press('Escape');
+});
+
+test('retained caption corrections survive a transcript cut and export', async () => {
+  const id = await projectId();
+  await page.evaluate(h => (location.hash = h), `#/p/${id}/clip/D_speech`);
+  const doc = () => api<{captions: {text:string}[],cuts:unknown[]}>(`/api/outputs/${id}/D_speech`);
+  await page.getByTestId('tab-transcript').click();
+  const body = page.getByTestId('transcript-body');
+  await expect(body.locator('.w')).toHaveCount(16);
+  await body.locator('.w[data-i="3"]').click();
+  await page.keyboard.press('e');
+  await page.getByTestId('fix-input').fill('ReelFold');
+  await page.getByTestId('fix-input').press('Enter');
+  await expect.poll(async () => (await doc()).captions[0].text).toBe('Um open real ReelFold');
+  if (await page.getByTestId('find-open').count()) await page.getByTestId('find-open').click();
+  await page.getByTestId('find-input').fill('ReelFold');
+  await expect(body.locator('.w.hit')).toHaveText('ReelFold');
+  await page.getByTestId('find-input').fill('Um');
+  await page.getByTestId('find-cut-all').click();
+  await expect(page.getByTestId('cut-status')).toHaveAttribute('data-state', 'saved', {timeout: 20000});
+
+  expect((await doc()).captions.map(c => c.text)).toEqual(['open real ReelFold', 'Next sentence']);
+
+  await page.getByTestId('cut-status-undo').click();
+  await expect.poll(async () => (await doc()).captions[0].text).toBe('Um open real ReelFold');
+  await expect(body.locator('.w')).toHaveCount(16);
+  await page.getByTestId('find-cut-all').click();
+  await expect.poll(async () => (await doc()).captions[0].text).toBe('open real ReelFold');
+  await page.reload();
+  await expect(body.locator('.w')).toHaveCount(15, {timeout: 20000});
+  const delivery = page.getByTestId('flow-delivery');
+  if (await delivery.getAttribute('aria-pressed') !== 'true') await delivery.click();
+  await page.locator('.flow-out').getByTestId('caption-delivery').click();
+  const panel = page.getByTestId('caption-delivery-dialog');
+  const folder = fs.mkdtempSync(path.join(tmp, 'cut-subs-'));
+  await app.evaluate(({dialog}, dir) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [dir] })) as typeof dialog.showOpenDialog;
+  }, folder);
+  await panel.getByTestId('caption-save-source').click();
+  await expect(panel).toContainText('2 files');
+  for (const ext of ['srt', 'vtt']) {
+    const text = fs.readFileSync(path.join(folder, fs.readdirSync(folder)[0], 'D_speech.source.' + ext), 'utf8');
+    expect(text).toContain('open real ReelFold');
+    expect(text).not.toContain('Um');
+    expect(text).toContain('Next sentence');
+  }
+  await page.keyboard.press('Escape');
+});
+
+test('keep ambiguous wording until a deliberate review', async () => {
+  const id = await projectId();
+  await page.evaluate(h => (location.hash = h), `#/p/${id}/clip/D_speech`);
+  await page.reload();
+  await page.getByTestId('tab-transcript').click();
+  const body = page.getByTestId('transcript-body');
+  await body.locator('.w[data-i="5"]').click();
+  await page.keyboard.press('e');
+  await page.getByTestId('fix-input').fill('phrase');
+  await page.getByTestId('fix-input').press('Enter');
+  await expect(body.locator('.w[data-i="5"]')).toHaveText('phrase');
+  await page.getByTestId('find-open').click();
+  await page.getByTestId('find-input').fill('phrase');
+  await page.getByTestId('find-cut-all').click();
+  const review = page.getByTestId('caption-missed');
+  await expect(review).toBeVisible({timeout: 20000});
+  await page.reload();
+  await review.click();
+  const dialog = page.locator('dialog.caption-terms[open]');
+  await expect(dialog).toContainText('Next phrase');
+  await expect(dialog.locator('p').last()).toHaveText('Remaining speech: Next');
+  await shot(page, 'cut-review');
+  await dialog.locator('textarea').fill('Next!');
+  await dialog.getByText('Save', {exact:true}).click();
+  await expect(review).toHaveCount(0);
+  const updated = await api<{captions:{text:string}[]}>(`/api/outputs/${id}/D_speech`);
+  expect(updated.captions[1].text).toBe('Next!');
 });

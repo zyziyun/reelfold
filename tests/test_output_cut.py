@@ -459,3 +459,41 @@ def test_retained_picture_outlasts_microphone(tmp_path):
     x = A.decode_audio(out, 16000, 1)
     assert len(x) / 16000 == pytest.approx(7, abs=1 / 30)
     assert np.max(np.abs(x[:16000])) > .05 and np.max(np.abs(x[-16000:])) < .001
+
+
+def test_keep_corrections_outside_exact_cut_boundaries():
+    words = [dict(w=w) for w in "Um open real fold now".split()]
+    shorten = O._shorten_correction
+    assert shorten("Um open ReelFold now", words, [1, 0, 0, 0, 0]) == "open ReelFold now"
+    assert shorten("Um open ReelFold now", words, [1, 1, 0, 0, 1]) == "ReelFold"
+    assert shorten("Um open ReelFold now", words, [0, 0, 0, 1, 0]) is None
+    assert shorten("Um open ReelFold now", words, [0, 1, 0, 0, 0]) == "Um ReelFold now"
+    assert shorten("Um open ReelFold now", words, [0, 0, 0, 0, 1]) == "Um open ReelFold"
+    assert shorten("Um opening ReelFold now", words, [0, 1, 0, 0, 0]) is None
+    assert shorten("嗯今天去尼斯", [dict(w=w) for w in ["嗯", "今天", "去", "尼思"]], [1, 0, 0, 0]) == "今天去尼斯"
+    assert shorten("Go home Go", [dict(w=w) for w in ["Go", "there", "Go"]], [1, 0, 0]) is None
+    assert shorten("Um hello", [], []) is None
+    assert shorten("我们去尼斯", [dict(w=w) for w in ["我", "去", "尼斯"]], [1, 0, 0]) is None
+    assert shorten("欢迎我们", [dict(w=w) for w in ["欢迎", "们"]], [0, 1]) is None
+    assert shorten("open up now", [dict(w=w) for w in ["open", "now"]], [1, 0]) is None
+    assert shorten("please fold up", [dict(w=w) for w in ["please", "up"]], [0, 1]) is None
+    assert shorten("open fold up now", [dict(w=w) for w in ["open", "fold", "now"]], [0, 1, 0]) is None
+
+
+@media
+def test_uncertain_caption_correction_survives_cut_review_and_undo(th):
+    oid, rec = _pipeline(th)
+    words, sig = _words(th, oid)
+    cue = rec["cues"][0]
+    idx = next(i for i, w in enumerate(words) if cue["start"] <= O._mid(w) < cue["end"])
+    correction = "A rewritten sentence"
+    O.edit(th, oid, dict(op="caption_text", cue="0", text=correction, force=True))
+    O.edit(th, oid, dict(op="cut", words=[idx, idx], sig=sig, why="transcript"))
+    row = O.show(th, oid)["captions"][0]
+    assert row["text"] == correction and row["review_text"]
+    O.edit(th, oid, dict(op="caption_text", cue="0", text="Approved", force=True))
+    assert "review_text" not in O.show(th, oid)["captions"][0]
+    assert O.undo(th, oid)["captions"][0] == row
+    before = O.undo(th, oid)["captions"][0]
+    assert before["text"] == correction and "review_text" not in before
+    assert O.redo(th, oid)["captions"][0] == row

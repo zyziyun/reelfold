@@ -46,6 +46,63 @@ export function paragraphs(words: Word[], maxChars = 90): { i0: number; i1: numb
   return out;
 }
 
+/** Find on the same word boundaries as the transcript. JS indexOf offsets
+ * count UTF-16 code units, including both halves of a supplementary character. */
+export function findTranscript(words: Word[], fixed: Record<number, string>, cuts: AppliedCut[], query: string) {
+  const hits = new Set<number>();
+  const starts: number[] = [];
+  const needle = query.trim().replace(/\s+/gu, ' ').toLowerCase();
+  if (!needle) return { hits, starts, canCut: false };
+  const removed = appliedRuns(words, cuts);
+  let canCut = true;
+  const scan = (from: number, to: number) => {
+    let text = '';
+    const owner: number[] = [];
+    const offsets = new Map<number, number>();
+    for (let i = from; i <= to; i++) {
+      if (i > from && spaceBefore(words[i - 1], words[i])) {
+        text += ' ';
+        owner.push(-1);
+      }
+      const value = (fixed[i] ?? words[i].w).trim().replace(/\s+/gu, ' ').toLowerCase();
+      offsets.set(i, text.length);
+      text += value;
+      for (let j = 0; j < value.length; j++) owner.push(i);
+    }
+    for (let at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + needle.length)) {
+      const end = at + needle.length;
+      const first = owner[at], last = owner[end - 1];
+      starts.push(first);
+      for (let j = at; j < end; j++) if (owner[j] >= 0) hits.add(owner[j]);
+      // Substrings are searchable, but cutting them would remove the rest of the spoken word.
+      // Attached quotes and sentence punctuation are part of the spoken token.
+      // Keep symbols, digits, emoji and internal punctuation inside the word.
+      const right = (fixed[last] ?? words[last].w).trim().replace(/\s+/gu, ' ').toLowerCase();
+      if (owner[at - 1] === first || owner[end] === last) {
+        const prefix = text.slice(offsets.get(first), at);
+        const suffix = text.slice(end, (offsets.get(last) ?? 0) + right.length);
+        if (!/^[(“‘"'«¿¡（【「]*$/u.test(prefix) || !/^[)”’"'»。，、！？；：,.!?;:…）】」]*$/u.test(suffix)
+            || !/[\p{L}\p{N}\p{S}]/u.test(needle)) canCut = false;
+      }
+    }
+  };
+  let start = 0;
+  for (const { i1 } of paragraphs(words)) {
+    for (let i = start; i <= i1; i++) {
+      const run = removed.get(i);
+      if (!run) continue;
+      scan(start, i - 1);
+      start = run.i1 + 1;
+      i = run.i1;
+    }
+    if (start <= i1) {
+      scan(start, i1);
+      start = i1 + 1;
+    }
+  }
+  return { hits, starts, canCut: canCut && starts.length > 0 };
+}
+
 /** The word being said at `t` (or the last one before it), -1 before the first. */
 export function wordIndexAt(words: Word[], t: number): number {
   let lo = 0;

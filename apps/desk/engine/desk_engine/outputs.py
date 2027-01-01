@@ -722,7 +722,8 @@ class Outputs:
         out["cuts"] = cuts
         if eng.get("captions") is not None:
             out["captions"] = [dict(id=str(c.get("id")), start=c.get("start"), end=c.get("end"), text=c.get("text"),
-                                    added=bool(c.get("added")), removed=bool(c.get("removed")))
+                                    added=bool(c.get("added")), removed=bool(c.get("removed")),
+                                    **({"review_text": c["review_text"]} if "review_text" in c else {}))
                                for c in eng["captions"] if isinstance(c, dict)]
         out["caption_style"] = (st.get("captions") or {}).get("style") or {}
         effs = eng.get("effects") if eng.get("effects") is not None else st.get("effects") or []

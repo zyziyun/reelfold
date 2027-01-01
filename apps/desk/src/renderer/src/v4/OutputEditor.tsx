@@ -30,7 +30,7 @@ import { projectHref, selHref, triageStep, useTriageState } from '../lib/nav';
 import { go, useRouteQuery } from '../lib/router';
 import { markers, type Primary } from '../lib/chatEdit';
 import { AutoCommit, COMMIT_DELAY_MS, draftKey, draftsKey, loadDrafts, storeCommitted, subtractDrafts, useTextCuts } from '../lib/textCuts';
-import { defaultTab, draftOps, draftSpans, fixInCue, hasDrafts, joinWords, keepToCuts, keptSeconds, keptTime, segments, wordRuns, type Drafts } from '../lib/transcript';
+import { defaultTab, draftOps, draftSpans, findTranscript, fixInCue, hasDrafts, joinWords, keepToCuts, keptSeconds, keptTime, segments, wordRuns, type Drafts } from '../lib/transcript';
 import { CHAT_MAX, CHAT_MIN, MIN_LOWER, MIN_STAGE, PRESETS, useSplit, type LowerTab } from '../lib/useSplit';
 import { useBox, usePane } from '../lib/panes';
 import { Splitter } from './Splitter';
@@ -92,22 +92,42 @@ function fixedKey(id: string, clip: string) {
   return `ce.fixed.${id}/${clip}`;
 }
 
-function MissedCaptions({ doc, pause }: { doc: OutputDoc; pause: () => void }) {
+function MissedCaptions({ doc, pause, edit, busy }: { doc: OutputDoc; pause: () => void; edit: EditFn; busy: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const missed = doc.warnings?.filter(w => w.code === 'caption-edit-missed');
-  if (!missed?.length) return null;
-  const title = t('te.missedCaptions', { n: missed.length });
+  const missed = doc.warnings?.filter(w => w.code === 'caption-edit-missed') ?? [];
+  const reviews = doc.captions.filter(c => !c.removed && c.review_text != null);
+  if (!missed.length && !reviews.length) return null;
+  const title = t(reviews.length ? 'te.checkCuts' : 'te.missedCaptions', { n: missed.length + reviews.length });
   return <>
     <button className="btn sm" title={title} aria-label={title} data-testid="caption-missed"
       onClick={() => { pause(); dialog.current?.showModal(); }}>
       <AlertTriangle className="ico" /><span>{title}</span>
     </button>
-    <dialog className="caption-terms" aria-label={title} ref={dialog}>
+    <dialog className="caption-terms" aria-label={title} ref={dialog} onKeyDown={e => e.stopPropagation()}>
       <header>
         <h2>{title}</h2>
         <button className="btn ghost icon" aria-label={t('c.close')} onClick={() => dialog.current?.close()}><X className="ico" /></button>
       </header>
-      <p className="muted">{t('te.missedHint')}</p>
+      {reviews.length > 0 && <>
+        <p className="muted">{t('te.cutHint')}</p>
+        <ol className="term-list">
+          {reviews.map(c => <li key={JSON.stringify([c.id, c.text, c.review_text])}>
+            <small>{fmtClock(c.start, true)}</small>
+            <bdi>{c.text}</bdi>
+            {c.review_text && <p>{t('te.keptSpeech')} <bdi>{c.review_text}</bdi></p>}
+            <form onSubmit={async e => {
+              e.preventDefault();
+              const text = String(new FormData(e.currentTarget).get('caption') ?? '').trim();
+              if (text && !busy && await edit([{ op: 'caption_text', cue: c.id, text, force: true }], true)
+                  && reviews.length === 1 && !missed.length) dialog.current?.close();
+            }}>
+              <textarea className="inp" aria-label={t('te.checkText')} name="caption" defaultValue={c.text} rows={2} required />
+              <button className="btn primary" disabled={busy}>{t('c.save')}</button>
+            </form>
+          </li>)}
+        </ol>
+      </>}
+      {missed.length > 0 && <p className="muted">{t('te.missedHint')}</p>}
       <ol className="term-list">
         {missed.map(({ params: p }, i) => <li key={i} style={{ overflowWrap: 'anywhere' }}>
           {typeof p?.time === 'number' && <small>{t('te.oldTime', { time: fmtClock(p.time, true) })}</small>}
@@ -584,26 +604,10 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
   );
 
   // ---------------------------------------------------------------- find (⌘F)
-  const hits = useMemo(() => {
-    const s = new Set<number>();
-    const needle = find.q.trim().toLowerCase();
-    if (!find.open || !needle) return s;
-    let text = '';
-    const owner: number[] = [];
-    words.forEach((w, i) => {
-      for (const ch of w.w.toLowerCase()) {
-        text += ch;
-        owner.push(i);
-      }
-    });
-    let k = text.indexOf(needle);
-    while (k >= 0) {
-      for (let j = k; j < k + needle.length; j++) s.add(owner[j]);
-      k = text.indexOf(needle, k + needle.length);
-    }
-    return s;
-  }, [find.open, find.q, words]);
-  const hitStarts = useMemo(() => [...hits].filter((i) => !hits.has(i - 1)).sort((a, b) => a - b), [hits]);
+  const { hits, starts: hitStarts, canCut } = useMemo(
+    () => findTranscript(words, fixed, odoc?.cuts ?? [], find.open ? find.q : ''),
+    [find.open, find.q, words, fixed, odoc?.cuts],
+  );
 
   // keys (§5.10 + text-edit §3): ⌘1/2/3 layout, ⌘\ chat, ⌘E transcript / timeline, ⌘F find, ⌘↵ apply, ⌘Z / ⇧⌘Z,
   // hold C original, E precise edit (fix text while words are selected), / the chat, Esc
@@ -1103,7 +1107,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
       )}
     </section>
   );
-  const missedButton = <MissedCaptions key={`missed:${dk}`} doc={odoc} pause={() => pl.current?.pause()} />;
+  const missedButton = <MissedCaptions key={`missed:${dk}`} doc={odoc} busy={!!busy || pending} edit={edit} pause={() => pl.current?.pause()} />;
   const lowerEl = (
     <LowerPane
       tab={lowerTab}
@@ -1133,7 +1137,7 @@ export function OutputEditor({ id, clip, layout = 'classic', ask = null, place =
                 setFind((f) => ({ ...f, k }));
                 jumpWord(hitStarts[k]);
               },
-              cutAll: () => setTextDrafts((d) => ({ words: { ...d.words, ...Object.fromEntries([...hits].map((i) => [i, d.words[i] ?? 'transcript'])) }, gaps: d.gaps })),
+              cutAll: canCut ? () => setTextDrafts((d) => ({ words: { ...d.words, ...Object.fromEntries([...hits].map((i) => [i, d.words[i] ?? 'transcript'])) }, gaps: d.gaps })) : undefined,
             }
           : null
       }
