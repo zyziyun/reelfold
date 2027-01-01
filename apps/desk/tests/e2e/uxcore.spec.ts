@@ -539,7 +539,9 @@ test('fix a word in the captions (E): caption only, a teal underline, not a cut'
   await page.getByTestId('fix-input').press('Enter');
   await expect(pop).toHaveCount(0);
   await expect(body.locator('.w[data-i="2"]')).toHaveText('殊途同归');
-  await expect(body.locator('.w[data-i="2"]')).toHaveClass(/\bfx\b/);
+  const corrected = body.locator('.w[data-i="2"]');
+  await expect(corrected).toHaveCSS('display', 'inline');
+  await expect(corrected).toHaveCSS('text-decoration-line', 'underline');
   await expect(body.locator('.w.p')).toHaveCount(0); // not a cut
   const doc = await api<{ captions: { text: string }[]; cuts: unknown[] }, string>(async ({ base, auth, arg }) => (await fetch(`${base}/api/outputs/${arg}/ep01`, { headers: auth })).json(), rag);
   expect(doc.captions[0].text).toBe('可能都是殊途同归的。');

@@ -520,7 +520,7 @@ const Para = memo(
       if (p.fillers.has(i)) cls.push('f');
       if (pend) cls.push('p');
       if (p.lowconf.has(i)) cls.push('lc');
-      if (p.fixed[i] != null) cls.push('fx');
+      if (p.fixed[i] != null) cls.push('corrected');
       if (p.sel && i >= p.sel[0] && i <= p.sel[1]) cls.push('sel');
       if (p.hits?.has(i)) cls.push('hit');
       const pk = p.picked.get(i);
