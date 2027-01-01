@@ -8,6 +8,18 @@ App releases are tagged `v*`; engine-only releases are tagged `engine-v*`.
 
 ## [Unreleased]
 
+## [0.3.8] - 2027-01-01
+
+### Added
+
+- In Review footage, open Find in Batch media to search existing transcripts, corrected dialogue, notes and narration. Include other batches when needed. Preview a match, add the previous or next line and fine-tune its start and end.
+- Attach just the selected range to an edit by dragging it onto a note or choosing a target. Your main playhead stays in place. Rendering waits until you submit the clip.
+- Save ranges from different videos, play them in sequence and export each one separately at its source resolution. Retry unfinished exports in a different folder without repeating successful ones.
+
+### Fixed
+
+- Distinguish clips with the same filename by their position in the batch, including in copied notes.
+
 ## [0.3.7] - 2027-01-01
 
 ### Fixed
@@ -702,7 +714,8 @@ in the commit log (formerly `video-studio` and `Daycut`).
 - API keys in the OS keychain; every IPC call validated; the local engine needs a per-session token.
 - No silent mock engine or demo mode in the product: a packaged app always runs the real engine.
 
-[Unreleased]: https://github.com/zyziyun/reelfold/compare/v0.3.7...HEAD
+[Unreleased]: https://github.com/zyziyun/reelfold/compare/v0.3.8...HEAD
+[0.3.8]: https://github.com/zyziyun/reelfold/compare/v0.3.7...v0.3.8
 [0.3.7]: https://github.com/zyziyun/reelfold/compare/v0.3.6...v0.3.7
 [0.3.6]: https://github.com/zyziyun/reelfold/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/zyziyun/reelfold/compare/v0.3.4...v0.3.5
