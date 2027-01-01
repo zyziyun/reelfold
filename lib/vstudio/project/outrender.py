@@ -743,7 +743,10 @@ def run_timeline(spec, src, out, quality, workdir):
                 fades += f",afade=t=in:st=0:d={f:.4f}"
             if f > 0 and k < len(segs) - 1 and k not in jd:
                 fades += f",afade=t=out:st={max(0.0, b - a - f):.6f}:d={f:.4f}"
-            g.append(f"[0:a:0]atrim=start={a:.6f}:end={b:.6f},asetpts=PTS-STARTPTS{fades},aresample=48000,"
+            # Pad up to the kept end on the original clock, including a final segment
+            # entirely after the microphone stopped. Otherwise the mux can lose its picture.
+            g.append(f"[0:a:0]{m.AUDIO_CLOCK},apad=whole_dur={b:.6f},"
+                     f"atrim=start={a:.6f}:end={b:.6f},asetpts=PTS-STARTPTS{fades},aresample=48000,"
                      f"aformat=channel_layouts=stereo[a{k}]")
     cv, ca, L = "v0", "a0", segs[0][1] - segs[0][0]
     cuts = []                                         # edited seconds (before speed) of the plain joins

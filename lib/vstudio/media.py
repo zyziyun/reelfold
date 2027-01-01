@@ -401,6 +401,11 @@ def duration(path):
 
 
 # ------------------------------------------------------------------ extraction
+# Decode on the container clock, including missing packets and late microphones.
+# Hard compensation only: don't stretch continuous speech or chase timestamp jitter.
+AUDIO_CLOCK = "aresample=async=1:first_pts=0"
+
+
 def extract_wav(src, dst, sr=16000, channels=1, start=None, end=None):
     """Decode the first audio stream of ``src`` to PCM s16 wav (default 16 kHz mono, ASR input).
 
@@ -413,7 +418,7 @@ def extract_wav(src, dst, sr=16000, channels=1, start=None, end=None):
     cmd += ["-i", src]
     if end is not None:
         cmd += ["-t", f"{end - (start or 0):.3f}"]
-    cmd += ["-map", "0:a:0", "-vn", "-ac", str(channels), "-ar", str(sr), "-c:a", "pcm_s16le", dst]
+    cmd += ["-map", "0:a:0", "-vn", "-af", AUDIO_CLOCK, "-ac", str(channels), "-ar", str(sr), "-c:a", "pcm_s16le", dst]
     run(cmd)
     return dst
 

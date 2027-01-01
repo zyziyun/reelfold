@@ -87,7 +87,7 @@ def decode_audio(path, sr=SR, channels=2, start=None, dur=None, af=None):
     if dur is not None:
         cmd += ["-t", f"{dur:.9f}"]
     trim = f"atrim=start={start:.9f},asetpts=PTS-STARTPTS" if start else None
-    chain = [c for c in (trim, af, f"aresample={sr}") if c]
+    chain = [c for c in (media.AUDIO_CLOCK, trim, af, f"aresample={sr}") if c]
     cmd += ["-map", "0:a:0", "-vn", "-af", ",".join(chain), "-ac", str(channels), "-f", "f32le", "-"]
     r = media.run(cmd, capture=True)
     return np.frombuffer(r.stdout, np.float32).reshape(-1, channels).copy()

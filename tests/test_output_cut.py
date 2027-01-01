@@ -419,3 +419,43 @@ def test_time_cut_still_reports_transcription_failure_with_audio(tmp_path, synth
     with pytest.raises(O.OutputError) as err:
         O.edit(w, oid, dict(op="cut", start=1, end=3))
     assert err.value.info["code"] == "transcribe-failed"
+
+
+@media
+@pytest.mark.parametrize("delay,gap,offset", [(0, False, 0), (2, False, 0), (0, True, 0), (2, True, 5)])
+def test_recording_clock_through_transcription_audition_and_cut(tmp_path, delay, gap, offset):
+    """Late or interrupted microphones leave silence, not earlier words. No speech model needed."""
+    from vstudio import audio as A, media as M
+
+    src, wav, out = [str(tmp_path / n) for n in ("clock.mkv", "clock.wav", "timeline.mp4")]
+    select = f"aselect='gte(t,{delay})" + ("*not(between(t,3,5))" if gap else "") + "'"
+    M.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=160x90:r=30:d=10",
+           "-f", "lavfi", "-i", "aevalsrc='if(between(t,9,9.3)+between(t,2.7,2.9),0.3*sin(440*2*PI*t),0)':s=48000:d=10",
+           "-af", select, "-c:v", "libx264", "-c:a", "pcm_s16le", "-output_ts_offset", str(offset), src])
+
+    def markers(x, expected):
+        points = np.where(np.abs(x.ravel()) > .05)[0]
+        starts = points[np.r_[True, np.diff(points) > 1600]] / 16000
+        assert list(starts) == pytest.approx(expected, abs=1 / 30)
+
+    M.extract_wav(src, wav)
+    markers(A.decode_audio(wav, 16000, 1), [2.7, 9])
+    M.extract_wav(src, wav, start=4, end=9.6)
+    markers(A.decode_audio(wav, 16000, 1), [5])
+    markers(A.decode_audio(src, 16000, 1, start=4, dur=5.6), [5])
+    spec = dict(segs=[(0, 1.5), (2.5, 10)], joins=[], speed=1)
+    R.run_timeline(spec, src, out, "preview", str(tmp_path))
+    markers(A.decode_audio(out, 16000, 1), [1.7, 8])
+
+
+@media
+def test_retained_picture_outlasts_microphone(tmp_path):
+    from vstudio import audio as A, media as M
+
+    src, out = [str(tmp_path / n) for n in ("early.mkv", "edited.mp4")]
+    M.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=160x90:r=30:d=10",
+           "-f", "lavfi", "-i", "sine=frequency=550:duration=5", "-c:v", "libx264", "-c:a", "pcm_s16le", src])
+    R.run_timeline(dict(segs=[(0, 4), (7, 10)], joins=[], speed=1), src, out, "preview", str(tmp_path))
+    x = A.decode_audio(out, 16000, 1)
+    assert len(x) / 16000 == pytest.approx(7, abs=1 / 30)
+    assert np.max(np.abs(x[:16000])) > .05 and np.max(np.abs(x[-16000:])) < .001
