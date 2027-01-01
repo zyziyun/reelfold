@@ -8,6 +8,15 @@ App releases are tagged `v*`; engine-only releases are tagged `engine-v*`.
 
 ## [Unreleased]
 
+## [0.3.7] - 2027-01-01
+
+### Fixed
+
+- Find phrases and corrected words in the transcript. Adjacent matches count separately. You can still search for part of a word, but Cut all requires complete spoken words.
+- Keep subtitle corrections when you cut other words in the same line. When the wording is unclear, open the review prompt to compare your correction with the remaining speech before exporting.
+- Keep changed numbers when reapplying earlier caption edits.
+- Keep speech aligned with the picture when a microphone starts late, drops out or stops early. Previously saved transcripts keep their existing timestamps.
+
 ## [0.3.6] - 2026-12-31
 
 ### Added
@@ -693,7 +702,8 @@ in the commit log (formerly `video-studio` and `Daycut`).
 - API keys in the OS keychain; every IPC call validated; the local engine needs a per-session token.
 - No silent mock engine or demo mode in the product: a packaged app always runs the real engine.
 
-[Unreleased]: https://github.com/zyziyun/reelfold/compare/v0.3.6...HEAD
+[Unreleased]: https://github.com/zyziyun/reelfold/compare/v0.3.7...HEAD
+[0.3.7]: https://github.com/zyziyun/reelfold/compare/v0.3.6...v0.3.7
 [0.3.6]: https://github.com/zyziyun/reelfold/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/zyziyun/reelfold/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/zyziyun/reelfold/compare/v0.3.3...v0.3.4
