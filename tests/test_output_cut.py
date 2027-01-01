@@ -497,3 +497,22 @@ def test_uncertain_caption_correction_survives_cut_review_and_undo(th):
     before = O.undo(th, oid)["captions"][0]
     assert before["text"] == correction and "review_text" not in before
     assert O.redo(th, oid)["captions"][0] == row
+
+
+@media
+def test_short_next_cue_does_not_clear_new_review(tmp_path, pz, monkeypatch):
+    w, oid = _adopt(tmp_path, pz["video"], pz["truth"])
+    rec, doc = O._load(w, oid)
+    rec.update(mode="pipeline", cues=[dict(start=.3, end=1.8, text="我们去尼斯"),
+                                     dict(start=2., end=3., text="好的")])
+    monkeypatch.setattr(O, "resolve", lambda *_: rec)
+    words = [dict(w=s, t=t, te=t + .32) for s, t in zip(["我", "去", "尼斯", "好", "的"], [.4, .9, 1.4, 2.1, 2.6])]
+    O.write_words(doc, words)
+    cuts = [dict(op="cut", words=[i, i], sig=O.words_sig(words), why="transcript") for i in [0, 4]]
+    rows = O.edit(w, oid, cuts)["captions"]
+    assert [r["text"] for r in rows if not r["removed"]] == ["我们去尼斯", "好"]
+    assert rows[0]["review_text"] == "去尼斯"
+    before = O.undo(w, oid)["captions"]
+    assert [r["text"] for r in before] == ["我们去尼斯", "好的"]
+    assert "review_text" not in before[0]
+    assert O.redo(w, oid)["captions"] == rows

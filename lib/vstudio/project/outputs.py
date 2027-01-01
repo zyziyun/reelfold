@@ -2266,6 +2266,7 @@ def retime(doc, st0, st1, new_cuts):
         rows = [r for r in _cue_rows(rec, st1) if not r["added"] and not r["removed"]]
         previous = [(a, b) for a, b, *_ in st0["cuts"]]
         new_text, removed, carry, short = {}, [], {}, set()
+        protected = {r["id"] for r in rows if r["edited"]}
         for r in rows:
             s0, s1 = tl0.span(r["start"], r["end"]), tl1.span(r["start"], r["end"])
             ws = [w for w in W if r["start"] - 1e-3 <= _mid(w) <= r["end"] + 1e-3]
@@ -2277,6 +2278,9 @@ def retime(doc, st0, st1, new_cuts):
                     continue
                 before = [w for w in ws if not _in_cuts(_mid(w), previous)]
                 if r["edited"] or (before and r["text"] != C.join_words(before)):
+                    # A second derived caption_text from a neighbouring one-character cue
+                    # would clear a review marker created in this same step.
+                    protected.add(r["id"])
                     deleted = [_in_cuts(_mid(w), cuts) for w in before]
                     text = None if "review_text" in r else _shorten_correction(r["text"], before, deleted)
                     if text is None:
@@ -2297,10 +2301,9 @@ def retime(doc, st0, st1, new_cuts):
                 info["captions"]["retimed"] += 1
         order = [r["id"] for r in rows]
         cur = {r["id"]: r["text"] for r in rows}
-        edited = {r["id"] for r in rows if r["edited"]}
         for cid, text in carry.items():
             prev = next((x for x in reversed(order[:order.index(cid)]) if x not in removed), None)
-            if prev in edited or prev is None:
+            if prev in protected or prev is None:
                 removed.remove(cid)
                 new_text[cid] = text
                 short.add(cid)
