@@ -29,7 +29,7 @@ export interface SourceEdit {
   start?: number;
   end?: number;
   value?: number;
-  clip?: { path: string; duration?: number };
+  clip?: { path: string; duration?: number; ref?: ReviewRef };
   photos?: { path: string }[];
   motion?: 'straight' | 'settle' | 'spin' | 'spinBack' | 'levelPulse' | 'nw' | 'ne' | 'sw' | 'se' | 'push' | 'pulse' | 'parallax' | 'rotate' | 'tilt' | 'still';
   side?: 'left' | 'right' | 'top' | 'bottom' | 'center';
@@ -255,4 +255,62 @@ export function reviewCueSheet(
     return point + ' — ' + describe(note).trim().replace(/\s+/g, ' ');
   });
   return [file + ' · ' + labels.version, ...lines].join('\n');
+}
+
+// A quote stays on its own source clock, even when two versions share a filename.
+export interface ReviewRef {
+  batch: string;
+  row: string;
+  index: number;
+  stamp: string;
+  transcript?: string;
+}
+export interface ReviewSpan extends ReviewRef {
+  start: number;
+  end: number;
+  text: string;
+}
+
+export function resolveSpan(batches: ReviewBatch[], span: ReviewSpan) {
+  const row = batches.find((b) => b.id === span.batch)?.rows.find((r) => r.id === span.row);
+  if (!row || row.state === 'rejected' || selectedIndex(row) !== span.index) return;
+  const item = selectedVersion(row);
+  if (!item.stamp || item.stamp !== span.stamp || item.discarded || item.kind === 'photo' ||
+      (span.transcript && span.transcript !== item.scan?.analysis?.transcript)) return;
+  return item;
+}
+
+export function validSpan(item: ReviewVersion, { start, end }: ReviewSpan) {
+  return Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end <= item.duration && end - start >= .1 - 1e-8;
+}
+
+export type ReviewHit = ReviewSpan & { kind: 'quote' | 'fixed' | 'memo'; line?: number };
+
+export function findReviewLines(batch: string, row: ReviewRow, lines: ReviewLine[], query: string) {
+  const item = selectedVersion(row);
+  const hits: ReviewHit[] = [];
+  if (!item.stamp || item.kind === 'photo' || item.discarded || row.state === 'rejected') return hits;
+  const ref = { batch, row: row.id, index: selectedIndex(row), stamp: item.stamp };
+  const key = item.scan?.analysis?.transcript;
+  const normalize = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+  const needle = normalize(query);
+  function add(text: string, start: number, end: number, kind: ReviewHit['kind'], line?: number) {
+    if (!text || !needle || !normalize(text).includes(needle)) return;
+    start = Math.max(0, Math.min(start, item.duration - .1));
+    end = Math.min(item.duration, Math.max(start + .1, end));
+    hits.push({ ...ref, text, start, end, kind, line, transcript: line == null ? undefined : key });
+  }
+  lines.forEach(({ start, end, text }, i) => {
+    const fix = item.corrections?.[i], note = item.annotations?.[i];
+    if (fix && fix.key === key && fix.original === text) add(fix.text, start, end, 'fixed', i);
+    else add(text, start, end, 'quote', i);
+    if (note?.original === text) add(note.text, start, end, 'memo', i);
+  });
+  for (const { at, text } of item.story ?? []) add(text, at - 1.5, at + 1.5, 'memo');
+  for (const n of row.notes) {
+    const at = reviewNoteTime(n);
+    if (n.start != null && n.end != null && n.scope !== 'clip') add(n.text, n.start, n.end, 'memo');
+    else add(n.text, at - 1.5, at + 1.5, 'memo');
+  }
+  return hits.sort((a, b) => a.start - b.start);
 }

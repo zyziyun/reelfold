@@ -253,6 +253,18 @@ class Reviews:
                 for b in self.data["batches"] for r in b["rows"] for v in r["versions"]), "Check the transcript")
             return read_json(self.path.parent / "transcripts" / (key+".json"), [])
 
+    def _range_source(self, ref):
+        need(isinstance(ref, dict), "Check the selected range")
+        batch = next((b for b in self.data["batches"] if b["id"] == ref.get("batch")), None)
+        row = batch and next((r for r in batch["rows"] if r["id"] == ref.get("row")), None)
+        need(row and row["state"] != "rejected" and
+             row.get("selected", len(row["versions"])-1) == ref.get("index"), "Review the selected clip again")
+        v = current(row)
+        need(not v.get("discarded") and not v.get("poster") and v["stamp"] == ref.get("stamp") and
+             (not ref.get("transcript") or v.get("scan", {}).get("analysis", {}).get("transcript") == ref["transcript"]),
+             "Review the selected range again")
+        return v
+
     def story(self, request, *, proofread=False, recommend=False):
         from .source_story import plan
         with self.lock:
@@ -581,6 +593,15 @@ class Reviews:
                 row = next((r for r in rows if r["id"] == b.get("row")), None)
                 need(row and row["state"] in ("open", "failed"), "This clip has already been submitted")
                 notes = row["notes"]
+                if action == "note" and b.get("op") == "insert" and isinstance(b.get("clip"), dict):
+                    ref = b["clip"].get("ref")
+                    if ref:
+                        pinned = next((n.get("clip") for n in notes if n["id"] == b.get("replace")), None)
+                        v = pinned if pinned and pinned.get("ref") == ref else self._range_source(ref)
+                        need(clip["path"] == v["path"] and clip["stamp"] == v["stamp"], "Video changed. Select it again.")
+                        clip["ref"] = ref
+                        if v.get("track"):
+                            clip["track"] = v["track"]
                 still = current(row).get("kind") == "photo"
                 need(not still or action in ("configure", "submit", "dismiss", "remove") or
                      (action == "note" and b.get("op") in ("level", "crop", "highlights", "brightness", "warm", "cool", "mono", "insert")),
@@ -830,6 +851,8 @@ class Reviews:
             try:
                 for note in notes:
                     note.pop("review", None)
+                # Attached clips are snapshots. The renderer checks the pinned
+                # file and audio stamps even if another row has since advanced.
                 ops = edits.prepare(notes, source)
                 if ops is None:
                     with self.lock:

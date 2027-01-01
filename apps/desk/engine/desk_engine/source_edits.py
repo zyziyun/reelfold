@@ -177,7 +177,7 @@ def _render(source, edits, output, folder):
     track = checked(source["track"]) if source.get("track") else None
     separate = bool(track) or any(edit["op"] == "separate" for edit in edits)
     need(not separate or track or base["has_audio"], "There is no audio to separate")
-    with_audio = bool(track) or any(info[clip["path"]]["has_audio"] and not hold
+    with_audio = any((clip.get("track") or info[clip["path"]]["has_audio"]) and not hold
                                     for clip, _, _, _, _, hold in parts)
     audio_path = os.path.splitext(output)[0] + ".m4a"
     # Whole-clip noise removal leaves the picture and the source clock
@@ -243,10 +243,11 @@ def _render(source, edits, output, folder):
         graph.append(f"[{index}:v:0]" + ",".join(filter(None, video)) + f"[{label}{i}]")
         has_audio = meta["has_audio"]
         stream = meta.get("audio_index", 0)
-        if track and clip is source and not hold:
+        sound = track if clip is source else checked(clip["track"]) if clip.get("track") else None
+        if sound and not hold:
             # Follow the same cuts and timing as the silent video on later passes.
             index += 1
-            cmd.extend(["-ss", f"{seek:.8f}", "-t", f"{span:.8f}", "-i", str(track)])
+            cmd.extend(["-ss", f"{seek:.8f}", "-t", f"{span:.8f}", "-i", str(sound)])
             has_audio = True
             stream = 0
         audio = (f"[{index}:a:{stream}]aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo"

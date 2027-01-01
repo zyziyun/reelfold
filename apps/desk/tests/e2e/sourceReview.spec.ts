@@ -1247,3 +1247,93 @@ test('batch context follows the next clip while narration stays at its own frame
     removeReviewFixture(root);
   }
 });
+
+test('find a timed note, audition independently and insert only the adjusted range', async () => {
+  const { root, files, app } = await reviewApp(2);
+  try {
+    const { page, get, movie, seek } = await openReview(app, files);
+    await seek(2);
+    await get('story').locator('summary').click();
+    await get('narration').fill('Christmas market');
+    await get('save-story').click();
+    await expect(get('story-cue')).toHaveCount(1);
+    await get('row-1').click();
+    await seek(1);
+    await get('find').click();
+    await page.getByRole('searchbox').fill('MARKET');
+    await get('hit').click();
+    await expect.poll(() => get('audition').evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(.5);
+    await get('find-start').fill('1.25');
+    await get('find-end').fill('2');
+    await get('row-0').click();
+    await expect(get('find-start')).toHaveValue('1.25');
+    await get('row-1').click();
+    await expect(get('find-end')).toHaveValue('2');
+    await get('attach-span').click();
+    expect(await movie.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(1, 2);
+    await expect(get('note')).toHaveCount(0);
+    await get('save').click();
+    await expect(get('note')).toHaveCount(1);
+    await page.reload();
+    await expect(get('note')).toContainText('Vlog-1.mp4');
+    await get('submit').click();
+    await expect(page.locator('.sr-clip.done')).toHaveCount(1, { timeout: 30000 });
+    await get('row-1').click();
+    await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(4.75, 1);
+  } finally {
+    await closeApp(app);
+    removeReviewFixture(root);
+  }
+});
+
+test('search opt-in batches by corrected dialogue, extend both sides and drag to a note', async () => {
+  const { root, files, app } = await reviewApp(2);
+  try {
+    await openReview(app, [files[0]]);
+    await expect((await app.firstWindow()).getByTestId('sr-row-0')).toBeVisible();
+  } finally { await closeApp(app); }
+  const store = path.join(root, 'profile', 'engine-data', 'source-review');
+  const db = path.join(store, 'batches.json');
+  const data = JSON.parse(fs.readFileSync(db, 'utf8'));
+  const v = data.batches[0].rows[0].versions[0];
+  const key = 'a'.repeat(40);
+  v.scan = { state: 'ready', hints: [], analysis: { frames: 120, audioSeconds: 4, asr: 'ready', transcript: key } };
+  v.corrections = { 1: { key, original: 'wrong', text: 'Nice market' } };
+  const lines = ['At', 'wrong', 'today'].map((text, i) => ({ text, start: i+.25, end: i+1 }));
+  fs.mkdirSync(path.join(store, 'transcripts'), { recursive: true });
+  fs.writeFileSync(path.join(store, 'transcripts', key + '.json'), JSON.stringify(lines));
+  fs.writeFileSync(db, JSON.stringify(data));
+  const reopened = await launchReview(root);
+  try {
+    const page = await reopened.firstWindow();
+    await page.waitForURL(/^app:\/\/desk\//);
+    await page.evaluate(() => (location.hash = '#/source-review'));
+    const get = (id: string) => page.getByTestId('sr-' + id);
+    await reopened.evaluate(({ dialog }, paths) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: paths })) as typeof dialog.showOpenDialog;
+    }, [files[1]]);
+    await get('new').click();
+    await expect(get('row-0')).toContainText('Vlog-2');
+    await page.locator('.sr-compose textarea').fill('Insert a clip here');
+    await get('save').click();
+    await get('find').click();
+    await page.getByRole('searchbox').fill('market');
+    await expect(get('hit')).toHaveCount(0);
+    await page.locator('.sr-find summary').first().click();
+    await page.locator('.sr-find input[type=checkbox]:enabled').check();
+    await expect(get('hit')).toContainText('Corrected');
+    await get('hit').click();
+    await page.getByText('+ Previous line').click();
+    await page.getByText('+ Next line').click();
+    await expect(get('find-start')).toHaveValue('0.25');
+    await expect(get('find-end')).toHaveValue('3');
+    await get('attach-span').dragTo(get('note'));
+    await expect(get('attached')).toHaveCount(1);
+    await get('submit').click();
+    await expect(page.locator('.sr-clip.done')).toHaveCount(1, { timeout: 30000 });
+    await expect.poll(() => get('video').evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(6.75, 1);
+  } finally {
+    await closeApp(reopened);
+    removeReviewFixture(root);
+  }
+});

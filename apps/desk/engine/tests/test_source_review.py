@@ -48,6 +48,40 @@ class ReviewTests(unittest.TestCase):
         self.assertFalse(self.api.screening)
         self.batch = self.api.get()["batches"][0]
 
+    def test_attach_checked_range_and_reject_stale_selection(self):
+        other = self.batch["rows"][1]
+        ref = dict(batch=self.batch["id"], row=other["id"], index=0, stamp=other["versions"][0]["stamp"])
+        edit = dict(at=3, start=3, op="insert", trimIn=.1, trimOut=.6, path=self.extra)
+        for change in (dict(stamp="changed"), dict(index=2), dict(transcript="old")):
+            with self.assertRaises(BadRequest):
+                self.act("note", clip=dict(ref=dict(ref, **change)), **edit)
+        self.act("note", clip=dict(ref=ref), **edit)
+        self.assertEqual(self.batch["rows"][0]["state"], "open")
+        self.act("note", 1, at=0, op="cut", start=0, end=.2)
+        self.act("submit", 1)
+        self.wait()
+        self.assertEqual(len(self.batch["rows"][1]["versions"]), 2)
+        self.act("note", clip=dict(ref=ref), replace=self.batch["rows"][0]["notes"][0]["id"], text="Updated", **edit)
+        self.act("submit")
+        row = self.wait()
+        self.assertEqual(row["state"], "done", row)
+        self.assertAlmostEqual(row["versions"][-1]["duration"], 6.5, delta=.06)
+
+    def test_separated_range_in_a_silent_clip_has_sound(self):
+        import subprocess
+        self.act("note", at=0, op="separate", start=0, end=6)
+        self.act("submit")
+        row = self.wait()
+        v = row["versions"][-1]
+        ref = dict(batch=self.batch["id"], row=row["id"], index=1, stamp=v["stamp"])
+        self.act("note", 1, at=.5, start=.5, op="insert", trimIn=2, trimOut=3, path=v["path"], clip=dict(ref=ref))
+        self.act("submit", 1)
+        self.wait()
+        path = self.batch["rows"][1]["versions"][-1]["path"]
+        audio = subprocess.check_output(["ffmpeg", "-v", "error", "-ss", "0.7",
+                                         "-i", path, "-t", "0.5", "-f", "s16le", "-"])
+        self.assertGreater(max(memoryview(audio).cast("h")), 100)
+
     def test_multi_cut_original_branches_and_soft_removal(self):
         from desk_engine.source_intent import cut_ranges
         text = "第十三秒到十五秒删，然后第二十七秒到二十三秒删，第四分半到第五分钟删"

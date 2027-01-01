@@ -37,6 +37,7 @@ import {
   reviewCueSheet,
   reviewClipLabel,
   reviewClipNumbers,
+  resolveSpan, validSpan,
 } from '../../../shared/sourceReview';
 import type {
   ReviewBatch,
@@ -61,6 +62,7 @@ import { fmtClock, t } from '../i18n';
 import { useHistory } from '../lib/history';
 import { useEngine } from '../lib/engine';
 import { media } from './kit';
+import { spanType, type FoundVideo, type SearchState } from './SourceReview.find';
 import { MediaShelf, Attachments, PhotoPlayer, Poster, ArchiveBatches, finished, dragType } from './SourceReview.media';
 import { errText } from './msg';
 import { go, href } from '../lib/router';
@@ -115,6 +117,7 @@ export function SourceReview() {
   const [opening, setOpening] = useState(false);
   const [data, setData] = useState<ReviewData>();
   const revision = useRef(-1);
+  const [searches] = useState(() => new Map<string, SearchState>());
   function accept(next: ReviewData | null) {
     if (!next || next.revision <= revision.current) return;
     revision.current = next.revision;
@@ -580,6 +583,8 @@ export function SourceReview() {
               </div>
             </div>
             <ReviewDesk
+              searches={searches}
+              batches={data!.batches}
               batch={batch}
               key={row.id + '-' + batch.round + '-' + selectedIndex(row) + '-' + row.versions.length}
               select={select}
@@ -599,6 +604,8 @@ export function SourceReview() {
 }
 
 type DeskProps = {
+  searches: Map<string, SearchState>;
+  batches: ReviewBatch[];
   batch: ReviewBatch;
   vision: boolean;
   rows: ReviewRow[];
@@ -618,6 +625,7 @@ type DeskProps = {
 };
 
 function ReviewDesk({
+  searches, batches,
   batch,
   vision,
   rows,
@@ -635,6 +643,8 @@ function ReviewDesk({
   busy,
   setCapture,
 }: DeskProps) {
+  const [session] = useState(() => searches.get(batch.id) ?? {});
+  useEffect(() => { searches.set(batch.id, session); }, [searches, batch.id, session]);
   const voice = useCreateEnabled();
   const video = useRef<HTMLVideoElement>(null);
   const compare = useRef<HTMLVideoElement>(null);
@@ -960,15 +970,26 @@ function ReviewDesk({
         void video.current.play().catch(() => {});
     }
   }
-  function attach(item: ReviewVersion, note?: SourceNote, hint?: ReviewHint) {
+  function attach(item: FoundVideo, note?: SourceNote, hint?: ReviewHint) {
     if (locked || !available(row)) return;
+    const span = item.span;
+    if (span && (!resolveSpan(batches, span) || !validSpan(item, span))) {
+      setError(t('sr.sourceGone'));
+      return;
+    }
+    const insert = {
+      clip: { path: item.path, duration: item.duration, ref: span && {
+        batch: span.batch, row: span.row, index: span.index, stamp: span.stamp, transcript: span.transcript,
+      } },
+      trimIn: span?.start ?? 0,
+      trimOut: span?.end ?? (still ? Math.min(item.duration, Number(photoLength) || duration) : item.duration),
+    };
     if (still) {
       if (item.kind === 'photo' || pending || (note && note.op !== 'insert')) {
         setError(t('sr.incompatible'));
         return;
       }
-      setDraft({ id: note?.id, op: 'insert', start: 0, at: 0, side: 'right', trimIn: 0,
-        trimOut: Math.min(item.duration, Number(photoLength) || duration), clip: { path: item.path, duration: item.duration } });
+      setDraft({ id: note?.id, op: 'insert', start: 0, at: 0, side: note?.side ?? 'right', ...insert });
       setError('');
       return;
     }
@@ -985,7 +1006,7 @@ function ReviewDesk({
         action: 'note',
         at,
         start: at,
-        ...(photo ? { op: 'photo', paths: [item.path] } : { op: 'insert', path: item.path }),
+        ...(photo ? { op: 'photo', paths: [item.path] } : { op: 'insert', path: item.path, ...insert }),
       }).then((ok) => {
         if (ok) showNotes();
       });
@@ -1022,7 +1043,7 @@ function ReviewDesk({
             value: base.value ?? options.seconds,
             animate: base.animate ?? options.animate,
           }
-        : { clip: { path: item.path, duration: item.duration }, trimIn: 0, trimOut: item.duration }),
+        : insert),
     };
     setError('');
     if (note) {
@@ -1037,13 +1058,20 @@ function ReviewDesk({
   // Read the latest attachment handler so a drop always uses the current draft.
   const attachRef = useRef(attach);
   useLayoutEffect(() => { attachRef.current = attach; });
-  const addFromShelf = useCallback((item: ReviewVersion) => attachRef.current(item), []);
+  const addFromShelf = useCallback((item: FoundVideo, n?: SourceNote) => attachRef.current(item, n), []);
+  const stopRef = useRef(candidates.stop);
+  useLayoutEffect(() => { stopRef.current = candidates.stop; });
+  const pauseForFind = useCallback(() => {
+    stopRef.current();
+    video.current?.pause();
+    compare.current?.pause();
+  }, []);
 
-  function dropTarget(id: string, add: (v: ReviewVersion) => void) {
+  function dropTarget(id: string, add: (v: FoundVideo) => void) {
     return {
       'data-drop': over === id,
       onDragOver: (e: React.DragEvent<HTMLElement>) => {
-        if (available(row) && e.dataTransfer.types.includes(dragType)) {
+        if (available(row) && e.dataTransfer.types.some(x => x === dragType || x === spanType)) {
           e.preventDefault();
           e.dataTransfer.dropEffect = 'copy';
           setOver(id);
@@ -1053,6 +1081,18 @@ function ReviewDesk({
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver('');
       },
       onDrop: (e: React.DragEvent<HTMLElement>) => {
+        if (e.dataTransfer.types.includes(spanType)) {
+          e.preventDefault();
+          e.stopPropagation();
+          setOver('');
+          try {
+            const span = JSON.parse(e.dataTransfer.getData(spanType));
+            const item = resolveSpan(batches, span);
+            if (item && validSpan(item, span)) return add({ ...item, span });
+          } catch { /* Invalid external drag. */ }
+          setError(t('sr.sourceGone'));
+          return;
+        }
         if (!e.dataTransfer.types.includes(dragType)) return;
         e.preventDefault();
         e.stopPropagation();
@@ -2223,6 +2263,7 @@ function ReviewDesk({
             ))}
         </div>
         <MediaShelf
+          session={session} batches={batches} batch={batch.id} notes={row.notes} onListen={pauseForFind}
           rows={rows}
           selected={row.id}
           locked={locked}

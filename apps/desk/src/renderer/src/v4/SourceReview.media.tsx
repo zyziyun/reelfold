@@ -1,3 +1,4 @@
+import { FindClips, type FindProps } from './SourceReview.find';
 import { LevelGrip } from './SourceReview.drag';
 import { ReviewSplit } from './SourceReview.split';
 import { memo, useEffect, useRef, useState } from 'react';
@@ -38,19 +39,18 @@ export const Poster = memo(function Poster({ item, className }: { item: ReviewVe
 
 export const MediaShelf = memo(function MediaShelf({
   rows,
-  enabled,
+  enabled, batches, batch, notes, onListen, session,
   selected,
   locked,
   onSelect,
   onAdd,
-}: {
+}: FindProps & {
   rows: ReviewRow[];
-  enabled: boolean;
-  locked: boolean;
   selected: string;
   onSelect: (id: string) => void;
-  onAdd: (v: ReviewVersion) => void;
 }) {
+  const [finding, find] = useState(session.open ?? false);
+  useEffect(() => { session.open = finding; }, [finding, session]);
   const [closed, setClosed] = useState(() => localStorage.getItem('sr-shelf') === 'closed');
   const filterKey = 'sr-filter-' + rows[0].id;
   const [filter, setFilter] = useState(() => sessionStorage.getItem(filterKey) ?? 'all');
@@ -61,11 +61,11 @@ export const MediaShelf = memo(function MediaShelf({
     if (!box || !active) return;
     const delta = active.getBoundingClientRect().top - box.getBoundingClientRect().top;
     if (delta < 0 || delta + active.clientHeight > box.clientHeight) box.scrollTop += delta;
-  }, [selected, closed, filter]);
+  }, [selected, closed, filter, finding]);
   const items = rows.filter((r) => r.state !== 'rejected');
   const pictures = items.filter((r) => r.versions[0].kind === 'photo').length;
   return (
-    <section className="sr-shelf" data-closed={closed}>
+    <section className="sr-shelf" data-closed={closed} data-find={finding}>
       {!closed && <ReviewSplit panel="shelf" />}
       <button
         className="sr-shelf-toggle"
@@ -88,8 +88,9 @@ export const MediaShelf = memo(function MediaShelf({
               <button
                 key={f}
                 data-testid={'sr-filter-' + f}
-                aria-pressed={filter === f}
+                aria-pressed={!finding && filter === f}
                 onClick={() => {
+                  find(false);
                   setFilter(f);
                   sessionStorage.setItem(filterKey, f);
                 }}
@@ -97,7 +98,9 @@ export const MediaShelf = memo(function MediaShelf({
                 {t(`sr.${f}`)} {f === 'all' ? '' : f === 'pictures' ? pictures : items.length - pictures}
               </button>
             ))}
+            <button data-testid="sr-find" aria-pressed={finding} onClick={() => find(!finding)}>{t('sr.find')}</button>
           </div>
+          {finding ? <FindClips {...{ session, batches, batch, enabled, locked, notes, onAdd, onListen }} /> : <>
           {enabled && <small>{t('sr.drag')}</small>}
           <div ref={grid} className="sr-tiles">
             {items.map((r) => {
@@ -148,6 +151,7 @@ export const MediaShelf = memo(function MediaShelf({
               );
             })}
           </div>
+          </>}
         </>
       )}
     </section>

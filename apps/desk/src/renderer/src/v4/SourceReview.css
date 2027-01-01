@@ -705,3 +705,16 @@
 .sr-proof textarea { width:100%; min-height:64px; }
 .sr-proof article { padding-block:7px; border-top:1px solid var(--border); }
 .sr-proof p { margin:5px 0; }
+
+.sr-layout .sr-shelf[data-closed=false][data-find=true] {
+  height: clamp(185px,var(--sr-size-shelf,55%),calc(100% - 210px));
+}
+.sr-find { overflow-y:auto; overscroll-behavior:contain; overflow-wrap:anywhere; display:grid; gap:6px; align-content:start; }
+.sr-find > *, .sr-find label { min-width:0; }
+.sr-find summary { cursor:pointer; font-size:var(--fs-12); }
+.sr-find small, .sr-find label { display:block; font-size:var(--fs-12); }
+.sr-find video { width:100%; height:clamp(85px,14vh,185px); background:var(--black-a11); border-radius:7px; }
+.sr-result { text-align:left; border:none; color:var(--text); background:var(--surface-3); padding:7px; border-radius:7px; cursor:pointer; }
+.sr-result:hover { background:var(--accent-soft); }
+.sr-bounds { display:flex; gap:6px; }
+.sr-bounds input { display:block; width:100%; }

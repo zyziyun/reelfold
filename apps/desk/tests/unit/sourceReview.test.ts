@@ -9,7 +9,7 @@ import {
   reviewClipLabel,
   reviewClipNumbers,
   reviewTimeAt, reviewNoteTime, reviewCueSheet,
-  selectedVersion,
+  selectedVersion, findReviewLines, resolveSpan, validSpan,
   type ReviewRow,
 } from '../../src/shared/sourceReview';
 
@@ -115,4 +115,24 @@ describe('review handoff', () => {
     expect(reviewCueSheet({ ...row, selected: 0 }, { ...labels, version: 'Source' }, String, n => n.text))
       .toContain('demo.mp4 · Source\n31 — keep cart');
   });
+});
+
+it('matches only valid corrections and annotations on the selected source clock', () => {
+  const lines = [{ start: 2, end: 3, text: 'wrong' }, { start: 3, end: 4, text: 'market' }];
+  const item = { path: 'a', duration: 4, stamp: 'a1', scan: { state: 'ready' as const, hints: [],
+    analysis: { asr: 'ready' as const, frames: 120, audioSeconds: 4, faceChecks: 0, transcript: 'one' } },
+    corrections: { 0: { original: 'wrong', key: 'one', text: '圣诞树' }, 1: { original: 'market', key: 'old', text: 'wrong' } },
+    annotations: { 1: { original: 'market', text: '圣诞树' } } };
+  const row: ReviewRow = { id: 'r', state: 'open', versions: [item], notes: [] };
+  const batch = { id: 'b', round: 1, rows: [row] };
+  const hits = findReviewLines('b', row, lines, '圣诞 树');
+  expect(hits.map(h => [h.kind,h.start,h.end])).toEqual([['fixed',2,3],['memo',3,4]]);
+  expect(findReviewLines('b', row, lines, 'wrong')).toEqual([]);
+  expect(resolveSpan([batch], hits[0])).toBe(item);
+  expect(validSpan(item, { ...hits[0], end: 2.01 })).toBe(false);
+  for (const change of [{ stamp: 'old' }, { batch: 'other' }, { index: 1 }, { transcript: 'old' }])
+    expect(resolveSpan([batch], { ...hits[0], ...change })).toBeUndefined();
+  row.state = 'rejected';
+  expect(resolveSpan([batch], hits[0])).toBeUndefined();
+  expect(findReviewLines('b', row, lines, 'market')).toEqual([]);
 });
