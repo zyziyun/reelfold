@@ -6,6 +6,8 @@ import {
   asksForPhoto,
   photoOptions,
   reviewName,
+  reviewClipLabel,
+  reviewClipNumbers,
   reviewTimeAt, reviewNoteTime, reviewCueSheet,
   selectedVersion,
   type ReviewRow,
@@ -65,6 +67,39 @@ describe('review handoff', () => {
     ],
   };
   const labels = { version: 'V3', whole: 'All', original: 'Source', unmapped: 'No match' };
+  it('uses original filenames and full batch positions even after edits, rejection and appends', () => {
+    const clip = (path: string): ReviewRow => ({ ...row, id: path, versions: [{ path, duration: 10 }] });
+    const batch = [row, clip('other/cut.mp4'), clip('/folder/DEMO.mp4')];
+    expect(reviewClipNumbers(batch.slice(0, 2))).toEqual([undefined, undefined]);
+    expect(reviewClipNumbers(batch)).toEqual([1, undefined, 3]);
+    batch[2].state = 'rejected';
+    batch.push(clip('/later/demo.mp4'));
+    expect(reviewClipNumbers(batch)).toEqual([1, undefined, 3, 4]);
+    expect(reviewClipLabel(row, undefined, 'My title')).toBe('My title');
+    expect(reviewClipLabel(row, 1, 'My title')).toBe('#1 · My title');
+    expect(reviewCueSheet(row, { ...labels, clipNumber: 1 }, String, n => n.text)).toBe(
+      '#1 · demo.mp4 · V3\n31 · Source 74 — keep cart\n35 · No match — overlay\nAll — volume',
+    );
+    expect(reviewName(row)).toBe('demo - v3');
+    const composed = clip('A/café.mp4');
+    const decomposed = clip('B/cafe\u0301.mp4');
+    expect(reviewClipNumbers([composed, decomposed])).toEqual([1, 2]);
+    expect(reviewClipLabel(decomposed, 2)).toBe('#2 · cafe\u0301.mp4');
+  });
+  it('cannot confuse a numbered clip with another literal filename', () => {
+    const clips = ['a/001.mp4', 'b/001.mp4', 'c/#1 · 001.mp4', 'd/#3 · #1 · 001.mp4', 'unique.mp4']
+      .map((path): ReviewRow => ({ ...row, id: path, versions: [{ path, duration: 10 }] }));
+    const numbers = reviewClipNumbers(clips);
+    const headers = clips.map((r, i) => reviewClipLabel(r, numbers[i]));
+    expect(new Set(headers).size).toBe(clips.length);
+    expect(numbers).toEqual([1, 2, 3, 4, undefined]);
+    expect(headers[2]).toBe('#3 · #1 · 001.mp4');
+    const titled = [clips[4], ...clips.slice(0, 2)];
+    expect(reviewClipNumbers(titled, '#2 · 001.mp4')).toEqual([1, 2, 3]);
+    expect(reviewClipNumbers(titled, '001.mp4')).toEqual([1, 2, 3]);
+    expect(reviewClipNumbers(titled, 'Unique.mp4')).toEqual([undefined, 2, 3]);
+    expect(headers[4]).toBe('unique.mp4');
+  });
   it('uses the seek point, follows the correct branch and omits local directories', () => {
     expect(reviewCueSheet(row, labels, String, n => n.text)).toBe(
       'demo.mp4 · V3\n31 · Source 74 — keep cart\n35 · No match — overlay\nAll — volume',

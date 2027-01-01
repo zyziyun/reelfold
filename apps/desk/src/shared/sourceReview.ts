@@ -199,13 +199,49 @@ export function reviewNoteTime(n: SourceNote) {
   return n.origin ? n.at : (n.proposal?.start ?? n.request?.start ?? n.start ?? n.at);
 }
 
+const sourceFile = (row: ReviewRow) => row.versions[0].path.split(/[\\/]/).pop() || 'Clip';
+
+export function reviewClipLabel(row: ReviewRow, number?: number, title?: string) {
+  const file = title || sourceFile(row);
+  return number === undefined ? file : '#' + number + ' · ' + file;
+}
+
+// Use the full queue position, including rejected clips. Rows are append-only within a batch.
+export function reviewClipNumbers(rows: ReviewRow[], title?: string) {
+  const key = (name: string) => name.normalize().toLowerCase();
+  // The queue may show a custom first title, but handoffs always use the source filename.
+  const names = rows.map((row, i) => {
+    const file = sourceFile(row);
+    return i === 0 && title && key(title) !== key(file) ? [file, title] : [file];
+  });
+  const owners = new Map<string, number>();
+  const numbered = new Set<number>();
+  names.forEach((labels, i) => {
+    for (const label of labels) {
+      const k = key(label);
+      const previous = owners.get(k);
+      if (previous !== undefined) numbered.add(previous).add(i);
+      owners.set(k, i);
+    }
+  });
+  // A real filename may itself be "#1 · 001.mp4". Follow such collisions
+  // until exhausted. Set iteration visits each newly numbered row just once.
+  for (const i of numbered) {
+    for (const label of names[i]) {
+      const other = owners.get(key(reviewClipLabel(rows[i], i + 1, label)));
+      if (other !== undefined) numbered.add(other);
+    }
+  }
+  return rows.map((_, i) => numbered.has(i) ? i + 1 : undefined);
+}
+
 export function reviewCueSheet(
   row: ReviewRow,
-  labels: { version: string; original: string; whole: string; unmapped: string },
+  labels: { clipNumber?: number; version: string; original: string; whole: string; unmapped: string },
   clock: (seconds: number) => string,
   describe: (note: SourceNote) => string,
 ) {
-  const file = row.versions[0].path.split(/[\\/]/).pop();
+  const file = reviewClipLabel(row, labels.clipNumber);
   const lines = row.notes.map((note) => {
     let point = labels.whole;
     if (note.scope !== 'clip') {

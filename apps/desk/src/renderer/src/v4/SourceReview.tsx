@@ -1,7 +1,7 @@
 import { ReadingFootage, reviewImport, type ReviewImport } from './SourceReview.import';
 import { useCandidates } from './SourceReview.candidates';
 import { previewRates, savedPreviewRate, useReviewPlayback } from './SourceReview.playback';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -35,6 +35,8 @@ import {
   reviewTimeAt,
   reviewNoteTime,
   reviewCueSheet,
+  reviewClipLabel,
+  reviewClipNumbers,
 } from '../../../shared/sourceReview';
 import type {
   ReviewBatch,
@@ -130,6 +132,7 @@ export function SourceReview() {
   const [rate, setRate] = useState(savedPreviewRate);
   const batch = data?.batches.find((b) => b.id === batchId) ?? data?.batches[0];
   const rows = batch?.rows ?? [];
+  const clipNumbers = useMemo(() => reviewClipNumbers(batch?.rows ?? [], batch?.title), [batch?.rows, batch?.title]);
   const row = rows.find((r) => r.id === selected) ?? rows[0];
   const index = rows.indexOf(row);
   const kept = rows.filter((r) => r.state === 'done');
@@ -553,7 +556,7 @@ export function SourceReview() {
                   >
                     <Poster item={latest(r)} className="sr-poster" />
                     <div>
-                      <b title={r.versions[0].path}>{i === 0 && batch.title ? batch.title : name(r.versions[0].path)}</b>
+                      <b title={r.versions[0].path}>{reviewClipLabel(r, clipNumbers[i], i === 0 ? batch.title : undefined)}</b>
                       <small>
                         {latest(r).duration < 1 || latest(r).poster
                           ? clock(latest(r).duration)
@@ -581,6 +584,7 @@ export function SourceReview() {
               key={row.id + '-' + batch.round + '-' + selectedIndex(row) + '-' + row.versions.length}
               select={select}
               finishedCut={!!batch.origin && rows.length === 1}
+              clipNumber={clipNumbers[index]}
               displayName={index === 0 ? batch.title : undefined}
               autoplay={autoplay === row.id && row.state === 'open'}
               {...{ resume, setResume, rows, vision }}
@@ -602,6 +606,7 @@ type DeskProps = {
   resume: boolean;
   autoplay: boolean;
   finishedCut: boolean;
+  clipNumber?: number;
   displayName?: string;
   select: (id: string) => void;
   setResume: (v: boolean) => void;
@@ -619,6 +624,7 @@ function ReviewDesk({
   resume,
   autoplay,
   finishedCut,
+  clipNumber,
   displayName,
   select,
   setResume,
@@ -739,7 +745,7 @@ function ReviewDesk({
     try {
       const sheet = reviewCueSheet(
         row,
-        { version: label(version), original: t('sr.original'), whole: t('sr.whole'), unmapped: t('sr.unmapped') },
+        { clipNumber, version: label(version), original: t('sr.original'), whole: t('sr.whole'), unmapped: t('sr.unmapped') },
         clock,
         (note) => note.text.trim() || opText(note, note.scope === 'clip'),
       );
@@ -1130,7 +1136,7 @@ function ReviewDesk({
     <>
       <section className="sr-main">
         <div className="sr-line sr-clip-header">
-          <b title={row.versions[0].path}>{displayName ?? name(row.versions[0].path)}</b>
+          <b title={row.versions[0].path}>{reviewClipLabel(row, clipNumber, displayName)}</b>
           <div className="sr-clip-info">
             {!!w && (
               <small data-testid="sr-orientation">

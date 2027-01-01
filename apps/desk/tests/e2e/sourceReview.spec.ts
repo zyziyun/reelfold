@@ -1133,6 +1133,70 @@ test('play only the chosen 15 seconds of a 48 second interview at 1.5x', async (
   }
 });
 
+test('distinguish matching filenames in the queue, clip title and copied notes after reload', async () => {
+  const { root, files, app } = await reviewApp(2);
+  try {
+    const clips = files.map((file, i) => {
+      const dir = path.join(root, 'camera-' + i);
+      fs.mkdirSync(dir);
+      const target = path.join(dir, '001.mp4');
+      fs.renameSync(file, target);
+      return target;
+    });
+    const { page, get, seek } = await openReview(app, clips.slice(0, 1));
+    await expect(get('row-0').locator('b')).toHaveText('001.mp4');
+    await app.evaluate(({ dialog }, paths) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: paths })) as typeof dialog.showOpenDialog;
+    }, clips.slice(1));
+    await get('add').click();
+    await expect(get('row-1').locator('b')).toHaveText('#2 · 001.mp4');
+    await app.evaluate(({ clipboard }) => {
+      clipboard.writeText = async (text: string) => { process.env.TEST_REVIEW_COPY = text; };
+    });
+    const copy = async () => {
+      await app.evaluate(() => { delete process.env.TEST_REVIEW_COPY; });
+      await get('copy-notes').click();
+      const read = () => app.evaluate(() => process.env.TEST_REVIEW_COPY);
+      await expect.poll(read).toBeTruthy();
+      return read();
+    };
+    const sheets = [];
+    for (const i of [0, 1]) {
+      await get('row-' + i).click();
+      await expect(get('row-' + i)).toHaveAttribute('aria-current', 'true');
+      await seek(1);
+      await page.locator('.source-review textarea').fill('Hold here');
+      await get('save').click();
+      await expect(get('copy-notes')).toBeVisible();
+      sheets.push(await copy());
+    }
+    expect(sheets).toEqual([
+      '#1 · 001.mp4 · Original\n0:01.0 — Hold here',
+      '#2 · 001.mp4 · Original\n0:01.0 — Hold here',
+    ]);
+    await page.reload();
+    for (const i of [1, 0]) {
+      const tile = get('row-' + i);
+      const label = '#' + (i + 1) + ' · 001.mp4';
+      await expect(tile.locator('b')).toHaveText(label);
+      await tile.click();
+      await expect(page.locator('.sr-clip-header b')).toHaveText(label);
+      expect(await copy()).toBe(sheets[i]);
+    }
+    await get('reject').click();
+    await expect(get('row-0')).toHaveClass(/rejected/);
+    await expect(get('row-1').locator('b')).toHaveText('#2 · 001.mp4');
+    await get('row-0').click();
+    await get('undo-reject').click();
+    await expect(get('row-0')).not.toHaveClass(/rejected/);
+    await get('row-0').click();
+    expect(await copy()).toBe(sheets[0]);
+  } finally {
+    await closeApp(app);
+    removeReviewFixture(root);
+  }
+});
+
 test('copy timed review notes without exposing local directories', async () => {
   const { root, files, app } = await reviewApp(1);
   try {
